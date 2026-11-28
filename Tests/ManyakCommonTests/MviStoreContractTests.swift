@@ -1,6 +1,7 @@
-import ManyakCommon
 import ManyakTesting
 import Testing
+
+@testable import ManyakCommon
 
 @MainActor
 @Suite("MviStore 통로 계약")
@@ -73,11 +74,10 @@ struct MviStoreContractTests {
     }
 
     @Test("기다리던 수집에 Effect가 넘어간 직후 취소돼도 그 Effect는 다음 수집이 받는다")
-    func returnsEffectHandedToCancelledCollection() async throws {
+    func returnsEffectHandedToCancelledCollection() async {
         let store = RecordingStore()
         let cancelled = EffectCollector(store.effects())
-        // 수집이 Effect를 기다리는 상태가 되도록 잠시 둡니다.
-        try await Task.sleep(for: .milliseconds(50))
+        #expect(await waitUntil { store.isWaitingForEffect })
 
         cancelled.stop()
         store.emit("late")
@@ -151,7 +151,7 @@ private final class RecordingStore: MviStore<RecordingIntent, RecordingEvent, Re
             emit(message)
         case .fanOut(let workers, let eventsEach):
             for worker in 0..<workers {
-                launch(worker) { output in
+                launch(worker) { output throws(CancellationError) in
                     for value in 0..<eventsEach {
                         await output.send(.recorded(worker: worker, value: value))
                     }

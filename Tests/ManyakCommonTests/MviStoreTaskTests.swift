@@ -100,15 +100,15 @@ private final class LoadingStore: MviStore<LoadingIntent, LoadingEvent, LoadingS
     override func handle(_ intent: LoadingIntent) async {
         switch intent {
         case .load(let id):
-            launch(Work.load, policy: .singleFlight) { [clock] output in
+            launch(Work.load, policy: .singleFlight) { [clock] output throws(CancellationError) in
                 await output.send(.started(id))
                 try await clock.sleep(for: .seconds(1))
                 await output.send(.finished(id))
             }
         case .refresh(let id):
-            launch(Work.load, policy: .restart) { [clock] output in
+            launch(Work.load, policy: .restart) { [clock] output throws(CancellationError) in
                 await output.send(.started(id))
-                do {
+                do throws(CancellationError) {
                     try await clock.sleep(for: .seconds(1))
                 } catch {
                     // 취소된 작업이 보내는 결과는 Store에 닿지 않아야 합니다.

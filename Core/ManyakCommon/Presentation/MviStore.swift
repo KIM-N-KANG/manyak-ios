@@ -60,7 +60,15 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
         effectQueue.makeStream()
     }
 
+    /// 수집이 다음 Effect를 기다리는 중인지입니다. 테스트가 취소 경쟁을 재현할 때만 씁니다.
+    var isWaitingForEffect: Bool {
+        effectQueue.hasWaiter
+    }
+
     /// Intent를 하나씩 처리합니다. 오래 걸리는 작업은 기다리지 말고 `launch`로 시작합니다.
+    ///
+    /// 앞 Intent가 보낸 Event가 아직 `reduce`되지 않은 `state`를 볼 수 있으므로
+    /// 중복 실행은 `state`가 아니라 `launch`의 작업 키와 `.singleFlight`로 막습니다.
     open func handle(_ intent: Intent) async {
         preconditionFailure("\(Self.self)가 handle(_:)을 구현하지 않았습니다.")
     }
@@ -82,10 +90,11 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
     ///
     /// 작업은 Store 대신 `output`으로 결과를 보내므로 Store의 해제를 막지 않습니다.
     /// 작업은 취소만 던집니다. 취소는 실패로 바꾸지 않고, 그 밖의 실패는 `DomainResult`로 받아 Event로 보냅니다.
+    /// Swift는 클로저의 오류 타입을 추론하지 않으므로 클로저에 `output throws(CancellationError) in`을 적습니다.
     public final func launch<Key: Hashable & Sendable>(
         _ key: Key,
         policy: LaunchPolicy = .singleFlight,
-        operation: @escaping @Sendable (MviOutput<Event, Effect>) async throws -> Void
+        operation: @escaping @Sendable (MviOutput<Event, Effect>) async throws(CancellationError) -> Void
     ) {
         if let running = tasks[AnyHashable(key)] {
             switch policy {
@@ -99,12 +108,7 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
         let token = lastTaskToken
         let output = MviOutput(events: events, effectQueue: effectQueue)
         let task = Task { [weak self] in
-            do {
-                try await operation(output)
-            } catch is CancellationError {
-            } catch {
-                assertionFailure("작업이 취소가 아닌 오류를 던졌습니다: \(type(of: error))")
-            }
+            try? await operation(output)
             self?.finishTask(key, token: token)
         }
         tasks[AnyHashable(key)] = (token, task)
@@ -141,6 +145,9 @@ public enum LaunchPolicy: Sendable {
 }
 
 /// `MviStore.launch`로 시작한 작업이 Event와 Effect를 보내는 통로입니다.
+///
+/// 취소 여부를 보내는 작업의 `Task.isCancelled`로 판단하므로 `launch` 작업과 그 구조화된 하위 작업에서만 씁니다.
+/// 구조화되지 않은 `Task`에 넘기면 Store가 작업을 취소해도 결과가 닿습니다.
 public struct MviOutput<Event: Sendable, Effect: Sendable>: Sendable {
     fileprivate let events: AsyncStream<Event>.Continuation
     fileprivate let effectQueue: EffectQueue<Effect>

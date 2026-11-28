@@ -8,6 +8,10 @@ final class EffectQueue<Effect: Sendable> {
     private var generation: UInt64 = 0
     private var waiter: (generation: UInt64, continuation: CheckedContinuation<Effect?, Never>)?
 
+    var hasWaiter: Bool {
+        waiter != nil
+    }
+
     func push(_ effect: Effect) {
         if let waiter {
             self.waiter = nil
@@ -50,6 +54,11 @@ final class EffectQueue<Effect: Sendable> {
         // 깨어나기 전에 수집이 취소되거나 새 수집이 시작됐으면 화면은 이 Effect를 받지 못했습니다.
         guard isCurrent(streamGeneration) else {
             pending.insert(effect, at: 0)
+            // 그사이 새 수집이 기다리기 시작했으면 되돌린 Effect부터 넘겨 순서를 지킵니다.
+            if let waiter {
+                self.waiter = nil
+                waiter.continuation.resume(returning: pending.removeFirst())
+            }
             return nil
         }
         return effect

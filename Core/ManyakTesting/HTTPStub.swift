@@ -128,8 +128,8 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
                 client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
                 client?.urlProtocol(self, didLoad: response.body)
                 client?.urlProtocolDidFinishLoading(self)
-            } catch is CancellationError {
-                // 요청 쪽 취소는 URLSession이 이미 호출자에게 알렸습니다.
+            } catch  where Task.isCancelled {
+                // stopLoading이 응답 작업을 취소했으면 URLSession이 이미 호출자에게 취소를 알렸습니다.
             } catch {
                 client?.urlProtocol(self, didFailWithError: error)
             }
