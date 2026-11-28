@@ -1,0 +1,22 @@
+.DS_Store
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.xcresult
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# 커밋하지 않는 비밀값 설정
+/Config/Secrets.xcconfig
+/Config/Local.xcconfig
+
+# 배포 서명 자료
+*.p8
+*.p12
+*.mobileprovision
+*.cer
