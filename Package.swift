@@ -75,6 +75,11 @@ let package = Package(
             path: "Tests/ManyakCommonTests"
         ),
         .testTarget(
+            name: "ManyakTestingTests",
+            dependencies: ["ManyakTesting", "ManyakCommon"],
+            path: "Tests/ManyakTestingTests"
+        ),
+        .testTarget(
             name: "ManyakDesignSystemTests",
             dependencies: ["ManyakDesignSystem", "ManyakTesting"],
             path: "Tests/ManyakDesignSystemTests"
