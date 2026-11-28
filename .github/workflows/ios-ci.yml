@@ -22,7 +22,8 @@ concurrency:
 jobs:
   check:
     name: Lint, test and build
-    runs-on: macos-latest
+    # macos-latest 이미지에는 Xcode 26까지만 있어 Xcode 27 전용 이미지를 쓴다.
+    runs-on: xcode-27
     timeout-minutes: 40
 
     steps:
