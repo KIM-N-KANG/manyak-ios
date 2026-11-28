@@ -1,0 +1,64 @@
+# 포맷(줄 길이, 들여쓰기, 줄바꿈, 후행 쉼표)은 swift-format이 맡습니다.
+# SwiftLint는 포맷터가 잡지 못하는 코드 냄새만 봅니다.
+
+included:
+  - App/Manyak
+  - Core
+  - Feature
+  - Tests
+  - Package.swift
+
+excluded:
+  - .build
+  - build
+  - DerivedData
+
+# 경고도 실패로 처리합니다.
+strict: true
+
+disabled_rules:
+  # swift-format과 겹치는 규칙
+  - line_length
+  - trailing_comma
+  - opening_brace
+  - colon
+  - comma
+  - vertical_whitespace
+  - trailing_whitespace
+  - trailing_newline
+  - statement_position
+  - closure_parameter_position
+  - switch_case_alignment
+  # 화면과 Store의 길이는 리뷰에서 봅니다.
+  - todo
+
+opt_in_rules:
+  - empty_count
+  - first_where
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - unowned_variable_capture
+  - weak_delegate
+
+identifier_name:
+  min_length: 2
+  excluded:
+    - id
+    - x
+    - y
+
+type_body_length:
+  warning: 400
+  error: 600
+
+file_length:
+  warning: 600
+  error: 1000
+
+function_body_length:
+  warning: 80
+  error: 150
+
+cyclomatic_complexity:
+  warning: 15
+  error: 25

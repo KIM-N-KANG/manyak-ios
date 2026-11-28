@@ -1,0 +1,23 @@
+// Debug 구성입니다.
+
+#include "Shared.xcconfig"
+
+ONLY_ACTIVE_ARCH = YES
+DEBUG_INFORMATION_FORMAT = dwarf
+ENABLE_TESTABILITY = YES
+GCC_OPTIMIZATION_LEVEL = 0
+SWIFT_OPTIMIZATION_LEVEL = -Onone
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG $(inherited)
+
+// 기본 서버는 공용 개발 서버입니다.
+MANYAK_BASE_URL = https:/$()/dev-api.manyak.app/api/v1/
+
+// 제공자와 분석 키. 값이 없어도 빌드는 성공하고 해당 기능만 실행할 때 실패합니다.
+#include? "Secrets.xcconfig"
+MANYAK_GOOGLE_IOS_CLIENT_ID = $(GOOGLE_IOS_CLIENT_ID_DEBUG)
+MANYAK_GOOGLE_SERVER_CLIENT_ID = $(GOOGLE_SERVER_CLIENT_ID_DEBUG)
+MANYAK_KAKAO_NATIVE_APP_KEY = $(KAKAO_NATIVE_APP_KEY_DEBUG)
+MANYAK_AMPLITUDE_API_KEY = $(AMPLITUDE_API_KEY_DEBUG)
+
+// 개발자별 덮어쓰기(로컬 서버 주소, 서명 팀). 커밋하지 않습니다.
+#include? "Local.xcconfig"
