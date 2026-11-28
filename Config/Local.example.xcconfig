@@ -5,5 +5,6 @@
 // DEVELOPMENT_TEAM =
 
 // Debug에서 로컬 서버에 붙일 때만 채웁니다. 끝에 /가 있어야 합니다.
+// 로컬 주소의 평문 통신 예외는 네트워크 계층을 구현할 때 Info.plist에 추가합니다.
 // MANYAK_BASE_URL = http:/$()/localhost:8080/api/v1/
 // MANYAK_WEB_URL = http:/$()/localhost:3000

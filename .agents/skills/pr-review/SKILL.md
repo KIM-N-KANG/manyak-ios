@@ -36,7 +36,7 @@ diff를 읽는 리뷰입니다. 시뮬레이터에서 화면을 띄워 보는 �
 - 토큰과 세션: `ManyakAuth`의 Keychain 저장과 재발급, `ManyakNetwork`의 인증 헤더와 재전송. Keychain 밖 저장, 로그 출력, 동시 재발급, 만료 뒤 처리, `SessionGate` 세대 확인 없이 회원 데이터를 쓰는 곳
 - 외부 진입: URL 스킴과 앱 열기 링크, 푸시 진입을 `ManyakNavigation`이 해석하는지, 받은 값을 검증 없이 라우트나 요청으로 넘기는 곳, 제공자 로그인 복귀 URL을 앱 열기 진입으로 해석하는 곳. 기준은 하네스 `docs/ui/IOS/4-4-EXECUTION.md`입니다.
 - 권한: 새 권한 요청과 `Info.plist` 사용 목적 문구, 사용 이유 신고가 필요한 API를 새로 쓰면 개인정보 매니페스트(`PrivacyInfo.xcprivacy`) 점검 대상임을 알립니다.
-- 분석과 모니터링: Amplitude와 Crashlytics(`ManyakAnalytics`), 로그로 사용자 입력 원문이나 개인정보를 보내지 않는지. 기준은 하네스 `docs/reference/ANALYTICS.md`의 수집 제한입니다.
+- 분석과 모니터링: Amplitude와 Crashlytics(`ManyakAnalytics`), 로그로 사용자 입력 원문이나 개인정보를 보내지 않는지. 기준은 하네스 `docs/reference/ANALYTICS.md`의 "7 개인정보와 원문 수집 원칙"입니다.
 - 로그아웃, 탈퇴, 계정 전환: 새로 회원 데이터를 저장하는 곳이 `UserScopedStore`를 따르고 앱 타깃의 등록 배열에 있는지(session-data-cleanup 스킬 기준)
 - 비밀값과 로컬 파일: `Config/Secrets.xcconfig`, `Config/Local.xcconfig`, 서명 자료(`*.p8`, `*.p12`, `*.mobileprovision`, `*.cer`), 실제 키가 커밋에 섞이지 않았는지. 로컬 주소용 App Transport Security 예외가 Release에 들어가지 않는지
 
@@ -47,7 +47,7 @@ diff를 읽는 리뷰입니다. 시뮬레이터에서 화면을 띄워 보는 �
 - 디자인 토큰: 색, 타이포그래피, 간격, 모서리, 크기, 모션을 `ManyakTheme` 접근자(`ManyakDesignSystem`) 대신 원시 색, 숫자 리터럴, SwiftUI 기본 글꼴과 색으로 직접 쓴 곳
 - 문구: 화면 코드의 하드코딩 문자열, 소유 타깃이 아닌 String Catalog(`.xcstrings`)에 둔 문구, 패키지 타깃에서 `Bundle.module` 없이 읽는 곳
 - MVI: 화면 Store가 `ManyakCommon`의 `MviStore` 기반을 쓰는지, `reduce`가 순수 함수인지(부수효과, 시간, 난수 없음), 일회성 출력이 State가 아니라 Effect인지, 화면이 Store를 `@State`로 한 번만 만들고 Effect를 `.task` 하나에서만 수집하는지
-- 내비게이션: 라우트 값이 `ManyakNavigation`에만 있는지, 복원 가능한 식별자만 싣는지(객체, 콜백, 큰 목록 금지), 기능 화면이 이동 콜백만 받고 경로는 앱 타깃 라우터만 바꾸는지
+- 내비게이션: 라우트 값이 `ManyakNavigation`에만 있는지, 기능 화면이 이동 콜백만 받고 경로는 앱 타깃 라우터만 바꾸는지
 - 오류: `ManyakCommon`의 `DomainError`로 올리고 문구는 `ManyakCommon` 한 곳에서 붙이는지
 - 계층과 의존: `Entity`, `Domain`, `Data`, `Presentation` 폴더 사이 참조와 `Package.swift`의 의존 선언이 하네스 `1-COMPONENT-ARCHITECTURE.md`의 1-2, 1-3과 같은지. 컴파일러가 막지 않는 폴더 규칙은 이 리뷰가 유일한 확인입니다. 서드파티 SDK 타입을 소유 타깃 밖으로 공개한 곳, `ManyakTesting`을 프로덕션 의존으로 쓴 곳도 봅니다.
 - 조립: 의존성 주입 라이브러리, 전역 싱글턴, 서비스 로케이터를 더한 곳. 앱 수명 객체는 앱 타깃의 조립 객체가 만들어 생성자로 넘깁니다.

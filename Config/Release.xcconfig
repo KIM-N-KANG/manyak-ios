@@ -2,8 +2,10 @@
 
 #include "Shared.xcconfig"
 
-// 서명 팀만 Local.xcconfig에서 읽습니다. 아래 주소는 그 뒤에 정해 덮어쓸 수 없게 합니다.
+// 커밋하지 않는 파일은 모두 여기서 먼저 읽습니다. 아래 주소와 키 대응은 그 뒤에 정해 덮어쓸 수 없게 합니다.
+// Local.xcconfig에서는 서명 팀만, Secrets.xcconfig에서는 제공자와 분석 키만 씁니다.
 #include? "Local.xcconfig"
+#include? "Secrets.xcconfig"
 
 DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
 ENABLE_TESTABILITY = NO
@@ -16,7 +18,6 @@ MANYAK_BASE_URL = https:/$()/api.manyak.app/api/v1/
 MANYAK_WEB_URL = https:/$()/manyak.app
 
 // 제공자와 분석 키. Archive 전에 Release 값 네 개가 채워졌는지 확인합니다.
-#include? "Secrets.xcconfig"
 MANYAK_GOOGLE_IOS_CLIENT_ID = $(GOOGLE_IOS_CLIENT_ID_RELEASE)
 MANYAK_GOOGLE_SERVER_CLIENT_ID = $(GOOGLE_SERVER_CLIENT_ID_RELEASE)
 MANYAK_KAKAO_NATIVE_APP_KEY = $(KAKAO_NATIVE_APP_KEY_RELEASE)
