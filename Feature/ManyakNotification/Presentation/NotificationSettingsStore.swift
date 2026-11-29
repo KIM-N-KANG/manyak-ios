@@ -44,7 +44,7 @@ public struct NotificationSettingsState: Equatable, Sendable {
     }
 
     var switchesEnabled: Bool {
-        authorization == .authorized && !isSaving
+        authorization == .authorized && !isSaving && !isLoading
     }
 }
 
@@ -60,6 +60,7 @@ public final class NotificationSettingsStore:
         case load
         case save
         case authorization
+        case enable
     }
 
     private let api: any PushSettingsRequesting
@@ -176,7 +177,8 @@ public final class NotificationSettingsStore:
 
     private func enableNotifications() {
         let authorizer = authorizer
-        launch(Work.authorization, policy: .restart) { output throws(CancellationError) in
+        // 요청 창이 닫히며 앱이 다시 활성이 되어도 이 작업이 취소되지 않게 권한 다시 읽기와 키를 나눕니다.
+        launch(Work.enable, policy: .singleFlight) { output throws(CancellationError) in
             switch await authorizer.authorization() {
             case .notDetermined:
                 _ = await authorizer.requestAuthorization()

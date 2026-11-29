@@ -163,6 +163,43 @@ struct MarketingConsentFlowTests {
         #expect(flow.notice == nil)
     }
 
+    @Test("회원이 바뀌는 동안 끝난 저장은 처리 결과를 남기지 않는다")
+    func resetDiscardsLateResult() async {
+        let flow = MarketingConsentFlow(
+            requests: FakePushSettings(),
+            record: makeRecord(),
+            authorizer: StaticAuthorizer(.authorized),
+            clock: ManualClock(),
+            onSaveFailed: { _ in }
+        )
+        await flow.prepareReask()
+        #expect(flow.sheet == .asking)
+
+        let accepting = Task { await flow.accept() }
+        flow.reset()
+        await accepting.value
+
+        #expect(flow.notice == nil)
+        #expect(flow.sheet == .hidden)
+    }
+
+    @Test("동의 시트의 답이 오면 그사이 연 재질문을 거둔다")
+    func answerClosesPendingReask() async {
+        let flow = MarketingConsentFlow(
+            requests: FakePushSettings(),
+            record: makeRecord(),
+            authorizer: StaticAuthorizer(.authorized),
+            clock: ManualClock(),
+            onSaveFailed: { _ in }
+        )
+        await flow.prepareReask()
+        #expect(flow.sheet == .asking)
+
+        await flow.answerFromConsentSheet(false)
+
+        #expect(flow.sheet == .hidden)
+    }
+
     @Test("처리 결과를 닫을 때 기기 알림이 꺼져 있으면 안내가 필요하다")
     func dismissNoticeHint() async {
         let flow = MarketingConsentFlow(

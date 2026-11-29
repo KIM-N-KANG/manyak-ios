@@ -111,6 +111,8 @@ struct MainShell: View {
             services.pushRegistrar.close()
             services.noticeUnread.reset()
             services.notificationUnread.reset()
+            // 동의 철회로 셸이 사라지면 세션은 회원이어도 재질문을 처음부터 다시 판정합니다.
+            services.marketingConsent.reset()
         }
         // 새 공지 배지는 셸이 처음 나타날 때, 하위 화면에서 탭 루트로 돌아올 때와 포그라운드 복귀 때 다시 읽습니다.
         // 탭 루트 사이 전환은 계기가 아닙니다.

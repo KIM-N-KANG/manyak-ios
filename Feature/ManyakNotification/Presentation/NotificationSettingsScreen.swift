@@ -117,6 +117,7 @@ struct NotificationSettingsContent: View {
                     Text(label)
                         .manyakTextStyle(theme.typography.bodyLarge)
                         .foregroundStyle(textColor)
+                        .accessibilityHidden(true)
                     if kind == .marketing {
                         // 기기 알림이 꺼져 있어도 처리방침은 열 수 있습니다.
                         ManyakIconButton(
@@ -130,9 +131,9 @@ struct NotificationSettingsContent: View {
                 Text(description)
                     .manyakTextStyle(theme.typography.bodySmall)
                     .foregroundStyle(state.isDeviceOff ? theme.colors.textDisabled : theme.colors.textSubtle)
+                    .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
             if let value {
                 Toggle(
                     label,
@@ -162,7 +163,8 @@ extension View {
             isPresented: Binding(get: { notice != nil }, set: { if !$0 { onDismiss() } }),
             presenting: notice
         ) { _ in
-            Button(SettingsText.noticeConfirm, action: onDismiss)
+            // 확인을 누르면 알림창이 닫히며 위 바인딩이 `onDismiss`를 한 번 부릅니다.
+            Button(SettingsText.noticeConfirm) {}
         } message: { notice in
             Text(verbatim: SettingsText.noticeLines(notice))
         }
@@ -205,4 +207,12 @@ public struct MarketingConsentSheet: View {
         .padding(.vertical, theme.spacing.block)
         .manyakSheetContent(isLocked: isSubmitting, isDismissible: true)
     }
+}
+
+#Preview {
+    var state = NotificationSettingsState()
+    state.settings = PushSettings(servicePush: true, marketingPush: true, marketingNightPush: false)
+    state.authorization = .denied
+    return NotificationSettingsContent(state: state, onToggle: { _ in }, onEnable: {}, onRetry: {}, onOpenPrivacy: {})
+        .manyakTheme()
 }

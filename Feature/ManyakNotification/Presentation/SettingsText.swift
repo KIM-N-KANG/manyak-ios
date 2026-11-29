@@ -59,8 +59,15 @@ enum SettingsText {
         }
     }
 
+    /// 기기 달력이 불교력이나 일본력이어도 서기 연도로 적도록 그레고리력에 기기 시간대를 씁니다.
+    static var deviceGregorian: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return calendar
+    }
+
     /// `yyyy.MM.dd HH:mm`, 기기 시간대입니다.
-    static func stamp(_ date: Date, calendar: Calendar = .current) -> String {
+    static func stamp(_ date: Date, calendar: Calendar = deviceGregorian) -> String {
         let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         return String(
             format: "%04ld.%02ld.%02ld %02ld:%02ld",

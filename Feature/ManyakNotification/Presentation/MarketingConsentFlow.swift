@@ -28,6 +28,8 @@ public final class MarketingConsentFlow {
     @ObservationIgnored private var askedSettings: PushSettings?
     /// 이번 회원 화면에서 재질문을 판정했습니다. 회원 세션이 끝나면 풀어 같은 실행의 재로그인도 판정합니다.
     @ObservationIgnored private var hasPrepared = false
+    /// 회원이 바뀌거나 동의 시트의 답이 오면 올립니다. 기다리는 동안 바뀌었으면 결과를 쓰지 않습니다.
+    @ObservationIgnored private var epoch = 0
 
     public convenience init(
         api: PushSettingsAPI,
@@ -66,19 +68,26 @@ public final class MarketingConsentFlow {
     /// 저장에 실패해도 필수 동의는 끝난 상태이고 설정 화면에서 다시 고를 수 있습니다.
     public func answerFromConsentSheet(_ accepted: Bool) async {
         hasPrepared = true
+        // 가입의 답은 회원 화면보다 늦게 올 수 있어 그사이 시작한 재질문을 거둡니다.
+        epoch += 1
+        askedSettings = nil
+        if sheet == .asking { sheet = .hidden }
         guard accepted else {
             record.markDeclined()
             return
         }
+        let started = epoch
         let answeredAt = clock.now()
         isSavingAnswer = true
-        defer { isSavingAnswer = false }
-        guard case .success(var settings) = try? await api.settings() else {
-            onSaveFailed(SettingsText.saveFailed)
+        defer { if epoch == started { isSavingAnswer = false } }
+        guard case .success(var settings) = try? await api.settings(), epoch == started else {
+            if epoch == started { onSaveFailed(SettingsText.saveFailed) }
             return
         }
         settings.marketingPush = true
-        guard case .success = try? await api.save(settings) else {
+        let saved = try? await api.save(settings)
+        guard epoch == started else { return }
+        guard case .success = saved else {
             onSaveFailed(SettingsText.saveFailed)
             return
         }
@@ -91,21 +100,24 @@ public final class MarketingConsentFlow {
     public func prepareReask() async {
         guard !hasPrepared else { return }
         hasPrepared = true
-        guard await authorizer.authorization() == .authorized, record.claimEntry() else { return }
-        guard case .success(let settings) = try? await api.settings(), !settings.marketingPush, hasPrepared else {
-            return
-        }
+        let started = epoch
+        guard await authorizer.authorization() == .authorized, epoch == started, record.claimEntry() else { return }
+        guard case .success(let settings) = try? await api.settings(), !settings.marketingPush, epoch == started
+        else { return }
         askedSettings = settings
         sheet = .asking
     }
 
     public func accept() async {
         guard sheet == .asking, var settings = askedSettings else { return }
+        let started = epoch
         let answeredAt = clock.now()
         sheet = .submitting
         // 야간 광고는 별도 동의라 재질문에서 켜지 않습니다.
         settings.marketingPush = true
-        guard case .success = try? await api.save(settings) else {
+        let saved = try? await api.save(settings)
+        guard epoch == started else { return }
+        guard case .success = saved else {
             sheet = .asking
             onSaveFailed(SettingsText.saveFailed)
             return
@@ -131,6 +143,8 @@ public final class MarketingConsentFlow {
 
     /// 회원 세션이 아니게 됐습니다. 다음 회원 화면에서 다시 판정합니다.
     public func reset() {
+        epoch += 1
+        isSavingAnswer = false
         hasPrepared = false
         askedSettings = nil
         sheet = .hidden
