@@ -4,6 +4,7 @@ import ManyakHome
 import ManyakLegal
 import ManyakMy
 import ManyakNavigation
+import ManyakStory
 import SwiftUI
 
 /// 탭 스택에 쌓는 화면을 라우트 값으로 고르는 조립 지점입니다.
@@ -71,6 +72,14 @@ struct RouteScreen: View {
             FeedbackScreen(
                 store: FeedbackStore(
                     api: FeedbackAPI(client: services.authorizedClient, appVersion: services.appVersion),
+                    analytics: services.analytics
+                )
+            )
+        case .storyDetail(let storyId):
+            StoryDetailScreen(
+                store: StoryDetailStore(
+                    storyId: storyId,
+                    details: StoryDetailAPI(client: services.authorizedClient),
                     analytics: services.analytics
                 )
             )
