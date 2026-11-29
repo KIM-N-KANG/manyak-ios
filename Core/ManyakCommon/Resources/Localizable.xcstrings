@@ -1,6 +1,215 @@
 {
   "sourceLanguage": "ko",
   "strings": {
+    "credit_attendance_already": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오늘은 이미 출석 체크했어요"
+          }
+        }
+      }
+    },
+    "credit_attendance_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출석 체크에 실패했어요"
+          }
+        }
+      }
+    },
+    "credit_attendance_rewarded": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출석 체크 보상으로 %@ 이프를 받았어요"
+          }
+        }
+      }
+    },
+    "credit_history_amount_earned": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%@"
+          }
+        }
+      }
+    },
+    "credit_history_amount_spent": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-%@"
+          }
+        }
+      }
+    },
+    "credit_history_deleted_story": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제된 스토리"
+          }
+        }
+      }
+    },
+    "credit_history_expires": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 만료"
+          }
+        }
+      }
+    },
+    "credit_reason_attendance": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출석 체크 보상"
+          }
+        }
+      }
+    },
+    "credit_reason_chat_image": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅 실시간 이미지 생성"
+          }
+        }
+      }
+    },
+    "credit_reason_chat_turn": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅 전송"
+          }
+        }
+      }
+    },
+    "credit_reason_expire": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기간 만료"
+          }
+        }
+      }
+    },
+    "credit_reason_invite": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "친구 초대 보상"
+          }
+        }
+      }
+    },
+    "credit_reason_purchase": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이프 구매"
+          }
+        }
+      }
+    },
+    "credit_reason_purchase_reversal": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "구매 환불"
+          }
+        }
+      }
+    },
+    "credit_reason_refund": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용 취소"
+          }
+        }
+      }
+    },
+    "credit_reason_signup": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가입 보상"
+          }
+        }
+      }
+    },
+    "credit_reason_story_creation": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 완성"
+          }
+        }
+      }
+    },
+    "credit_reason_unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이프 변동"
+          }
+        }
+      }
+    },
+    "credit_refresh_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새로고침하지 못했어요"
+          }
+        }
+      }
+    },
     "error_account_suspended": {
       "extractionState": "manual",
       "localizations": {

@@ -1,0 +1,271 @@
+import ManyakCommon
+import ManyakTesting
+import Synchronization
+import Testing
+
+@MainActor
+@Suite("이프 부족 절차")
+struct CreditShortageTests {
+    private let attendance = FakeAttendanceClaimer()
+
+    private func makeStore(
+        _ members: FakeMemberCredit,
+        leave: @escaping ShortageStore.Controller.Leave = { _ in true }
+    ) -> ShortageStore {
+        ShortageStore(
+            controller: CreditShortageController(
+                attendance: attendance,
+                members: members,
+                event: { .shortage($0) },
+                effect: { .attendance($0) }
+            ),
+            leave: leave
+        )
+    }
+
+    @Test("열 때 회원 정보를 다시 읽고 오늘 미출석으로 확인되면 출석 버튼을 보인다")
+    func openRefreshesMemberCredit() async {
+        let members = FakeMemberCredit()
+        let store = makeStore(members)
+
+        store.send(.shortage(.open))
+
+        #expect(await waitUntil { store.state.shortage.sheet != nil && members.refreshes.waitingCount == 1 })
+        #expect(store.state.shortage.sheet?.showsAttendance == false)
+        members.refreshes.resolve(.success(MemberCredit(balance: 10, attendedToday: false)))
+        #expect(await waitUntil { store.state.shortage.sheet?.showsAttendance == true })
+    }
+
+    @Test(
+        "오늘 출석했거나 출석 여부를 모르면 출석 버튼을 숨기고 출석 요청을 보내지 않는다",
+        arguments: [MemberCredit(balance: 10, attendedToday: true), nil]
+    )
+    func hidesAttendanceUnlessNotAttended(credit: MemberCredit?) async {
+        let members = FakeMemberCredit(credit)
+        let store = makeStore(members)
+
+        store.send(.shortage(.open))
+        #expect(await waitUntil { members.refreshes.waitingCount == 1 })
+        members.refreshes.resolve(credit.map { .success($0) } ?? .failure(.network))
+        store.send(.shortage(.claimAttendance))
+
+        #expect(await waitUntil { members.refreshes.waitingCount == 0 })
+        #expect(store.state.shortage.sheet?.showsAttendance == false)
+        #expect(attendance.calls.callCount == 0)
+    }
+
+    @Test(
+        "출석 보상과 이미 출석한 결과 모두 결과를 안내하고 시트를 닫은 뒤 회원 정보를 다시 읽는다",
+        arguments: [
+            (AttendanceResult.rewarded(amount: 250), AttendanceOutcome.rewarded(amount: 250)),
+            (.alreadyAttended, .alreadyAttended),
+        ]
+    )
+    func attendanceSuccessClosesSheet(result: AttendanceResult, outcome: AttendanceOutcome) async {
+        let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: false))
+        let store = await openedStore(members)
+
+        store.send(.shortage(.claimAttendance))
+        #expect(await waitUntil { store.state.shortage.sheet?.phase == .claimingAttendance })
+        attendance.calls.resolve(.success(result))
+
+        #expect(
+            await waitUntil { store.state.shortage.sheet == nil && store.effectsReceived == [.attendance(outcome)] }
+        )
+        #expect(await waitUntil { members.refreshes.waitingCount == 1 })
+    }
+
+    @Test("출석이 실패하면 시트를 유지하고 실패를 안내하며 다시 누르면 새로 요청한다")
+    func attendanceFailureKeepsSheet() async {
+        let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: false))
+        let store = await openedStore(members)
+
+        store.send(.shortage(.claimAttendance))
+        #expect(await waitUntil { attendance.calls.waitingCount == 1 })
+        attendance.calls.resolve(.failure(.network))
+
+        #expect(await waitUntil { store.effectsReceived == [.attendance(.failed)] })
+        #expect(store.state.shortage.sheet?.phase == .idle)
+        #expect(store.state.shortage.sheet?.showsAttendance == true)
+        store.send(.shortage(.claimAttendance))
+        #expect(await waitUntil { attendance.calls.callCount == 2 })
+    }
+
+    @Test("출석 요청 중에는 연타, 닫기와 충전을 막는다")
+    func locksWhileClaiming() async {
+        let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: false))
+        let leaves = Mutex(0)
+        let store = makeStore(members) { _ in
+            leaves.withLock { $0 += 1 }
+            return true
+        }
+        store.send(.shortage(.open))
+        #expect(await waitUntil { members.refreshes.waitingCount == 1 })
+
+        store.send(.shortage(.claimAttendance))
+        store.send(.shortage(.claimAttendance))
+        store.send(.shortage(.close))
+        store.send(.shortage(.charge))
+
+        #expect(await waitUntil { attendance.calls.waitingCount == 1 })
+        #expect(store.state.shortage.sheet?.phase == .claimingAttendance)
+        #expect(attendance.calls.callCount == 1)
+        #expect(leaves.withLock { $0 } == 0)
+    }
+
+    @Test("떠나지 못하면 시트에 머물고 떠나면 이동 Effect 뒤에 시트를 닫는다")
+    func chargeClosesOnlyWhenLeft() async {
+        let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: true))
+        let saves = PendingCalls<Void>()
+        let store = makeStore(members) { output throws(CancellationError) -> Bool in
+            guard case .success = try await saves.call() else { return false }
+            await output.emit(.openCharge)
+            return true
+        }
+        store.send(.shortage(.open))
+
+        store.send(.shortage(.charge))
+        #expect(await waitUntil { saves.waitingCount == 1 })
+        #expect(store.state.shortage.sheet?.phase == .charging)
+        store.send(.shortage(.close))
+        saves.resolve(.failure(.unknown))
+        #expect(await waitUntil { store.state.shortage.sheet?.phase == .idle })
+        #expect(store.effectsReceived.isEmpty)
+
+        store.send(.shortage(.charge))
+        #expect(await waitUntil { saves.waitingCount == 1 })
+        saves.resolve(.success(()))
+        #expect(await waitUntil { store.state.shortage.sheet == nil && store.effectsReceived == [.openCharge] })
+    }
+
+    @Test("충전 준비 중 외부 진입으로 닫히면 이동 Effect를 내지 않는다")
+    func externalEntryCancelsCharge() async {
+        let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: true))
+        let saves = PendingCalls<Void>()
+        let store = makeStore(members) { output throws(CancellationError) -> Bool in
+            _ = try await saves.call()
+            await output.emit(.openCharge)
+            return true
+        }
+        store.send(.shortage(.open))
+        store.send(.shortage(.charge))
+        #expect(await waitUntil { saves.waitingCount == 1 })
+
+        store.send(.shortage(.dismissForExternalEntry))
+
+        #expect(await waitUntil { store.state.shortage.sheet == nil && saves.waitingCount == 0 })
+        #expect(saves.resolve(.success(())) == false)
+        #expect(store.effectsReceived.isEmpty)
+    }
+
+    @Test("출석 중 외부 진입으로 닫혀도 화면이 남아 있으면 요청을 끝까지 보내고 결과를 안내한다")
+    func externalEntryKeepsAttendance() async {
+        let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: false))
+        let store = await openedStore(members)
+        store.send(.shortage(.claimAttendance))
+        #expect(await waitUntil { attendance.calls.waitingCount == 1 })
+
+        store.send(.shortage(.dismissForExternalEntry))
+        #expect(await waitUntil { store.state.shortage.sheet == nil })
+        attendance.calls.resolve(.success(.rewarded(amount: 250)))
+
+        #expect(await waitUntil { store.effectsReceived == [.attendance(.rewarded(amount: 250))] })
+        #expect(store.state.shortage.sheet == nil)
+    }
+
+    @Test("출석 결과 안내 문구는 공통 표현을 따른다")
+    func outcomeMessages() {
+        #expect(AttendanceOutcome.rewarded(amount: 1250).message == "출석 체크 보상으로 1,250 이프를 받았어요")
+        #expect(AttendanceOutcome.alreadyAttended.message == "오늘은 이미 출석 체크했어요")
+        #expect(AttendanceOutcome.failed.message == "출석 체크에 실패했어요")
+    }
+
+    @Test(
+        "잔액과 적용가를 모두 알고 잔액이 적을 때만 요청 전에 막는다",
+        arguments: [
+            (Int?.some(10), Int?.some(20), true),
+            (20, 20, false),
+            (nil, 20, false),
+            (10, nil, false),
+        ]
+    )
+    func precheck(balance: Int?, cost: Int?, blocks: Bool) {
+        #expect(CreditPrecheck.blocks(balance: balance, appliedCost: cost) == blocks)
+    }
+
+    @Test("체험 잔여는 서버 사용량으로 계산하고 한도가 없으면 무제한이다")
+    func trialUsage() {
+        #expect(TrialUsage(used: 2, limit: 5).remaining == 3)
+        #expect(TrialUsage(used: 1, limit: 1).isFree == false)
+        #expect(TrialUsage(used: 7, limit: 5).remaining == 0)
+        #expect(TrialUsage(used: 9, limit: nil).remaining == nil)
+        #expect(TrialUsage(used: 9, limit: nil).isFree)
+    }
+
+    private func openedStore(_ members: FakeMemberCredit) async -> ShortageStore {
+        let store = makeStore(members)
+        store.send(.shortage(.open))
+        _ = await waitUntil { members.refreshes.waitingCount == 1 }
+        members.refreshes.resolve(.success(members.memberCredit ?? MemberCredit(balance: 0, attendedToday: false)))
+        _ = await waitUntil { store.state.shortage.sheet?.showsAttendance == true }
+        return store
+    }
+}
+
+/// 부족 시트를 쓰는 화면 Store의 최소 형태입니다. 실제 소비 화면처럼 자기 State에 부족 상태를 둡니다.
+@MainActor
+final class ShortageStore: MviStore<
+    ShortageStore.Intent, ShortageStore.Event, ShortageStore.State, ShortageStore.Effect
+>
+{
+    enum Intent: Sendable {
+        case shortage(CreditShortageIntent)
+    }
+
+    enum Event: Sendable {
+        case shortage(CreditShortageEvent)
+    }
+
+    struct State {
+        var shortage = CreditShortageState()
+    }
+
+    enum Effect: Equatable, Sendable {
+        case attendance(AttendanceOutcome)
+        case openCharge
+    }
+
+    typealias Controller = CreditShortageController<Event, Effect>
+
+    private let controller: Controller
+    private let leave: Controller.Leave
+    private(set) var effectsReceived: [Effect] = []
+
+    init(controller: Controller, leave: @escaping Controller.Leave) {
+        self.controller = controller
+        self.leave = leave
+        super.init(initialState: State())
+        Task { [weak self] in
+            guard let stream = self?.effects() else { return }
+            for await effect in stream {
+                self?.effectsReceived.append(effect)
+            }
+        }
+    }
+
+    override func handle(_ intent: Intent) async {
+        switch intent {
+        case .shortage(let shortageIntent):
+            controller.handle(shortageIntent, state: state.shortage, store: self, leave: leave)
+        }
+    }
+
+    override nonisolated static func reduce(_ state: State, _ event: Event) -> State {
+        var next = state
+        switch event {
+        case .shortage(let shortageEvent):
+            next.shortage = state.shortage.reduced(shortageEvent)
+        }
+        return next
+    }
+}
