@@ -44,5 +44,13 @@ struct LoginGraph: View {
                 }
             }
         }
+        #if DEBUG
+            // 화면을 누를 도구 없이 로그인 그래프의 문서 화면을 확인합니다.
+            .task {
+                if UserDefaults.standard.bool(forKey: "debugOpenTerms") {
+                    path = [.legal(.terms)]
+                }
+            }
+        #endif
     }
 }

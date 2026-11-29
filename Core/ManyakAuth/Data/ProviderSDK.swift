@@ -26,6 +26,11 @@ public final class ProviderSDK: ProviderIdentity {
     /// 앱이 다시 활성화된 뒤 복귀 URL을 기다리는 시간입니다. URL과 활성화 알림의 순서가 정해져 있지 않습니다.
     static let kakaoTalkReturnGrace: Duration = .seconds(1)
 
+    #if DEBUG
+        /// 화면 확인용 Debug 서버로 띄운 앱이 제공자 화면 없이 서버에 보내는 ID 토큰입니다. 출시 빌드에는 없습니다.
+        public var debugIdToken: String?
+    #endif
+
     /// `presentingViewController`는 제공자 로그인 화면을 띄울 기준 화면을 현재 창에서 찾습니다.
     public init(
         configuration: ProviderConfiguration,
@@ -65,7 +70,10 @@ public final class ProviderSDK: ProviderIdentity {
     }
 
     func idToken(for provider: AuthProvider) async -> DomainResult<String> {
-        switch provider {
+        #if DEBUG
+            if let debugIdToken { return .success(debugIdToken) }
+        #endif
+        return switch provider {
         case .google: await googleIdToken()
         case .kakao: await kakaoIdToken()
         }

@@ -43,7 +43,7 @@ final class AppServices {
         let deviceIds = DeviceIdStore(fileURL: DeviceIdStore.defaultFileURL)
         let client = HTTPClient(
             configuration: http,
-            session: URLSession(configuration: HTTPConfiguration.makeSessionConfiguration()),
+            session: URLSession(configuration: Self.makeSessionConfiguration(providers: providers)),
             deviceIds: deviceIds,
             sessionIds: analytics
         )
@@ -88,12 +88,18 @@ final class AppServices {
         suites: UserDefaultsSuites,
         imageLoader: ManyakImageLoader
     ) -> [any UserScopedStore] {
-        [
+        var stores: [any UserScopedStore] = [
             consents,
             trials,
             suites.memberCleanup,
             ImageCacheCleanup(loader: imageLoader),
         ]
+        #if DEBUG
+            if DebugServer.Scenario.launched == .cleanupError {
+                stores.append(DebugServer.FailingCleanup())
+            }
+        #endif
+        return stores
     }
 
     /// 크래시를 받으려면 첫 화면보다 먼저 초기화해야 합니다. 설정 파일이 없는 빌드는 크래시 리포트 없이 실행됩니다.
@@ -109,6 +115,17 @@ final class AppServices {
         )
     }
 
+    private static func makeSessionConfiguration(providers: ProviderSDK) -> URLSessionConfiguration {
+        let configuration = HTTPConfiguration.makeSessionConfiguration()
+        #if DEBUG
+            if let scenario = DebugServer.Scenario.launched {
+                DebugServer.install(scenario, in: configuration)
+                providers.debugIdToken = DebugServer.idToken
+            }
+        #endif
+        return configuration
+    }
+
     /// 앱 수명 동안 한 번 부릅니다. 세션을 판정한 뒤 종료 요청을 계속 받고 그와 함께 정책을 한 번 읽습니다.
     func run() async {
         await termination.start(whenProtectedDataAvailable: { await ProtectedData.available() })
@@ -117,6 +134,9 @@ final class AppServices {
             // 정책은 인증 없는 공개 조회라 세션과 관계없이 읽습니다. 실패하면 로그인 화면이 자리표시 수치를 둡니다.
             // 기기 ID를 읽은 뒤에 보내야 요청이 기기 ID 없이 막히지 않습니다.
             group.addTask { _ = try? await self.creditPolicy.refresh() }
+            #if DEBUG
+                group.addTask { await DebugAutopilot.run(self) }
+            #endif
         }
     }
 }
