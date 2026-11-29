@@ -101,7 +101,7 @@ scripts/import-android-icons.py      # Android 아이콘 리소스를 Asset Cata
 ## 검증
 
 - CI(`.github/workflows/ios-ci.yml`)가 PR에서 `scripts/lint.sh`, `scripts/test.sh`, `scripts/build.sh`를 돌립니다. **같은 전체 작업을 로컬에서 자동으로 반복하지 않습니다.**
-- 로컬에서는 `scripts/lint.sh`와 변경 타깃의 `scripts/test.sh <타깃>Tests`를 먼저 돌립니다. 전체 테스트와 빌드는 사용자가 요청했거나 `Package.swift`, 프로젝트 설정, xcconfig 같은 공통 빌드 구성을 바꿨을 때만 실행합니다.
+- 로컬에서는 `scripts/lint.sh`와 바꾼 타깃의 `scripts/test.sh <타깃>Tests`만 돌립니다. 인자 없는 전체 `scripts/test.sh`는 사용자가 요청했을 때만 돌리고, 전체 테스트는 CI가 맡습니다. 앱 타깃(`App/Manyak/`)을 바꿨으면 `scripts/build.sh`로 빌드를 확인합니다.
 - 단위 테스트는 Swift Testing, UI 테스트는 XCUITest로 씁니다. XCUITest는 로컬에서만 돌립니다.
 - PR 전 리뷰: `create-pr` 스킬이 PR을 만들기 전에 pr-review 스킬(Claude Code는 `pr-reviewer` 서브에이전트)로 diff를 리뷰하고, UI를 바꿨으면 ui-review 스킬(`ui-reviewer`)로 시뮬레이터 화면을 검사합니다. 남은 지적은 PR 본문 "리뷰 참고"에, 화면 검사 결과는 화면 절에 남깁니다.
 - UI 동작에 대한 주장은 ui-review 스킬 절차로 시뮬레이터에서 확인합니다. 확인하지 못했으면 코드로만 판단했다고 밝힙니다. 시뮬레이터 결과를 실기기 통과로 표시하지 않습니다.
