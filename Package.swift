@@ -40,7 +40,9 @@ let package = Package(
         .library(name: "ManyakStudio", targets: ["ManyakStudio"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/kean/Nuke.git", from: "14.0.0")
+        .package(url: "https://github.com/kean/Nuke.git", from: "14.0.0"),
+        .package(url: "https://github.com/amplitude/Amplitude-Swift.git", from: "1.20.1"),
+        .package(url: "https://github.com/firebase/firebase-ios-sdk.git", from: "13.2.0"),
     ],
     targets: [
         // 기반
@@ -61,7 +63,16 @@ let package = Package(
         ),
         .target(name: "ManyakNavigation", dependencies: [], path: "Core/ManyakNavigation"),
         .target(name: "ManyakNetwork", dependencies: ["ManyakCommon"], path: "Core/ManyakNetwork"),
-        .target(name: "ManyakAnalytics", dependencies: ["ManyakCommon"], path: "Core/ManyakAnalytics"),
+        .target(
+            name: "ManyakAnalytics",
+            dependencies: [
+                "ManyakCommon",
+                .product(name: "AmplitudeSwift", package: "Amplitude-Swift"),
+                .product(name: "FirebaseCore", package: "firebase-ios-sdk"),
+                .product(name: "FirebaseCrashlytics", package: "firebase-ios-sdk"),
+            ],
+            path: "Core/ManyakAnalytics"
+        ),
         .target(name: "ManyakAuth", dependencies: ["ManyakCommon", "ManyakNetwork"], path: "Core/ManyakAuth"),
         // 여러 기능이 함께 쓰는 신고
         .target(
