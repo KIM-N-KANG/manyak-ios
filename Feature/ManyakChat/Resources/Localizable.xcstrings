@@ -1,6 +1,171 @@
 {
   "sourceLanguage": "ko",
   "strings": {
+    "chat_composer_add_dialogue": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대사 추가"
+          }
+        }
+      }
+    },
+    "chat_composer_add_situation": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상황 추가"
+          }
+        }
+      }
+    },
+    "chat_composer_dialogue_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대사"
+          }
+        }
+      }
+    },
+    "chat_composer_dialogue_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어떤 대사를 건넬까요?"
+          }
+        }
+      }
+    },
+    "chat_composer_locked_streaming": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "응답을 만드는 중이에요. 끝나면 입력할 수 있어요"
+          }
+        }
+      }
+    },
+    "chat_composer_plain_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이야기를 어떻게 이어갈까요?"
+          }
+        }
+      }
+    },
+    "chat_composer_remove_block": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력 삭제"
+          }
+        }
+      }
+    },
+    "chat_composer_remove_block_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제하기"
+          }
+        }
+      }
+    },
+    "chat_composer_remove_block_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제하면 작성한 내용이 사라져요"
+          }
+        }
+      }
+    },
+    "chat_composer_remove_block_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작성한 내용을 삭제할까요?"
+          }
+        }
+      }
+    },
+    "chat_composer_send": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전송"
+          }
+        }
+      }
+    },
+    "chat_composer_send_random": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추천 입력 랜덤 전송"
+          }
+        }
+      }
+    },
+    "chat_composer_situation_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상황"
+          }
+        }
+      }
+    },
+    "chat_composer_situation_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어떤 상황을 묘사할까요?"
+          }
+        }
+      }
+    },
+    "chat_composer_streaming": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "응답을 받는 중"
+          }
+        }
+      }
+    },
     "chat_list_deleted_story": {
       "extractionState": "manual",
       "localizations": {

@@ -12,7 +12,7 @@ struct ChatRoomStoreTests {
     private let details = FakeChatDetails()
 
     private func makeStore() -> ChatRoomStore {
-        ChatRoomStore(chatId: "chat-1", details: details, analytics: analytics)
+        ChatRoomStore(chatId: "chat-1", details: details, preferences: FakeChatPreferences(), analytics: analytics)
     }
 
     @Test("진입하면 상세를 읽어 AI 안내, 프롤로그, 턴 순서로 보이고 진입 이벤트를 한 번 보낸다")
@@ -54,7 +54,7 @@ struct ChatRoomStoreTests {
 
     @Test("스토리가 지워졌거나 제목이 비면 헤더는 삭제된 스토리를 보이고 프롤로그가 비면 항목을 두지 않는다")
     func deletedStoryTitle() {
-        var state = ChatRoomState()
+        var state = ChatRoomState(inputMode: .block)
         state.detail = chatDetail(prologue: "", storyTitle: nil)
         #expect(state.title == ChatText.deletedStory)
         #expect(state.transcript.map(\.id) == ["notice"])
