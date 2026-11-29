@@ -61,7 +61,7 @@ struct PersonaListStoreTests {
 
         store.send(.openOptions(persona(1)))
         store.send(.requestDelete(persona(1)))
-        store.send(.confirmDelete)
+        store.send(.confirmDelete(persona(1)))
 
         #expect(await waitUntil { effects.received == [.deleted] && store.state.deleteTarget == nil })
         #expect(personas.deleted == ["p1"])
@@ -77,9 +77,23 @@ struct PersonaListStoreTests {
         let (store, effects) = makeStore(personas)
 
         store.send(.requestDelete(persona(1)))
-        store.send(.confirmDelete)
+        store.send(.confirmDelete(persona(1)))
 
         #expect(await waitUntil { effects.received == [.deleteFailed] && store.state.deleteTarget == nil })
         #expect(store.state.content == .list([persona(1)]))
+    }
+
+    @Test("확인창이 닫히며 보낸 취소가 삭제하기보다 먼저 와도 그 항목을 지운다")
+    func cancelBeforeConfirmStillDeletes() async {
+        let personas = FakePersonas(personas: [persona(1)])
+        let (store, effects) = makeStore(personas)
+        store.send(.requestDelete(persona(1)))
+        #expect(await waitUntil { store.state.deleteTarget == persona(1) })
+
+        store.send(.cancelDelete)
+        store.send(.confirmDelete(persona(1)))
+
+        #expect(await waitUntil { effects.received == [.deleted] })
+        #expect(personas.deleted == ["p1"])
     }
 }

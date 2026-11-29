@@ -55,7 +55,7 @@ public struct PersonaListScreen: View {
             cancelLabel: MyText.personaDeleteCancel,
             confirmLabel: MyText.personaDeleteAction,
             isDestructive: true,
-            onConfirm: { store.send(.confirmDelete) }
+            onConfirm: { store.state.deleteTarget.map { store.send(.confirmDelete($0)) } }
         )
         .onAppear { store.send(.appeared) }
         .task {
@@ -106,6 +106,7 @@ struct PersonaListContentView: View {
                         Text(MyText.personaListEmpty)
                             .manyakTextStyle(theme.typography.bodyMedium)
                             .foregroundStyle(theme.colors.textSubtle)
+                            .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
                         PersonaAddButton(action: onAdd)
                     }
@@ -171,10 +172,14 @@ private struct PersonaRow: View {
             }
             .buttonStyle(.manyakPressedOverlay(Rectangle()))
             .accessibilityAddTraits(isExpanded ? .isSelected : [])
-            .onLongPressGesture {
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                onOptions()
-            }
+            // 탭의 펼침과 겹치지 않도록 버튼의 탭과 함께 인식하는 길게 누르기로 둡니다.
+            .simultaneousGesture(
+                LongPressGesture().onEnded { _ in
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    onOptions()
+                }
+            )
+            .accessibilityAction(named: MyText.personaOptions(persona.name), onOptions)
             ManyakIconButton(
                 .more,
                 accessibilityName: MyText.personaOptions(persona.name),

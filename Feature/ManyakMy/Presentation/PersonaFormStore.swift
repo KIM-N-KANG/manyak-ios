@@ -136,10 +136,11 @@ public final class PersonaFormStore: MviStore<
             state.load = load
         case .filled(let persona):
             guard !state.isFilled else { break }
+            // 서버에 있는 값은 자르지 않습니다. 상한보다 긴 이전 소개 글도 성별만 고쳐 저장할 때 내용을 잃지 않습니다.
             let profile = PersonaDescription.parse(persona.description)
-            state.name = limitedName(persona.name)
+            state.name = persona.name
             state.gender = profile.gender
-            state.feature = String(profile.feature.prefix(featureMaxLength))
+            state.feature = profile.feature
             state.isFilled = true
             state.load = .ready
         case .nameChanged(let name):
@@ -164,11 +165,23 @@ public final class PersonaFormStore: MviStore<
 
     /// 이름은 한 줄이라 탭과 줄바꿈을 공백으로 바꾸고 20자에서 멈춥니다.
     nonisolated static func limitedName(_ name: String) -> String {
-        String(name.map { $0.isNewline || $0 == "\t" ? " " : $0 }.prefix(nameMaxLength))
+        prefix(String(name.map { $0.isNewline || $0 == "\t" ? " " : $0 }), units: nameMaxLength)
     }
 
     nonisolated static func limitedFeature(_ feature: String) -> String {
-        String(feature.prefix(featureMaxLength))
+        prefix(feature, units: featureMaxLength)
+    }
+
+    /// 서버는 글자 수를 UTF-16 단위로 셉니다. 그 단위의 상한 안에서 글자를 쪼개지 않고 자릅니다.
+    nonisolated static func prefix(_ text: String, units limit: Int) -> String {
+        var used = 0
+        var result = ""
+        for character in text {
+            used += character.utf16.count
+            guard used <= limit else { break }
+            result.append(character)
+        }
+        return result
     }
 
     private func load() {

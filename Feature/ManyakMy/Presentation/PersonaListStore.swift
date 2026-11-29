@@ -14,7 +14,8 @@ public enum PersonaListIntent: Sendable {
     /// 옵션 시트의 삭제하기입니다. 시트를 닫고 확인창을 띄웁니다.
     case requestDelete(Persona)
     case cancelDelete
-    case confirmDelete
+    /// 확인창의 삭제하기입니다. 확인창이 닫히며 보내는 취소와 순서가 바뀌어도 되도록 대상을 싣습니다.
+    case confirmDelete(Persona)
 }
 
 public enum PersonaListEvent: Sendable {
@@ -120,10 +121,8 @@ public final class PersonaListStore: MviStore<PersonaListIntent, PersonaListEven
         case .cancelDelete:
             // 삭제 중에는 확인창이 이미 닫혀 있어 이 Intent가 오지 않습니다. 삭제 작업이 대상을 비웁니다.
             if !isRunning(Work.delete) { dispatch(.deleteTargetChanged(nil)) }
-        case .confirmDelete:
-            // 삭제할 대상은 앞서 보낸 대상 지정이 반영된 `state`에서 읽습니다.
-            await awaitDispatchedEvents()
-            delete()
+        case .confirmDelete(let persona):
+            delete(persona)
         }
     }
 
@@ -168,8 +167,7 @@ public final class PersonaListStore: MviStore<PersonaListIntent, PersonaListEven
         }
     }
 
-    private func delete() {
-        guard let target = state.deleteTarget else { return }
+    private func delete(_ target: Persona) {
         let personas = personas
         let analytics = analytics
         let started = launch(Work.delete) { output throws(CancellationError) in

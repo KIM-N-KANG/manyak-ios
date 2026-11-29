@@ -116,4 +116,28 @@ struct PersonaRepositoryTests {
         #expect(repository.personas == nil)
         #expect(repository.storeName == "my-personas")
     }
+
+    @Test("변경 전에 시작한 목록 요청의 늦은 응답은 변경 결과를 덮지 않는다")
+    func lateListBeforeChangeIsDropped() async throws {
+        let gates = ResponseGates()
+        let stub = HTTPStub { request in
+            if request.httpMethod == "POST" {
+                return .json(Self.item("new"), status: 201)
+            }
+            _ = try await gates.wait()
+            return .json("[]")
+        }
+        let repository = makeRepository(stub)
+
+        let late = Task { try await repository.refreshPersonas() }
+        #expect(await waitUntil { gates.arrivals == 1 })
+        let create = Task { try await repository.create(name: "윤해솔", description: "소개", originStoryId: nil) }
+        #expect(await waitUntil { gates.arrivals == 2 })
+        // 생성 응답은 목록에 먼저 들어가 있고, 그 전에 보낸 목록 요청의 빈 응답은 버립니다.
+        gates.open(1)
+        _ = try await late.value
+        #expect(repository.personas?.map(\.id) == ["new"])
+        gates.open(2)
+        _ = try await create.value
+    }
 }

@@ -45,6 +45,7 @@ public struct PersonaFormScreen: View {
 }
 
 struct PersonaFormContent: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.manyakTheme) private var theme
 
     let state: PersonaFormState
@@ -93,7 +94,7 @@ struct PersonaFormContent: View {
                         label: MyText.personaFeature,
                         text: state.feature,
                         placeholder: MyText.personaFeaturePlaceholder,
-                        counter: MyText.counter(state.feature.count, PersonaFormStore.featureMaxLength),
+                        counter: MyText.counter(state.feature.utf16.count, PersonaFormStore.featureMaxLength),
                         message: state.errors.feature
                             ? .error(MyText.personaErrorFeature) : .hint(MyText.personaFeatureHint),
                         isEnabled: !state.isSubmitting,
@@ -153,15 +154,17 @@ struct PersonaFormContent: View {
                 .manyakTextStyle(theme.typography.labelLarge)
                 .foregroundStyle(theme.colors.text)
                 .accessibilityAddTraits(.isHeader)
-            ViewThatFits(in: .horizontal) {
+            // 접근성 글자 크기에서는 이름 칸이 좁아지지 않게 성별을 아래 줄로 내립니다.
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: theme.spacing.compact) {
+                    nameField
+                    genderField
+                }
+            } else {
                 HStack(alignment: .top, spacing: theme.spacing.compact) {
                     nameField
                     genderField
                         .fixedSize()
-                }
-                VStack(alignment: .leading, spacing: theme.spacing.compact) {
-                    nameField
-                    genderField
                 }
             }
             Text(basicInfoMessage)
@@ -175,7 +178,7 @@ struct PersonaFormContent: View {
             label: MyText.personaName,
             text: state.name,
             placeholder: MyText.personaNamePlaceholder,
-            counter: MyText.counter(state.name.count, PersonaFormStore.nameMaxLength),
+            counter: MyText.counter(state.name.utf16.count, PersonaFormStore.nameMaxLength),
             message: nil,
             isEnabled: !state.isSubmitting,
             limited: PersonaFormStore.limitedName,
@@ -241,6 +244,7 @@ private struct PersonaGenderSelect: View {
                 )
             }
         }
+        .manyakMinimumTouchTarget()
         .disabled(!isEnabled)
         .accessibilityLabel(MyText.personaGender)
         .accessibilityValue(gender.map(MyText.genderName) ?? "")

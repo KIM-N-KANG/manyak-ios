@@ -63,7 +63,8 @@ public final class PersonaRepository: PersonaAccess, UserScopedStore {
         ) {
             repository,
             persona in
-            repository.personas = (repository.personas ?? []) + [persona]
+            // 응답 전에 끝난 다른 목록 요청이 이미 새 항목을 넣었을 수 있습니다.
+            repository.personas = (repository.personas ?? []).filter { $0.id != persona.id } + [persona]
             if let originStoryId {
                 repository.createdPersona = CreatedPersona(storyId: originStoryId, personaId: persona.id)
             }

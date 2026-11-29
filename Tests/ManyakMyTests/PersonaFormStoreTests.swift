@@ -121,4 +121,24 @@ struct PersonaFormStoreTests {
             #expect(PersonaFormStore.reduce(state, event) == state)
         }
     }
+
+    @Test("상한과 카운터는 서버처럼 UTF-16 단위로 세고 글자를 쪼개지 않는다")
+    func limitsByUTF16() {
+        let family = "👨‍👩‍👧"
+        #expect(family.utf16.count == 8)
+        let name = PersonaFormStore.limitedName(String(repeating: family, count: 3))
+        #expect(name == family + family)
+        #expect(PersonaFormStore.limitedFeature(String(repeating: "😀", count: 300)).utf16.count == 500)
+    }
+
+    @Test("수정 화면은 상한보다 긴 기존 값을 자르지 않고 채운다")
+    func fillKeepsLongExistingValues() {
+        let feature = String(repeating: "가", count: 700)
+        let state = PersonaFormStore.reduce(
+            PersonaFormState(mode: .edit(personaId: "p1"), load: .loading),
+            .filled(Persona(id: "p1", name: String(repeating: "나", count: 25), description: feature))
+        )
+        #expect(state.feature == feature)
+        #expect(state.name.count == 25)
+    }
 }

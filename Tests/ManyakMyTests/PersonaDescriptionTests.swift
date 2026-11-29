@@ -38,4 +38,10 @@ struct PersonaDescriptionTests {
     func summarizes() {
         #expect(PersonaDescription.summary(of: "## 성격\n겁이 많다\n\n## 말투\n  존댓말 ") == "겁이 많다 존댓말")
     }
+
+    @Test("CRLF 줄바꿈도 나눈다")
+    func parsesCRLF() {
+        #expect(PersonaDescription.parse("# 주인공\r\n## 성별\r\n남성\r\n특징") == PersonaProfile(gender: .male, feature: "특징"))
+        #expect(PersonaDescription.summary(of: "## 성격\r\n밝다") == "밝다")
+    }
 }

@@ -15,7 +15,7 @@ enum PersonaDescription {
     /// 소개 글을 성별과 특징으로 나눕니다. 형식이 다른 글은 성별 없이 통째로 특징에 둬 내용을 잃지 않습니다.
     static func parse(_ description: String) -> PersonaProfile {
         let lines = description.trimmingCharacters(in: .whitespacesAndNewlines)
-            .split(separator: "\n", omittingEmptySubsequences: false)
+            .split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
             .map(String.init)
         let body = lines.first?.trimmed == protagonistHeading ? Array(lines.dropFirst()) : lines
         var gender: PersonaGender?
@@ -31,7 +31,7 @@ enum PersonaDescription {
 
     /// 목록 줄의 특징 요약입니다. 빈 줄과 `#`로 시작하는 절 제목 줄을 빼고 나머지 줄을 한 줄로 잇습니다.
     static func summary(of feature: String) -> String {
-        feature.split(separator: "\n", omittingEmptySubsequences: false)
+        feature.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
             .map(\.trimmed)
             .filter { !$0.isEmpty && !$0.hasPrefix("#") }
             .joined(separator: " ")
