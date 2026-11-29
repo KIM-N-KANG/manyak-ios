@@ -36,6 +36,7 @@ struct GenreSection: View {
         .onChange(of: state.genreQuery) { _, new in
             if new.isEmpty { query = "" }
         }
+        .onAppear { query = state.genreQuery }
     }
 
     private var searchField: some View {
@@ -51,7 +52,14 @@ struct GenreSection: View {
                 .focused(focusedField, equals: .genreSearch)
                 .submitLabel(.done)
                 .onSubmit { closeMenu() }
-                .onChange(of: query) { _, new in onIntent(.searchGenres(new)) }
+                .onChange(of: query) { _, new in
+                    if new.count > KeywordState.genreQueryMax {
+                        query = String(new.prefix(KeywordState.genreQueryMax))
+                        return
+                    }
+                    // Store가 비운 검색어를 칸에 옮긴 변화는 다시 검색하지 않습니다.
+                    if new != state.genreQuery { onIntent(.searchGenres(new)) }
+                }
             Button {
                 if state.genreMenuOpen { closeMenu() } else { onIntent(.setGenreMenu(isOpen: true)) }
             } label: {
@@ -438,12 +446,10 @@ private struct SupportingHeaderButton: View {
 /// 키워드 목록을 받는 동안의 칩 골격입니다.
 struct KeywordChipSkeleton: View {
     @Environment(\.manyakTheme) private var theme
-    private static let widths: [CGFloat] = [64, 80, 56, 72, 64, 88, 56, 72]
-
     var body: some View {
         ManyakSkeleton {
             ManyakFlowLayout(horizontalSpacing: theme.spacing.compact, verticalSpacing: theme.spacing.compact) {
-                ForEach(Array(Self.widths.enumerated()), id: \.offset) { _, width in
+                ForEach(Array(theme.sizes.keywordSkeletonChipWidths.enumerated()), id: \.offset) { _, width in
                     ManyakSkeletonBlock(shape: theme.shapes.control)
                         .frame(width: width, height: theme.sizes.input)
                 }

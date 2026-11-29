@@ -8,6 +8,7 @@ public struct KeywordState: Equatable, Sendable {
     static let supportingMax = 5
     static let nameMax = 30
     static let customKeywordMax = 15
+    static let genreQueryMax = 30
 
     public enum TagsLoad: Equatable, Sendable {
         case loading

@@ -109,7 +109,9 @@ struct KeywordStoreTests {
         #expect(await waitUntil { store.state.supporting.map(\.id) == [1] })
         store.send(.removeSupporting(id: 1))
         #expect(await waitUntil { store.state.pendingRemoval == 1 })
-        store.send(.confirmRemoval)
+        // 확인창이 닫히며 보낸 해제가 먼저 처리돼도 대상을 실은 확인으로 지웁니다.
+        store.send(.dismissRemoval)
+        store.send(.confirmRemoval(id: 1))
         #expect(await waitUntil { store.state.supporting.isEmpty && store.state.pendingRemoval == nil })
     }
 
@@ -159,6 +161,34 @@ struct KeywordStoreTests {
         clock.advance(by: .milliseconds(250))
         #expect(await waitUntil { !store.state.genreSearching })
         #expect(catalog.queries.dropFirst(before) == ["로맨"])
+    }
+
+    @Test("검색 결과에서 장르를 고르면 메뉴를 닫고 검색어를 비우며 빈 검색은 서버를 부르지 않는다")
+    func pickFromSearchClosesMenu() async {
+        let (store, _) = await loadedStore()
+        let before = catalog.queries.count
+        store.send(.setGenreMenu(isOpen: true))
+        #expect(await waitUntil { store.state.genreResults.count == FakeKeywordCatalog.genres.count })
+        #expect(catalog.queries.count == before)
+        store.send(.searchGenres("무"))
+        #expect(await waitUntil { clock.pendingSleepCount == 1 })
+        clock.advance(by: .milliseconds(250))
+        #expect(await waitUntil { store.state.genreResults.map(\.id) == [5] })
+        store.send(.toggleGenre(5))
+        #expect(await waitUntil { store.state.genres == [5] })
+        #expect(!store.state.genreMenuOpen)
+        #expect(store.state.genreQuery.isEmpty)
+    }
+
+    @Test("탭을 옮기면 장르 검색어를 비운다")
+    func categoryChangeClearsQuery() async {
+        let (store, _) = await loadedStore()
+        store.send(.toggleGenre(1))
+        store.send(.searchGenres("로"))
+        store.send(.selectCategory(.protagonist))
+        #expect(await waitUntil { store.state.activeCategory == .protagonist })
+        #expect(store.state.genreQuery.isEmpty)
+        #expect(!store.state.genreMenuOpen)
     }
 
     @Test("장르 검색이 실패하면 결과를 비우고 다시 시도를 보인다")
@@ -247,5 +277,69 @@ final class CreateCollectedEffects<Effect: Sendable> {
                 self?.received.append(effect)
             }
         }
+    }
+}
+
+@MainActor
+@Suite("간편 제작 세션")
+struct SimpleCreationSessionsTests {
+    private let command = StorylineGenerationCommand(
+        requestId: "r1",
+        genreTagIds: [1],
+        protagonist: .init(name: nil, gender: nil, featureTagIds: [101], customTags: []),
+        supportingCharacters: []
+    )
+
+    @Test("생성 요청은 같은 초안에서 한 번만 꺼내고 다른 초안을 열면 버린다")
+    func takesOnce() {
+        let sessions = SimpleCreationSessions()
+        sessions.requestGeneration(command, draftId: "d1", tagNames: [1: "로맨스"])
+        #expect(sessions.takePendingGeneration(draftId: "d2") == nil)
+        #expect(sessions.takePendingGeneration(draftId: "d1") == command)
+        #expect(sessions.takePendingGeneration(draftId: "d1") == nil)
+        sessions.requestGeneration(command, draftId: "d1", tagNames: [:])
+        sessions.open(draftId: "d3")
+        #expect(sessions.takePendingGeneration(draftId: "d1") == nil)
+        #expect(sessions.tagNames.isEmpty)
+    }
+
+    @Test("로그아웃 정리는 세션을 비운다")
+    func clears() async {
+        let sessions = SimpleCreationSessions()
+        sessions.requestGeneration(command, draftId: "d1", tagNames: [1: "로맨스"])
+        #expect(await sessions.clearUserData())
+        #expect(sessions.draftId == nil)
+        #expect(sessions.tagNames.isEmpty)
+    }
+}
+
+@Suite("간편 제작 카탈로그 응답")
+struct SimpleCreationDTOTests {
+    @Test("모르는 분류의 키워드는 버리고 빠진 장르 배열은 빈 목록이다")
+    func decodes() throws {
+        let tags = try JSONDecoder().decode(
+            [TagDTO].self,
+            from: Data(#"[{"id":1,"name":"a","category":"PROTAGONIST"},{"id":2,"name":"b","category":"NEW"}]"#.utf8)
+        )
+        #expect(tags.compactMap(\.entity).map(\.id) == [1])
+        let catalog = try JSONDecoder().decode(
+            GenreCatalogDTO.self,
+            from: Data(#"{"genres":[{"id":3,"name":"c"}]}"#.utf8)
+        )
+        #expect(catalog.entity.genres.map(\.id) == [3])
+        #expect(catalog.entity.featured.isEmpty)
+    }
+
+    @Test("키워드 저장 JSON은 빠진 키를 기본값으로, 모르는 성별을 무작위로 읽는다")
+    func snapshotDefaults() throws {
+        let snapshot = try JSONDecoder().decode(
+            KeywordDraftSnapshot.self,
+            from: Data(#"{"selectedGenreTagIds":[1],"protagonist":{"name":"a","gender":"OTHER"}}"#.utf8)
+        )
+        #expect(snapshot.selectedGenreTagIds == [1])
+        #expect(snapshot.addedGenreTagIds.isEmpty)
+        #expect(snapshot.protagonist.name == "a")
+        #expect(snapshot.protagonist.gender == nil)
+        #expect(snapshot.supportingCharacters.isEmpty)
     }
 }

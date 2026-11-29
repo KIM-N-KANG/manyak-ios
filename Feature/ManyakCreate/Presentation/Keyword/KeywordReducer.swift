@@ -77,12 +77,24 @@ enum KeywordReducer {
                 let known = state.genres.filter(catalog.contains)
                 if known.count != state.genres.count { state.needsGenreReselection = true }
                 state.genres = Array(known.prefix(KeywordState.genreMax))
+                // 빈 검색어로 메뉴를 연 채 기다렸으면 받은 전체 목록으로 채웁니다.
+                if state.genreMenuOpen, state.genreQuery.isEmpty {
+                    state.genreResults = catalog.genres
+                    state.genreSearching = false
+                    state.genreShowsLoading = false
+                    state.genreSearchFailed = false
+                }
             } else {
                 state.catalogFailed = true
+                if state.genreMenuOpen, state.genreQuery.isEmpty {
+                    state.genreSearching = false
+                    state.genreSearchFailed = true
+                }
             }
         case .categoryChanged(let category):
             state.activeCategory = category
             state.genreMenuOpen = false
+            state.genreQuery = ""
         case .validationFailed(let category):
             state.validationErrorCategory = category
         case .genreToggled, .genreQueryChanged, .genreMenuChanged, .genreSearchLoading, .genreSearchFinished:

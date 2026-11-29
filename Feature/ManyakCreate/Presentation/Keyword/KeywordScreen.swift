@@ -63,7 +63,9 @@ public struct KeywordScreen: View {
             cancelLabel: CreateText.text("create_remove_input_cancel"),
             confirmLabel: CreateText.text("create_remove_input_confirm"),
             isDestructive: true
-        ) { store.send(.confirmRemoval) }
+        ) {
+            if let id = store.state.pendingRemoval { store.send(.confirmRemoval(id: id)) }
+        }
         .onAppear { store.send(.appeared) }
         .task {
             for await effect in store.effects() {
@@ -158,6 +160,7 @@ extension KeywordTarget: Identifiable {
 /// 장르, 주인공, 주변 인물 밑줄 탭입니다. 앞 탭을 마치지 않으면 잠기고 필수 탭에는 `*`를 붙입니다.
 private struct KeywordCategoryTabs: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let state: KeywordState
     let onSelect: (StoryTagCategory) -> Void
 
@@ -173,7 +176,8 @@ private struct KeywordCategoryTabs: View {
                         + Text(category.isRequired ? " *" : "")
                         .foregroundStyle(isUnlocked ? theme.colors.textDanger : theme.colors.textDisabled))
                         .manyakTextStyle(theme.typography.labelLarge)
-                        .lineLimit(1)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                        .multilineTextAlignment(.center)
                         .foregroundStyle(
                             !isUnlocked
                                 ? theme.colors.textDisabled : isSelected ? theme.colors.text : theme.colors.textSubtle

@@ -27,7 +27,8 @@ public enum KeywordIntent: Sendable {
     case changeGender(KeywordTarget, CharacterGender?)
     case addSupporting
     case removeSupporting(id: Int)
-    case confirmRemoval
+    /// 확인창이 닫히며 보내는 해제보다 늦게 처리돼도 지울 인물을 알도록 대상을 싣습니다.
+    case confirmRemoval(id: Int)
     case dismissRemoval
     case toggleCollapse(id: Int)
     case generate
@@ -153,7 +154,7 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
             cancel(Work.genreSearch)
             dispatch(.genreToggled(id))
         case .searchGenres(let query):
-            searchGenres(String(query.prefix(30)))
+            searchGenres(String(query.prefix(KeywordState.genreQueryMax)))
         case .setGenreMenu(let isOpen):
             dispatch(.genreMenuChanged(isOpen))
             if isOpen {
@@ -163,9 +164,13 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
                 cancel(Work.genreSearch)
             }
         case .retryGenres:
-            if state.catalog == nil { loadCatalog() }
             await awaitDispatchedEvents()
-            searchGenres(state.genreQuery, delay: false)
+            if state.catalog == nil {
+                dispatch(.genreQueryChanged(state.genreQuery))
+                loadCatalog()
+            } else {
+                searchGenres(state.genreQuery, delay: false)
+            }
         default:
             break
         }
@@ -189,9 +194,8 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
             await awaitDispatchedEvents()
             guard let character = state.supporting.first(where: { $0.id == id })?.character else { return }
             dispatch(character.hasInput ? .removalRequested(id) : .supportingRemoved(id))
-        case .confirmRemoval:
-            await awaitDispatchedEvents()
-            if let id = state.pendingRemoval { dispatch(.supportingRemoved(id)) }
+        case .confirmRemoval(let id):
+            dispatch(.supportingRemoved(id))
         case .dismissRemoval:
             dispatch(.removalRequested(nil))
         case .toggleCollapse(let id):
@@ -262,6 +266,16 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
     /// 입력이 멈추고 250ms 뒤 요청하고, 실제 요청이 200ms를 넘으면 로딩 문구를 보입니다. 빈 검색어는 전체 목록을 다시 씁니다.
     private func searchGenres(_ query: String, delay: Bool = true) {
         dispatch(.genreQueryChanged(query))
+        // 빈 검색어는 받아 둔 전체 목록을 다시 씁니다. 아직 받는 중이면 그 결과가 메뉴를 채웁니다.
+        if query.isEmpty {
+            cancel(Work.genreSearch)
+            if let genres = state.catalog?.genres {
+                dispatch(.genreSearchFinished(query: query, results: genres))
+            } else {
+                loadCatalog()
+            }
+            return
+        }
         let catalog = catalog
         let clock = clock
         let cached = genreCache.first { $0.query == query }?.results
@@ -277,8 +291,8 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
                 guard !Task.isCancelled else { return }
                 await output.send(.genreSearchLoading(query: query))
             }
+            defer { loading.cancel() }
             let result = try await catalog.genres(query: query)
-            loading.cancel()
             let results = try? result.get().genres
             if let results { await self?.cacheGenres(query: query, results: results) }
             await output.send(.genreSearchFinished(query: query, results: results))

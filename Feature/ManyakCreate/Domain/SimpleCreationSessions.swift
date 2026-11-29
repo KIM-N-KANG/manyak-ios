@@ -1,3 +1,4 @@
+import ManyakCommon
 import Observation
 
 /// 간편 제작 세션을 초안 ID에 묶어 세 단계 화면이 함께 쓰는 앱 수명 객체입니다. 앱에 하나만 둡니다.
@@ -5,7 +6,9 @@ import Observation
 /// 다른 초안 ID로 새 세션을 열면 앞 세션의 생성 대기와 메모리를 버립니다.
 @MainActor
 @Observable
-public final class SimpleCreationSessions {
+public final class SimpleCreationSessions: UserScopedStore {
+    public nonisolated let storeName = "simple-creation-sessions"
+
     public private(set) var draftId: String?
     /// 키워드 단계가 넘긴, 스토리라인 단계가 아직 보내지 않은 생성 요청입니다.
     @ObservationIgnored private var pendingGeneration: StorylineGenerationCommand?
@@ -18,6 +21,18 @@ public final class SimpleCreationSessions {
     func open(draftId: String) {
         guard self.draftId != draftId else { return }
         self.draftId = draftId
+        pendingGeneration = nil
+        tagNames = [:]
+    }
+
+    /// 로그아웃 정리에서 이전 회원의 입력과 키워드 이름을 메모리에서 비웁니다.
+    public nonisolated func clearUserData() async -> Bool {
+        await reset()
+        return true
+    }
+
+    private func reset() {
+        draftId = nil
         pendingGeneration = nil
         tagNames = [:]
     }

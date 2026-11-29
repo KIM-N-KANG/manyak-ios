@@ -53,19 +53,16 @@ public struct CreateMethodScreen: View {
         .toolbarTitleDisplayMode(.inline)
     }
 
-    /// 667pt와 924pt 높이 화면에서 두 카드가 나눠 갖는 높이입니다(Android와 같은 값).
-    private static let minimumCardHeight: CGFloat = 289.5
-    private static let maximumCardHeight: CGFloat = 402
-
     /// 두 카드가 화면을 나눠 갖되 작은 화면과 큰 화면에서 너무 작거나 커지지 않게 묶습니다.
     private func cardHeight(_ available: CGFloat) -> CGFloat {
         let half = (available - theme.spacing.gutter * 2) / 2
-        return min(max(half, Self.minimumCardHeight), Self.maximumCardHeight)
+        return min(max(half, theme.sizes.createMethodCardMinHeight), theme.sizes.createMethodCardMaxHeight)
     }
 }
 
 private struct MethodCard<Art: View>: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let title: String
     let description: String
@@ -78,6 +75,8 @@ private struct MethodCard<Art: View>: View {
             VStack(spacing: 0) {
                 art
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // 접근성 글자 크기에서는 글이 늘어나도록 그림 높이를 카드 절반으로 묶습니다.
+                    .frame(height: dynamicTypeSize.isAccessibilitySize ? height / 2 : nil)
                     .clipped()
                     .accessibilityHidden(true)
                 Rectangle().fill(theme.colors.border).frame(height: theme.sizes.borderWidth)
@@ -94,7 +93,11 @@ private struct MethodCard<Art: View>: View {
                 .padding(.horizontal, theme.spacing.gutter)
                 .padding(.vertical, theme.spacing.controlHorizontal)
             }
-            .frame(height: height)
+            .frame(
+                minHeight: dynamicTypeSize.isAccessibilitySize ? height : nil,
+                maxHeight: dynamicTypeSize.isAccessibilitySize ? nil : height
+            )
+            .frame(height: dynamicTypeSize.isAccessibilitySize ? nil : height)
             .background(theme.colors.surfaceRaised, in: theme.shapes.overlay)
             .clipShape(theme.shapes.overlay)
             .overlay { theme.shapes.overlay.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth) }
