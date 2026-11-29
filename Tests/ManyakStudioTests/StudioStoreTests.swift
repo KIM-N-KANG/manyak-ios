@@ -73,7 +73,7 @@ struct StudioStoreTests {
         lists.stories = .success([story("s1")])
         let (store, _) = makeStore()
         store.send(.appeared)
-        #expect(await waitUntil { store.state.submissionsReady && store.state.storiesLoaded })
+        #expect(await waitUntil { !store.state.isListLoading && store.state.storiesLoaded })
         #expect(store.state.submissions.isEmpty)
         #expect(store.state.content == .list)
     }
