@@ -1,0 +1,168 @@
+import Observation
+
+/// 화면 Store의 공통 기반입니다.
+///
+/// 흐름은 `send(_:)` → `handle(_:)`의 부수효과 → `dispatch(_:)` → `reduce(_:_:)` → `state`입니다.
+/// Intent와 Event는 각각 `unbounded` 통로 하나와 소비자 하나로 도착 순서대로 처리하고,
+/// `state`는 Event 소비자만 `reduce` 결과로 씁니다.
+/// 화면은 `effects()`를 `.task` 하나에서만 수집합니다.
+@MainActor
+@Observable
+open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> {
+    public private(set) var state: State
+
+    @ObservationIgnored private let intents: AsyncStream<Intent>.Continuation
+    @ObservationIgnored private let events: AsyncStream<Event>.Continuation
+    @ObservationIgnored private let effectQueue = EffectQueue<Effect>()
+    @ObservationIgnored private var tasks: [AnyHashable: (token: UInt64, task: Task<Void, Never>)] = [:]
+    @ObservationIgnored private var lastTaskToken: UInt64 = 0
+
+    public init(initialState: State) {
+        state = initialState
+        let (intentStream, intents) = AsyncStream.makeStream(of: Intent.self, bufferingPolicy: .unbounded)
+        let (eventStream, events) = AsyncStream.makeStream(of: Event.self, bufferingPolicy: .unbounded)
+        self.intents = intents
+        self.events = events
+        // 소비 루프가 Store를 강하게 잡으면 화면이 사라져도 Store가 해제되지 않습니다.
+        Task { [weak self] in
+            for await intent in intentStream {
+                guard let self else { return }
+                await self.handle(intent)
+            }
+        }
+        Task { [weak self] in
+            for await event in eventStream {
+                guard let self else { return }
+                self.state = Self.reduce(self.state, event)
+            }
+        }
+    }
+
+    // 화면이 계층에서 빠져 Store가 해제되면 Store가 시작한 작업도 끝냅니다.
+    // Task는 핸들이 사라져도 저절로 취소되지 않습니다.
+    isolated deinit {
+        intents.finish()
+        events.finish()
+        effectQueue.finish()
+        for running in tasks.values {
+            running.task.cancel()
+        }
+    }
+
+    /// 화면이 부르는 유일한 입력입니다.
+    public final func send(_ intent: Intent) {
+        Self.enqueue(intent, into: intents)
+    }
+
+    /// 수집을 시작할 때마다 새 스트림을 돌려주고 이전 수집 스트림은 끝냅니다.
+    /// 수집이 없는 동안의 Effect는 보관했다가 다음 수집에서 순서대로 한 번 전달합니다.
+    public final func effects() -> AsyncStream<Effect> {
+        effectQueue.makeStream()
+    }
+
+    /// 수집이 다음 Effect를 기다리는 중인지입니다. 테스트가 취소 경쟁을 재현할 때만 씁니다.
+    var isWaitingForEffect: Bool {
+        effectQueue.hasWaiter
+    }
+
+    /// Intent를 하나씩 처리합니다. 오래 걸리는 작업은 기다리지 말고 `launch`로 시작합니다.
+    ///
+    /// 앞 Intent가 보낸 Event가 아직 `reduce`되지 않은 `state`를 볼 수 있으므로
+    /// 중복 실행은 `state`가 아니라 `launch`의 작업 키와 `.singleFlight`로 막습니다.
+    open func handle(_ intent: Intent) async {
+        preconditionFailure("\(Self.self)가 handle(_:)을 구현하지 않았습니다.")
+    }
+
+    /// 순수 함수입니다. 부수효과, 관측 호출과 Store 상태 읽기를 하지 않습니다.
+    open nonisolated class func reduce(_ state: State, _ event: Event) -> State {
+        preconditionFailure("\(Self.self)가 reduce(_:_:)를 구현하지 않았습니다.")
+    }
+
+    public final func dispatch(_ event: Event) {
+        Self.enqueue(event, into: events)
+    }
+
+    public final func emit(_ effect: Effect) {
+        effectQueue.push(effect)
+    }
+
+    /// 작업 종류마다 핸들을 하나 보관하는 작업을 시작합니다.
+    ///
+    /// 작업은 Store 대신 `output`으로 결과를 보내므로 Store의 해제를 막지 않습니다.
+    /// 작업은 취소만 던집니다. 취소는 실패로 바꾸지 않고, 그 밖의 실패는 `DomainResult`로 받아 Event로 보냅니다.
+    /// Swift는 클로저의 오류 타입을 추론하지 않으므로 클로저에 `output throws(CancellationError) in`을 적습니다.
+    public final func launch<Key: Hashable & Sendable>(
+        _ key: Key,
+        policy: LaunchPolicy = .singleFlight,
+        operation: @escaping @Sendable (MviOutput<Event, Effect>) async throws(CancellationError) -> Void
+    ) {
+        if let running = tasks[AnyHashable(key)] {
+            switch policy {
+            case .singleFlight:
+                return
+            case .restart:
+                running.task.cancel()
+            }
+        }
+        lastTaskToken &+= 1
+        let token = lastTaskToken
+        let output = MviOutput(events: events, effectQueue: effectQueue)
+        let task = Task { [weak self] in
+            try? await operation(output)
+            self?.finishTask(key, token: token)
+        }
+        tasks[AnyHashable(key)] = (token, task)
+    }
+
+    /// 보관한 작업을 취소합니다. 취소된 작업의 늦은 결과는 Store에 닿지 않습니다.
+    public final func cancel<Key: Hashable & Sendable>(_ key: Key) {
+        tasks.removeValue(forKey: AnyHashable(key))?.task.cancel()
+    }
+
+    private func finishTask<Key: Hashable & Sendable>(_ key: Key, token: UInt64) {
+        if tasks[AnyHashable(key)]?.token == token {
+            tasks[AnyHashable(key)] = nil
+        }
+    }
+
+    private static func enqueue<Element: Sendable>(
+        _ element: Element,
+        into continuation: AsyncStream<Element>.Continuation
+    ) {
+        // 통로는 deinit에서만 닫히므로 Store가 살아 있는 동안 넣은 값은 항상 대기열에 들어갑니다.
+        guard case .enqueued = continuation.yield(element) else {
+            assertionFailure("닫힌 통로에 값을 넣었습니다.")
+            return
+        }
+    }
+}
+
+public enum LaunchPolicy: Sendable {
+    /// 같은 종류의 작업이 실행 중이면 새 요청을 무시합니다.
+    case singleFlight
+    /// 같은 종류의 이전 작업을 취소하고 새로 시작합니다.
+    case restart
+}
+
+/// `MviStore.launch`로 시작한 작업이 Event와 Effect를 보내는 통로입니다.
+///
+/// 취소 여부를 보내는 작업의 `Task.isCancelled`로 판단하므로 `launch` 작업과 그 구조화된 하위 작업에서만 씁니다.
+/// 구조화되지 않은 `Task`에 넘기면 Store가 작업을 취소해도 결과가 닿습니다.
+public struct MviOutput<Event: Sendable, Effect: Sendable>: Sendable {
+    fileprivate let events: AsyncStream<Event>.Continuation
+    fileprivate let effectQueue: EffectQueue<Effect>
+
+    /// 취소 확인과 전달이 Store와 같은 메인 액터에서 일어나므로 취소 뒤의 결과는 Store에 닿지 않습니다.
+    @MainActor
+    public func send(_ event: Event) {
+        guard !Task.isCancelled else { return }
+        // Store가 이미 해제돼 통로가 닫혔으면 결과를 받을 화면도 없습니다.
+        _ = events.yield(event)
+    }
+
+    @MainActor
+    public func emit(_ effect: Effect) {
+        guard !Task.isCancelled else { return }
+        effectQueue.push(effect)
+    }
+}
