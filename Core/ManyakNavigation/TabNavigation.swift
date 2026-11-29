@@ -73,4 +73,15 @@ public struct TabNavigation: Equatable, Sendable {
         setStack([], for: tab)
         selectedTab = tab
     }
+
+    /// 외부 진입의 목적지를 엽니다. 탭 목적지는 그 탭을 고르고 스택은 그대로 둡니다. 화면 목적지는 지금 선택한 탭의
+    /// 스택 위에 쌓고 탭을 바꾸지 않습니다. 어느 경우에도 쌓여 있던 화면은 걷지 않습니다.
+    public mutating func open(_ destination: EntryDestination) {
+        switch destination {
+        case .tab(let tab):
+            selectedTab = tab
+        case .stack(let routes):
+            push(routes, in: selectedTab)
+        }
+    }
 }
