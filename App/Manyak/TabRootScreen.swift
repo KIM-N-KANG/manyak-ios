@@ -19,12 +19,17 @@ struct TabRootScreen: View {
     var body: some View {
         switch tab {
         case .home:
-            TabRootPlaceholder(tab: .home) {
-                ManyakBusinessInfoFooter(
-                    onOpenTerms: { navigator.push(.legal(.terms)) },
-                    onOpenPrivacy: { navigator.push(.legal(.privacy)) }
-                )
-            }
+            HomeScreen(
+                store: HomeStore(sections: services.storyLists, analytics: services.analytics, clock: services.clock),
+                onOpenStory: { navigator.push(.storyDetail(storyId: $0)) },
+                footer: {
+                    ManyakBusinessInfoFooter(
+                        onOpenTerms: { navigator.push(.legal(.terms)) },
+                        onOpenPrivacy: { navigator.push(.legal(.privacy)) }
+                    )
+                }
+            )
+            .tabRootHeader(.home)
             .notificationBell(services: services, navigator: navigator)
         case .chat:
             TabRootPlaceholder(tab: .chat) { EmptyView() }
