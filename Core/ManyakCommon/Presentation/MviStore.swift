@@ -65,6 +65,12 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
         effectQueue.hasWaiter
     }
 
+    /// 시작한 작업이 남아 있는지입니다. 작업 키는 작업이 끝 Event를 보낸 뒤 돌아와야 풀리므로
+    /// 테스트가 같은 키의 작업을 다시 시작하거나 일어나지 않아야 할 호출을 확인하기 전에 기다릴 때만 씁니다.
+    var hasRunningTasks: Bool {
+        !tasks.isEmpty
+    }
+
     /// Intent를 하나씩 처리합니다. 오래 걸리는 작업은 기다리지 말고 `launch`로 시작합니다.
     ///
     /// 앞 Intent가 보낸 Event가 아직 `reduce`되지 않은 `state`를 볼 수 있으므로

@@ -1,8 +1,12 @@
-import ManyakCommon
 import ManyakTesting
 import Synchronization
 import Testing
 
+@testable import ManyakCommon
+
+/// `send` 뒤의 Intent 처리와 작업 결과는 따로 메인 액터에 도착하고 Intent는 앞 Event가 반영되기 전 `state`를 볼 수 있습니다.
+/// 그래서 다음 Intent는 화면이 버튼을 보일 상태가 된 뒤에, 대역의 결과는 앞 Intent가 처리되고 호출이 도착한 뒤에 보냅니다.
+/// 같은 작업을 다시 시작하거나 일어나지 않아야 할 호출을 확인할 때는 Store의 작업이 모두 끝나기를 기다립니다.
 @MainActor
 @Suite("이프 부족 절차")
 struct CreditShortageTests {
@@ -45,11 +49,11 @@ struct CreditShortageTests {
         let store = makeStore(members)
 
         store.send(.shortage(.open))
-        #expect(await waitUntil { members.refreshes.waitingCount == 1 })
+        #expect(await waitUntil { store.state.shortage.isPresented && members.refreshes.waitingCount == 1 })
         members.refreshes.resolve(credit.map { .success($0) } ?? .failure(.network))
         store.send(.shortage(.claimAttendance))
 
-        #expect(await waitUntil { members.refreshes.waitingCount == 0 })
+        #expect(await waitUntil { store.handledIntents.last == .claimAttendance && !store.hasRunningTasks })
         #expect(store.state.shortage.sheet?.showsAttendance == false)
         #expect(attendance.calls.callCount == 0)
     }
@@ -66,7 +70,11 @@ struct CreditShortageTests {
         let store = await openedStore(members)
 
         store.send(.shortage(.claimAttendance))
-        #expect(await waitUntil { store.state.shortage.sheet?.phase == .claimingAttendance })
+        #expect(
+            await waitUntil {
+                store.state.shortage.sheet?.phase == .claimingAttendance && attendance.calls.waitingCount == 1
+            }
+        )
         attendance.calls.resolve(.success(result))
 
         #expect(
@@ -79,19 +87,21 @@ struct CreditShortageTests {
     func chargeAfterAttendanceIsNotBlocked() async {
         let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: false))
         let leaves = Mutex(0)
-        let store = makeStore(members) { _ throws(CancellationError) -> Bool in
+        let store = await openedStore(members) { _ throws(CancellationError) -> Bool in
             leaves.withLock { $0 += 1 }
             return true
         }
-        store.send(.shortage(.open))
-        #expect(await waitUntil { members.refreshes.waitingCount == 1 })
-        members.refreshes.resolve(.success(MemberCredit(balance: 10, attendedToday: false)))
         store.send(.shortage(.claimAttendance))
         #expect(await waitUntil { attendance.calls.waitingCount == 1 })
         attendance.calls.resolve(.success(.rewarded(amount: 250)))
-        #expect(await waitUntil { store.state.shortage.sheet == nil && members.refreshes.waitingCount == 1 })
+        #expect(
+            await waitUntil {
+                store.state.shortage.sheet == nil && members.refreshes.waitingCount == 1 && !store.hasRunningTasks
+            }
+        )
 
         store.send(.shortage(.open))
+        #expect(await waitUntil { store.state.shortage.isPresented })
         store.send(.shortage(.charge))
 
         #expect(await waitUntil { leaves.withLock { $0 } == 1 && store.state.shortage.sheet == nil })
@@ -102,6 +112,7 @@ struct CreditShortageTests {
         let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: false))
         let store = makeStore(members)
         store.send(.shortage(.open))
+        #expect(await waitUntil { store.state.shortage.sheet?.showsAttendance == true })
         store.send(.shortage(.claimAttendance))
         #expect(await waitUntil { attendance.calls.waitingCount == 1 && members.refreshes.waitingCount == 1 })
 
@@ -112,7 +123,7 @@ struct CreditShortageTests {
             await waitUntil(timeout: .milliseconds(200)) { store.state.shortage.sheet?.showsAttendance == false }
                 == false
         )
-        #expect(store.state.shortage.sheet?.phase == .claimingAttendance)
+        #expect(await waitUntil { store.state.shortage.sheet?.phase == .claimingAttendance })
     }
 
     @Test("출석이 실패하면 시트를 유지하고 실패를 안내하며 다시 누르면 새로 요청한다")
@@ -124,8 +135,12 @@ struct CreditShortageTests {
         #expect(await waitUntil { attendance.calls.waitingCount == 1 })
         attendance.calls.resolve(.failure(.network))
 
-        #expect(await waitUntil { store.effectsReceived == [.attendance(.failed)] })
-        #expect(store.state.shortage.sheet?.phase == .idle)
+        #expect(
+            await waitUntil {
+                store.effectsReceived == [.attendance(.failed)] && store.state.shortage.sheet?.phase == .idle
+                    && !store.hasRunningTasks
+            }
+        )
         #expect(store.state.shortage.sheet?.showsAttendance == true)
         store.send(.shortage(.claimAttendance))
         #expect(await waitUntil { attendance.calls.callCount == 2 })
@@ -135,20 +150,30 @@ struct CreditShortageTests {
     func locksWhileClaiming() async {
         let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: false))
         let leaves = Mutex(0)
-        let store = makeStore(members) { _ in
+        let store = await openedStore(members) { _ in
             leaves.withLock { $0 += 1 }
             return true
         }
-        store.send(.shortage(.open))
-        #expect(await waitUntil { members.refreshes.waitingCount == 1 })
 
         store.send(.shortage(.claimAttendance))
         store.send(.shortage(.claimAttendance))
         store.send(.shortage(.close))
         store.send(.shortage(.charge))
 
-        #expect(await waitUntil { attendance.calls.waitingCount == 1 })
-        #expect(store.state.shortage.sheet?.phase == .claimingAttendance)
+        #expect(
+            await waitUntil {
+                store.handledIntents.last == .charge && attendance.calls.waitingCount == 1
+                    && store.state.shortage.sheet?.phase == .claimingAttendance
+            }
+        )
+        // 실패로 끝내 시트가 남는지 보면 닫기가 무시됐는지 알 수 있고, 작업이 모두 끝난 뒤의 호출 수로 연타와 충전이 막혔는지 확인합니다.
+        attendance.calls.resolve(.failure(.network))
+        #expect(
+            await waitUntil {
+                store.effectsReceived == [.attendance(.failed)] && store.state.shortage.sheet?.phase == .idle
+                    && !store.hasRunningTasks
+            }
+        )
         #expect(attendance.calls.callCount == 1)
         #expect(leaves.withLock { $0 } == 0)
     }
@@ -157,19 +182,19 @@ struct CreditShortageTests {
     func chargeClosesOnlyWhenLeft() async {
         let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: true))
         let saves = PendingCalls<Void>()
-        let store = makeStore(members) { output throws(CancellationError) -> Bool in
+        let store = await openedStore(members) { output throws(CancellationError) -> Bool in
             guard case .success = try await saves.call() else { return false }
             await output.emit(.openCharge)
             return true
         }
-        store.send(.shortage(.open))
 
         store.send(.shortage(.charge))
-        #expect(await waitUntil { saves.waitingCount == 1 })
-        #expect(store.state.shortage.sheet?.phase == .charging)
+        #expect(await waitUntil { saves.waitingCount == 1 && store.state.shortage.sheet?.phase == .charging })
         store.send(.shortage(.close))
+        // 닫기가 저장 실패 뒤에 처리되면 충전이 끝난 시트를 정상으로 닫으므로 충전 중에 처리된 것을 확인하고 결과를 줍니다.
+        #expect(await waitUntil { store.handledIntents.last == .close })
         saves.resolve(.failure(.unknown))
-        #expect(await waitUntil { store.state.shortage.sheet?.phase == .idle })
+        #expect(await waitUntil { store.state.shortage.sheet?.phase == .idle && !store.hasRunningTasks })
         #expect(store.effectsReceived.isEmpty)
 
         store.send(.shortage(.charge))
@@ -188,8 +213,9 @@ struct CreditShortageTests {
             return true
         }
         store.send(.shortage(.open))
+        #expect(await waitUntil { store.state.shortage.isPresented })
         store.send(.shortage(.charge))
-        #expect(await waitUntil { saves.waitingCount == 1 })
+        #expect(await waitUntil { saves.waitingCount == 1 && store.state.shortage.sheet?.phase == .charging })
 
         store.send(.shortage(.dismissForExternalEntry))
 
@@ -242,12 +268,16 @@ struct CreditShortageTests {
         #expect(TrialUsage(used: 9, limit: nil).isFree)
     }
 
-    private func openedStore(_ members: FakeMemberCredit) async -> ShortageStore {
-        let store = makeStore(members)
+    /// 시트를 열고 열 때의 회원 정보 재조회까지 끝낸 Store입니다.
+    private func openedStore(
+        _ members: FakeMemberCredit,
+        leave: @escaping ShortageStore.Controller.Leave = { _ in true }
+    ) async -> ShortageStore {
+        let store = makeStore(members, leave: leave)
         store.send(.shortage(.open))
-        _ = await waitUntil { members.refreshes.waitingCount == 1 }
+        #expect(await waitUntil { store.state.shortage.isPresented && members.refreshes.waitingCount == 1 })
         members.refreshes.resolve(.success(members.memberCredit ?? MemberCredit(balance: 0, attendedToday: false)))
-        _ = await waitUntil { store.state.shortage.sheet?.showsAttendance == true }
+        #expect(await waitUntil { !store.hasRunningTasks })
         return store
     }
 }
@@ -280,6 +310,8 @@ final class ShortageStore: MviStore<
     private let controller: Controller
     private let leave: Controller.Leave
     private(set) var effectsReceived: [Effect] = []
+    /// 처리를 마친 Intent입니다. 상태를 바꾸지 않고 끝나는 Intent가 처리됐는지 기다릴 때 씁니다.
+    private(set) var handledIntents: [CreditShortageIntent] = []
 
     init(controller: Controller, leave: @escaping Controller.Leave) {
         self.controller = controller
@@ -297,6 +329,7 @@ final class ShortageStore: MviStore<
         switch intent {
         case .shortage(let shortageIntent):
             controller.handle(shortageIntent, state: state.shortage, store: self, leave: leave)
+            handledIntents.append(shortageIntent)
         }
     }
 
