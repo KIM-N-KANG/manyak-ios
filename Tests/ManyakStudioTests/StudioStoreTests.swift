@@ -1,0 +1,217 @@
+import Foundation
+import ManyakTesting
+import Testing
+
+@testable import ManyakCommon
+@testable import ManyakStudio
+
+@MainActor
+@Suite("제작 탭 Store")
+struct StudioStoreTests {
+    private let analytics = AnalyticsLog()
+    private let lists = FakeStudioLists()
+    private let progress = FakeProgress()
+    private let clock = ManualClock()
+
+    private func makeStore() -> (StudioStore, CollectedEffects<StudioEffect>) {
+        let store = StudioStore(lists: lists, progress: progress, analytics: analytics, clock: clock)
+        return (store, CollectedEffects(store.effects()))
+    }
+
+    @Test("처음 보이면 초안, 완성 요청, 제출본과 내 스토리를 함께 읽고 진입을 한 번 기록한다")
+    func loadsEverything() async {
+        progress.drafts = [draft("d1", stage: .keyword)]
+        lists.submissions = .success([submission("sub1", .rejected)])
+        lists.stories = .success([story("s1")])
+        let (store, _) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { store.state.content == .list && !store.state.isListLoading })
+        #expect(store.state.progressCount == 2)
+        #expect(store.state.storyCount == 1)
+        #expect(store.state.showsCreateButton)
+        #expect(progress.refreshDraftCalls == 1)
+        #expect(analytics.names.filter { $0 == "client_storyList_viewed" }.count == 1)
+        #expect(analytics.names.contains("client_storyCreate_continueBanner_shown"))
+    }
+
+    @Test("진행 카드도 스토리도 없으면 빈 상태이고 제작 버튼은 보인다")
+    func emptyState() async {
+        let (store, _) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { store.state.content == .empty })
+        #expect(store.state.showsCreateButton)
+    }
+
+    @Test("내 스토리 첫 조회가 실패하면 진행 카드가 없을 때 실패 화면이고 제작 버튼을 숨긴다")
+    func failureWithoutProgress() async {
+        lists.stories = .failure(.network)
+        let (store, _) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { store.state.content == .failed })
+        #expect(!store.state.showsCreateButton)
+        #expect(analytics.names.contains("client_storyList_loadError_shown"))
+
+        lists.stories = .success([story("s1")])
+        store.send(.retry)
+        #expect(await waitUntil { store.state.content == .list && store.state.stories.count == 1 })
+    }
+
+    @Test("기기 진행이 있으면 서버 목록이 실패해도 목록과 제작 버튼을 둔다")
+    func failureWithProgress() async {
+        progress.drafts = [draft("d1", stage: .storyline)]
+        lists.stories = .failure(.network)
+        let (store, _) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { store.state.loadFailed && store.state.draftsReady })
+        #expect(store.state.content == .list)
+        #expect(store.state.showsCreateButton)
+    }
+
+    @Test("제출본 조회 실패는 제출 카드만 숨기고 내 스토리는 보인다")
+    func submissionFailure() async {
+        lists.submissions = .failure(.network)
+        lists.stories = .success([story("s1")])
+        let (store, _) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { store.state.submissionsReady && store.state.storiesLoaded })
+        #expect(store.state.submissions.isEmpty)
+        #expect(store.state.content == .list)
+    }
+
+    @Test("만들던 스토리가 5개 이상이면 새 제작을 막고, 아니면 방식 선택으로 간다")
+    func draftLimit() async {
+        progress.drafts = (1...5).map { draft("d\($0)", stage: .keyword) }
+        let (store, effects) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { store.state.drafts.count == 5 })
+        store.send(.createTapped)
+        #expect(await waitUntil { effects.received == [.showMessage(.draftLimit)] })
+
+        progress.drafts = Array(progress.drafts.prefix(4))
+        store.send(.refreshRequested)
+        #expect(await waitUntil { store.state.drafts.count == 4 })
+        store.send(.createTapped)
+        #expect(await waitUntil { effects.received.last == .openCreate })
+        #expect(analytics.names.filter { $0 == "client_storyList_createButton_clicked" }.count == 2)
+    }
+
+    @Test("완성된 스토리가 내 스토리에 실리면 요청 카드를 지운다")
+    func reconcilesCompletedRequest() async {
+        progress.completions = [completed("r1", storyId: "s1")]
+        lists.stories = .success([story("s1")])
+        let (store, _) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { progress.deletedRequests == ["r1"] })
+    }
+
+    @Test("완성된 스토리가 아직 목록에 없으면 요청마다 한 번만 목록을 다시 읽는다")
+    func reloadsStoriesOnceForCompletedRequest() async {
+        progress.completions = [completed("r1", storyId: "s9")]
+        lists.stories = .success([story("s1")])
+        let (store, _) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { lists.storyCalls == 2 && store.runningTaskCount <= 2 })
+        #expect(progress.deletedRequests.isEmpty)
+        #expect(lists.storyCalls == 2)
+    }
+
+    @Test("당겨서 새로고침이 실패하면 보던 목록을 두고 알린다")
+    func refreshFailure() async {
+        lists.stories = .success([story("s1")])
+        let (store, effects) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { store.state.stories.count == 1 })
+        lists.stories = .failure(.network)
+        store.send(.pullToRefresh)
+        #expect(await waitUntil { effects.received.contains(.showMessage(.refreshFailed)) })
+        #expect(store.state.stories.count == 1)
+        #expect(store.state.content == .list)
+    }
+
+    @Test("완성 실패 신호를 받으면 알리고 카드를 다시 읽는다")
+    func completionFailureMessage() async {
+        let (store, effects) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { store.state.content == .empty })
+        progress.drafts = [draft("d1", stage: .additionalInfo)]
+        progress.send(.completionFailed(.contentRejected))
+        #expect(await waitUntil { effects.received.contains(.showMessage(.completionFailed(.contentRejected))) })
+        #expect(await waitUntil { store.state.drafts.count == 1 })
+    }
+
+    @Test("완성 중 카드가 보이는 동안 5초마다 완성 요청을 확인하고 숨기면 멈춘다")
+    func pollsWhileCompleting() async {
+        progress.completions = [
+            CompletionRequestSummary(requestId: "r1", status: .completing, submittedAt: .now, createdAt: nil)
+        ]
+        let (store, _) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { progress.refreshCompletionCalls == 1 && clock.pendingSleepCount == 1 })
+        clock.advance(by: .seconds(5))
+        #expect(await waitUntil { progress.refreshCompletionCalls == 2 })
+
+        store.send(.disappeared)
+        #expect(await waitUntil { clock.pendingSleepCount == 0 })
+        clock.advance(by: .seconds(5))
+        #expect(progress.refreshCompletionCalls == 2)
+    }
+
+    @Test("이어서 만들기는 일반 제작이 아니면 기록하고 그 카드를 연다")
+    func resume() async {
+        let (store, effects) = makeStore()
+        let card = draft("d1", stage: .general)
+        store.send(.resumeTapped(card))
+        #expect(await waitUntil { effects.received == [.resume(card)] })
+        #expect(!analytics.names.contains("client_storyCreate_continueBanner_clicked"))
+        let simple = draft("d2", stage: .keyword)
+        store.send(.resumeTapped(simple))
+        #expect(await waitUntil { effects.received.last == .resume(simple) })
+        #expect(analytics.names.contains("client_storyCreate_continueBanner_clicked"))
+    }
+
+    private func draft(_ id: String, stage: CreationDraftSummary.Stage) -> CreationDraftSummary {
+        let resume: CreationDraftSummary.ResumePoint =
+            switch stage {
+            case .keyword: .keyword
+            case .generatingStorylines, .storyline: .storyline
+            case .additionalInfo: .additionalInfo(storylineIndex: 0)
+            case .general: .general
+            }
+        return CreationDraftSummary(draftId: id, stage: stage, resumePoint: resume, createdAt: nil, onServer: false)
+    }
+
+    private func completed(_ requestId: String, storyId: String) -> CompletionRequestSummary {
+        CompletionRequestSummary(
+            requestId: requestId,
+            status: .completed(storyId: storyId, title: "제목"),
+            submittedAt: .now,
+            createdAt: nil
+        )
+    }
+
+    private func story(_ id: String) -> StudioStory {
+        StudioStory(
+            id: id,
+            title: "제목",
+            oneLineIntro: "",
+            genres: [],
+            thumbnailURL: nil,
+            likeCount: 0,
+            turnCount: 0,
+            createdAt: nil,
+            visibility: .public
+        )
+    }
+
+    private func submission(_ id: String, _ status: StorySubmission.Status) -> StorySubmission {
+        StorySubmission(
+            id: id,
+            status: status,
+            title: "",
+            thumbnailURL: nil,
+            submittedAt: nil,
+            issueCount: 0,
+            hasImageError: false
+        )
+    }
+}

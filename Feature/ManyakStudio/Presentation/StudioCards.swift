@@ -1,0 +1,381 @@
+import ManyakCommon
+import ManyakDesignSystem
+import SwiftUI
+
+/// 제작 카드의 가로 행입니다. 왼쪽에 폭 128pt의 3:4 표지, 오른쪽에 표지 높이를 최소로 잡은 글 영역을 둡니다.
+/// 글 영역은 위 묶음과 아래 묶음을 양 끝에 둡니다. 글자 크기를 키워도 잘리지 않게 고정 높이를 주지 않습니다.
+struct StudioCardRow<Cover: View, Top: View, Bottom: View>: View {
+    @Environment(\.manyakTheme) private var theme
+
+    @ViewBuilder let cover: Cover
+    @ViewBuilder let top: Top
+    @ViewBuilder let bottom: Bottom
+
+    var body: some View {
+        HStack(alignment: .top, spacing: theme.spacing.gutter) {
+            StudioCover { cover }
+            VStack(alignment: .leading, spacing: 0) {
+                top
+                Spacer(minLength: theme.spacing.inline)
+                bottom
+            }
+            .padding(.vertical, theme.spacing.inline)
+            .frame(maxWidth: .infinity, minHeight: theme.sizes.studioCoverWidth * 4 / 3, alignment: .topLeading)
+        }
+        .padding(.horizontal, theme.spacing.gutter)
+        .padding(.vertical, theme.spacing.compact)
+    }
+}
+
+/// 테두리를 두른 3:4 표지입니다.
+struct StudioCover<Content: View>: View {
+    @Environment(\.manyakTheme) private var theme
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .frame(width: theme.sizes.studioCoverWidth, height: theme.sizes.studioCoverWidth * 4 / 3)
+            .clipShape(theme.shapes.card)
+            .overlay { theme.shapes.card.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth) }
+    }
+}
+
+/// 원격 표지입니다. 없거나 불러오기 전에는 기본 심벌을 둡니다.
+struct StudioRemoteCover: View {
+    let url: String?
+
+    var body: some View {
+        ZStack {
+            ManyakStoryCoverPlaceholder()
+            if let url = url.flatMap(URL.init(string:)) {
+                ManyakRemoteImage(url: url)
+            }
+        }
+    }
+}
+
+/// 구역 제목과 개수입니다.
+struct StudioSectionHeader: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let title: String
+    let count: Int
+    let topSpacing: CGFloat
+
+    var body: some View {
+        HStack(alignment: .center, spacing: theme.spacing.dense) {
+            Text(title)
+                .manyakTextStyle(theme.typography.titleMediumStrong)
+                .foregroundStyle(theme.colors.text)
+            Text("\(count)")
+                .manyakTextStyle(theme.typography.labelLarge)
+                .foregroundStyle(theme.colors.textSubtle)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, theme.spacing.gutter)
+        .padding(.top, topSpacing)
+        .padding(.bottom, theme.spacing.inline)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// 달력 아이콘과 시각 한 줄입니다. 글 영역 아래 끝의 오른쪽에 둡니다.
+struct StudioMetaChip: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let text: String
+    let accessibilityText: String
+
+    var body: some View {
+        HStack(spacing: theme.spacing.inline) {
+            Image(ManyakIcon.calendar)
+                .resizable()
+                .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+            Text(text)
+                .manyakTextStyle(theme.typography.bodyMedium)
+                .lineLimit(1)
+        }
+        .foregroundStyle(theme.colors.textSubtle)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+}
+
+/// 만들던 스토리 카드입니다. 서버 카드와 기기 카드는 모양이 같습니다.
+struct StudioDraftCard: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let draft: CreationDraftSummary
+    let onResume: () -> Void
+
+    var body: some View {
+        StudioCardRow {
+            StudioRemoteCover(url: draft.thumbnailURL)
+        } top: {
+            Text(draft.title ?? StudioText.draftTitle)
+                .manyakTextStyle(theme.typography.bodyLargeStrong)
+                .foregroundStyle(theme.colors.textSubtle)
+                .lineLimit(2)
+            Text(draft.oneLineIntro ?? StudioText.draftDescription(draft.stage))
+                .manyakTextStyle(theme.typography.bodyMedium)
+                .foregroundStyle(theme.colors.textSubtle)
+                .lineLimit(2)
+                .padding(.top, theme.spacing.inline)
+        } bottom: {
+            VStack(spacing: theme.spacing.compact) {
+                if let createdAt = draft.createdAt {
+                    let value = StudioText.dateTime(createdAt)
+                    StudioMetaChip(text: value, accessibilityText: StudioText.savedAt(value))
+                }
+                ManyakButton(StudioText.resume, role: .neutral, fillsWidth: true, action: onResume)
+            }
+        }
+    }
+}
+
+/// 완성 중이거나 방금 완성된 요청 카드입니다. 완성 카드는 스토리 상세로 갑니다.
+struct StudioCompletionCard: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let request: CompletionRequestSummary
+    let onOpenStory: (String) -> Void
+
+    var body: some View {
+        switch request.status {
+        case .completing:
+            row(title: StudioText.completingTitle, description: StudioText.completingDescription, completing: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityValue(StudioText.completingState)
+        case .completed(let storyId, _):
+            Button {
+                onOpenStory(storyId)
+            } label: {
+                row(title: StudioText.completedTitle, description: StudioText.completedDescription, completing: false)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.manyakPressedOverlay(Rectangle()))
+        }
+    }
+
+    private func row(title: String, description: String, completing: Bool) -> some View {
+        StudioCardRow {
+            ManyakStoryCoverPlaceholder()
+                .overlay(alignment: .bottom) {
+                    if completing {
+                        ManyakProgressView(controlSize: .small)
+                            .padding(.bottom, theme.spacing.gutter)
+                    }
+                }
+        } top: {
+            Text(title)
+                .manyakTextStyle(theme.typography.bodyLargeStrong)
+                .foregroundStyle(completing ? theme.colors.textSubtle : theme.colors.text)
+                .lineLimit(2)
+                .modifier(StudioShimmer(isActive: completing))
+            Text(description)
+                .manyakTextStyle(theme.typography.bodyMedium)
+                .foregroundStyle(theme.colors.textSubtle)
+                .lineLimit(2)
+                .padding(.top, theme.spacing.inline)
+        } bottom: {
+            if completing, let createdAt = request.createdAt {
+                let value = StudioText.dateTime(createdAt)
+                StudioMetaChip(text: value, accessibilityText: StudioText.savedAt(value))
+            }
+        }
+    }
+}
+
+/// 검수 제출본 카드입니다. 검토 중이 아니면 수정하기로 다시 등록합니다.
+struct StudioSubmissionCard: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let submission: StorySubmission
+    let onEdit: () -> Void
+
+    var body: some View {
+        StudioCardRow {
+            StudioRemoteCover(url: submission.thumbnailURL)
+        } top: {
+            VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                statusBadge
+                Text(submission.title.isEmpty ? StudioText.submissionFallbackTitle : submission.title)
+                    .manyakTextStyle(theme.typography.bodyLargeStrong)
+                    .foregroundStyle(theme.colors.text)
+                    .lineLimit(2)
+                Text(StudioText.submissionDescription(submission))
+                    .manyakTextStyle(theme.typography.bodyMedium)
+                    .foregroundStyle(theme.colors.textSubtle)
+            }
+        } bottom: {
+            VStack(spacing: theme.spacing.compact) {
+                if let submittedAt = submission.submittedAt {
+                    let value = StudioText.dateTime(submittedAt)
+                    StudioMetaChip(text: value, accessibilityText: StudioText.submittedAt(value))
+                }
+                if submission.status != .pending {
+                    ManyakButton(StudioText.editStory, role: .neutral, fillsWidth: true, action: onEdit)
+                }
+            }
+        }
+    }
+
+    private var statusBadge: some View {
+        let isPending = submission.status == .pending
+        return Text(StudioText.submissionStatus(submission.status))
+            .manyakTextStyle(theme.typography.bodySmall)
+            .foregroundStyle(isPending ? theme.colors.textSubtle : theme.colors.textDanger)
+            .padding(.horizontal, theme.spacing.compact)
+            .padding(.vertical, theme.spacing.hairline)
+            .background(
+                isPending ? theme.colors.backgroundNeutral : theme.colors.backgroundDangerSubtle,
+                in: theme.shapes.pill
+            )
+    }
+}
+
+/// 내 스토리 카드입니다. 누르면 상세로 갑니다.
+struct StudioStoryCard: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let story: StudioStory
+    let now: Date
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            StudioCardRow {
+                StudioRemoteCover(url: story.thumbnailURL)
+                    .overlay(alignment: .topLeading) {
+                        if let visibility = story.visibility {
+                            StudioVisibilityBadge(visibility: visibility)
+                                .padding(theme.spacing.compact)
+                        }
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        ManyakFlowLayout(horizontalSpacing: theme.spacing.inline, verticalSpacing: theme.spacing.inline)
+                        {
+                            ManyakCoverCountBadge(.likes, count: story.likeCount, scale: .compact)
+                            ManyakCoverCountBadge(.turns, count: story.turnCount, scale: .compact)
+                        }
+                        .padding(theme.spacing.compact)
+                    }
+            } top: {
+                Text(story.title)
+                    .manyakTextStyle(theme.typography.bodyLargeStrong)
+                    .foregroundStyle(theme.colors.text)
+                    .lineLimit(2)
+                if !story.oneLineIntro.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Text(story.oneLineIntro)
+                        .manyakTextStyle(theme.typography.bodyMedium)
+                        .foregroundStyle(theme.colors.textSubtle)
+                        .lineLimit(2)
+                        .padding(.top, theme.spacing.inline)
+                }
+                if !story.genres.isEmpty {
+                    ManyakGenreBadgeRow(story.genres, scale: .large)
+                        .padding(.top, theme.spacing.compact)
+                }
+            } bottom: {
+                if let createdAt = story.createdAt {
+                    let value = StudioText.createdLabel(createdAt, now: now)
+                    StudioMetaChip(text: value, accessibilityText: StudioText.createdDate(value))
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.manyakPressedOverlay(Rectangle()))
+    }
+}
+
+/// 표지 왼쪽 위의 공개 범위 뱃지입니다. 공개는 밝은 바탕, 비공개는 어두운 바탕입니다.
+struct StudioVisibilityBadge: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let visibility: StudioStory.Visibility
+
+    var body: some View {
+        let isPublic = visibility == .public
+        HStack(spacing: theme.spacing.hairline) {
+            Image(isPublic ? ManyakIcon.globeOutline : ManyakIcon.lockOutline)
+                .resizable()
+                .frame(width: theme.sizes.coverBadgeIconCompact, height: theme.sizes.coverBadgeIconCompact)
+            Text(isPublic ? StudioText.visibilityPublic : StudioText.visibilityPrivate)
+                .manyakTextStyle(theme.typography.labelSmall)
+                .lineLimit(1)
+        }
+        .foregroundStyle(isPublic ? theme.colors.text : theme.colors.textOnImage)
+        .padding(.horizontal, theme.spacing.compact)
+        .padding(.vertical, theme.spacing.hairline)
+        .frame(minHeight: theme.sizes.storyBadgeCompact)
+        .background(
+            isPublic ? theme.colors.surface.opacity(0.9) : theme.colors.backgroundOnImage,
+            in: theme.shapes.pill
+        )
+        .background(.ultraThinMaterial, in: theme.shapes.pill)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// 완성 중 제목 위를 지나가는 밝은 띠입니다. 동작 줄이기에서는 멈춥니다.
+struct StudioShimmer: ViewModifier {
+    @Environment(\.manyakTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let isActive: Bool
+
+    func body(content: Content) -> some View {
+        if isActive && !reduceMotion {
+            content.overlay {
+                TimelineView(.animation) { timeline in
+                    GeometryReader { proxy in
+                        let width = proxy.size.width
+                        let band = theme.sizes.shimmerBandHalfWidth
+                        let cycle = 4.0
+                        let progress =
+                            timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle)
+                            / cycle
+                        let x = -band + (width + band * 2) * progress
+                        LinearGradient(
+                            colors: [.clear, theme.colors.surface.opacity(0.8), .clear],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: band * 2)
+                        .offset(x: x - band)
+                    }
+                }
+                .mask(content)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// 첫 조회 골격 카드입니다. 카드와 같은 배치입니다.
+struct StudioSkeletonCard: View {
+    @Environment(\.manyakTheme) private var theme
+
+    var body: some View {
+        StudioCardRow {
+            ManyakSkeletonBlock(shape: theme.shapes.card)
+        } top: {
+            ManyakSkeletonBlock()
+                .frame(width: theme.sizes.skeletonGenreBarWidth * 2, height: theme.sizes.skeletonTitleBar)
+            ManyakSkeletonBlock()
+                .frame(height: theme.sizes.skeletonLineBar)
+                .padding(.top, theme.spacing.compact)
+            ManyakSkeletonBlock()
+                .frame(width: theme.sizes.skeletonGenreBarWidth, height: theme.sizes.skeletonLineBar)
+                .padding(.top, theme.spacing.compact)
+        } bottom: {
+            ManyakSkeletonBlock()
+                .frame(width: theme.sizes.skeletonGenreBarWidth, height: theme.sizes.skeletonLineBar)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+}
