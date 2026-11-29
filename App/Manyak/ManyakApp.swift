@@ -45,11 +45,13 @@ struct ManyakApp: App {
             } else if UserDefaults.standard.bool(forKey: "debugShell") {
                 // 세션과 동의 상태로 루트를 고르지 않고 메인 셸만 그립니다. 기기에 남은 로그인 상태를 지키며 셸을 확인할 때 씁니다.
                 // 세션 판정과 토큰 재발급은 평소처럼 돌고, 마이의 로그아웃은 실제 세션을 지우지만 화면은 셸에 남습니다.
-                // `-debugShellTab explore`처럼 처음 고를 탭을 정할 수 있습니다.
+                // `-debugShellTab explore`처럼 처음 고를 탭을, `-debugShellRoute storySearch`나
+                // `-debugShellRoute storyDetail:<스토리 ID>`처럼 그 탭에 쌓을 화면을 정할 수 있습니다.
                 MainShell(
                     services: services,
                     selectedTab: UserDefaults.standard.string(forKey: "debugShellTab").flatMap(MainTab.init(rawValue:))
-                        ?? .home
+                        ?? .home,
+                    initialStack: Self.debugShellRoutes
                 )
             } else {
                 RootView(services: services)
@@ -58,4 +60,13 @@ struct ManyakApp: App {
             RootView(services: services)
         #endif
     }
+
+    #if DEBUG
+        private static var debugShellRoutes: [Route] {
+            guard let value = UserDefaults.standard.string(forKey: "debugShellRoute") else { return [] }
+            if value == "storySearch" { return [.storySearch] }
+            if value.hasPrefix("storyDetail:") { return [.storyDetail(storyId: String(value.dropFirst(12)))] }
+            return []
+        }
+    #endif
 }

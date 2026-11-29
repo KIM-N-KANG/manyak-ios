@@ -39,6 +39,8 @@ final class AppServices {
     let clock: SystemClock
     /// 홈, 탐색과 검색의 공개 스토리 목록 요청입니다.
     let storyLists: StoryListAPI
+    /// 기기 귀속 값이라 로그아웃 정리에 넣지 않습니다.
+    let recentStorySearches: RecentStorySearches
     /// 마이와 스토리 상세가 같은 목록과 생성 항목을 보도록 앱에 하나만 둡니다.
     let personas: PersonaRepository
     /// 가입한 인증 작업이 대기를 기록하고 셸이 홈에서 안내 시트를 띄웁니다.
@@ -61,6 +63,7 @@ final class AppServices {
         webURL = (info["ManyakWebURL"] as? String).flatMap(URL.init(string:))
         appVersion = info["CFBundleShortVersionString"] as? String
         themeModes = ThemeModeStore(defaults: suites.device)
+        recentStorySearches = RecentStorySearches(defaults: suites.device)
         let analytics = Self.makeAnalytics(info: info)
         self.analytics = analytics
         // 카카오 SDK는 첫 화면과 URL 처리보다 먼저 초기화해야 해서 앱 시작에서 만듭니다.
@@ -96,7 +99,7 @@ final class AppServices {
         consents = MemberConsentRepository(client: authorizedClient, gate: gate)
         creditPolicy = CreditPolicyRepository(client: client)
         trials = TrialsRepository(client: authorizedClient, gate: gate)
-        storyLists = StoryListAPI(client: authorizedClient)
+        storyLists = StoryListAPI(client: client, authorizedClient: authorizedClient)
         creditRefreshLimiter = MemberCreditRefreshLimiter(clock: clock)
         memberProfiles = MemberProfileRepository(client: authorizedClient, gate: gate, suites: suites, clock: clock)
         personas = PersonaRepository(client: authorizedClient, gate: gate)

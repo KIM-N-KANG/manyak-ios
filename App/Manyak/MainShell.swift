@@ -25,11 +25,14 @@ struct MainShell: View {
     init(
         services: AppServices,
         selectedTab: MainTab = .home,
+        initialStack: [Route] = [],
         lastSelectedTab: Binding<String?> = .constant(nil)
     ) {
         self.services = services
         _lastSelectedTab = lastSelectedTab
-        _router = State(initialValue: AppRouter(selectedTab: selectedTab))
+        let router = AppRouter(selectedTab: selectedTab)
+        router.push(initialStack, in: selectedTab)
+        _router = State(initialValue: router)
     }
 
     var body: some View {
