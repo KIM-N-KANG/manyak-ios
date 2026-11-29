@@ -31,7 +31,7 @@ final class AppServices {
             let http = HTTPConfiguration(infoDictionary: info),
             let links = LegalDocumentLinks(infoDictionary: info),
             let suites = UserDefaultsSuites()
-        else { preconditionFailure("Info.plist의 서버 주소나 웹 주소, 또는 UserDefaults suite 이름이 잘못됐습니다.") }
+        else { preconditionFailure("Info.plist의 서버 주소나 법적 문서 주소, 또는 UserDefaults suite 이름이 잘못됐습니다.") }
         self.links = links
         let analytics = Self.makeAnalytics(info: info)
         self.analytics = analytics
