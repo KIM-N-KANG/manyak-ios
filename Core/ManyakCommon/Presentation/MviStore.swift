@@ -91,15 +91,17 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
     /// 작업은 Store 대신 `output`으로 결과를 보내므로 Store의 해제를 막지 않습니다.
     /// 작업은 취소만 던집니다. 취소는 실패로 바꾸지 않고, 그 밖의 실패는 `DomainResult`로 받아 Event로 보냅니다.
     /// Swift는 클로저의 오류 타입을 추론하지 않으므로 클로저에 `output throws(CancellationError) in`을 적습니다.
+    /// `.singleFlight`로 무시했으면 `false`입니다.
+    @discardableResult
     public final func launch<Key: Hashable & Sendable>(
         _ key: Key,
         policy: LaunchPolicy = .singleFlight,
         operation: @escaping @Sendable (MviOutput<Event, Effect>) async throws(CancellationError) -> Void
-    ) {
+    ) -> Bool {
         if let running = tasks[AnyHashable(key)] {
             switch policy {
             case .singleFlight:
-                return
+                return false
             case .restart:
                 running.task.cancel()
             }
@@ -112,6 +114,7 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
             self?.finishTask(key, token: token)
         }
         tasks[AnyHashable(key)] = (token, task)
+        return true
     }
 
     /// 보관한 작업을 취소합니다. 취소된 작업의 늦은 결과는 Store에 닿지 않습니다.

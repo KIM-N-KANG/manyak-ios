@@ -95,6 +95,26 @@ final class AttemptCounter: Sendable {
     }
 }
 
+/// 취소를 무시하고 정한 결과를 돌려줍니다. 토큰 정리처럼 취소 뒤에 실패가 돌아오는 경로를 흉내 냅니다.
+final class IgnoringCancellationReports: StoryReporting {
+    private let gate: Gate
+    private let result: DomainResult<Void>
+    private let isStarted = Mutex(false)
+
+    init(gate: Gate, result: DomainResult<Void>) {
+        self.gate = gate
+        self.result = result
+    }
+
+    var started: Bool { isStarted.withLock { $0 } }
+
+    func report(_ submission: StoryReportSubmission) async throws(CancellationError) -> DomainResult<Void> {
+        isStarted.withLock { $0 = true }
+        await Task.detached { [gate] in try? await gate.wait() }.value
+        return result
+    }
+}
+
 @MainActor
 final class ToastLog {
     private(set) var messages: [String] = []

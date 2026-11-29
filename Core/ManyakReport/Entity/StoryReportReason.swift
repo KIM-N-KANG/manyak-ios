@@ -1,6 +1,6 @@
 /// 스토리 신고 사유입니다. 원시 값은 서버 enum 이름이며 요청과 분석 `reason`에 그대로 싣습니다.
 public enum StoryReportReason: String, CaseIterable, Equatable, Sendable {
-    /// 도배·홍보
+    /// 도배와 홍보
     case spam = "SPAM"
     /// 부적절한 내용
     case inappropriate = "INAPPROPRIATE"

@@ -79,6 +79,33 @@ struct StoryReportSubmissionTests {
         #expect(harness.analytics.named("client_report_failed").isEmpty)
     }
 
+    @Test("상태가 반영되기 전에 제출과 닫기가 이어져도 요청은 한 번이고 잠금이 닫기보다 먼저 선다")
+    func locksBeforeFollowingIntents() async throws {
+        let gate = Gate()
+        let harness = ReportHarness { _ in
+            try await gate.wait()
+            return .init(status: 201)
+        }
+        let store = harness.makeStore()
+        store.send(.report(.open(storyId: "story-1")))
+        store.send(.report(.selectReason(.spam)))
+        #expect(await waitUntil { store.state.report.form?.canSubmit == true })
+
+        store.send(.report(.submit))
+        store.send(.report(.submit))
+        store.send(.report(.close))
+        store.send(.report(.selectReason(.etc)))
+        #expect(await waitUntil { harness.stub.requests.count == 1 })
+        try await Task.sleep(for: .milliseconds(50))
+
+        #expect(harness.stub.requests.count == 1)
+        #expect(harness.analytics.named("client_report_submitted").count == 1)
+        #expect(store.state.report.form?.isSending == true)
+        #expect(store.state.report.form?.reason == .spam)
+        gate.open()
+        #expect(await waitUntil { !store.state.report.isPresented })
+    }
+
     @Test("실패하면 입력을 남기고 실패 토스트와 이벤트를 낸 뒤 다시 보낼 수 있다")
     func keepsInputAndRetriesAfterFailure() async {
         let attempts = AttemptCounter()
@@ -98,6 +125,7 @@ struct StoryReportSubmissionTests {
                 AnalyticsEvent("client_report_failed", ["target_type": "story", "error_type": "Server"])
             ]
         )
+        #expect(harness.analytics.nonFatals.isEmpty)
 
         store.send(.report(.submit))
 
@@ -162,6 +190,29 @@ struct StoryReportSubmissionTests {
         #expect(await waitUntil { harness.toasts.messages == [failedToast] })
         #expect(!store.state.report.isPresented)
         #expect(harness.analytics.named("client_report_failed").first?.properties["error_type"] == "AccountSuspended")
+    }
+
+    @Test("세션 종료로 취소한 뒤 요청이 실패로 끝나도 안내하지 않는다")
+    func cancelledFailureIsSilent() async {
+        let gate = Gate()
+        let reports = IgnoringCancellationReports(gate: gate, result: .failure(.unauthorized))
+        let analytics = AnalyticsLog()
+        let toasts = ToastLog()
+        let submitter = StoryReportSubmitter(
+            reports: reports,
+            analytics: analytics,
+            crashes: analytics,
+            showToast: { toasts.show($0) }
+        )
+
+        async let outcome = submitter.submit(StoryReportSubmission(storyId: "story-1", reason: .spam, detail: nil))
+        #expect(await waitUntil { reports.started })
+        submitter.cancelAll()
+        gate.open()
+
+        #expect(await outcome == .cancelled)
+        #expect(toasts.messages.isEmpty)
+        #expect(analytics.events.isEmpty)
     }
 
     @Test("세션 종료는 진행 중 제출을 취소하고 토스트와 실패 이벤트를 내지 않는다")

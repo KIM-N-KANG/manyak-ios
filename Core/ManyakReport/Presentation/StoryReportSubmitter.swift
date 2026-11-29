@@ -36,7 +36,9 @@ public final class StoryReportSubmitter {
         let task = Task { [reports] in
             let outcome: StoryReportOutcome
             do {
-                outcome = try await reports.report(submission).outcome
+                let result = try await reports.report(submission)
+                // 세션 종료로 취소한 뒤 토큰 정리 때문에 실패가 돌아와도 로그아웃 뒤에 안내하지 않습니다.
+                outcome = Task.isCancelled ? .cancelled : result.outcome
             } catch {
                 outcome = .cancelled
             }
@@ -61,12 +63,23 @@ public final class StoryReportSubmitter {
             showToast(String(localized: "story_report_submitted", bundle: .module))
         case .failed(let error):
             analytics.track(.reportFailed(error))
-            if error != .network {
+            if error.isUnexpectedReportFailure {
                 crashes.recordNonFatal(error)
             }
             showToast(String(localized: "story_report_failed", bundle: .module))
         case .cancelled:
             break
+        }
+    }
+}
+
+extension DomainError {
+    /// 입력 오류, 정지 계정, 부재와 오프라인은 신고에서 예상한 실패라 보고하지 않습니다.
+    fileprivate var isUnexpectedReportFailure: Bool {
+        switch self {
+        case .serialization, .unknown: true
+        case .server(let status, _, _): status >= 500
+        default: false
         }
     }
 }

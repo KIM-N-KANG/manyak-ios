@@ -62,12 +62,14 @@ public struct StoryReportController {
     ) {
         // 앞 Intent의 Event가 아직 반영되지 않은 state로는 연타를 막지 못하므로 작업 키 하나로 한 번만 보냅니다.
         // Store가 사라지면 이 작업은 결과를 기다리다 취소되지만 요청은 제출기가 끝까지 보냅니다.
-        store.launch(SubmitTask()) { [submitter, analytics] output throws(CancellationError) in
-            await output.send(event(.submitStarted))
-            analytics.track(.reportSubmitted(submission))
+        let started = store.launch(SubmitTask()) { [submitter] output throws(CancellationError) in
             let outcome = await submitter.submit(submission)
             await output.send(event(.submitFinished(outcome)))
         }
+        guard started else { return }
+        // 잠금을 작업 안이 아니라 여기서 보내야 뒤따르는 닫기와 입력 Event보다 먼저 반영됩니다.
+        store.dispatch(event(.submitStarted))
+        analytics.track(.reportSubmitted(submission))
     }
 
     private struct SubmitTask: Hashable, Sendable {}
