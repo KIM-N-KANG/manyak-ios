@@ -11,6 +11,12 @@ LOGS="build/verify"
 rm -rf "$LOGS"
 mkdir -p "$LOGS"
 
+# 검증하는 동안 커밋이나 작업 트리가 바뀌면 통과 기록을 남기지 않도록 시작할 때의 상태를 적어 둡니다.
+snapshot() {
+    echo "$(git rev-parse HEAD) $(git status --porcelain | cksum)"
+}
+BEFORE="$(snapshot)"
+
 step() {
     NAME="$1"
     LOG="$LOGS/$2.log"
@@ -28,6 +34,11 @@ step() {
 step "린트" lint scripts/lint.sh
 step "전체 단위 테스트" test scripts/test.sh
 step "앱 빌드" build scripts/build.sh
+
+if [ "$(snapshot)" != "$BEFORE" ]; then
+    echo "실패  검증하는 동안 커밋이나 작업 트리가 바뀌었습니다. 다시 돌립니다." >&2
+    exit 1
+fi
 
 HEAD="$(git rev-parse --short HEAD)"
 if [ -n "$(git status --porcelain)" ]; then
