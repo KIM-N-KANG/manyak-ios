@@ -9,7 +9,7 @@ struct StoryOnboardingCarouselMetrics: Equatable {
     let spacing: CGFloat
 
     /// 카드는 화면 폭의 비율과 최대 폭, 남은 높이에 들어가는 3:4 중 가장 작은 쪽입니다.
-    /// 남은 높이는 위아래 여백과 글자 크기를 따라 커지는 글 영역을 뺀 표지 높이입니다.
+    /// 남은 높이는 위아래 여백과 글자 크기를 따라 커지는 글 영역을 뺀 표지 높이입니다. 최소 폭 밑으로는 줄지 않습니다.
     static func make(
         size: CGSize,
         textAreaHeight: CGFloat,
@@ -17,15 +17,36 @@ struct StoryOnboardingCarouselMetrics: Equatable {
         spacing: ManyakSpacing
     ) -> StoryOnboardingCarouselMetrics {
         let coverHeight = max(0, size.height - spacing.section * 2 - textAreaHeight)
-        let width = max(
-            0,
-            min(size.width * sizes.onboardingCardWidthRatio, sizes.onboardingCardMaxWidth, coverHeight * 3 / 4)
-        )
+        let fitted = min(size.width * sizes.onboardingCardWidthRatio, sizes.onboardingCardMaxWidth, coverHeight * 3 / 4)
+        let width = max(0, fitted, minimumCardWidth(containerWidth: size.width, sizes: sizes))
         return StoryOnboardingCarouselMetrics(containerWidth: size.width, cardWidth: width, spacing: spacing.component)
+    }
+
+    static func minimumCardWidth(containerWidth: CGFloat, sizes: ManyakSizes) -> CGFloat {
+        max(0, min(containerWidth * sizes.onboardingCardMinWidthRatio, sizes.onboardingCardMaxWidth))
+    }
+
+    /// 낮은 화면에서 고정하는 캐러셀 높이입니다. 큰 글자라 최소 폭 카드가 들어가지 않으면 그만큼 키웁니다.
+    static func compactCarouselHeight(
+        containerWidth: CGFloat,
+        textAreaHeight: CGFloat,
+        sizes: ManyakSizes,
+        spacing: ManyakSpacing
+    ) -> CGFloat {
+        let minimumCard = minimumCardWidth(containerWidth: containerWidth, sizes: sizes) * 4 / 3
+        return max(sizes.onboardingCompactCarouselHeight, minimumCard + spacing.section * 2 + textAreaHeight)
+    }
+
+    /// 카드 글 영역의 높이입니다. 제목 한 줄, 소개 두 줄, 위아래 여백, 줄 사이와 테두리 세 개입니다.
+    static func textAreaHeight(theme: ManyakTheme, dynamicTypeSize: DynamicTypeSize) -> CGFloat {
+        let title = theme.typography.bodyLargeStrong.metrics(for: dynamicTypeSize).lineHeight
+        let intro = theme.typography.bodyMedium.metrics(for: dynamicTypeSize).lineHeight
+        return title + intro * 2 + theme.spacing.controlHorizontal * 2 + theme.spacing.inline
+            + theme.sizes.borderWidth * 3
     }
 }
 
-/// 캐러셀 자리를 재서 카드 크기를 넘깁니다. 재기 전과 카드가 그려질 수 없는 크기에서는 아무것도 그리지 않습니다.
+/// 캐러셀 자리를 재서 카드 크기를 넘깁니다. 재기 전에는 아무것도 그리지 않습니다.
 struct StoryOnboardingCarouselFrame<Content: View>: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -35,25 +56,20 @@ struct StoryOnboardingCarouselFrame<Content: View>: View {
     var body: some View {
         let metrics = StoryOnboardingCarouselMetrics.make(
             size: size,
-            textAreaHeight: textAreaHeight,
+            textAreaHeight: StoryOnboardingCarouselMetrics.textAreaHeight(
+                theme: theme,
+                dynamicTypeSize: dynamicTypeSize
+            ),
             sizes: theme.sizes,
             spacing: theme.spacing
         )
         Color.clear
             .overlay {
-                if metrics.cardWidth > 0 { content(metrics) }
+                if size.width > 0, size.height > 0 { content(metrics) }
             }
             .onGeometryChange(for: CGSize.self, of: \.size) { new in
                 size = CGSize(width: new.width.isFinite ? new.width : 0, height: new.height.isFinite ? new.height : 0)
             }
-    }
-
-    /// 카드 글 영역의 높이입니다. 제목 한 줄, 소개 두 줄, 위아래 여백, 줄 사이와 테두리 세 개입니다.
-    private var textAreaHeight: CGFloat {
-        let title = theme.typography.bodyLargeStrong.metrics(for: dynamicTypeSize).lineHeight
-        let intro = theme.typography.bodyMedium.metrics(for: dynamicTypeSize).lineHeight
-        return title + intro * 2 + theme.spacing.controlHorizontal * 2 + theme.spacing.inline
-            + theme.sizes.borderWidth * 3
     }
 }
 
@@ -71,6 +87,22 @@ struct StoryOnboardingCarousel: View {
     let isLocked: Bool
     let onSelect: (Int) -> Void
     let onOpen: (Int, StoryOnboardingDetailSource) -> Void
+
+    init(
+        stories: [StorySummary],
+        metrics: StoryOnboardingCarouselMetrics,
+        isLocked: Bool,
+        onSelect: @escaping (Int) -> Void,
+        onOpen: @escaping (Int, StoryOnboardingDetailSource) -> Void
+    ) {
+        self.stories = stories
+        self.metrics = metrics
+        self.isLocked = isLocked
+        self.onSelect = onSelect
+        self.onOpen = onOpen
+        // 첫 프레임부터 첫 스토리가 가운데에 오게 합니다.
+        _position = State(initialValue: Self.startPage(storyCount: stories.count))
+    }
 
     /// 순환용 가상 페이지 수입니다. 한쪽으로 이만큼 넘기면 끝에 닿지만 실제로 닿을 일은 없습니다.
     static let loopPageCount = 10_000
@@ -99,6 +131,7 @@ struct StoryOnboardingCarousel: View {
                     StoryOnboardingCard(
                         story: stories[index],
                         isCenter: page == current,
+                        isLocked: isLocked,
                         onOpen: { onOpen(index, $0) },
                         onSelectSide: { move(to: page) }
                     )
@@ -124,10 +157,7 @@ struct StoryOnboardingCarousel: View {
         // 카드 그림자와 옆 카드가 스크롤 뷰 경계에서 잘리지 않게 합니다.
         .scrollClipDisabled()
         .scrollDisabled(count < 2 || isLocked)
-        .onAppear {
-            if position == nil { position = Self.startPage(storyCount: count) }
-            onSelect(current % max(count, 1))
-        }
+        .onAppear { onSelect(current % max(count, 1)) }
         .onChange(of: position) { _, page in
             if let page { onSelect(page % max(count, 1)) }
         }
@@ -151,6 +181,8 @@ private struct StoryOnboardingCard: View {
 
     let story: StorySummary
     let isCenter: Bool
+    /// 채팅을 만드는 동안은 상세와 옆 카드로 가지 않습니다.
+    let isLocked: Bool
     let onOpen: (StoryOnboardingDetailSource) -> Void
     let onSelectSide: () -> Void
 
@@ -172,6 +204,7 @@ private struct StoryOnboardingCard: View {
                             detailLabel.contentShape(.rect)
                         }
                         .buttonStyle(.plain)
+                        .disabled(isLocked)
                     } else {
                         detailLabel
                     }
@@ -204,9 +237,11 @@ private struct StoryOnboardingCard: View {
         .accessibilityHint(isCenter ? StoryOnboardingText.detail : StoryOnboardingText.selectStory)
         .accessibilityAddTraits(isCenter ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { activate() }
+        .accessibilityAction(named: StoryOnboardingText.detail) { if isCenter, !isLocked { onOpen(.button) } }
     }
 
     private func activate() {
+        guard !isLocked else { return }
         if isCenter { onOpen(.card) } else { onSelectSide() }
     }
 
@@ -228,11 +263,13 @@ private struct StoryOnboardingCard: View {
         HStack(spacing: theme.spacing.hairline) {
             Text(StoryOnboardingText.detail)
                 .manyakTextStyle(theme.typography.labelSmall)
+                .lineLimit(1)
             Image(ManyakIcon.chevronRight)
                 .resizable()
                 .frame(width: theme.sizes.iconTiny, height: theme.sizes.iconTiny)
         }
         .foregroundStyle(theme.colors.textSubtlest)
+        .fixedSize()
     }
 }
 

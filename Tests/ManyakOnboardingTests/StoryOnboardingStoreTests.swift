@@ -111,6 +111,34 @@ struct StoryOnboardingStoreTests {
         #expect(chats.calls.callCount == 1)
     }
 
+    @Test("채팅을 만드는 동안은 상세와 직접 만들기로 가지 않는다")
+    func lockedWhileStarting() async {
+        let (store, effects) = await loadedStore()
+        store.send(.startChat)
+        store.send(.openStory(index: 0, source: .card))
+        store.send(.create)
+        #expect(await waitUntil { chats.calls.waitingCount == 1 && store.state.isStartingChat })
+        store.send(.openStory(index: 1, source: .button))
+        store.send(.create)
+        // 앞 Intent가 모두 처리됐는지 뒤따른 선택이 반영되는 것으로 확인합니다.
+        store.send(.select(index: 2))
+        #expect(await waitUntil { store.state.selectedIndex == 2 })
+        #expect(effects.received.isEmpty)
+        #expect(!analytics.names.contains("client_storyOnboarding_createButton_clicked"))
+        #expect(!analytics.names.contains("client_storyOnboarding_detailButton_clicked"))
+    }
+
+    @Test("상세를 열면 가운데에 머문 시간 재기를 멈춘다")
+    func openStoryStopsDwell() async {
+        let (store, effects) = await loadedStore()
+        store.send(.select(index: 0))
+        #expect(await waitUntil { clock.pendingSleepCount == 1 })
+        store.send(.openStory(index: 0, source: .card))
+        #expect(await waitUntil { effects.received == [.openStory(storyId: "s0")] && clock.pendingSleepCount == 0 })
+        clock.advance(by: .seconds(1))
+        #expect(!analytics.names.contains("client_storyOnboarding_storyCard_impressed"))
+    }
+
     @Test("채팅 생성이 실패하면 기록하고 잠금을 풀어 다시 시작할 수 있다")
     func startChatFailure() async {
         let (store, effects) = await loadedStore()

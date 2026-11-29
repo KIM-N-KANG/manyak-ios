@@ -116,7 +116,9 @@ public final class StoryOnboardingStore: MviStore<
             startDwell(story: state.stories[index], index: index)
         case .openStory(let index, let source):
             await awaitDispatchedEvents()
-            guard state.stories.indices.contains(index) else { return }
+            guard !isStartingChat, state.stories.indices.contains(index) else { return }
+            // 상세를 보는 동안은 가운데에 머문 시간이 아닙니다. 돌아오면 화면이 다시 고릅니다.
+            cancel(Work.dwell)
             let story = state.stories[index]
             analytics.track(.storyOnboardingDetailClicked(storyId: story.id, position: index, source: source))
             emit(.openStory(storyId: story.id))
@@ -124,6 +126,8 @@ public final class StoryOnboardingStore: MviStore<
             await awaitDispatchedEvents()
             startChat()
         case .create:
+            await awaitDispatchedEvents()
+            guard !isStartingChat else { return }
             analytics.track(.storyOnboardingCreateClicked(browsedCount: browsed.count))
             emit(.openCreate)
         }
@@ -178,6 +182,11 @@ public final class StoryOnboardingStore: MviStore<
         }
     }
 
+    /// 채팅을 만드는 중이면 상세와 직접 만들기로 가지 않습니다. 두 완료가 겹치면 채팅이 하나 더 생깁니다.
+    private var isStartingChat: Bool {
+        isRunning(Work.startChat) || state.isStartingChat
+    }
+
     private func recordBrowsed(storyId: String, index: Int) {
         guard !Task.isCancelled, browsed.insert(storyId).inserted else { return }
         analytics.track(.storyOnboardingCardImpressed(storyId: storyId, position: index))
@@ -185,7 +194,7 @@ public final class StoryOnboardingStore: MviStore<
 
     /// 시작 상황과 페르소나 없이 만들어 서버의 기본값을 씁니다. 실패하면 토스트와 함께 온보딩에 남습니다.
     private func startChat() {
-        guard !isRunning(Work.startChat), !state.isStartingChat, let selection = state.selectedStory else { return }
+        guard !isStartingChat, let selection = state.selectedStory else { return }
         let storyId = selection.story.id
         analytics.track(
             .storyOnboardingChatStartClicked(storyId: storyId, position: selection.index, browsedCount: browsed.count)

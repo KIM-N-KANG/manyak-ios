@@ -187,6 +187,8 @@ public struct ManyakSizes: Sendable {
     /// 가입 온보딩 캐러셀입니다. 가운데 카드는 화면 폭의 비율과 최대 폭 중 작은 쪽이고 옆 카드는 이만큼 줄고 흐려집니다.
     public let onboardingCardWidthRatio: CGFloat
     public let onboardingCardMaxWidth: CGFloat
+    /// 큰 글자로 남은 높이가 줄어도 카드가 이 폭 비율 밑으로 줄지 않게 화면을 세로로 스크롤합니다.
+    public let onboardingCardMinWidthRatio: CGFloat
     public let onboardingSideCardScale: CGFloat
     public let onboardingSideCardOpacity: CGFloat
     /// 쓸 수 있는 높이가 이보다 낮으면 캐러셀 높이를 고정하고 화면을 세로로 스크롤합니다.
@@ -254,6 +256,7 @@ public struct ManyakSizes: Sendable {
         edgeFadeWidth: 40,
         onboardingCardWidthRatio: 0.76,
         onboardingCardMaxWidth: 360,
+        onboardingCardMinWidthRatio: 0.5,
         onboardingSideCardScale: 0.88,
         onboardingSideCardOpacity: 0.4,
         onboardingCompactScreenHeight: 600,

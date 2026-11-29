@@ -8,8 +8,12 @@ import SwiftUI
 public struct StoryOnboardingScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var store: StoryOnboardingStore
-    @State private var height: CGFloat = 0
+    @State private var size: CGSize = .zero
+    /// 헤더와 아래 버튼 자리의 높이입니다. 큰 글자에서 커져 캐러셀에 남는 높이를 줄입니다.
+    @State private var headerHeight: CGFloat = 0
+    @State private var footerHeight: CGFloat = 0
     private let onOpenStory: (String) -> Void
     private let onChatStarted: (_ storyId: String, _ chatId: String) -> Void
     private let onCreate: () -> Void
@@ -27,17 +31,32 @@ public struct StoryOnboardingScreen: View {
     }
 
     public var body: some View {
-        let isCompact = height > 0 && height < theme.sizes.onboardingCompactScreenHeight
+        let compactHeight = StoryOnboardingCarouselMetrics.compactCarouselHeight(
+            containerWidth: size.width,
+            textAreaHeight: StoryOnboardingCarouselMetrics.textAreaHeight(
+                theme: theme,
+                dynamicTypeSize: dynamicTypeSize
+            ),
+            sizes: theme.sizes,
+            spacing: theme.spacing
+        )
+        // 낮은 화면이거나 큰 글자로 캐러셀에 남는 높이가 모자라면 캐러셀 높이를 고정하고 화면을 세로로 스크롤합니다.
+        let isCompact =
+            size.height > 0
+            && (size.height < theme.sizes.onboardingCompactScreenHeight
+                || size.height - headerHeight - footerHeight < compactHeight)
         Group {
             if isCompact {
-                ScrollView { content(carouselHeight: theme.sizes.onboardingCompactCarouselHeight) }
+                ScrollView { content(carouselHeight: compactHeight) }
             } else {
                 content(carouselHeight: nil)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.colors.surface)
-        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0.isFinite ? $0 : 0 }
+        .onGeometryChange(for: CGSize.self, of: \.size) { new in
+            size = CGSize(width: new.width.isFinite ? new.width : 0, height: new.height.isFinite ? new.height : 0)
+        }
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { store.send(.appeared) }
         .task {
@@ -57,6 +76,7 @@ public struct StoryOnboardingScreen: View {
         let state = store.state
         return VStack(spacing: 0) {
             header
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { headerHeight = $0 }
             carouselArea(state)
                 .frame(maxWidth: .infinity)
                 .frame(height: carouselHeight)
@@ -68,6 +88,7 @@ public struct StoryOnboardingScreen: View {
             .padding(.horizontal, theme.spacing.gutter)
             .padding(.top, theme.spacing.compact)
             .padding(.bottom, theme.spacing.gutter)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { footerHeight = $0 }
         }
     }
 
