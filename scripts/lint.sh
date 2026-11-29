@@ -1,6 +1,6 @@
 #!/bin/sh
 # swift-format 검사와 SwiftLint를 실행합니다. 위반이 있으면 실패합니다.
-# Xcode 빌드 단계, 커밋 전 로컬 검증과 CI가 같은 스크립트를 씁니다.
+# Xcode 빌드 단계와 로컬 검증(scripts/verify.sh)이 같은 스크립트를 씁니다.
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

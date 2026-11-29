@@ -1,13 +1,13 @@
 ---
 name: release-ops
-description: iOS 환경 분리, CI, 서명, 버전, TestFlight와 App Store 출시, 단계적 출시와 중단을 설계하거나 실제 출시를 준비할 때 사용합니다. 일반 기능, API, UI 변경에는 적용하지 않습니다.
+description: iOS 환경 분리, 검증, 서명, 버전, TestFlight와 App Store 출시, 단계적 출시와 중단을 설계하거나 실제 출시를 준비할 때 사용합니다. 일반 기능, API, UI 변경에는 적용하지 않습니다.
 ---
 
 # 빌드, 배포, 운영
 
 ## 경계
 
-하네스의 `docs/platform/CLIENT/IOS/5-DEPLOYMENT.md`, `AGENTS.md`, 실제 `Config/*.xcconfig`와 `.github/workflows/ios-ci.yml`을 먼저 읽습니다. 서명, Archive, App Store Connect 업로드와 심사 제출은 릴리스 담당자가 자기 Mac에서 직접 합니다. 에이전트는 준비와 점검만 하고, 원격 설정이나 스토어 변경 같은 외부 작업은 사용자가 명시적으로 요청한 범위에서만 수행합니다.
+하네스의 `docs/platform/CLIENT/IOS/5-DEPLOYMENT.md`, `AGENTS.md`, 실제 `Config/*.xcconfig`와 `scripts/verify.sh`를 먼저 읽습니다. 서명, Archive, App Store Connect 업로드와 심사 제출은 릴리스 담당자가 자기 Mac에서 직접 합니다. 에이전트는 준비와 점검만 하고, 원격 설정이나 스토어 변경 같은 외부 작업은 사용자가 명시적으로 요청한 범위에서만 수행합니다.
 
 ## 환경과 비밀
 
@@ -16,11 +16,11 @@ description: iOS 환경 분리, CI, 서명, 버전, TestFlight와 App Store 출�
 - 비밀값이 비어도 빌드는 성공하고 해당 기능만 실행 시 실패합니다. 그래서 Archive 전에 Release 값 네 개가 채워졌는지 사람이 확인해야 합니다.
 - 키 값, 서명 자료(`*.p8`, `*.p12`, `*.mobileprovision`, `*.cer`)와 심사 계정의 자격 증명을 저장소, 문서, PR에 넣지 않습니다.
 
-## CI
+## 검증
 
-- PR CI는 깨끗한 체크아웃의 린트와 패키지 전체 컴파일입니다. 비밀값 없이 돌며 문서와 에이전트 스킬만 바꾼 PR에서는 돌지 않습니다. 테스트 실행과 앱 빌드는 CI가 보지 않으므로 릴리스 전에 `scripts/verify.sh`를 로컬에서 통과시킵니다. `main` push에서는 CI가 돌지 않습니다.
-- XCUITest, Release Archive, 서명과 업로드는 CI에 두지 않습니다. CI에 인증서, 프로비저닝 프로파일, App Store Connect 키를 넣는 변경은 하네스 결정 없이 하지 않습니다.
-- 테스트 실행은 로컬, 깨끗한 체크아웃의 린트와 컴파일은 CI가 맡습니다. CI에 테스트 실행이나 앱 빌드를 다시 넣는 변경은 하네스 결정 없이 하지 않습니다.
+- 이 저장소에는 CI가 없습니다. 릴리스 브랜치의 끝 커밋에서 `scripts/verify.sh`(린트, 전체 단위 테스트, 시뮬레이터용 Debug 빌드)를 통과시키고 출력을 릴리스 PR에 남깁니다.
+- XCUITest, Release Archive, 서명과 업로드는 릴리스 담당자의 Mac에서 사람이 합니다. 인증서, 프로비저닝 프로파일, App Store Connect 키를 저장소나 원격 실행 환경에 넣는 변경은 하네스 결정 없이 하지 않습니다.
+- CI를 다시 두는 변경은 하네스 결정 없이 하지 않습니다.
 
 ## 버전과 서명
 
