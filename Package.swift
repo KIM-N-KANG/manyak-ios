@@ -103,7 +103,12 @@ let package = Package(
             path: "Feature/ManyakMy",
             resources: [.process("Resources")]
         ),
-        .target(name: "ManyakNotice", dependencies: base, path: "Feature/ManyakNotice"),
+        .target(
+            name: "ManyakNotice",
+            dependencies: base,
+            path: "Feature/ManyakNotice",
+            resources: [.process("Resources")]
+        ),
         .target(name: "ManyakNotification", dependencies: base, path: "Feature/ManyakNotification"),
         .target(name: "ManyakOnboarding", dependencies: base, path: "Feature/ManyakOnboarding"),
         .target(
