@@ -15,7 +15,7 @@ struct ConsentStoreTests {
     private let session = Feed<SessionState>(.pending)
     private let signOuts = Counter()
 
-    private static let required = [
+    fileprivate static let required = [
         RequiredConsent(item: .age14, version: "1"),
         RequiredConsent(item: .terms, version: "v1.4"),
         RequiredConsent(item: .privacy, version: "v1.8"),
@@ -325,6 +325,105 @@ struct ConsentStoreTests {
         #expect(await waitUntil { store.state.viewingDocument == nil })
         #expect(store.state.checked == [.terms])
         #expect(store.state.isSheetPresented)
+    }
+
+    // 아래 세 테스트는 둘째 Intent를 첫 Intent의 Event가 반영되기 전에 보냅니다. 같은 메인 액터 차례에 연달아 보내면
+    // Intent 처리가 Event 반영보다 먼저 돌 수 있어 한 테스트 안에서 여러 번 반복합니다. 경쟁은 확률적이라
+    // 수정 전 코드에서도 200회 중 1~2회만 실패했습니다. 기다림 자체는 `MviStoreContractTests`가 결정적으로 검증합니다.
+    private static let raceRounds = 50
+
+    /// 반복마다 새 대역으로 만든 가입 대기 Store입니다. 대역의 흐름은 소비자 하나만 받습니다.
+    private struct RaceRound {
+        let signups = FakeSignups()
+        let session = Feed<SessionState>(.guest(notice: nil))
+        let store: ConsentStore
+
+        @MainActor
+        init() async {
+            let session = session
+            let store = ConsentStore(
+                records: FakeRecords(),
+                signups: signups,
+                sessionStates: { session.values },
+                signOut: {}
+            )
+            self.store = store
+            store.send(.started)
+            signups.publish(PendingSignup(required: ConsentStoreTests.required))
+            let presented = await waitUntil { store.state.isSheetPresented }
+            #expect(presented)
+            store.send(.toggleAll)
+            let allChecked = await waitUntil { store.state.isAllChecked }
+            #expect(allChecked)
+        }
+    }
+
+    @Test("광고성 알림을 끄고 곧바로 제출해도 끈 값을 답으로 남긴다")
+    func marketingOffThenSubmitKeepsOff() async {
+        for round in 0..<Self.raceRounds {
+            let race = await RaceRound()
+            let store = race.store
+
+            store.send(.toggleMarketing)
+            store.send(.submit)
+            #expect(await waitUntil { race.signups.completions.waitingCount == 1 && store.state.isLocked })
+            race.signups.completions.finish(.success(()))
+            #expect(await waitUntil { store.state.marketingAnswer != nil })
+            #expect(store.state.marketingAnswer == false, "\(round)회째에 끈 광고성 알림을 동의로 남겼습니다")
+            #expect(!store.state.marketingOptIn)
+        }
+    }
+
+    @Test("필수 항목을 끄고 곧바로 제출하면 제출하지 않는다")
+    func requiredOffThenSubmitDoesNotSubmit() async {
+        for round in 0..<Self.raceRounds {
+            let race = await RaceRound()
+            let store = race.store
+
+            store.send(.toggle(.terms))
+            store.send(.submit)
+            store.send(.openDocument(.terms))
+            #expect(await waitUntil { store.state.viewingDocument == .terms })
+            #expect(race.signups.completions.requests.isEmpty, "\(round)회째에 끈 필수 항목을 제출했습니다")
+            #expect(!store.state.isSubmitting)
+        }
+    }
+
+    @Test("제출하고 곧바로 로그아웃해도 진행 중인 가입을 취소하지 않는다")
+    func submitThenSignOutKeepsSignup() async {
+        for round in 0..<Self.raceRounds {
+            let race = await RaceRound()
+            let store = race.store
+
+            store.send(.submit)
+            store.send(.signOut)
+            #expect(await waitUntil { race.signups.completions.waitingCount == 1 && store.state.isLocked })
+            #expect(race.signups.cancelCount == 0, "\(round)회째에 진행 중인 가입을 취소했습니다")
+            race.signups.completions.finish(.success(()))
+            #expect(await waitUntil { !store.state.isSubmitting })
+        }
+    }
+
+    @Test("필수 항목이 없으면 전체 동의가 선택 항목을 켜고 끈다")
+    func toggleAllWithoutRequiredTogglesMarketing() {
+        var state = ConsentState(target: .signup, phase: .required, required: [])
+
+        state = ConsentStore.reduce(state, .allToggled)
+        #expect(state.marketingOptIn)
+        #expect(state.isAllChecked)
+        state = ConsentStore.reduce(state, .allToggled)
+        #expect(!state.marketingOptIn)
+    }
+
+    @Test("대상이 사라진 뒤 도착한 토글은 체크를 남기지 않는다")
+    func togglesWithoutTargetAreIgnored() {
+        let cleared = ConsentStore.reduce(
+            ConsentState(target: .signup, phase: .required, required: Self.required),
+            .targetCleared
+        )
+        for event in [ConsentEvent.toggled(.terms), .allToggled, .marketingToggled] {
+            #expect(ConsentStore.reduce(cleared, event) == cleared)
+        }
     }
 
     @Test("연달아 온 토글은 앞 결과 위에 쌓인다")

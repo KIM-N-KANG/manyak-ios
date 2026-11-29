@@ -65,7 +65,8 @@ struct LoginStoreTests {
         #expect(await waitUntil { store.state.error != nil })
 
         store.send(.signIn(.kakao))
-        #expect(await waitUntil { signIn.waitingCount == 1 })
+        // 대역 호출만 기다리면 새 로그인의 시작 Event가 반영되기 전 `state`를 읽을 수 있습니다.
+        #expect(await waitUntil { signIn.waitingCount == 1 && store.state.provider == .kakao })
         #expect(store.state.error == nil)
         signIn.finish(.failure(.providerCancelled))
 
