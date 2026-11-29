@@ -114,3 +114,15 @@ func makeDefaults() -> UserDefaults {
     defaults.removePersistentDomain(forName: name)
     return defaults
 }
+
+final class FakeHomeSections: HomeSectionsSource {
+    let calls = PendingCalls<[HomeSection]>()
+
+    func homeSections() async throws(CancellationError) -> DomainResult<[HomeSection]> {
+        try await calls.call()
+    }
+}
+
+func section(_ index: Int, stories: [StorySummary], id: String? = nil) -> HomeSection {
+    HomeSection(serverId: id, name: "섹션\(index)", stories: stories, position: index)
+}

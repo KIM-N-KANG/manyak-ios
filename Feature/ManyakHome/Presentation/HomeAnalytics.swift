@@ -9,6 +9,14 @@ enum StoryCardSection: String {
 }
 
 extension AnalyticsEvent {
+    /// 홈 탭 진입입니다. 앱은 홈과 제작 탭을 `section`으로 나눕니다.
+    static let storyListViewed = AnalyticsEvent("client_storyList_viewed", ["section": .string("original")])
+    /// 홈의 첫 조회 실패 화면이 보였습니다. 새로고침 실패는 보내지 않습니다.
+    static let storyListLoadErrorShown = AnalyticsEvent(
+        "client_storyList_loadError_shown",
+        ["section": .string("original")]
+    )
+
     static func storyCardClicked(storyId: String, position: Int, section: StoryCardSection) -> AnalyticsEvent {
         AnalyticsEvent(
             "client_storyList_storyCard_clicked",

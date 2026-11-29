@@ -1,0 +1,133 @@
+import ManyakAnalytics
+import ManyakCommon
+import Observation
+
+public enum HomeIntent: Sendable {
+    /// 화면이 처음 보였습니다. 탭에 돌아와도 다시 읽지 않고 당겨서 새로고침으로만 서버와 맞춥니다.
+    case appeared
+    case retry
+    case pullToRefresh
+    case storyTapped(storyId: String, position: Int)
+    case storyImpressed(storyId: String, position: Int)
+}
+
+public enum HomeEvent: Sendable {
+    case loadStarted
+    case loaded([HomeSection])
+    case loadFailed
+    case refreshFinished
+}
+
+public enum HomeEffect: Equatable, Sendable {
+    case openStory(storyId: String)
+    /// 당겨서 새로고침이 실패했습니다. 보던 섹션은 그대로 둡니다.
+    case refreshFailed
+}
+
+public struct HomeState: Equatable, Sendable {
+    /// 카드가 있는 섹션만 서버 순서로 둡니다.
+    public internal(set) var sections: [HomeSection] = []
+    var hasLoaded = false
+    var isLoading = false
+    var loadFailed = false
+    /// 첫 조회나 새로고침이 끝난 횟수입니다. 당겨서 새로고침 표시자는 이 값이 오를 때까지 둡니다.
+    var loadCompletions = 0
+
+    var content: HomeContent {
+        if hasLoaded { return sections.isEmpty ? .empty : .sections }
+        return loadFailed ? .failed : .loading
+    }
+}
+
+enum HomeContent: Equatable {
+    case loading
+    case failed
+    case empty
+    case sections
+}
+
+/// 홈 탭의 Store입니다. 섹션 목록을 메모리에 둡니다. 섹션마다 가로 줄의 스크롤 위치는 화면 상태입니다.
+@MainActor
+public final class HomeStore: MviStore<HomeIntent, HomeEvent, HomeState, HomeEffect> {
+    private enum Work: Hashable {
+        case load
+    }
+
+    private let sections: any HomeSectionsSource
+    private let analytics: any AnalyticsTracking
+    private var impressions: StoryImpressions
+    private var hasAppeared = false
+
+    public init(sections: any HomeSectionsSource, analytics: any AnalyticsTracking, clock: any AppClock) {
+        self.sections = sections
+        self.analytics = analytics
+        impressions = StoryImpressions(clock: clock)
+        super.init(initialState: HomeState())
+    }
+
+    public override func handle(_ intent: HomeIntent) async {
+        switch intent {
+        case .appeared:
+            guard !hasAppeared else { return }
+            hasAppeared = true
+            analytics.track(.storyListViewed)
+            load(isRefresh: false)
+        case .retry:
+            await awaitDispatchedEvents()
+            guard state.loadFailed, !isRunning(Work.load) else { return }
+            load(isRefresh: false)
+        case .pullToRefresh:
+            load(isRefresh: true)
+        case .storyTapped(let storyId, let position):
+            analytics.track(.storyCardClicked(storyId: storyId, position: position, section: .original))
+            emit(.openStory(storyId: storyId))
+        case .storyImpressed(let storyId, let position):
+            if impressions.shouldRecord(storyId) {
+                analytics.track(.storyCardImpressed(storyId: storyId, position: position, section: .original))
+            }
+        }
+    }
+
+    public override nonisolated static func reduce(_ state: HomeState, _ event: HomeEvent) -> HomeState {
+        var state = state
+        switch event {
+        case .loadStarted:
+            state.isLoading = true
+            state.loadFailed = false
+        case .loaded(let sections):
+            state.sections = sections.filter { !$0.stories.isEmpty }
+            state.hasLoaded = true
+            state.isLoading = false
+            state.loadFailed = false
+            state.loadCompletions += 1
+        case .loadFailed:
+            state.sections = []
+            state.hasLoaded = false
+            state.isLoading = false
+            state.loadFailed = true
+            state.loadCompletions += 1
+        case .refreshFinished:
+            state.loadCompletions += 1
+        }
+        return state
+    }
+
+    /// 새로고침은 진행 중인 조회를 새로 시작합니다. 새로고침 실패는 보던 섹션을 두고 토스트로만 알립니다.
+    private func load(isRefresh: Bool) {
+        let sections = sections
+        let analytics = analytics
+        if !isRefresh { dispatch(.loadStarted) }
+        launch(Work.load, policy: .restart) { output throws(CancellationError) in
+            switch try await sections.homeSections() {
+            case .success(let list):
+                await output.send(.loaded(list))
+            case .failure where isRefresh:
+                await output.send(.refreshFinished)
+                await output.emit(.refreshFailed)
+            case .failure:
+                analytics.track(.storyListLoadErrorShown)
+                await output.send(.loadFailed)
+            }
+        }
+    }
+}
