@@ -21,9 +21,6 @@ public struct StorySearchScreen: View {
     @FocusState private var isInputFocused: Bool
     private let onOpenStory: (String) -> Void
 
-    /// 입력 글자의 상한입니다. 서버는 앞뒤 공백을 뺀 2~100자를 받습니다.
-    static let maximumInputLength = 100
-
     /// 가운데 입력이 양쪽에 비워 둘 폭입니다. 왼쪽의 시스템 뒤로 버튼(막대 여백, 버튼)과 같은 폭을 오른쪽에도 둡니다.
     static func backButtonReservedWidth(_ theme: ManyakTheme) -> CGFloat {
         (theme.spacing.gutter + theme.sizes.minimumTouchTarget) * 2
@@ -128,7 +125,7 @@ public struct StorySearchScreen: View {
             .textInputAutocapitalization(.never)
             .onSubmit(submitInput)
             .onChange(of: input) { _, value in
-                if value.count > Self.maximumInputLength { input = String(value.prefix(Self.maximumInputLength)) }
+                input = Self.clamped(value)
             }
             if !input.isEmpty {
                 Button(action: clear) {
@@ -137,7 +134,7 @@ public struct StorySearchScreen: View {
                         .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
                         .foregroundStyle(theme.colors.textSubtlest)
                         .frame(minWidth: theme.sizes.minimumTouchTarget, minHeight: theme.sizes.input)
-                        .contentShape(.rect)
+                        .expandingHitArea(to: theme.sizes.minimumTouchTarget)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(HomeText.searchClear)
@@ -152,10 +149,21 @@ public struct StorySearchScreen: View {
         }
     }
 
+    /// 서버 상한(UTF-16 100자)을 넘으면 넘는 글자를 버립니다. 글자 하나를 반으로 자르지 않습니다.
+    static func clamped(_ value: String) -> String {
+        guard value.utf16.count > StorySearchStore.maximumQueryLength else { return value }
+        var result = ""
+        for character in value {
+            guard result.utf16.count + character.utf16.count <= StorySearchStore.maximumQueryLength else { break }
+            result.append(character)
+        }
+        return result
+    }
+
     private func submitInput() {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         // 짧으면 입력과 키보드를 그대로 두고 Store가 길이를 안내합니다.
-        if trimmed.count >= StorySearchStore.minimumQueryLength {
+        if StorySearchStore.isSearchable(trimmed) {
             input = trimmed
             isInputFocused = false
         }
@@ -197,8 +205,7 @@ private struct StorySearchHome: View {
                             Text(HomeText.searchRecentClear)
                                 .manyakTextStyle(theme.typography.labelSmall)
                                 .foregroundStyle(theme.colors.textSubtle)
-                                .frame(minHeight: theme.sizes.minimumTouchTarget)
-                                .contentShape(.rect)
+                                .expandingHitArea(to: theme.sizes.minimumTouchTarget)
                         }
                         .buttonStyle(.plain)
                     }
@@ -227,9 +234,10 @@ private struct StorySearchHome: View {
                                     .lineLimit(1)
                                     .padding(.horizontal, theme.spacing.controlHorizontal)
                                     .frame(minHeight: theme.sizes.input)
-                                    .background(theme.colors.backgroundNeutral, in: .capsule)
+                                    .background(theme.colors.backgroundNeutral, in: theme.shapes.pill)
+                                    .expandingHitArea(to: theme.sizes.minimumTouchTarget)
                             }
-                            .buttonStyle(.manyakPressedOverlay(Capsule()))
+                            .buttonStyle(.manyakPressedOverlay(theme.shapes.pill))
                         }
                     }
                 }
@@ -268,7 +276,7 @@ private struct RecentSearchChip: View {
                     .fixedSize(horizontal: true, vertical: false)
                     .padding(.leading, theme.spacing.controlHorizontal)
                     .frame(minHeight: theme.sizes.input)
-                    .contentShape(.rect)
+                    .expandingHitArea(to: theme.sizes.minimumTouchTarget)
             }
             .buttonStyle(.plain)
             Button(action: onRemove) {
@@ -276,12 +284,33 @@ private struct RecentSearchChip: View {
                     .resizable()
                     .frame(width: theme.sizes.chipCloseIcon, height: theme.sizes.chipCloseIcon)
                     .foregroundStyle(theme.colors.textSubtle)
-                    .frame(width: theme.sizes.input, height: theme.sizes.input)
-                    .contentShape(.rect)
+                    .frame(width: theme.sizes.minimumTouchTarget, height: theme.sizes.input)
+                    .expandingHitArea(to: theme.sizes.minimumTouchTarget)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(HomeText.searchRecentRemove(term))
         }
-        .background(theme.colors.backgroundNeutral, in: .capsule)
+        .background(theme.colors.backgroundNeutral, in: theme.shapes.pill)
+    }
+}
+
+extension View {
+    /// 보이는 높이는 그대로 두고 누르는 영역만 위아래로 `height`까지 넓힙니다. 칩 사이 간격(8pt)보다 적게 넓혀 이웃과 겹치지 않습니다.
+    fileprivate func expandingHitArea(to height: CGFloat) -> some View {
+        modifier(ExpandingHitArea(height: height))
+    }
+}
+
+private struct ExpandingHitArea: ViewModifier {
+    let height: CGFloat
+    @State private var visibleHeight: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        let extra = max(0, (height - visibleHeight) / 2)
+        content
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { visibleHeight = $0 }
+            .padding(.vertical, extra)
+            .contentShape(.rect)
+            .padding(.vertical, -extra)
     }
 }

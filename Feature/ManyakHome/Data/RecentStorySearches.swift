@@ -7,7 +7,7 @@ import Observation
 /// `recent_story_searches`에 최신순 문자열 배열로 둡니다. 값이 없거나 문자열 배열이 아니면 빈 목록으로 봅니다.
 @MainActor
 @Observable
-public final class RecentStorySearches {
+public final class RecentStorySearches: RecentStorySearchAccess {
     /// 최신순 검색어입니다.
     public private(set) var terms: [String]
 

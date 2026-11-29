@@ -138,6 +138,48 @@ struct StorySearchStoreTests {
         #expect(await waitUntil { store.state.recentTerms.isEmpty })
     }
 
+    @Test("다음 페이지가 실패하면 받은 결과를 두고 다시 시도가 같은 검색어와 커서로 잇는다")
+    func moreFailureRetries() async {
+        let (store, _) = makeStore()
+        store.send(.submit("시계공"))
+        #expect(await waitUntil { pages.calls.waitingCount == 1 })
+        pages.calls.resolve(.success(page(1...4, next: "c1")))
+        #expect(await waitUntil { store.state.items.count == 4 })
+        store.send(.itemAppeared(index: 3))
+        #expect(await waitUntil { pages.calls.waitingCount == 1 })
+        pages.calls.resolve(.failure(.network))
+        #expect(await waitUntil { store.state.more == .failed })
+        #expect(store.state.items.count == 4)
+
+        store.send(.retryMore)
+        #expect(await waitUntil { pages.calls.waitingCount == 1 && store.state.more == .loading })
+        pages.calls.resolve(.success(page(5...6, next: nil)))
+        #expect(await waitUntil { store.state.items.count == 6 })
+        #expect(pages.requests.suffix(2) == [.init(query: "시계공", cursor: "c1"), .init(query: "시계공", cursor: "c1")])
+    }
+
+    @Test("빈 페이지가 같은 커서를 다시 주면 더 받지 않고 결과 없음이다")
+    func stopsOnRepeatedCursor() async {
+        let (store, _) = makeStore()
+        store.send(.submit("시계공"))
+        #expect(await waitUntil { pages.calls.waitingCount == 1 })
+        pages.calls.resolve(.success(StoryPage(items: [], nextCursor: "c1")))
+        #expect(await waitUntil { pages.calls.waitingCount == 1 && pages.requests.count == 2 })
+        pages.calls.resolve(.success(StoryPage(items: [], nextCursor: "c1")))
+        #expect(await waitUntil { store.state.content == .empty })
+        #expect(pages.requests.count == 2)
+    }
+
+    @Test("검색어 길이는 서버처럼 UTF-16 단위로 센다")
+    func countsUTF16() {
+        #expect(StorySearchStore.isSearchable("😀"))
+        #expect(!StorySearchStore.isSearchable("가"))
+        let emoji = String(repeating: "😀", count: 60)
+        #expect(StorySearchScreen.clamped(emoji).utf16.count == 100)
+        #expect(StorySearchScreen.clamped(emoji + "가").count == 50)
+        #expect(StorySearchScreen.clamped("시계공") == "시계공")
+    }
+
     @Test("결과 타일을 누르면 section search로 기록하고 상세를 연다")
     func tapOpensStory() async throws {
         let (store, effects) = makeStore()

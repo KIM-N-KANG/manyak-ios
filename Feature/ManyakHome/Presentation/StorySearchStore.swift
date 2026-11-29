@@ -86,17 +86,23 @@ public final class StorySearchStore: MviStore<StorySearchIntent, StorySearchEven
 
     private let pages: any StorySearchPages
     private let genres: any FeaturedGenreList
-    private let recents: RecentStorySearches
+    private let recents: any RecentStorySearchAccess
     private let analytics: any AnalyticsTracking
     private var impressions: StoryImpressions
     private var hasAppeared = false
 
+    /// 서버와 Android처럼 UTF-16 단위로 셉니다. 서버는 앞뒤 공백을 뺀 2~100자를 받습니다.
     static let minimumQueryLength = 2
+    static let maximumQueryLength = 100
+
+    static func isSearchable(_ query: String) -> Bool {
+        query.utf16.count >= minimumQueryLength
+    }
 
     public init(
         pages: any StorySearchPages,
         genres: any FeaturedGenreList,
-        recents: RecentStorySearches,
+        recents: any RecentStorySearchAccess,
         analytics: any AnalyticsTracking,
         clock: any AppClock
     ) {
@@ -140,7 +146,7 @@ public final class StorySearchStore: MviStore<StorySearchIntent, StorySearchEven
 
     private func submit(_ term: String) {
         let query = term.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard query.count >= Self.minimumQueryLength else {
+        guard Self.isSearchable(query) else {
             emit(.queryTooShort)
             return
         }
@@ -268,6 +274,8 @@ public final class StorySearchStore: MviStore<StorySearchIntent, StorySearchEven
             guard case .success(let page) = result, page.items.isEmpty, let next = page.nextCursor else {
                 return result
             }
+            // 같은 커서가 다시 오면 서버가 앞으로 나아가지 못하는 것이라 그 빈 페이지를 끝으로 봅니다.
+            guard next != cursor else { return .success(StoryPage(items: [], nextCursor: nil)) }
             cursor = next
         }
     }
