@@ -2,10 +2,10 @@ import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
 
-/// 가입 뒤 다음 실행의 홈에서 여는 초대 코드 안내 시트입니다. 홈 탭 루트에 붙입니다.
+/// 가입 뒤 다음 실행의 홈에서 여는 초대 코드 안내 시트입니다. 셸이 홈 탭 루트에서 대기 표시가 있는 동안 띄웁니다.
 ///
 /// 끌어내리기로는 닫히지 않고 닫기나 등록으로만 닫힙니다. 제출 중에는 입력, 등록과 닫기를 잠급니다.
-/// 등록하거나 닫으면 `onClose`를 부릅니다.
+/// 등록하거나 닫으면 대기 표시를 지우고 `onClose`를 부릅니다. 대기 표시로 띄우는 쪽은 `onClose`에서 할 일이 없습니다.
 /// 초기 초점은 시트 자체라 키보드를 바로 올리지 않습니다.
 public struct InviteOnboardingSheet: View {
     @Environment(\.manyakTheme) private var theme

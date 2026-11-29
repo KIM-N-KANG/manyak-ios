@@ -24,6 +24,8 @@ final class AppServices {
     let creditPolicy: CreditPolicyRepository
     /// 체험 잔여를 보이는 화면은 이 인스턴스를 받아야 로그아웃 정리가 같은 값을 비웁니다.
     let trials: TrialsRepository
+    /// 충전 화면을 닫았다 바로 다시 열어도 5초 간격이 이어지도록 충전 Store마다 이 인스턴스를 넘깁니다.
+    let creditRefreshLimiter: MemberCreditRefreshLimiter
     let termination: SessionTerminationCoordinator
     let links: LegalDocumentLinks
     /// 기기 귀속 값이라 로그아웃 정리에 넣지 않습니다. 마이의 테마 변경도 이 인스턴스를 받습니다.
@@ -37,6 +39,16 @@ final class AppServices {
     let clock: SystemClock
     /// 홈, 탐색과 검색의 공개 스토리 목록 요청입니다.
     let storyLists: StoryListAPI
+    /// 마이와 스토리 상세가 같은 목록과 생성 항목을 보도록 앱에 하나만 둡니다.
+    let personas: PersonaRepository
+    /// 가입한 인증 작업이 대기를 기록하고 셸이 홈에서 안내 시트를 띄웁니다.
+    let inviteOnboarding: InviteOnboardingRepository
+    /// 기능 화면의 요청 객체는 화면마다 만들고 이 요청 계층을 함께 씁니다.
+    let authorizedClient: AuthorizedHTTPClient
+    /// 초대 공유 문구 끝의 웹 주소입니다. 없으면 주소 줄을 빼고 공유합니다.
+    let webURL: URL?
+    /// `CFBundleShortVersionString`입니다. 마이 하단과 피드백 요청에 싣습니다.
+    let appVersion: String?
 
     init() {
         let info = Bundle.main.infoDictionary ?? [:]
@@ -46,6 +58,8 @@ final class AppServices {
             let suites = UserDefaultsSuites()
         else { preconditionFailure("Info.plist의 서버 주소나 법적 문서 주소, 또는 UserDefaults suite 이름이 잘못됐습니다.") }
         self.links = links
+        webURL = (info["ManyakWebURL"] as? String).flatMap(URL.init(string:))
+        appVersion = info["CFBundleShortVersionString"] as? String
         themeModes = ThemeModeStore(defaults: suites.device)
         let analytics = Self.makeAnalytics(info: info)
         self.analytics = analytics
@@ -68,13 +82,24 @@ final class AppServices {
         let vault = SessionTokenVault()
         let tokens = SessionTokenProvider(gate: gate, vault: vault, client: client, clock: clock)
         let authorizedClient = AuthorizedHTTPClient(client: client, tokens: tokens)
+        self.authorizedClient = authorizedClient
+        let inviteOnboarding = InviteOnboardingRepository(suites: suites)
+        self.inviteOnboarding = inviteOnboarding
         // 신규 가입 안내를 가진 기능은 `signupOnboarding`에 기록 구현을 넣습니다.
-        signIn = SocialSignIn(gate: gate, tokens: tokens, client: client, identity: providers, signupOnboarding: [])
+        signIn = SocialSignIn(
+            gate: gate,
+            tokens: tokens,
+            client: client,
+            identity: providers,
+            signupOnboarding: [inviteOnboarding]
+        )
         consents = MemberConsentRepository(client: authorizedClient, gate: gate)
         creditPolicy = CreditPolicyRepository(client: client)
         trials = TrialsRepository(client: authorizedClient, gate: gate)
         storyLists = StoryListAPI(client: authorizedClient)
+        creditRefreshLimiter = MemberCreditRefreshLimiter(clock: clock)
         memberProfiles = MemberProfileRepository(client: authorizedClient, gate: gate, suites: suites, clock: clock)
+        personas = PersonaRepository(client: authorizedClient, gate: gate)
         notificationEntries = NotificationEntryReceiver(inbox: entries)
         let termination = SessionTerminationCoordinator(
             gate: gate,
@@ -83,9 +108,7 @@ final class AppServices {
             providers: providers,
             suites: suites,
             stores: Self.memberStores(
-                consents: consents,
-                trials: trials,
-                memberProfiles: memberProfiles,
+                [consents, trials, memberProfiles, personas, inviteOnboarding],
                 suites: suites,
                 imageLoader: imageLoader
             ),
@@ -105,19 +128,11 @@ final class AppServices {
 
     /// 회원 데이터를 가진 저장소의 등록 배열입니다. 빠진 저장소는 로그아웃 뒤 다음 회원에게 이전 회원의 데이터를 남깁니다.
     private static func memberStores(
-        consents: MemberConsentRepository,
-        trials: TrialsRepository,
-        memberProfiles: MemberProfileRepository,
+        _ repositories: [any UserScopedStore],
         suites: UserDefaultsSuites,
         imageLoader: ManyakImageLoader
     ) -> [any UserScopedStore] {
-        var stores: [any UserScopedStore] = [
-            consents,
-            trials,
-            memberProfiles,
-            suites.memberCleanup,
-            ImageCacheCleanup(loader: imageLoader),
-        ]
+        var stores = repositories + [suites.memberCleanup, ImageCacheCleanup(loader: imageLoader)]
         #if DEBUG
             if DebugServer.Scenario.launched == .cleanupError {
                 stores.append(DebugServer.FailingCleanup())

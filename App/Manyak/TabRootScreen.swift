@@ -1,5 +1,6 @@
 import ManyakDesignSystem
 import ManyakHome
+import ManyakMy
 import ManyakNavigation
 import SwiftUI
 
@@ -35,11 +36,24 @@ struct TabRootScreen: View {
             )
             .tabRootHeader(.explore)
         case .my:
-            TabRootPlaceholder(tab: .my) {
-                ManyakTextButton(String(localized: "my_logout"), tone: .subtle) {
-                    Task { await services.termination.signOut() }
-                }
-            }
+            MyScreen(
+                store: MyStore(
+                    profiles: services.memberProfiles,
+                    linker: AccountLinker(
+                        api: AccountLinkAPI(client: services.authorizedClient),
+                        identity: services.providers
+                    ),
+                    themes: services.themeModes,
+                    policy: services.creditPolicy,
+                    analytics: services.analytics,
+                    appVersion: services.appVersion,
+                    signOut: { [termination = services.termination] in await termination.signOut() }
+                ),
+                // 공지 읽음 기록은 알림과 공지 작업이 붙입니다.
+                hasNewNotice: false,
+                onNavigate: { navigator.push($0) }
+            )
+            .tabRootHeader(.my)
         }
     }
 }
