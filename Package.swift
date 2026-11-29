@@ -39,6 +39,9 @@ let package = Package(
         .library(name: "ManyakStory", targets: ["ManyakStory"]),
         .library(name: "ManyakStudio", targets: ["ManyakStudio"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/kean/Nuke.git", from: "14.0.0")
+    ],
     targets: [
         // 기반
         .target(
@@ -49,7 +52,10 @@ let package = Package(
         ),
         .target(
             name: "ManyakDesignSystem",
-            dependencies: [],
+            dependencies: [
+                .product(name: "Nuke", package: "Nuke"),
+                .product(name: "NukeUI", package: "Nuke"),
+            ],
             path: "Core/ManyakDesignSystem",
             resources: [.process("Resources")]
         ),
