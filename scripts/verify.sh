@@ -1,0 +1,35 @@
+#!/bin/sh
+# PR을 올리기 전에 로컬에서 돌리는 전체 검증입니다. 린트, 전체 단위 테스트, 시뮬레이터용 Debug 빌드를 차례로 돌립니다.
+# CI는 깨끗한 체크아웃의 린트와 컴파일만 확인하므로 테스트 통과와 앱 타깃 빌드는 이 스크립트가 유일한 확인입니다.
+# 각 단계의 xcodebuild 출력은 build/verify 아래 로그 파일로 보내고 화면에는 단계별 결과와 걸린 시간만 남깁니다.
+set -eu
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+LOGS="build/verify"
+mkdir -p "$LOGS"
+
+step() {
+    NAME="$1"
+    LOG="$LOGS/$2.log"
+    shift 2
+    START="$(date +%s)"
+    if "$@" > "$LOG" 2>&1; then
+        echo "통과  $NAME ($(($(date +%s) - START))초)"
+    else
+        echo "실패  $NAME ($(($(date +%s) - START))초). 로그: $LOG" >&2
+        grep -E "error:|✘|\*\* (TEST|BUILD) FAILED" "$LOG" | head -20 >&2 || true
+        exit 1
+    fi
+}
+
+step "린트" lint scripts/lint.sh
+step "전체 단위 테스트" test scripts/test.sh
+step "앱 빌드" build scripts/build.sh
+
+HEAD="$(git rev-parse --short HEAD)"
+if [ -n "$(git status --porcelain)" ]; then
+    HEAD="$HEAD + 커밋하지 않은 변경"
+fi
+echo "검증 통과: $HEAD"
