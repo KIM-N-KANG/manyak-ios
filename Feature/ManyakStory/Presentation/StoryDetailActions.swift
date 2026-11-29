@@ -18,10 +18,9 @@ struct StoryDetailFooter<Content: View>: View {
         .padding(.horizontal, theme.spacing.gutter)
         .padding(.bottom, theme.spacing.gutter)
         .background(alignment: .top) {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [background.opacity(0), background], startPoint: .top, endPoint: .bottom)
-                    .frame(height: theme.sizes.edgeFadeWidth)
-                background
+            ZStack {
+                layer(theme.colors.surface)
+                layer(theme.colors.backgroundNeutral).opacity(metaProgress)
             }
             .padding(.top, -theme.sizes.edgeFadeWidth)
             .ignoresSafeArea(edges: .bottom)
@@ -30,8 +29,13 @@ struct StoryDetailFooter<Content: View>: View {
         .animation(.linear(duration: Double(theme.motion.elementEnterMillis) / 1000), value: metaProgress)
     }
 
-    private var background: Color {
-        metaProgress >= 0.5 ? theme.colors.backgroundNeutral : theme.colors.surface
+    /// 위 40pt는 투명에서 불투명으로 옅어지는 띠이고 그 아래는 같은 색입니다.
+    private func layer(_ color: Color) -> some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [color.opacity(0), color], startPoint: .top, endPoint: .bottom)
+                .frame(height: theme.sizes.edgeFadeWidth)
+            color
+        }
     }
 }
 
@@ -52,8 +56,10 @@ struct StoryLikeButton: View {
             tint: isLiked ? \.textDanger : \.text,
             action: action
         )
-        .background(theme.colors.backgroundNeutral, in: theme.shapes.control)
-        .disabled(!isEnabled)
+        // 바탕은 하단 바가 surface와 메타 색 사이를 오가므로 채우지 않고 테두리로 윤곽을 둡니다.
+        .overlay { theme.shapes.control.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth) }
+        // 요청 중에도 누른 상태의 색을 둡니다. 비활성 색으로 바꾸면 낙관 반영 뒤 하트가 깜빡입니다. 중복 누르기는 Store가 버립니다.
+        .allowsHitTesting(isEnabled)
     }
 }
 

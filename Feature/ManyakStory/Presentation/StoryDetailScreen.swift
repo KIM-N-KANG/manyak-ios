@@ -24,7 +24,8 @@ public struct StoryDetailScreen: View {
 
     /// 메타 블록 위 끝의 화면 좌표입니다. 하단 바 바탕을 메타 색으로 바꾸는 데 씁니다.
     @State private var metaTop: CGFloat = .infinity
-    @State private var viewportHeight: CGFloat = 0
+    /// 화면 아래 끝의 전역 좌표입니다. 메타 위 끝과 같은 좌표계로 잽니다.
+    @State private var viewportBottom: CGFloat = 0
     private let onEdit: (String) -> Void
     private let onDeleted: () -> Void
 
@@ -92,7 +93,7 @@ public struct StoryDetailScreen: View {
                     }
                 }
             }
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { viewportHeight = $0 }
+            .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).maxY }, action: { viewportBottom = $0 })
             .onAppear { store.send(.appeared) }
             .manyakImageViewer(url: state.imageViewerURL) { store.send(.closeImageViewer) }
             .sheet(
@@ -121,7 +122,18 @@ public struct StoryDetailScreen: View {
                 onConfirm: { store.send(.confirmDelete) }
             )
             .storyReportSheet(state.report) { store.send(.report($0)) }
-            .manyakOnExternalEntry { store.send(.report(.dismissForExternalEntry)) }
+            .manyakOnExternalEntry { store.send(.dismissForExternalEntry) }
+            // 삭제 요청 중에 떠나면 성공해도 제작 탭으로 가지 못하므로 뒤로 조작을 막고 진행을 보입니다.
+            .navigationBarBackButtonHidden(state.isDeleting)
+            .manyakBlocksInteractivePop(state.isDeleting)
+            .overlay {
+                if state.isDeleting {
+                    ManyakProgressView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(theme.colors.surface.opacity(0.6))
+                        .accessibilityLabel(StoryDetailText.deleting)
+                }
+            }
             .task {
                 for await effect in store.effects() {
                     switch effect {
@@ -137,10 +149,13 @@ public struct StoryDetailScreen: View {
     }
 
     /// 메타 블록이 아래에서 올라오는 정도입니다. 하단 바 바탕을 surface에서 메타 색으로 바꿉니다.
+    /// 메타 블록이 없으면 늘 0입니다.
     private var metaProgress: Double {
-        guard metaTop.isFinite, viewportHeight > 0 else { return 0 }
-        let distance = viewportHeight - metaTop
-        return min(1, max(0, distance / max(1, theme.sizes.control * 2)))
+        guard metaTop.isFinite, viewportBottom > 0 else { return 0 }
+        let distance = viewportBottom - metaTop
+        let linear = min(1, max(0, distance / max(1, theme.sizes.control * 2)))
+        // 가장자리에서 천천히 바뀌는 smoothstep입니다. Android와 같은 곡선입니다.
+        return linear * linear * (3 - 2 * linear)
     }
 
     @ViewBuilder
@@ -263,9 +278,11 @@ private struct StoryDetailBody: View {
                 }
                 .padding(.top, theme.spacing.block)
             }
-            StoryDetailMeta(detail: detail)
-                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }, action: onMetaTop)
-                .padding(.top, theme.spacing.gutter)
+            if StoryDetailMeta.hasRows(detail) {
+                StoryDetailMeta(detail: detail)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }, action: onMetaTop)
+                    .padding(.top, theme.spacing.gutter)
+            }
         }
         .padding(.bottom, theme.spacing.screenBottom)
     }
@@ -386,6 +403,10 @@ private struct StoryDetailMeta: View {
             .frame(maxWidth: .infinity)
             .background(theme.colors.backgroundNeutral)
         }
+    }
+
+    static func hasRows(_ detail: StoryDetail) -> Bool {
+        detail.authorNickname != nil || detail.createdDate != nil || (detail.isOwner && detail.visibility != nil)
     }
 
     private var rows: [(label: String, value: String)] {

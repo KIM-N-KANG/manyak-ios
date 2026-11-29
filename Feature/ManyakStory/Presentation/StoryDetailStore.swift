@@ -26,6 +26,8 @@ public enum StoryDetailIntent: Sendable {
     case cancelDelete
     case confirmDelete
     case report(StoryReportIntent)
+    /// 앱 열기 링크나 푸시가 다른 화면을 엽니다. 열린 시트, 알림창과 이미지 뷰어를 이탈 확인 없이 닫습니다.
+    case dismissForExternalEntry
 }
 
 public enum StoryDetailOption: Equatable, Sendable {
@@ -41,6 +43,9 @@ public enum StoryDetailEvent: Sendable {
     case pendingOptionChanged(StoryDetailOption?)
     case deleteConfirmChanged(Bool)
     case deletingChanged(Bool)
+    /// 삭제가 실패했습니다. 확인창과 삭제 중 상태를 한 번에 닫아 그 사이에 확인창이 다시 뜨지 않게 합니다.
+    case deleteFailed
+    case dismissedForExternalEntry
     case report(StoryReportEvent)
     case loadStarted
     case loaded(StoryDetail)
@@ -175,7 +180,12 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         case .openOptions, .dismissOptions, .chooseOption, .optionsDismissed, .cancelDelete, .confirmDelete:
             await handleOptions(intent)
         case .report(let intent):
+            // 제출은 보낼 내용을 state로 정하므로 앞 입력의 반영을 기다립니다.
+            await awaitDispatchedEvents()
             report.handle(intent, state: state.report, store: self) { .report($0) }
+        case .dismissForExternalEntry:
+            dispatch(.dismissedForExternalEntry)
+            report.handle(.dismissForExternalEntry, state: state.report, store: self) { .report($0) }
         default:
             await handleViewing(intent)
         }
@@ -299,8 +309,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
                 // 화면이 곧 사라지므로 삭제 중 상태를 풀지 않아 본문이 잠깐 되살아나지 않게 합니다.
                 await output.emit(.deleted)
             case .failure:
-                await output.send(.deletingChanged(false))
-                await output.send(.deleteConfirmChanged(false))
+                await output.send(.deleteFailed)
                 await output.emit(.deleteFailed)
             }
         }
@@ -361,6 +370,15 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
             state.isDeleteConfirmPresented = isPresented
         case .deletingChanged(let isDeleting):
             state.isDeleting = isDeleting
+        case .deleteFailed:
+            state.isDeleteConfirmPresented = false
+            state.isDeleting = false
+        case .dismissedForExternalEntry:
+            state.isOptionsPresented = false
+            state.pendingOption = nil
+            state.imageViewerURL = nil
+            // 보낸 삭제는 끝까지 기다립니다. 확인만 띄운 상태면 닫습니다.
+            if !state.isDeleting { state.isDeleteConfirmPresented = false }
         case .report(let event):
             state.report = state.report.reduced(event)
         default:

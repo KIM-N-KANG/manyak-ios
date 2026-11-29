@@ -93,6 +93,46 @@ struct StoryDetailStoreTests {
         _ = await waitUntil { !store.state.isOptionsPresented }
     }
 
+    @Test("좋아요 요청 중에 화면이 다시 보여도 다시 읽지 않는다")
+    func noReloadWhileLiking() async {
+        let (store, _) = await loaded()
+        store.send(.toggleLike)
+        #expect(await waitUntil { likes.calls.waitingCount == 1 })
+        store.send(.appeared)
+        await handled(store)
+        #expect(details.calls.waitingCount == 0)
+        #expect(details.calls.callCount == 1)
+    }
+
+    @Test("다시 읽는 중에 좋아요를 누르면 그 읽기를 멈춰 늦은 응답이 낙관 값을 덮지 않는다")
+    func likeCancelsReload() async {
+        let (store, _) = await loaded()
+        store.send(.appeared)
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        store.send(.toggleLike)
+        #expect(await waitUntil { likes.calls.waitingCount == 1 && details.calls.waitingCount == 0 })
+        #expect(!details.calls.resolve(.success(detail(isLiked: false, likeCount: 2))))
+        #expect(store.state.detail?.isLiked == true)
+    }
+
+    @Test("외부 진입은 옵션 시트, 확인창과 이미지 뷰어를 닫는다")
+    func externalEntryDismisses() async {
+        let (store, _) = await loaded(detail(isOwner: true))
+        store.send(.chooseOption(.delete))
+        store.send(.optionsDismissed)
+        #expect(await waitUntil { store.state.isDeleteConfirmPresented })
+        store.send(.openThumbnail)
+        store.send(.openOptions)
+        #expect(await waitUntil { store.state.isOptionsPresented && store.state.imageViewerURL != nil })
+        store.send(.dismissForExternalEntry)
+        #expect(
+            await waitUntil {
+                !store.state.isOptionsPresented && !store.state.isDeleteConfirmPresented
+                    && store.state.imageViewerURL == nil
+            }
+        )
+    }
+
     @Test("내가 만든 스토리는 좋아요를 보내지 않는다")
     func ownerCannotLike() async {
         let (store, _) = await loaded(detail(isOwner: true))

@@ -37,6 +37,7 @@ enum StoryDetailText {
     static var deleteDescription: String { String(localized: "studio_delete_dialog_description", bundle: .module) }
     static var deleteCancel: String { String(localized: "studio_delete_dialog_cancel", bundle: .module) }
     static var deleted: String { String(localized: "studio_story_deleted", bundle: .module) }
+    static var deleting: String { String(localized: "delete_in_progress", bundle: .module) }
     static var deleteFailed: String { String(localized: "studio_story_delete_failed", bundle: .module) }
 
     static func characterImageMissing(_ name: String) -> String {
