@@ -1,4 +1,5 @@
 import ManyakDesignSystem
+import ManyakHome
 import ManyakMy
 import ManyakNavigation
 import SwiftUI
@@ -11,6 +12,8 @@ struct TabRootScreen: View {
     let tab: MainTab
     let services: AppServices
     let navigator: TabNavigator
+    /// 다른 탭에서 루트인 이 탭으로 들어온 횟수입니다.
+    let rootEntry: Int
 
     var body: some View {
         switch tab {
@@ -26,7 +29,12 @@ struct TabRootScreen: View {
         case .studio:
             TabRootPlaceholder(tab: .studio) { EmptyView() }
         case .explore:
-            TabRootPlaceholder(tab: .explore) { EmptyView() }
+            ExploreScreen(
+                store: ExploreStore(pages: services.storyLists, analytics: services.analytics, clock: services.clock),
+                entry: rootEntry,
+                onOpenStory: { navigator.push(.storyDetail(storyId: $0)) }
+            )
+            .tabRootHeader(.explore)
         case .my:
             MyScreen(
                 store: MyStore(

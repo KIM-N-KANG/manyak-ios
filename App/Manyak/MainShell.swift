@@ -144,10 +144,15 @@ private struct TabStack: View {
     var body: some View {
         let navigator = router.navigator(for: tab)
         NavigationStack(path: router.stackBinding(for: tab)) {
-            TabRootScreen(tab: tab, services: services, navigator: navigator)
-                .navigationDestination(for: Route.self) { route in
-                    RouteScreen(route: route, services: services, navigator: navigator)
-                }
+            TabRootScreen(
+                tab: tab,
+                services: services,
+                navigator: navigator,
+                rootEntry: router.rootEntryCount(for: tab)
+            )
+            .navigationDestination(for: Route.self) { route in
+                RouteScreen(route: route, services: services, navigator: navigator)
+            }
         }
         .environment(\.manyakExitBlockReporter, router.exitBlockReporter(for: tab))
         // 화면마다 판정하지 않고 탭 스택에 하나라도 쌓이면 숨깁니다.

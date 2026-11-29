@@ -4,6 +4,7 @@ import ManyakAuth
 import ManyakCommon
 import ManyakCredit
 import ManyakDesignSystem
+import ManyakHome
 import ManyakLegal
 import ManyakMy
 import ManyakNetwork
@@ -35,6 +36,9 @@ final class AppServices {
     let entries = ExternalEntryInbox()
     /// 알림 센터는 위임 객체를 약하게 잡으므로 앱 수명 동안 여기서 잡아 둡니다.
     let notificationEntries: NotificationEntryReceiver
+    let clock: SystemClock
+    /// 홈, 탐색과 검색의 공개 스토리 목록 요청입니다.
+    let storyLists: StoryListAPI
     /// 마이와 스토리 상세가 같은 목록과 생성 항목을 보도록 앱에 하나만 둡니다.
     let personas: PersonaRepository
     /// 가입한 인증 작업이 대기를 기록하고 셸이 홈에서 안내 시트를 띄웁니다.
@@ -66,6 +70,7 @@ final class AppServices {
         )
 
         let clock = SystemClock()
+        self.clock = clock
         let deviceIds = DeviceIdStore(fileURL: DeviceIdStore.defaultFileURL)
         let client = HTTPClient(
             configuration: http,
@@ -91,6 +96,7 @@ final class AppServices {
         consents = MemberConsentRepository(client: authorizedClient, gate: gate)
         creditPolicy = CreditPolicyRepository(client: client)
         trials = TrialsRepository(client: authorizedClient, gate: gate)
+        storyLists = StoryListAPI(client: authorizedClient)
         creditRefreshLimiter = MemberCreditRefreshLimiter(clock: clock)
         memberProfiles = MemberProfileRepository(client: authorizedClient, gate: gate, suites: suites, clock: clock)
         personas = PersonaRepository(client: authorizedClient, gate: gate)

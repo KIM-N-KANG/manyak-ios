@@ -1,0 +1,28 @@
+{
+  "sourceLanguage": "ko",
+  "strings": {
+    "home_loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 불러오는 중"
+          }
+        }
+      }
+    },
+    "home_stories_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 스토리가 없어요"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -2,8 +2,15 @@
 ///
 /// 프로세스 종료 뒤 스택을 복원하지 않으므로 저장 형식으로 직렬화하지 않습니다.
 public struct TabNavigation: Equatable, Sendable {
-    public var selectedTab: MainTab
+    public var selectedTab: MainTab {
+        didSet {
+            if selectedTab != oldValue, stack(for: selectedTab).isEmpty {
+                rootEntries[selectedTab, default: 0] += 1
+            }
+        }
+    }
     private var stacks: [MainTab: [Route]] = [:]
+    private var rootEntries: [MainTab: Int] = [:]
 
     public init(selectedTab: MainTab = .home) {
         self.selectedTab = selectedTab
@@ -16,6 +23,13 @@ public struct TabNavigation: Equatable, Sendable {
     /// 시스템 뒤로 버튼과 밀어 뒤로가기가 줄인 스택을 그대로 받습니다.
     public mutating func setStack(_ stack: [Route], for tab: MainTab) {
         stacks[tab] = stack.isEmpty ? nil : stack
+    }
+
+    /// 다른 탭에서 화면이 쌓이지 않은 `tab`으로 들어온 횟수입니다. 탭 바 선택과 앱의 탭 전환을 모두 셉니다.
+    ///
+    /// 탐색 탭은 이 값이 바뀔 때만 새로 섞습니다. 상세를 쌓은 채 돌아오면 세지 않아 보던 순서와 위치가 남습니다.
+    public func rootEntryCount(for tab: MainTab) -> Int {
+        rootEntries[tab] ?? 0
     }
 
     /// 선택한 탭이 루트일 때만 하단 탭이 보입니다.

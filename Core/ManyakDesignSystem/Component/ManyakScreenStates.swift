@@ -152,3 +152,20 @@ public struct ManyakLoadFailedView: View {
         .padding(.horizontal, theme.spacing.gutter)
     }
 }
+
+/// 다음 페이지 실패 뒤 목록 아래에 두는 "다시 시도"입니다. 받은 목록은 위에 그대로 둡니다.
+public struct ManyakLoadMoreRetry: View {
+    @Environment(\.manyakTheme) private var theme
+
+    private let onRetry: () -> Void
+
+    public init(onRetry: @escaping () -> Void) {
+        self.onRetry = onRetry
+    }
+
+    public var body: some View {
+        ManyakTextButton(String(localized: "common_retry", bundle: .module), action: onRetry)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, theme.spacing.component)
+    }
+}
