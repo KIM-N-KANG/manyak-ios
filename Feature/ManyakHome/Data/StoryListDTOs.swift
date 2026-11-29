@@ -41,3 +41,12 @@ struct StoryPageDTO: Decodable, Sendable {
         StoryPage(items: items.map(\.entity), nextCursor: nextCursor.flatMap { $0.isEmpty ? nil : $0 })
     }
 }
+
+/// `GET stories/genres` 응답 중 검색 화면이 쓰는 대표 장르입니다.
+struct GenreCatalogDTO: Decodable, Sendable {
+    struct Genre: Decodable, Sendable {
+        let name: String
+    }
+
+    let featuredGenres: [Genre]?
+}

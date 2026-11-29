@@ -4,3 +4,13 @@ import ManyakCommon
 public protocol ExploreStoryPages: Sendable {
     func explorePage(after cursor: String?) async throws(CancellationError) -> DomainResult<StoryPage>
 }
+
+/// 공개 스토리 검색의 페이지 조회입니다. 다음 페이지는 같은 검색어와 받은 커서로 부릅니다.
+public protocol StorySearchPages: Sendable {
+    func searchPage(query: String, after cursor: String?) async throws(CancellationError) -> DomainResult<StoryPage>
+}
+
+/// 제공 장르의 대표 목록입니다. 서버가 정한 대표 순서의 장르 이름을 줍니다.
+public protocol FeaturedGenreList: Sendable {
+    func featuredGenres() async throws(CancellationError) -> DomainResult<[String]>
+}
