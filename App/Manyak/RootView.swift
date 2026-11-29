@@ -54,6 +54,10 @@ struct RootView: View {
                     case .pending, .cleanupFailed: signedInFromLogin = false
                     case .member: break
                     }
+                    // 회원 세션이 끝나면 보류한 진입을 버립니다. 로그인 전에 받은 진입은 로그인 뒤 소비하도록 남깁니다.
+                    if session == .member, state != .member {
+                        services.entries.discard()
+                    }
                     session = state
                 }
             }

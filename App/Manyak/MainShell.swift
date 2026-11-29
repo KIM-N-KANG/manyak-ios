@@ -15,6 +15,8 @@ struct MainShell: View {
     /// 탭마다 잽니다. 앱이 루트 상태인 다른 탭을 고르면 그 탭의 값이 바뀌지 않아 콜백이 오지 않기 때문입니다.
     @State private var tabRootBottomInsets: [MainTab: CGFloat] = [:]
     @State private var isKeyboardVisible = false
+    /// 외부 진입을 소비한 횟수입니다. 시트나 덮개를 띄운 화면이 이 값의 변화로 이탈 확인 없이 닫습니다.
+    @State private var entryArrivals = 0
 
     init(
         services: AppServices,
@@ -43,6 +45,15 @@ struct MainShell: View {
         }
         // 탭 바 선택은 글자 색입니다. 탭 내용은 위에서 textBrand로 되돌립니다.
         .tint(theme.colors.text)
+        .environment(\.manyakExternalEntryArrivals, entryArrivals)
+        // 외부 진입의 소비 조건인 프로필 도착과 푸시 수신자 비교에 쓸 회원 정보를 셸이 나타날 때 읽습니다.
+        .task { _ = try? await services.memberProfiles.refresh() }
+        .onChange(
+            of: EntryReadiness(entry: services.entries.pending, memberId: services.memberProfiles.profile?.id),
+            initial: true
+        ) {
+            consumeExternalEntry()
+        }
         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { windowBottomInset = $0 }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             isKeyboardVisible = true
@@ -57,6 +68,18 @@ struct MainShell: View {
             lastSelectedTab = tab.rawValue
         }
         .onDisappear { toast?.bottomObstruction = 0 }
+    }
+
+    /// 보류한 외부 진입을 엽니다. 메인 셸이 보이고 회원 프로필이 도착한 뒤에만 소비하고 칸을 비웁니다.
+    ///
+    /// 화면 목적지는 지금 선택한 탭(복원한 탭 포함) 위에 쌓고 탭 목적지는 그 탭을 고릅니다. 열기 전에 열린 시트와 덮개를
+    /// 닫도록 알립니다. 신규 가입 온보딩이 생기면 온보딩 동안은 소비하지 않습니다.
+    private func consumeExternalEntry() {
+        guard services.entries.pending != nil, let memberId = services.memberProfiles.profile?.id,
+            let entry = services.entries.take()
+        else { return }
+        entryArrivals += 1
+        router.open(entry.destination(currentMemberId: memberId))
     }
 
     /// 탭 바가 보이는 동안 토스트를 탭 바 위로 올립니다. 키보드가 열리면 토스트 창이 키보드를 피하지 않으므로 올리지 않습니다.
@@ -130,4 +153,10 @@ extension MainTab {
         case .my: .navMyFilled
         }
     }
+}
+
+/// 외부 진입을 소비할 수 있는지 다시 볼 때입니다. 새 진입이 오거나 회원 프로필이 도착하면 바뀝니다.
+private struct EntryReadiness: Equatable {
+    let entry: ExternalEntry?
+    let memberId: String?
 }
