@@ -1,0 +1,139 @@
+import Foundation
+import ManyakCommon
+import Observation
+
+/// 광고성 알림 동의의 첫 답 저장과 재질문입니다. 앱 조립 객체가 하나 두고 메인 셸이 차례를 줍니다.
+///
+/// 순서는 알림 권한 응답, 필수 동의 시트의 선택 답 저장과 처리 결과, 초대 안내, 재질문입니다. 저장 중이거나 처리 결과가
+/// 떠 있는 동안(`isBusy`)에는 다음 안내를 시작하지 않습니다.
+@MainActor
+@Observable
+public final class MarketingConsentFlow {
+    public enum Sheet: Equatable, Sendable {
+        case hidden
+        case asking
+        case submitting
+    }
+
+    public private(set) var sheet = Sheet.hidden
+    /// 저장에 성공한 처리 결과입니다. 닫을 때까지 알림창으로 보입니다.
+    public private(set) var notice: ConsentNotice?
+    public private(set) var isSavingAnswer = false
+
+    @ObservationIgnored private let api: any PushSettingsRequesting
+    @ObservationIgnored private let record: MarketingConsentRecord
+    @ObservationIgnored private let authorizer: any NotificationAuthorizing
+    @ObservationIgnored private let clock: any AppClock
+    @ObservationIgnored private let onSaveFailed: @MainActor (String) -> Void
+    @ObservationIgnored private var askedSettings: PushSettings?
+    /// 이번 회원 화면에서 재질문을 판정했습니다. 회원 세션이 끝나면 풀어 같은 실행의 재로그인도 판정합니다.
+    @ObservationIgnored private var hasPrepared = false
+
+    public convenience init(
+        api: PushSettingsAPI,
+        record: MarketingConsentRecord,
+        authorizer: any NotificationAuthorizing,
+        clock: any AppClock,
+        onSaveFailed: @escaping @MainActor (String) -> Void
+    ) {
+        self.init(requests: api, record: record, authorizer: authorizer, clock: clock, onSaveFailed: onSaveFailed)
+    }
+
+    init(
+        requests api: any PushSettingsRequesting,
+        record: MarketingConsentRecord,
+        authorizer: any NotificationAuthorizing,
+        clock: any AppClock,
+        onSaveFailed: @escaping @MainActor (String) -> Void
+    ) {
+        self.api = api
+        self.record = record
+        self.authorizer = authorizer
+        self.clock = clock
+        self.onSaveFailed = onSaveFailed
+    }
+
+    /// 처리 결과를 닫을 때 기기 알림이 꺼져 있으면 띄우는 긴 토스트 문구입니다.
+    public static var deviceOffHint: String {
+        SettingsText.deviceOffHint
+    }
+
+    public var isBusy: Bool {
+        isSavingAnswer || notice != nil || sheet != .hidden
+    }
+
+    /// 필수 동의 시트의 선택 항목 답입니다. 거절은 첫 거절로만 기록하고, 허용은 서비스 값을 유지한 채 광고만 켜 저장합니다.
+    /// 저장에 실패해도 필수 동의는 끝난 상태이고 설정 화면에서 다시 고를 수 있습니다.
+    public func answerFromConsentSheet(_ accepted: Bool) async {
+        hasPrepared = true
+        guard accepted else {
+            record.markDeclined()
+            return
+        }
+        let answeredAt = clock.now()
+        isSavingAnswer = true
+        defer { isSavingAnswer = false }
+        guard case .success(var settings) = try? await api.settings() else {
+            onSaveFailed(SettingsText.saveFailed)
+            return
+        }
+        settings.marketingPush = true
+        guard case .success = try? await api.save(settings) else {
+            onSaveFailed(SettingsText.saveFailed)
+            return
+        }
+        record.markSettled()
+        notice = ConsentNotice(change: .marketingOn, at: answeredAt)
+    }
+
+    /// 권한 단계, 필수 동의와 초대 안내가 끝난 뒤 부릅니다. 재질문 차례이고 기기 알림이 허용이며 서버가 광고 미동의일 때만
+    /// 시트를 엽니다. 기기 알림이 꺼져 있으면 동의해도 받지 못하므로 묻지도 세지도 않습니다.
+    public func prepareReask() async {
+        guard !hasPrepared else { return }
+        hasPrepared = true
+        guard await authorizer.authorization() == .authorized, record.claimEntry() else { return }
+        guard case .success(let settings) = try? await api.settings(), !settings.marketingPush, hasPrepared else {
+            return
+        }
+        askedSettings = settings
+        sheet = .asking
+    }
+
+    public func accept() async {
+        guard sheet == .asking, var settings = askedSettings else { return }
+        let answeredAt = clock.now()
+        sheet = .submitting
+        // 야간 광고는 별도 동의라 재질문에서 켜지 않습니다.
+        settings.marketingPush = true
+        guard case .success = try? await api.save(settings) else {
+            sheet = .asking
+            onSaveFailed(SettingsText.saveFailed)
+            return
+        }
+        record.markSettled()
+        sheet = .hidden
+        notice = ConsentNotice(change: .marketingOn, at: answeredAt)
+    }
+
+    /// 닫기, 끌어내리기와 바깥 탭은 모두 거절입니다. 저장 중에는 닫히지 않습니다.
+    public func decline() {
+        guard sheet == .asking else { return }
+        record.markDeclined()
+        sheet = .hidden
+    }
+
+    /// 처리 결과를 닫습니다. 기기 알림이 허용이 아니면 켜야 받을 수 있다는 안내가 필요하므로 `true`를 돌려줍니다.
+    public func dismissNotice() async -> Bool {
+        guard notice != nil else { return false }
+        notice = nil
+        return await authorizer.authorization() != .authorized
+    }
+
+    /// 회원 세션이 아니게 됐습니다. 다음 회원 화면에서 다시 판정합니다.
+    public func reset() {
+        hasPrepared = false
+        askedSettings = nil
+        sheet = .hidden
+        notice = nil
+    }
+}
