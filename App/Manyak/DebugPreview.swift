@@ -1,4 +1,5 @@
 #if DEBUG
+    import ManyakDesignSystem
     import ManyakMy
     import SwiftUI
 
@@ -14,6 +15,7 @@
         case withdrawal
         case feedback
         case licenses
+        case imageViewer
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -29,7 +31,29 @@
             case .withdrawal: WithdrawalPreview()
             case .feedback: FeedbackPreview()
             case .licenses: OpenSourceLicensesPreview()
+            case .imageViewer: ImageViewerThemePreview()
             }
+        }
+    }
+
+    /// 이미지 뷰어를 열었다 닫은 뒤에도 앱의 테마 선택이 남는지 보는 화면입니다. 누르기 도구 없이 확인하도록
+    /// 4초 뒤 뷰어를 열고 6초 뒤 닫습니다. `-debugSteps themeLight`와 기기 다크 모드를 함께 씁니다.
+    private struct ImageViewerThemePreview: View {
+        @Environment(\.manyakTheme) private var theme
+        @State private var url: URL?
+
+        var body: some View {
+            Text(verbatim: "Theme check")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(theme.colors.surface)
+                .foregroundStyle(theme.colors.text)
+                .manyakImageViewer(url: url) { url = nil }
+                .task {
+                    try? await Task.sleep(for: .seconds(4))
+                    url = URL(string: "https://dev-cdn.manyak.app/characters/originals/preview.webp")
+                    try? await Task.sleep(for: .seconds(2))
+                    url = nil
+                }
         }
     }
 #endif

@@ -43,9 +43,14 @@ public struct ManyakCharacterImage: View {
         }
     }
 
+    /// 인물 이미지를 크게 보는 조작의 이름입니다. 인물 카드처럼 이 컴포넌트 밖에서 그린 인물 이미지도 같은 이름을 씁니다.
+    public static func openLabel(name: String) -> String {
+        String(format: String(localized: "character_image_open", bundle: .module), name)
+    }
+
     private var openName: String {
         if let name {
-            String(format: String(localized: "character_image_open", bundle: .module), name)
+            Self.openLabel(name: name)
         } else {
             String(localized: "scene_image_open", bundle: .module)
         }
