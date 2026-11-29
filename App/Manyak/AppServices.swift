@@ -8,6 +8,8 @@ import ManyakHome
 import ManyakLegal
 import ManyakMy
 import ManyakNetwork
+import ManyakNotification
+import ManyakReport
 
 /// 앱 수명 객체를 한 번만 만들어 생성자로 넘기는 조립 객체입니다.
 ///
@@ -17,6 +19,8 @@ final class AppServices {
     let analytics: Analytics
     let providers: ProviderSDK
     let imageLoader = ManyakImageLoader()
+    /// 앱 수명 객체(신고 제출기 등)도 결과를 알리므로 화면 수명이 아니라 여기서 한 번 만듭니다.
+    let toast = ManyakToastCenter()
     let gate: SessionGate
     let signIn: SocialSignIn
     let consents: MemberConsentRepository
@@ -45,6 +49,12 @@ final class AppServices {
     let personas: PersonaRepository
     /// 가입한 인증 작업이 대기를 기록하고 셸이 홈에서 안내 시트를 띄웁니다.
     let inviteOnboarding: InviteOnboardingRepository
+    /// 신고한 화면이 사라져도 제출과 결과 안내를 끝까지 이어 갑니다. 신고를 여는 화면은 이 인스턴스를 받아야 합니다.
+    let reportSubmitter: StoryReportSubmitter
+    /// APNs 기기 토큰을 받아 FCM 등록 토큰을 냅니다. `GoogleService-Info.plist`가 없는 빌드는 토큰이 없습니다.
+    let pushTokens: any PushTokenProviding
+    /// 실행마다 회원 화면이 처음 나타날 때의 알림 권한 단계입니다. 끝나기 전에는 초대 안내를 띄우지 않습니다.
+    let notificationPermission = NotificationPermissionStep(authorizer: SystemNotificationAuthorization())
     /// 기능 화면의 요청 객체는 화면마다 만들고 이 요청 계층을 함께 씁니다.
     let authorizedClient: AuthorizedHTTPClient
     /// 초대 공유 문구 끝의 웹 주소입니다. 없으면 주소 줄을 빼고 공유합니다.
@@ -64,7 +74,10 @@ final class AppServices {
         appVersion = info["CFBundleShortVersionString"] as? String
         themeModes = ThemeModeStore(defaults: suites.device)
         recentStorySearches = RecentStorySearches(defaults: suites.device)
-        let analytics = Self.makeAnalytics(info: info)
+        // 크래시를 받으려면 첫 화면보다 먼저 초기화해야 합니다. 설정 파일이 없는 빌드는 Firebase 기능 없이 실행됩니다.
+        let firebase = ManyakFirebase.configure()
+        pushTokens = firebase.map { FirebaseMessagingClient($0) } ?? UnavailablePushTokens()
+        let analytics = Self.makeAnalytics(info: info, firebase: firebase)
         self.analytics = analytics
         // 카카오 SDK는 첫 화면과 URL 처리보다 먼저 초기화해야 해서 앱 시작에서 만듭니다.
         providers = ProviderSDK(
@@ -103,6 +116,13 @@ final class AppServices {
         creditRefreshLimiter = MemberCreditRefreshLimiter(clock: clock)
         memberProfiles = MemberProfileRepository(client: authorizedClient, gate: gate, suites: suites, clock: clock)
         personas = PersonaRepository(client: authorizedClient, gate: gate)
+        let toast = toast
+        reportSubmitter = StoryReportSubmitter(
+            reports: StoryReportAPI(client: authorizedClient),
+            analytics: analytics,
+            crashes: analytics,
+            showToast: { toast.show($0, length: .short) }
+        )
         notificationEntries = NotificationEntryReceiver(inbox: entries)
         let termination = SessionTerminationCoordinator(
             gate: gate,
@@ -144,8 +164,7 @@ final class AppServices {
         return stores
     }
 
-    /// 크래시를 받으려면 첫 화면보다 먼저 초기화해야 합니다. 설정 파일이 없는 빌드는 크래시 리포트 없이 실행됩니다.
-    private static func makeAnalytics(info: [String: Any]) -> Analytics {
+    private static func makeAnalytics(info: [String: Any], firebase: ManyakFirebase?) -> Analytics {
         #if DEBUG
             let isDebugBuild = true
         #else
@@ -156,7 +175,7 @@ final class AppServices {
             makeAmplitude: { apiKey, deviceId, userId in
                 AmplitudeSDKClient(apiKey: apiKey, deviceId: deviceId, userId: userId)
             },
-            crashlytics: ManyakFirebase.configure().map {
+            crashlytics: firebase.map {
                 FirebaseCrashlyticsClient($0, collectsReports: !isDebugBuild)
             }
         )
@@ -173,6 +192,14 @@ final class AppServices {
         return configuration
     }
 
+    /// 종료 정리는 장벽을 닫기 전에 세션을 `pending`으로 공개합니다. 그때 진행 중인 신고를 취소해야
+    /// 장벽 뒤 토큰 정리 때문에 돌아온 실패가 로그아웃 화면 위에 안내와 실패 이벤트로 나가지 않습니다.
+    private func cancelReportsWhenSessionEnds() async {
+        for await state in await gate.states() where state == .pending {
+            reportSubmitter.cancelAll()
+        }
+    }
+
     /// 서버가 회원 탈퇴를 확인한 뒤 탈퇴 화면이 부릅니다. 정리는 화면보다 오래 살아야 하므로 앱 수명 작업에서 돌립니다.
     func finishWithdrawal() {
         Task {
@@ -187,6 +214,7 @@ final class AppServices {
         await termination.start(whenProtectedDataAvailable: { await ProtectedData.available() })
         await withDiscardingTaskGroup { group in
             group.addTask { await self.termination.observeTerminationRequests() }
+            group.addTask { await self.cancelReportsWhenSessionEnds() }
             // 정책은 인증 없는 공개 조회라 세션과 관계없이 읽습니다. 실패하면 로그인 화면이 자리표시 수치를 둡니다.
             // 기기 ID를 읽은 뒤에 보내야 요청이 기기 ID 없이 막히지 않습니다.
             group.addTask { _ = try? await self.creditPolicy.refresh() }
