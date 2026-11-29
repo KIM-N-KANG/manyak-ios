@@ -2,6 +2,7 @@ import Foundation
 import ManyakAnalytics
 import ManyakAuth
 import ManyakCommon
+import ManyakCreate
 import ManyakCredit
 import ManyakDesignSystem
 import ManyakHome
@@ -96,6 +97,8 @@ final class AppServices {
     private let memberDefaults: UserDefaults
     /// 기능 화면의 요청 객체는 화면마다 만들고 이 요청 계층을 함께 씁니다.
     let authorizedClient: AuthorizedHTTPClient
+    /// 제작 데이터베이스입니다. 로그아웃에서 지우지 않고 회원 ID로 격리하므로 정리 배열에 넣지 않습니다.
+    let creationRecords = CreationRecordStore()
     /// 초대 공유 문구 끝의 웹 주소입니다. 없으면 주소 줄을 빼고 공유합니다.
     let webURL: URL?
     /// `CFBundleShortVersionString`입니다. 마이 하단과 피드백 요청에 싣습니다.
@@ -368,9 +371,13 @@ final class AppServices {
     /// 서버가 회원 탈퇴를 확인한 뒤 탈퇴 화면이 부릅니다. 정리는 화면보다 오래 살아야 하므로 앱 수명 작업에서 돌립니다.
     /// 서버가 탈퇴 처리에서 회원의 토큰을 모두 지우므로 로그아웃과 달리 서버 토큰 삭제를 시도하지 않습니다.
     func finishWithdrawal() {
+        let memberId = memberProfiles.profile?.id
         Task {
-            // 그 회원의 제작 데이터베이스 행 삭제는 제작 저장소가 생기면 여기서 세션 종료 전에 한 번 시도합니다.
+            // 세션 종료 전에 그 회원의 제작 데이터베이스 행을 한 번 지웁니다.
             // 실패해도 종료는 막지 않습니다. 남은 행은 소유 회원 ID로 격리돼 다른 회원에게 보이지 않습니다.
+            if let memberId {
+                _ = await creationRecords.removeCreationData(ownerId: memberId)
+            }
             await termination.signOutAfterWithdrawal()
         }
     }
