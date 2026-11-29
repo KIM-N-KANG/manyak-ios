@@ -10,6 +10,7 @@
         case my
         case profileEdit
         case persona
+        case invite
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -21,6 +22,7 @@
             case .my: MyScreenPreview()
             case .profileEdit: ProfileEditPreview()
             case .persona: PersonaPreview()
+            case .invite: InvitePreview()
             }
         }
     }
