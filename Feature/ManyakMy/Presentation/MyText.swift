@@ -119,4 +119,68 @@ enum MyText {
         case .female: String(localized: "persona_gender_female", bundle: .module)
         }
     }
+
+    static var inviteCodeCopied: String { String(localized: "invite_code_copied", bundle: .module) }
+    static var inviteCodeLabel: String { String(localized: "invite_code_label", bundle: .module) }
+    static var inviteCodeLoadFailed: String { String(localized: "invite_code_load_failed", bundle: .module) }
+    static var inviteCodePlaceholder: String { String(localized: "invite_code_placeholder", bundle: .module) }
+    static var inviteCopyCode: String { String(localized: "invite_copy_code", bundle: .module) }
+    static var inviteGuideTitle: String { String(localized: "invite_guide_title", bundle: .module) }
+    static var inviteMyCode: String { String(localized: "invite_my_code", bundle: .module) }
+    static var inviteOnboardingDescription: String {
+        String(localized: "invite_onboarding_description", bundle: .module)
+    }
+    static var inviteOnboardingSkip: String { String(localized: "invite_onboarding_skip", bundle: .module) }
+    static var inviteOnboardingSubmit: String { String(localized: "invite_onboarding_submit", bundle: .module) }
+    static var inviteOnboardingSubmitting: String {
+        String(localized: "invite_onboarding_submitting", bundle: .module)
+    }
+    static var inviteRedeemSubmit: String { String(localized: "invite_redeem_submit", bundle: .module) }
+    static var inviteRedeemSubmitting: String { String(localized: "invite_redeem_submitting", bundle: .module) }
+    static var inviteRedeemTitle: String { String(localized: "invite_redeem_title", bundle: .module) }
+    static var inviteShare: String { String(localized: "invite_share", bundle: .module) }
+    static var inviteTitle: String { String(localized: "invite_title", bundle: .module) }
+
+    static var inviteGuideLines: [String] {
+        [
+            String(localized: "invite_guide_line_1", bundle: .module),
+            String(localized: "invite_guide_line_2", bundle: .module),
+            String(localized: "invite_guide_line_3", bundle: .module),
+            String(localized: "invite_guide_line_4", bundle: .module),
+        ]
+    }
+
+    static func inviteDescription(_ amount: String) -> String {
+        String(format: String(localized: "invite_description", bundle: .module), amount)
+    }
+
+    static func inviteOnboardingTitle(_ amount: String) -> String {
+        String(format: String(localized: "invite_onboarding_title", bundle: .module), amount)
+    }
+
+    static func inviteRedeemed(_ amount: String) -> String {
+        String(format: String(localized: "invite_code_redeemed", bundle: .module), amount)
+    }
+
+    static func inviteMonthlyReward(_ count: Int, _ limit: Int) -> String {
+        String(format: String(localized: "invite_monthly_reward", bundle: .module), count, limit)
+    }
+
+    static func inviteShareSubject(_ amount: String) -> String {
+        String(format: String(localized: "invite_share_subject", bundle: .module), amount)
+    }
+
+    static func inviteShareMessage(_ amount: String, code: String, url: String) -> String {
+        String(format: String(localized: "invite_share_message", bundle: .module), amount, code, url)
+    }
+
+    static func inviteRedeemFailure(_ failure: InviteRedeemFailure) -> String {
+        switch failure {
+        case .empty: String(localized: "invite_code_error_empty", bundle: .module)
+        case .notFound: String(localized: "invite_code_error_not_found", bundle: .module)
+        case .selfCode: String(localized: "invite_code_error_self", bundle: .module)
+        case .alreadyRedeemed: String(localized: "invite_code_error_already_redeemed", bundle: .module)
+        case .failed: String(localized: "invite_code_error_failed", bundle: .module)
+        }
+    }
 }
