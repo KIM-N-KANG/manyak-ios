@@ -1,3 +1,4 @@
+import ManyakAnalytics
 import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
@@ -16,6 +17,8 @@ public struct StoryDetailScreen: View {
     @State private var heroHeight: CGFloat = 0
     /// 상태 바와 내비게이션 바를 합친 높이입니다.
     @State private var barHeight: CGFloat = 0
+    /// 표지 그림을 받지 못한 주소입니다. 받지 못한 표지는 뷰어로 열지 않고 막대 버튼도 밝히지 않습니다.
+    @State private var failedCoverURL: URL?
 
     public init(store: StoryDetailStore) {
         _store = State(wrappedValue: store)
@@ -75,6 +78,8 @@ public struct StoryDetailScreen: View {
                     StoryDetailBody(
                         detail: detail,
                         selectedStartSetting: state.selectedStartSetting,
+                        coverFailed: detail.coverURL != nil && detail.coverURL == failedCoverURL,
+                        onCoverFailed: { failedCoverURL = detail.coverURL },
                         onOpenThumbnail: { store.send(.openThumbnail) },
                         onOpenImage: { store.send(.openImage($0)) },
                         onSelectStartSetting: { store.send(.selectStartSetting(id: $0)) },
@@ -115,11 +120,14 @@ public struct StoryDetailScreen: View {
 
     /// 표지 위에 막대가 걸쳐 있는 동안 막대 버튼을 밝게 둡니다.
     private func isOverCover(_ state: StoryDetailState) -> Bool {
-        state.detail?.coverURL != nil && headerProgress(state) < 0.5
+        guard let url = state.detail?.coverURL, url != failedCoverURL else { return false }
+        return headerProgress(state) < 0.5
     }
 
+    /// 본문 제목 아래 끝이 막대 아래 끝까지 올라가 가려지면 막대에 같은 제목을 보입니다.
+    /// `titleBottom`은 스크롤 뷰의 보이는 영역 기준이라 스크롤한 만큼 이미 줄어 있습니다.
     private func showsBarTitle(_ state: StoryDetailState) -> Bool {
-        state.detail != nil && scrollOffset + barHeight >= titleBottom
+        state.detail != nil && titleBottom <= barHeight
     }
 }
 
@@ -129,6 +137,8 @@ private struct StoryDetailBody: View {
 
     let detail: StoryDetail
     let selectedStartSetting: StoryDetail.StartSetting?
+    let coverFailed: Bool
+    let onCoverFailed: () -> Void
     let onOpenThumbnail: () -> Void
     let onOpenImage: (URL) -> Void
     let onSelectStartSetting: (String) -> Void
@@ -137,7 +147,7 @@ private struct StoryDetailBody: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            StoryDetailHero(detail: detail, onOpen: onOpenThumbnail)
+            StoryDetailHero(detail: detail, coverFailed: coverFailed, onFailure: onCoverFailed, onOpen: onOpenThumbnail)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height, action: onHeroHeight)
             titleBlock
                 .padding(.horizontal, theme.spacing.gutter)
@@ -226,6 +236,8 @@ private struct StoryDetailHero: View {
     @Environment(\.manyakTheme) private var theme
 
     let detail: StoryDetail
+    let coverFailed: Bool
+    let onFailure: () -> Void
     let onOpen: () -> Void
 
     var body: some View {
@@ -233,9 +245,9 @@ private struct StoryDetailHero: View {
             Color.clear
                 .aspectRatio(3 / 4, contentMode: .fit)
                 .overlay {
-                    if let url = detail.coverURL {
+                    if let url = detail.coverURL, !coverFailed {
                         Button(action: onOpen) {
-                            ManyakRemoteImage(url: url)
+                            ManyakRemoteImage(url: url, onFailure: onFailure)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .clipped()
                                 .contentShape(.rect)
@@ -338,3 +350,49 @@ private struct StoryDetailSkeleton: View {
         .frame(height: height)
     }
 }
+
+#if DEBUG
+    private struct PreviewStoryDetails: StoryDetailSource {
+        func storyDetail(id: String) async throws(CancellationError) -> DomainResult<StoryDetail> {
+            .success(
+                StoryDetail(
+                    id: id,
+                    title: "미리보기 스토리",
+                    oneLineIntro: "한 줄 소개입니다",
+                    authorNickname: "마냑",
+                    description: "주요 내용입니다",
+                    genres: ["판타지", "로맨스"],
+                    thumbnailURL: nil,
+                    likeCount: 1_234,
+                    isLiked: false,
+                    turnCount: 56,
+                    createdDate: "2026-11-30",
+                    startSettings: [
+                        StoryDetail.StartSetting(id: "a", name: "첫 상황", startSituation: "상황 설명", endings: ["엔딩"])
+                    ],
+                    reachedEndings: ["엔딩"],
+                    characters: [StoryDetail.Character(name: "서린", imageURL: nil, description: "인물 소개")],
+                    isOwner: true,
+                    visibility: .private
+                )
+            )
+        }
+    }
+
+    private struct PreviewAnalytics: AnalyticsTracking {
+        func track(_ event: AnalyticsEvent) {}
+    }
+
+    #Preview {
+        NavigationStack {
+            StoryDetailScreen(
+                store: StoryDetailStore(
+                    storyId: "preview",
+                    details: PreviewStoryDetails(),
+                    analytics: PreviewAnalytics()
+                )
+            )
+        }
+        .manyakTheme()
+    }
+#endif

@@ -42,22 +42,26 @@ struct StoryCharacterSection: View {
 private struct StoryCharacterPicker: View {
     @Environment(\.manyakTheme) private var theme
     @State private var width: CGFloat = 0
+    /// 왼쪽, 오른쪽에 더 볼 썸네일이 남았는지입니다. 남은 쪽 가장자리를 투명하게 지워 줄이 이어짐을 알립니다.
+    @State private var edges = ScrollEdges()
 
     let characters: [StoryDetail.Character]
     let selected: Int
     let onSelect: (Int) -> Void
 
     var body: some View {
-        let thumbnailWidth = max(0, (width - theme.spacing.gutter * 2 - theme.spacing.compact * 3) / 3.5)
+        // 이미지 폭으로 세 장 반을 맞춥니다. 칸에는 선택 테두리 자리가 양쪽에 더 있어 칸 사이와 줄 여백에서 그만큼 뺍니다.
+        let border = theme.sizes.selectionBorderWidth
+        let imageWidth = max(0, (width - theme.spacing.gutter * 2 - theme.spacing.compact * 3) / 3.5)
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: theme.spacing.compact) {
+                HStack(spacing: theme.spacing.compact - border * 2) {
                     ForEach(Array(characters.enumerated()), id: \.offset) { index, character in
                         Button {
                             onSelect(index)
                         } label: {
                             StoryCharacterThumbnail(character: character, isSelected: index == selected)
-                                .frame(width: thumbnailWidth)
+                                .frame(width: imageWidth + border * 2)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(character.name)
@@ -65,8 +69,27 @@ private struct StoryCharacterPicker: View {
                         .id(index)
                     }
                 }
-                .padding(.horizontal, theme.spacing.gutter)
-                .padding(.vertical, theme.sizes.selectionBorderWidth)
+                .padding(.horizontal, theme.spacing.gutter - theme.sizes.selectionBorderWidth)
+            }
+            .onScrollGeometryChange(for: ScrollEdges.self) { geometry in
+                ScrollEdges(
+                    hasLeading: geometry.contentOffset.x > geometry.contentInsets.leading + 1,
+                    hasTrailing: geometry.contentOffset.x + geometry.containerSize.width < geometry.contentSize.width
+                        - 1
+                )
+            } action: { _, value in
+                withAnimation(.easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000)) { edges = value }
+            }
+            .mask {
+                // 가리개는 불투명도만 씁니다. 색은 아무 불투명 토큰이나 같습니다.
+                let opaque = theme.colors.text
+                HStack(spacing: 0) {
+                    LinearGradient(colors: [opaque.opacity(0), opaque], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: edges.hasLeading ? theme.sizes.edgeFadeWidth : 0)
+                    opaque
+                    LinearGradient(colors: [opaque, opaque.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: edges.hasTrailing ? theme.sizes.edgeFadeWidth : 0)
+                }
             }
             .onChange(of: selected) { _, index in
                 withAnimation(.easeInOut(duration: Double(theme.motion.elementExitMillis) / 1000)) {
@@ -76,6 +99,11 @@ private struct StoryCharacterPicker: View {
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
     }
+}
+
+private struct ScrollEdges: Equatable {
+    var hasLeading = false
+    var hasTrailing = false
 }
 
 private struct StoryCharacterThumbnail: View {
@@ -144,7 +172,8 @@ private struct StoryCharacterCard: View {
         .background(theme.colors.surfaceRaised)
         .clipShape(theme.shapes.overlay)
         .overlay { theme.shapes.overlay.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth) }
-        .gesture(swipe)
+        // 바깥 세로 스크롤을 막지 않도록 함께 인식합니다. 가로로 충분히 밀었을 때만 인물을 넘깁니다.
+        .simultaneousGesture(swipe)
     }
 
     /// 인물마다 카드 높이가 달라져 튀지 않게 4:3 자리를 늘 지킵니다. 없거나 받지 못하면 기본 심벌을 둡니다.

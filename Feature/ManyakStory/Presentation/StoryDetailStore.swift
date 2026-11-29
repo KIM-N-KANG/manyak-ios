@@ -114,7 +114,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
                 detail.contains(imageURL: url)
             else { return }
             // 주변 인물의 그림일 때만 셉니다. 상황 설명 속 장면 그림은 열기만 합니다.
-            if detail.characters.contains(where: { $0.imageURL == url.absoluteString }) {
+            if detail.characterImageURLs.contains(url) {
                 analytics.track(.storyDetailCharacterImageClicked(storyId: storyId))
             }
             dispatch(.imageViewerChanged(url))

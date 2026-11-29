@@ -1,4 +1,5 @@
 import Foundation
+import ManyakNetwork
 import ManyakTesting
 import Testing
 
@@ -144,13 +145,11 @@ struct StoryDetailDTOTests {
     func normalizes() throws {
         let json = #"""
             {"id":"s1","title":"제목","description":"  ","genres":["판타지",""],"thumbnailUrl":"",
-             "createdAt":"2026-11-29T16:30:00Z","reachedEndings":["왕좌"," "],
+             "createdAt":"2026-11-29T16:30:00.123456Z","reachedEndings":["왕좌"," "],
              "startSettings":[{"id":"a","name":"첫","startSituation":"설명","endings":[{"name":"끝"},{"name":""}]}],
              "characters":[{"name":"서린","imageUrl":" "},{"name":" "}],"isOwner":true,"visibility":"PRIVATE"}
             """#
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let story = try decoder.decode(StoryDetailDTO.self, from: Data(json.utf8)).entity
+        let story = try ServerJSON.makeDecoder().decode(StoryDetailDTO.self, from: Data(json.utf8)).entity
         #expect(story.description == nil)
         #expect(story.genres == ["판타지"])
         #expect(story.thumbnailURL == nil)
@@ -162,5 +161,10 @@ struct StoryDetailDTOTests {
         #expect(story.isOwner)
         #expect(story.visibility == .private)
         #expect(story.likeCount == 0)
+
+        let broken = #"{"id":"s2","createdAt":"어제"}"#
+        #expect(
+            try ServerJSON.makeDecoder().decode(StoryDetailDTO.self, from: Data(broken.utf8)).entity.createdDate == nil
+        )
     }
 }

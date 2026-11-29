@@ -1,4 +1,5 @@
 import Foundation
+import ManyakDesignSystem
 
 /// 스토리 상세입니다. 서버가 허용한 정보만 담고 프롤로그, 엔딩 조건과 에필로그는 받지 않습니다.
 public struct StoryDetail: Equatable, Sendable {
@@ -99,9 +100,23 @@ public struct StoryDetail: Equatable, Sendable {
         thumbnailURL.flatMap(URL.init(string:))
     }
 
-    /// 화면에 보일 이미지인지 봅니다. 재조회 뒤 열린 뷰어를 둘지 정할 때 씁니다.
+    /// 주변 인물 그림 가운데 허용 주소를 통과한 것입니다.
+    var characterImageURLs: [URL] {
+        characters.compactMap { $0.imageURL.flatMap(ManyakImageURL.characterImage) }
+    }
+
+    /// 화면에 보일 이미지인지 봅니다. 상황 설명은 본문 글이 아니라 이미지 마커만 봅니다.
+    /// 재조회 뒤 열린 뷰어를 둘지, 누른 그림을 열지 정할 때 씁니다.
     func contains(imageURL url: URL) -> Bool {
-        url == coverURL || characters.contains { $0.imageURL.flatMap(URL.init(string:)) == url }
-            || startSettings.contains { $0.startSituation.contains(url.absoluteString) }
+        url == coverURL || characterImageURLs.contains(url)
+            || startSettings.contains { setting in
+                ManyakPassage.segments(setting.startSituation).contains { segment in
+                    switch segment {
+                    case .text: false
+                    case .characterImage(_, let marker), .sceneImage(let marker):
+                        ManyakImageURL.characterImage(marker) == url
+                    }
+                }
+            }
     }
 }
