@@ -17,8 +17,21 @@ public struct PushTokenAPI: PushTokenRequesting {
 
     func register(_ token: String) async throws(CancellationError) -> DomainResult<Void> {
         try await client.send(
-            HTTPRequest(.put, "users/me/push-tokens", body: RegisterBody(token: token, platform: "IOS"))
+            HTTPRequest(
+                .put,
+                "users/me/push-tokens",
+                body: RegisterBody(token: token, platform: "IOS"),
+                mapError: Self.registerError
+            )
         )
+    }
+
+    /// 필수 동의가 필요한 회원의 403은 정지가 아니므로 정지 계정 종료로 넘기지 않습니다. 그 밖의 403은 기본 변환대로 정지입니다.
+    @Sendable
+    static func registerError(_ response: HTTPErrorResponse) -> DomainError {
+        response.status == 403 && response.code == "CONSENT_REQUIRED"
+            ? .server(status: response.status, code: response.code, requestId: response.requestId)
+            : response.defaultError
     }
 
     func delete(_ token: String) async throws(CancellationError) -> DomainResult<Void> {

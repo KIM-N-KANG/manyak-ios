@@ -22,7 +22,7 @@
                 case "closeDocument": services.consentStore.send(.closeDocument)
                 case "consentSignOut": services.consentStore.send(.signOut)
                 case "consentRetry": services.consentStore.send(.retry)
-                case "signOut": await services.signOut()
+                case "signOut": await services.termination.signOut()
                 case "retry": await services.termination.retryCleanup()
                 default:
                     if let mode = themeModes[step] {

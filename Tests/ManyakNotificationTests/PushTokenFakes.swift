@@ -63,6 +63,7 @@ final class FakePushTokenRequests: PushTokenRequesting {
         var deleted: [String] = []
         var registerResult: DomainResult<Void> = .success(())
         var holdsDelete = false
+        var holdsRegister = false
     }
 
     private let state = Mutex(State())
@@ -84,11 +85,24 @@ final class FakePushTokenRequests: PushTokenRequesting {
         state.withLock { $0.holdsDelete = true }
     }
 
+    /// 등록 응답을 풀 때까지 붙잡습니다. 취소돼도 응답을 돌려줘 늦게 도착한 응답을 흉내 냅니다.
+    func holdRegisters() {
+        state.withLock { $0.holdsRegister = true }
+    }
+
+    func releaseRegisters() {
+        state.withLock { $0.holdsRegister = false }
+    }
+
     func register(_ token: String) async throws(CancellationError) -> DomainResult<Void> {
-        state.withLock { state in
+        let result = state.withLock { state in
             state.registered.append(token)
             return state.registerResult
         }
+        while state.withLock({ $0.holdsRegister }) {
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+        return result
     }
 
     func delete(_ token: String) async throws(CancellationError) -> DomainResult<Void> {

@@ -18,11 +18,17 @@ func withDeadline<T: Sendable>(
             }
             if first { continuation.resume(returning: value) }
         }
-        let work = Task { finish(await operation()) }
-        Task {
-            try? await clock.sleep(for: limit)
-            finish(nil)
-            work.cancel()
+        let timer = Mutex<Task<Void, Never>?>(nil)
+        let work = Task {
+            finish(await operation())
+            timer.withLock { $0?.cancel() }
+        }
+        timer.withLock {
+            $0 = Task {
+                try? await clock.sleep(for: limit)
+                finish(nil)
+                work.cancel()
+            }
         }
     }
 }

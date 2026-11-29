@@ -1,5 +1,6 @@
 import ManyakAuth
 import ManyakCommon
+import ManyakNetwork
 import ManyakTesting
 import Testing
 
@@ -82,6 +83,32 @@ struct PushTokenRegistrarTests {
         #expect(await waitUntil { requests.registered.count == 2 })
         registrar.retry()
         #expect(await waitUntil { requests.registered.count == 3 })
+    }
+
+    @Test("동의가 필요한 403은 세션을 끝내지 않는다")
+    func consentRequiredDoesNotSuspend() {
+        let error = PushTokenAPI.registerError(HTTPErrorResponse(status: 403, code: "CONSENT_REQUIRED", requestId: nil))
+        #expect(error == .server(status: 403, code: "CONSENT_REQUIRED", requestId: nil))
+        #expect(
+            PushTokenAPI.registerError(HTTPErrorResponse(status: 403, code: nil, requestId: nil)) == .accountSuspended
+        )
+    }
+
+    @Test("닫으면 진행 중 등록과 기다리던 계기를 모두 버리고 늦은 성공을 기록하지 않는다")
+    func closeCancelsQueuedWork() async {
+        let registrar = makeRegistrar(gate: SessionGate(clock: clock))
+        requests.holdRegisters()
+        registrar.open()
+        #expect(await waitUntil { requests.registered.count == 1 })
+        registrar.retry()
+
+        registrar.close()
+        requests.releaseRegisters()
+        record.mark()
+        try? await Task.sleep(for: .milliseconds(50))
+
+        #expect(requests.registered.count == 1)
+        #expect(record.isPending)
     }
 
     @Test("로그아웃은 등록 성공 여부와 관계없이 지금 토큰의 서버 삭제를 시도하고 등록을 닫는다")

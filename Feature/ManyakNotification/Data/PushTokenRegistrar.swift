@@ -20,7 +20,10 @@ public final class PushTokenRegistrar {
     private var registered: (work: SessionWork, token: String)?
     /// 서버가 400으로 거절한 토큰입니다. 같은 토큰은 다시 보내지 않습니다.
     private var rejectedToken: String?
+    /// 진행 중인 등록 하나입니다. 그사이 온 계기는 `needsRerun`으로 합쳐 끝난 뒤 한 번 더 돕니다.
     private var running: Task<Void, Never>?
+    private var runningID = 0
+    private var needsRerun = false
 
     public convenience init(
         tokens: any PushTokenProviding,
@@ -61,6 +64,8 @@ public final class PushTokenRegistrar {
     public func close() {
         isOpen = false
         running?.cancel()
+        running = nil
+        needsRerun = false
         registered = nil
         rejectedToken = nil
     }
@@ -88,10 +93,18 @@ public final class PushTokenRegistrar {
 
     private func schedule() {
         guard isOpen else { return }
-        let previous = running
+        guard running == nil else {
+            needsRerun = true
+            return
+        }
+        runningID += 1
+        let id = runningID
         running = Task {
-            await previous?.value
-            await self.registerIfNeeded()
+            repeat {
+                needsRerun = false
+                await registerIfNeeded()
+            } while needsRerun && isOpen && !Task.isCancelled
+            if runningID == id { running = nil }
         }
     }
 

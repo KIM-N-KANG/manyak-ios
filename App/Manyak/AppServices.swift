@@ -140,14 +140,16 @@ final class AppServices {
             deviceIds: deviceIds,
             beginDeviceIdChange: { analytics.beginDeviceIdChange() },
             setDeviceId: { analytics.setDeviceId($0) },
-            clock: clock
+            clock: clock,
+            // 세션의 쓰기 차단 전에 이 기기의 FCM 토큰을 서버에서 지웁니다. 장벽 뒤에는 삭제 요청이 쓸 토큰을 다시 받을 수 없습니다.
+            prepareUserSignOut: { await pushRegistrar.closeAndDeleteServerToken() }
         )
         self.termination = termination
         consentStore = ConsentStore(
             consents: consents,
             signIn: signIn,
             gate: gate,
-            signOut: { await Self.signOut(registrar: pushRegistrar, termination: termination) }
+            signOut: { await termination.signOut() }
         )
     }
 
@@ -176,17 +178,6 @@ final class AppServices {
             crashes: analytics,
             showToast: { toast.show($0, length: .short) }
         )
-    }
-
-    /// 회원이 직접 하는 로그아웃입니다. 탈퇴와 서버가 끝낸 세션은 이 경로를 쓰지 않습니다.
-    func signOut() async {
-        await Self.signOut(registrar: pushRegistrar, termination: termination)
-    }
-
-    /// 세션의 쓰기 차단 전에 이 기기의 FCM 토큰을 서버에서 지웁니다. 장벽 뒤에는 삭제 요청이 쓸 토큰을 다시 받을 수 없습니다.
-    private static func signOut(registrar: PushTokenRegistrar, termination: SessionTerminationCoordinator) async {
-        await registrar.closeAndDeleteServerToken()
-        await termination.signOut()
     }
 
     /// 회원 데이터를 가진 저장소의 등록 배열입니다. 빠진 저장소는 로그아웃 뒤 다음 회원에게 이전 회원의 데이터를 남깁니다.
@@ -242,7 +233,8 @@ final class AppServices {
                 reportSubmitter.cancelAll()
                 pushRegistrar.close()
             case .guest:
-                await pushCleanup.retryPendingDeletion()
+                // 기다리면 그사이 로그인한 회원의 상태 변화를 처리하지 못하므로 따로 돌립니다.
+                Task { await pushCleanup.retryPendingDeletion() }
             case .member, .cleanupFailed:
                 break
             }
@@ -252,7 +244,8 @@ final class AppServices {
     /// 앱이 다시 앞으로 왔습니다. 실패한 토큰 등록과 지우지 못한 기기 토큰을 다시 시도합니다.
     func appBecameActive() {
         pushRegistrar.retry()
-        if sessionState != .member {
+        // 시작 판정 전(pending)에는 복원 중인 회원의 토큰일 수 있어 판정된 게스트일 때만 지웁니다.
+        if case .guest = sessionState {
             Task { await pushCleanup.retryPendingDeletion() }
         }
     }
@@ -263,7 +256,7 @@ final class AppServices {
         Task {
             // 그 회원의 제작 데이터베이스 행 삭제는 제작 저장소가 생기면 여기서 세션 종료 전에 한 번 시도합니다.
             // 실패해도 종료는 막지 않습니다. 남은 행은 소유 회원 ID로 격리돼 다른 회원에게 보이지 않습니다.
-            await termination.signOut()
+            await termination.signOutAfterWithdrawal()
         }
     }
 
