@@ -13,27 +13,20 @@ public final class Analytics: AnalyticsTracking, CrashReporting, SessionIdAccess
     private let debugLog: Logger?
     private let state: Mutex<State>
 
-    /// Amplitude 키가 비어 있으면 SDK를 만들지 않습니다. `firebase`가 없으면 크래시 리포트를 남기지 않습니다.
-    public convenience init(configuration: AnalyticsConfiguration, firebase: ManyakFirebase?) {
-        let apiKey = configuration.amplitudeAPIKey
-        self.init(
-            makeAmplitude: { deviceId, userId in
-                apiKey.isEmpty ? nil : AmplitudeSDKClient(apiKey: apiKey, deviceId: deviceId, userId: userId)
-            },
-            crashlytics: firebase.map { _ in
-                FirebaseCrashlyticsClient(collectsReports: !configuration.isDebugBuild)
-            },
-            debugLog: configuration.isDebugBuild ? Logger(subsystem: "app.manyak", category: "Analytics") : nil
-        )
-    }
-
-    init(
-        makeAmplitude: @escaping @Sendable (_ deviceId: String, _ userId: String?) -> (any AmplitudeClient)?,
-        crashlytics: (any CrashlyticsClient)?,
-        debugLog: Logger?
+    /// `makeAmplitude`는 첫 기기 ID를 넣을 때 한 번 부르며 Amplitude 키가 비어 있으면 부르지 않습니다.
+    /// 기기 ID를 설정 값으로 넘겨야 SDK가 시작할 때 만드는 세션 이벤트부터 앱 소유 기기 ID를 씁니다.
+    /// `crashlytics`가 없으면 크래시 리포트를 남기지 않습니다.
+    public init(
+        configuration: AnalyticsConfiguration,
+        makeAmplitude:
+            @escaping @Sendable (_ apiKey: String, _ deviceId: String, _ userId: String?) -> any AmplitudeClient,
+        crashlytics: (any CrashlyticsClient)?
     ) {
-        self.makeAmplitude = makeAmplitude
-        self.debugLog = debugLog
+        let apiKey = configuration.amplitudeAPIKey
+        self.makeAmplitude = { deviceId, userId in
+            apiKey.isEmpty ? nil : makeAmplitude(apiKey, deviceId, userId)
+        }
+        debugLog = configuration.isDebugBuild ? Logger(subsystem: "app.manyak", category: "Analytics") : nil
         state = Mutex(State(crashlytics: crashlytics))
     }
 

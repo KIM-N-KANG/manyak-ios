@@ -1,5 +1,4 @@
 import Foundation
-import KakaoSDKCommon
 import ManyakCommon
 import Synchronization
 import Testing
@@ -77,7 +76,7 @@ struct ProviderConfigurationTests {
 struct ProviderSDKResultTests {
     @Test("카카오톡 로그인이 취소 외 이유로 실패하면 카카오 계정 로그인으로 넘긴다")
     func kakaoFallsBackToAccount() async {
-        let result = await ProviderSDK.kakaoIdToken(
+        let result = await ProviderSDKResult.kakaoIdToken(
             talk: { .failure(.providerFailed(provider: .kakao, diagnostic: "client-NotSupported")) },
             account: { .success("id-token-account") }
         )
@@ -89,7 +88,7 @@ struct ProviderSDKResultTests {
     func kakaoCancelDoesNotFallBack() async {
         let accountCalls = Mutex(0)
 
-        let result = await ProviderSDK.kakaoIdToken(
+        let result = await ProviderSDKResult.kakaoIdToken(
             talk: { .failure(.providerCancelled) },
             account: {
                 accountCalls.withLock { $0 += 1 }
@@ -103,7 +102,7 @@ struct ProviderSDKResultTests {
 
     @Test("카카오톡 로그인이 성공하면 그 ID 토큰을 쓴다")
     func kakaoTalkSuccess() async {
-        let result = await ProviderSDK.kakaoIdToken(
+        let result = await ProviderSDKResult.kakaoIdToken(
             talk: { .success("id-token-talk") },
             account: { .success("id-token-account") }
         )
@@ -111,25 +110,38 @@ struct ProviderSDKResultTests {
         #expect(result == .success("id-token-talk"))
     }
 
-    @Test("카카오 로그인 화면을 닫으면 취소이고 그 밖의 SDK 실패는 사유만 남긴 제공자 실패다")
+    @Test("카카오 로그인 화면을 닫으면 취소이고 그 밖의 SDK 실패는 종류와 사유만 남긴 제공자 실패다")
     func kakaoErrors() {
         #expect(
-            ProviderSDK.kakaoResult(idToken: nil, error: SdkError(reason: .Cancelled)) == .failure(.providerCancelled)
+            ProviderSDKResult.kakao(idToken: nil, error: KakaoSDKError(kind: .client, reason: "Cancelled"))
+                == .failure(.providerCancelled)
         )
         #expect(
-            ProviderSDK.kakaoResult(idToken: nil, error: SdkError(reason: .NotSupported, message: "detail"))
+            ProviderSDKResult.kakao(idToken: nil, error: KakaoSDKError(kind: .client, reason: "NotSupported"))
                 == .failure(.providerFailed(provider: .kakao, diagnostic: "client-NotSupported"))
+        )
+        #expect(
+            ProviderSDKResult.kakao(idToken: nil, error: KakaoSDKError(kind: .api, reason: "Cancelled"))
+                == .failure(.providerFailed(provider: .kakao, diagnostic: "api-Cancelled"))
+        )
+    }
+
+    @Test("카카오 SDK 오류가 아닌 실패는 오류 타입 이름만 남긴다")
+    func kakaoNonSDKError() {
+        #expect(
+            ProviderSDKResult.kakao(idToken: nil, error: CancellationError())
+                == .failure(.providerFailed(provider: .kakao, diagnostic: "CancellationError"))
         )
     }
 
     @Test("ID 토큰 없는 성공은 제공자 실패다")
     func missingIdToken() {
         #expect(
-            ProviderSDK.kakaoResult(idToken: nil, error: nil)
+            ProviderSDKResult.kakao(idToken: nil, error: nil)
                 == .failure(.providerFailed(provider: .kakao, diagnostic: "missing-id-token"))
         )
         #expect(
-            ProviderSDK.googleResult(idToken: nil, error: nil)
+            ProviderSDKResult.google(idToken: nil, error: nil)
                 == .failure(.providerFailed(provider: .google, diagnostic: "missing-id-token"))
         )
     }
@@ -139,11 +151,11 @@ struct ProviderSDKResultTests {
         let cancelled = NSError(domain: "com.google.GIDSignIn", code: -5)
         let keychain = NSError(domain: "com.google.GIDSignIn", code: -2)
 
-        #expect(ProviderSDK.googleResult(idToken: nil, error: cancelled) == .failure(.providerCancelled))
+        #expect(ProviderSDKResult.google(idToken: nil, error: cancelled) == .failure(.providerCancelled))
         #expect(
-            ProviderSDK.googleResult(idToken: nil, error: keychain)
+            ProviderSDKResult.google(idToken: nil, error: keychain)
                 == .failure(.providerFailed(provider: .google, diagnostic: "com.google.GIDSignIn#-2"))
         )
-        #expect(ProviderSDK.googleResult(idToken: "id-token-1", error: nil) == .success("id-token-1"))
+        #expect(ProviderSDKResult.google(idToken: "id-token-1", error: nil) == .success("id-token-1"))
     }
 }
