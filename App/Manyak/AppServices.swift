@@ -8,6 +8,7 @@ import ManyakHome
 import ManyakLegal
 import ManyakMy
 import ManyakNetwork
+import ManyakNotice
 import ManyakNotification
 import ManyakReport
 import Observation
@@ -67,6 +68,12 @@ final class AppServices {
     let pushCleanup: PushNotificationCleanup
     /// 포그라운드 복귀 때 회원 세션이 아닌지 보려고 마지막 세션 상태를 둡니다.
     private var sessionState = SessionState.pending
+    /// 인증 없는 공개 조회(공지)의 요청 계층입니다.
+    let httpClient: HTTPClient
+    /// 기기 귀속 공지 읽음 기록입니다. 로그아웃에도 남아 정리 배열에 넣지 않습니다.
+    let noticeReads: NoticeReadRecord
+    /// 마이 공지사항 메뉴의 "새 공지" 배지입니다. 메인 셸이 갱신 계기를 줍니다.
+    let noticeUnread: NoticeUnreadChecker
     /// 기능 화면의 요청 객체는 화면마다 만들고 이 요청 계층을 함께 씁니다.
     let authorizedClient: AuthorizedHTTPClient
     /// 초대 공유 문구 끝의 웹 주소입니다. 없으면 주소 줄을 빼고 공유합니다.
@@ -101,6 +108,9 @@ final class AppServices {
         self.clock = clock
         let deviceIds = DeviceIdStore(fileURL: DeviceIdStore.defaultFileURL)
         let client = Self.makeClient(http: http, providers: providers, deviceIds: deviceIds, analytics: analytics)
+        httpClient = client
+        noticeReads = NoticeReadRecord(defaults: suites.device)
+        noticeUnread = NoticeUnreadChecker(api: NoticeAPI(client: client), record: noticeReads, clock: clock)
         gate = SessionGate(clock: clock)
         let vault = SessionTokenVault()
         let tokens = SessionTokenProvider(gate: gate, vault: vault, client: client, clock: clock)

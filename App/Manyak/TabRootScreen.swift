@@ -50,8 +50,7 @@ struct TabRootScreen: View {
                     appVersion: services.appVersion,
                     signOut: { [termination = services.termination] in await termination.signOut() }
                 ),
-                // 공지 읽음 기록은 알림과 공지 작업이 붙입니다.
-                hasNewNotice: false,
+                hasNewNotice: services.noticeUnread.hasUnread,
                 onNavigate: { navigator.push($0) }
             )
             .tabRootHeader(.my)
