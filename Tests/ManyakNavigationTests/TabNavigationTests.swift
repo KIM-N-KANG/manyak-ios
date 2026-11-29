@@ -138,10 +138,22 @@ struct TabNavigationTests {
         )
         navigation.push([.legal(.terms)], in: .studio)
 
-        navigation.returnToRoot(of: .studio, removingFrom: .createMethod)
+        navigation.returnToRoot(of: .studio, removingFrom: .createMethod, in: .home)
 
         #expect(navigation.selectedTab == .studio)
         #expect(navigation.stack(for: .home) == [.storyDetail(storyId: "a")])
         #expect(navigation.stack(for: .studio).isEmpty)
+    }
+
+    @Test("흐름을 마치기 전에 앱이 탭을 바꿨어도 흐름이 놓인 탭에서 걷어낸다")
+    func returnsToRootAfterTabSwitch() {
+        var navigation = TabNavigation()
+        navigation.push([.createMethod, .generalCreate(draftId: "d", resume: false)], in: .home)
+        navigation.switchTab(to: .studio)
+
+        navigation.returnToRoot(of: .studio, removingFrom: .createMethod, in: .home)
+
+        #expect(navigation.stack(for: .home).isEmpty)
+        #expect(navigation.selectedTab == .studio)
     }
 }

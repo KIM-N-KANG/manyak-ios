@@ -42,6 +42,8 @@ private struct ExitBlock: ViewModifier {
             .onChange(of: isBlocked, initial: true) { _, isBlocked in
                 reporter?(id, isBlocked)
             }
+            // 위에 쌓인 화면이 닫히거나 떠났던 탭으로 돌아와 다시 보일 때도 지금 상태를 알립니다.
+            .onAppear { reporter?(id, isBlocked) }
             .onDisappear { reporter?(id, false) }
     }
 }

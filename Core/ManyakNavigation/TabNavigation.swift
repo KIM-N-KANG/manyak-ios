@@ -63,11 +63,12 @@ public struct TabNavigation: Equatable, Sendable {
 
     /// 삭제나 제작 종료처럼 흐름을 마치고 목적 탭의 루트로 갑니다.
     ///
-    /// 현재 탭에서는 `flowStart`부터 위의 화면만 걷어내고 그 아래 화면은 남깁니다. 목적 탭은 루트로 둡니다.
-    public mutating func returnToRoot(of tab: MainTab, removingFrom flowStart: Route) {
-        let current = stack(for: selectedTab)
+    /// 흐름이 놓인 탭(`flowTab`)에서는 `flowStart`부터 위의 화면만 걷어내고 그 아래 화면은 남깁니다. 비동기 저장 사이에
+    /// 앱이 탭을 바꿔도 흐름이 놓인 탭에서 찾습니다. 목적 탭은 루트로 둡니다.
+    public mutating func returnToRoot(of tab: MainTab, removingFrom flowStart: Route, in flowTab: MainTab) {
+        let current = stack(for: flowTab)
         if let start = current.firstIndex(of: flowStart) {
-            setStack(Array(current[..<start]), for: selectedTab)
+            setStack(Array(current[..<start]), for: flowTab)
         }
         setStack([], for: tab)
         selectedTab = tab

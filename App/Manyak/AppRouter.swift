@@ -13,6 +13,9 @@ final class AppRouter {
     private(set) var navigation: TabNavigation
     /// 탭마다 이탈 확인을 기다리는 화면들입니다. 하나라도 있으면 다시 누르기로 그 탭 스택을 되돌리지 않습니다.
     @ObservationIgnored private var exitBlocks: [MainTab: Set<UUID>] = [:]
+    /// 탭마다 한 번 만들어 둡니다. 본문을 다시 그릴 때마다 새 값을 환경에 넣어 하위 화면을 무효화하지 않게 합니다.
+    @ObservationIgnored private var navigators: [MainTab: TabNavigator] = [:]
+    @ObservationIgnored private var reporters: [MainTab: ManyakExitBlockReporter] = [:]
 
     init(selectedTab: MainTab = .home) {
         navigation = TabNavigation(selectedTab: selectedTab)
@@ -57,24 +60,28 @@ final class AppRouter {
         navigation.pop(in: tab)
     }
 
-    /// 삭제나 제작 종료처럼 흐름을 마치고 목적 탭의 루트로 갑니다. 현재 탭에서는 `flowStart`부터 위만 걷어냅니다.
-    func returnToRoot(of tab: MainTab, removingFrom flowStart: Route) {
-        navigation.returnToRoot(of: tab, removingFrom: flowStart)
+    /// 삭제나 제작 종료처럼 흐름을 마치고 목적 탭의 루트로 갑니다. 흐름이 놓인 탭에서 `flowStart`부터 위만 걷어냅니다.
+    func returnToRoot(of tab: MainTab, removingFrom flowStart: Route, in flowTab: MainTab) {
+        navigation.returnToRoot(of: tab, removingFrom: flowStart, in: flowTab)
     }
 
     /// 탭 스택 안 화면에 넘기는 이동 콜백입니다. 그 화면이 놓인 탭에 묶여 있습니다.
     func navigator(for tab: MainTab) -> TabNavigator {
-        TabNavigator(
+        if let navigator = navigators[tab] { return navigator }
+        let navigator = TabNavigator(
             push: { [weak self] in self?.push([$0], in: tab) },
             pop: { [weak self] in self?.pop(in: tab) },
             switchTab: { [weak self] in self?.switchTab(to: $0) },
-            returnToRoot: { [weak self] in self?.returnToRoot(of: $0, removingFrom: $1) }
+            returnToRoot: { [weak self] in self?.returnToRoot(of: $0, removingFrom: $1, in: tab) }
         )
+        navigators[tab] = navigator
+        return navigator
     }
 
     /// 탭 스택 안 화면이 이탈 확인을 기다리는지 셸에 알리는 통로입니다.
     func exitBlockReporter(for tab: MainTab) -> ManyakExitBlockReporter {
-        ManyakExitBlockReporter { [weak self] id, isBlocked in
+        if let reporter = reporters[tab] { return reporter }
+        let reporter = ManyakExitBlockReporter { [weak self] id, isBlocked in
             guard let self else { return }
             if isBlocked {
                 exitBlocks[tab, default: []].insert(id)
@@ -82,6 +89,8 @@ final class AppRouter {
                 exitBlocks[tab]?.remove(id)
             }
         }
+        reporters[tab] = reporter
+        return reporter
     }
 
     var selection: Binding<MainTab> {
