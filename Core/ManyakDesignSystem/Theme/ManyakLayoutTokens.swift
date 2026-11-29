@@ -163,6 +163,16 @@ public struct ManyakSizes: Sendable {
     public let profileEditBadgeBorder: CGFloat
     /// 0.7. 프로필 프리셋 시트에서 격자가 화면 높이에서 차지할 수 있는 최대 비율
     public let presetGridMaxHeightRatio: CGFloat
+    /// 스토리 뱃지(장르, 턴 수)의 최소 높이입니다. 탐색 타일, 목록 카드, 상세 순서입니다.
+    public let storyBadgeTiny: CGFloat
+    public let storyBadgeCompact: CGFloat
+    public let storyBadgeLarge: CGFloat
+    /// 탐색 타일 왼쪽 위 ORIGINAL 태그의 폭입니다.
+    public let exploreOriginalTagWidth: CGFloat
+    /// 목록 골격의 글 자리 막대입니다. 제목 줄, 본문 줄 높이와 장르 막대 폭입니다.
+    public let skeletonTitleBar: CGFloat
+    public let skeletonLineBar: CGFloat
+    public let skeletonGenreBarWidth: CGFloat
 
     static let standard = ManyakSizes(
         minimumTouchTarget: 44,
@@ -206,7 +216,14 @@ public struct ManyakSizes: Sendable {
         profileEditImage: 96,
         profileEditBadge: 32,
         profileEditBadgeBorder: 2,
-        presetGridMaxHeightRatio: 0.7
+        presetGridMaxHeightRatio: 0.7,
+        storyBadgeTiny: 18,
+        storyBadgeCompact: 20,
+        storyBadgeLarge: 28,
+        exploreOriginalTagWidth: 72,
+        skeletonTitleBar: 16,
+        skeletonLineBar: 12,
+        skeletonGenreBarWidth: 48
     )
 }
 

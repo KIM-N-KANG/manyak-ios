@@ -353,6 +353,17 @@
         }
       }
     },
+    "home_original_tag": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오리지널 스토리"
+          }
+        }
+      }
+    },
     "image_viewer_close": {
       "extractionState": "manual",
       "localizations": {
@@ -371,6 +382,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "장면 이미지 크게 보기"
+          }
+        }
+      }
+    },
+    "story_genre_overflow": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%lld"
+          }
+        }
+      }
+    },
+    "story_thumbnail_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "썸네일 없음"
+          }
+        }
+      }
+    },
+    "story_turn_count_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "누적 턴 수 %@"
           }
         }
       }
