@@ -206,6 +206,8 @@ struct ProfileEditStoreTests {
         #expect(await waitUntil { fixture.store.state.load == .ready })
 
         fixture.store.send(.nicknameChanged("이 야기"))
+        // 화면은 입력이 반영된 뒤에야 저장을 누를 수 있으므로 반영을 기다린 뒤 보냅니다.
+        #expect(await waitUntil { fixture.store.state.nickname == "이 야기" })
         fixture.store.send(.submit)
         #expect(await waitUntil { fixture.store.state.nicknameError == .invalidCharacter })
         fixture.store.send(.nicknameChanged("가"))
