@@ -257,6 +257,7 @@ struct MyMenuRow: View {
             .disabled(isInProgress)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityName)
+            .accessibilityValue(trailingText ?? "")
             .accessibilityAddTraits(.isButton)
         } else {
             content

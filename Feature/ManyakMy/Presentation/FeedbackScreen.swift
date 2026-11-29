@@ -30,11 +30,11 @@ public struct FeedbackScreen: View {
                         text: state.body,
                         placeholder: MyText.feedbackBodyPlaceholder,
                         counter: MyText.counter(state.body.utf16.count, FeedbackRule.bodyMaxLength),
-                        message: state.errors.body ? .error(MyText.feedbackErrorEmpty) : nil,
                         isEnabled: !state.isSubmitting,
                         options: MyTextInput.Options(isSingleLine: false, returnKey: .default),
                         limited: FeedbackStore.limitedBody,
                         onChange: { store.send(.bodyChanged($0)) },
+                        hasError: state.errors.body,
                         minimumLines: 5
                     )
                     MyTextField(
@@ -59,6 +59,15 @@ public struct FeedbackScreen: View {
                 .padding(.bottom, theme.spacing.screenBottom)
             }
             .scrollDismissesKeyboard(.interactively)
+            // 빈 본문 오류는 보내기 버튼 바로 위에 둡니다. 본문 칸은 테두리만 위험색으로 바꿉니다.
+            if state.errors.body {
+                Text(MyText.feedbackErrorEmpty)
+                    .manyakTextStyle(theme.typography.bodySmall)
+                    .foregroundStyle(theme.colors.textDanger)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, theme.spacing.gutter)
+                    .padding(.top, theme.spacing.compact)
+            }
             ManyakButton(
                 state.isSubmitting ? MyText.feedbackSubmitting : MyText.feedbackSubmit,
                 isInProgress: state.isSubmitting,

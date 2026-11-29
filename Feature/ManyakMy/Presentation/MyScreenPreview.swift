@@ -4,6 +4,7 @@
     import ManyakNavigation
     import Observation
     import SwiftUI
+    import Synchronization
 
     /// 마이 탭 루트 확인용 화면입니다. 앱 셸과 라우터가 생기기 전까지 실제 마이 Store로 화면을 띄워 봅니다.
     /// 출시 빌드에는 들어가지 않습니다.
@@ -132,16 +133,22 @@
         func track(_ event: AnalyticsEvent) {}
     }
 
-    /// 확인 화면에서는 저장하지 않고 메모리에서만 돕니다.
-    private final class PreviewThemes: ThemeModeAccess, @unchecked Sendable {
-        // 메인 액터에서만 부르는 확인 화면 전용이라 잠그지 않습니다.
-        private var mode = ThemeMode.system
-        private var continuations: [AsyncStream<ThemeMode>.Continuation] = []
+    /// 확인 화면에서는 저장하지 않고 메모리에서만 돕니다. 흐름은 메인 밖에서도 열리므로 잠급니다.
+    private final class PreviewThemes: ThemeModeAccess {
+        private struct Box {
+            var mode = ThemeMode.system
+            var continuations: [AsyncStream<ThemeMode>.Continuation] = []
+        }
 
-        var themeMode: ThemeMode { mode }
+        private let box = Mutex(Box())
+
+        var themeMode: ThemeMode { box.withLock { $0.mode } }
 
         func setThemeMode(_ mode: ThemeMode) {
-            self.mode = mode
+            let continuations = box.withLock {
+                $0.mode = mode
+                return $0.continuations
+            }
             for continuation in continuations {
                 continuation.yield(mode)
             }
@@ -149,7 +156,10 @@
 
         func themeModes() -> AsyncStream<ThemeMode> {
             let (stream, continuation) = AsyncStream.makeStream(of: ThemeMode.self)
-            continuations.append(continuation)
+            let mode = box.withLock {
+                $0.continuations.append(continuation)
+                return $0.mode
+            }
             continuation.yield(mode)
             return stream
         }

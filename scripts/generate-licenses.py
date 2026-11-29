@@ -25,7 +25,7 @@ KINDS = [
     ("MIT License", re.compile(r"Permission is hereby granted, free of charge", re.IGNORECASE)),
     (
         "BSD 3-Clause License",
-        re.compile(r"Neither the name of .* nor the names of its\s+contributors", re.IGNORECASE | re.DOTALL),
+        re.compile(r"may be used to endorse or promote products", re.IGNORECASE),
     ),
     ("BSD 2-Clause License", re.compile(r"Redistribution and use in source and binary forms", re.IGNORECASE)),
     ("zlib License", re.compile(r"This software is provided 'as-is'", re.IGNORECASE)),
@@ -39,10 +39,11 @@ FONTS = [
 
 
 def kind_of(text):
+    """가리지 못하면 빈 문자열입니다. 화면이 그 묶음 제목을 자기 문구로 붙입니다."""
     for name, pattern in KINDS:
         if pattern.search(text):
             return name
-    return "기타 라이선스"
+    return ""
 
 
 def checkout_name(location):

@@ -44,7 +44,12 @@ struct FeedbackStoreTests {
 
         #expect(await waitUntil { store.state.errors == FeedbackErrors(body: true, email: true) })
         #expect(api.sent.isEmpty)
+        store.send(.bodyChanged("    "))
         store.send(.emailChanged(""))
+        #expect(await waitUntil { !store.state.errors.email })
+        #expect(store.state.errors.body)
+        store.send(.bodyChanged("내용"))
+        #expect(await waitUntil { !store.state.errors.body })
         #expect(await waitUntil { !store.state.errors.email })
     }
 

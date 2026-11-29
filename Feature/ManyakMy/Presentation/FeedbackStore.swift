@@ -82,7 +82,8 @@ public final class FeedbackStore: MviStore<FeedbackIntent, FeedbackEvent, Feedba
         case .bodyChanged(let body):
             guard !state.isSubmitting else { break }
             state.body = limitedBody(body)
-            state.errors.body = false
+            // 공백만 입력한 동안은 오류를 남깁니다.
+            state.errors.body = state.errors.body && state.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .emailChanged(let email):
             guard !state.isSubmitting else { break }
             state.email = limitedEmail(email)

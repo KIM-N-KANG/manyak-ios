@@ -280,4 +280,5 @@ enum MyText {
     static var openSourceDescription: String { String(localized: "open_source_description", bundle: .module) }
     static var openSourceCollapse: String { String(localized: "open_source_license_collapse", bundle: .module) }
     static var openSourceExpand: String { String(localized: "open_source_license_expand", bundle: .module) }
+    static var openSourceOtherLicense: String { String(localized: "open_source_other_license", bundle: .module) }
 }

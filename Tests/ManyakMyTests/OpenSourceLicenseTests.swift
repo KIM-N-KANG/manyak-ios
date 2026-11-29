@@ -35,4 +35,13 @@ struct OpenSourceLicenseTests {
         #expect(decoded.count == 2)
         #expect(decoded[1].text == nil)
     }
+
+    @Test("같은 이름이 겹치면 원문이 있는 항목을 남긴다")
+    func prefersEntryWithText() {
+        let groups = OpenSourceLicenseGroups.make([
+            OpenSourceLicense(name: "Nuke", license: "MIT License", text: nil, url: "https://github.com/kean/Nuke"),
+            OpenSourceLicense(name: "nuke", license: "MIT License", text: "MIT", url: nil),
+        ])
+        #expect(groups.first?.items.map(\.text) == ["MIT"])
+    }
 }

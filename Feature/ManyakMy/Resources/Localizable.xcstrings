@@ -1002,6 +1002,17 @@
         }
       }
     },
+    "open_source_other_license": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기타 라이선스"
+          }
+        }
+      }
+    },
     "persona_add": {
       "extractionState": "manual",
       "localizations": {
