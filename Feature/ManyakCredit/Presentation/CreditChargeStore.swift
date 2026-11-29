@@ -1,0 +1,231 @@
+import ManyakAnalytics
+import ManyakCommon
+import ManyakNavigation
+import Observation
+
+public enum CreditChargeIntent: Sendable {
+    /// 화면이 보였습니다. 처음 한 번만 회원 정보를 읽고, 위에 쌓은 화면에서 돌아온 것으로는 읽지 않습니다.
+    case appeared
+    /// 화면이 가려졌습니다. 가려진 동안의 포그라운드 복귀는 재조회 계기가 아닙니다.
+    case disappeared
+    /// 장면이 백그라운드로 갔습니다. 알림 센터처럼 `inactive`에만 머무는 전환은 보내지 않습니다.
+    case enteredBackground
+    /// 장면이 다시 활성이 됐습니다.
+    case becameActive
+    case selectTab(CreditChargeTab)
+    /// 무료 충전 탭의 당겨서 새로고침입니다. 회원 정보만 다시 읽습니다.
+    case pullToRefresh
+    case claimAttendance
+}
+
+public enum CreditChargeEvent: Sendable {
+    case inputsChanged(CreditChargeInputs)
+    case memberCreditRefreshed(MemberCredit)
+    case tabSelected(CreditChargeTab)
+    case attendanceStarted
+    case attendanceFinished
+    case pullToRefreshFinished
+}
+
+public enum CreditChargeEffect: Equatable, Sendable {
+    case attendance(AttendanceOutcome)
+    /// 당겨서 새로고침 실패입니다. 받아 둔 잔액은 그대로 둡니다.
+    case refreshFailed
+}
+
+/// 충전 화면이 앱 수명 저장소에서 비추는 값입니다.
+public struct CreditChargeInputs: Equatable, Sendable {
+    var memberCredit: MemberCredit?
+    var attendanceReward: Int?
+}
+
+public struct CreditChargeState: Equatable, Sendable {
+    var selectedTab: CreditChargeTab
+    var inputs: CreditChargeInputs
+    var isClaimingAttendance = false
+    /// 끝난 당겨서 새로고침 수입니다. 화면이 새로고침 표시자를 언제 거둘지 이 값이 늘어난 것으로 압니다.
+    var finishedPullToRefreshes = 0
+
+    /// 받지 못했으면 `nil`이고 화면은 0 대신 자리표시를 둡니다.
+    var balance: Int? {
+        inputs.memberCredit?.balance
+    }
+
+    /// 정책을 받지 못했으면 `nil`이고 출석 제목의 수치 자리에 자리표시를 둡니다.
+    var attendanceReward: Int? {
+        inputs.attendanceReward
+    }
+
+    var attendanceButton: AttendanceButton {
+        AttendanceButton(attendedToday: inputs.memberCredit?.attendedToday, isClaiming: isClaimingAttendance)
+    }
+}
+
+/// 이프 충전 화면의 Store입니다. 무료 충전과 내역 두 탭을 한 화면 상태로 듭니다.
+///
+/// 잔액과 출석 여부의 정본은 회원 정보 저장소이고 이 Store는 그 값을 비춥니다. 출석 지급액을 잔액에 더하지 않고
+/// 회원 정보를 다시 읽습니다.
+@MainActor
+public final class CreditChargeStore: MviStore<
+    CreditChargeIntent, CreditChargeEvent, CreditChargeState, CreditChargeEffect
+>
+{
+    private enum Work: Hashable {
+        case inputs
+        case automaticRefresh
+        case pullToRefresh
+        case attendance
+    }
+
+    private let members: any MemberCreditAccess
+    private let policy: any CreditPolicyAccess
+    private let attendance: any AttendanceClaimer
+    private let refreshLimiter: MemberCreditRefreshLimiter
+    private let analytics: any AnalyticsTracking
+    private var hasAppeared = false
+    private var isVisible = false
+    private var wentToBackground = false
+
+    public init(
+        initialTab: CreditChargeTab,
+        members: any MemberCreditAccess,
+        policy: any CreditPolicyAccess,
+        attendance: any AttendanceClaimer,
+        refreshLimiter: MemberCreditRefreshLimiter,
+        analytics: any AnalyticsTracking
+    ) {
+        self.members = members
+        self.policy = policy
+        self.attendance = attendance
+        self.refreshLimiter = refreshLimiter
+        self.analytics = analytics
+        super.init(
+            initialState: CreditChargeState(
+                selectedTab: initialTab,
+                inputs: CreditChargeInputs(
+                    memberCredit: members.memberCredit,
+                    attendanceReward: policy.policy?.attendanceReward
+                )
+            )
+        )
+    }
+
+    public override func handle(_ intent: CreditChargeIntent) async {
+        switch intent {
+        case .appeared:
+            isVisible = true
+            guard !hasAppeared else { return }
+            hasAppeared = true
+            analytics.track(.creditChargeViewed)
+            observeInputs()
+            refreshAutomatically(.firstLoad)
+        case .disappeared:
+            isVisible = false
+        case .enteredBackground:
+            wentToBackground = true
+        case .becameActive:
+            guard wentToBackground else { return }
+            wentToBackground = false
+            if isVisible {
+                refreshAutomatically(.foreground)
+            }
+        case .selectTab(let tab):
+            guard tab != state.selectedTab else { return }
+            analytics.track(.creditChargeTabSelected(tab))
+            dispatch(.tabSelected(tab))
+        case .pullToRefresh:
+            pullToRefresh()
+        case .claimAttendance:
+            claimAttendance()
+        }
+    }
+
+    public override nonisolated static func reduce(
+        _ state: CreditChargeState,
+        _ event: CreditChargeEvent
+    )
+        -> CreditChargeState
+    {
+        var state = state
+        switch event {
+        case .inputsChanged(let inputs):
+            state.inputs = inputs
+        case .memberCreditRefreshed(let credit):
+            state.inputs.memberCredit = credit
+        case .tabSelected(let tab):
+            state.selectedTab = tab
+        case .attendanceStarted:
+            state.isClaimingAttendance = true
+        case .attendanceFinished:
+            state.isClaimingAttendance = false
+        case .pullToRefreshFinished:
+            state.finishedPullToRefreshes += 1
+        }
+        return state
+    }
+
+    /// 마이나 부족 시트가 회원 정보를 다시 읽어도 이 화면이 같은 값을 보이게 저장소를 관찰합니다.
+    private func observeInputs() {
+        let members = members
+        let policy = policy
+        let inputs = Observations {
+            CreditChargeInputs(memberCredit: members.memberCredit, attendanceReward: policy.policy?.attendanceReward)
+        }
+        launch(Work.inputs) { output throws(CancellationError) in
+            for await value in inputs {
+                await output.send(.inputsChanged(value))
+            }
+        }
+    }
+
+    /// 진행 중 조회가 있거나 직전 성공 뒤 5초 안이면 보내지 않습니다.
+    private func refreshAutomatically(_ trigger: MemberCreditRefreshTrigger) {
+        guard refreshLimiter.shouldRefresh(trigger) else { return }
+        let members = members
+        let refreshLimiter = refreshLimiter
+        launch(Work.automaticRefresh) { output throws(CancellationError) in
+            guard case .success(let credit) = try await members.refreshMemberCredit() else { return }
+            await refreshLimiter.recordSuccess()
+            await output.send(.memberCreditRefreshed(credit))
+        }
+    }
+
+    /// 사용자가 직접 요청한 갱신이라 간격을 보지 않습니다.
+    private func pullToRefresh() {
+        let members = members
+        let refreshLimiter = refreshLimiter
+        launch(Work.pullToRefresh) { output throws(CancellationError) in
+            switch try await members.refreshMemberCredit() {
+            case .success(let credit):
+                await refreshLimiter.recordSuccess()
+                await output.send(.memberCreditRefreshed(credit))
+            case .failure:
+                await output.emit(.refreshFailed)
+            }
+            await output.send(.pullToRefreshFinished)
+        }
+    }
+
+    private func claimAttendance() {
+        guard state.attendanceButton.isEnabled else { return }
+        let members = members
+        let attendance = attendance
+        let refreshLimiter = refreshLimiter
+        let started = launch(Work.attendance) { output throws(CancellationError) in
+            let result = try await attendance.claimAttendance()
+            await output.emit(.attendance(AttendanceOutcome(result)))
+            if case .success = result,
+                case .success(let credit) = try await members.refreshMemberCredit()
+            {
+                await refreshLimiter.recordSuccess()
+                // 잠금을 풀기 전에 새 출석 여부를 반영해야 버튼이 한순간 "출석 하기"로 돌아가지 않습니다.
+                await output.send(.memberCreditRefreshed(credit))
+            }
+            await output.send(.attendanceFinished)
+        }
+        guard started else { return }
+        analytics.track(.creditChargeAttendanceButtonClicked)
+        // 잠금을 작업 안이 아니라 여기서 보내야 빠른 응답의 잠금 해제보다 먼저 반영됩니다.
+        dispatch(.attendanceStarted)
+    }
+}

@@ -96,7 +96,7 @@ public enum AttendanceOutcome: Equatable, Sendable {
     case alreadyAttended
     case failed
 
-    init(_ result: DomainResult<AttendanceResult>) {
+    public init(_ result: DomainResult<AttendanceResult>) {
         switch result {
         case .success(.rewarded(let amount)): self = .rewarded(amount: amount)
         case .success(.alreadyAttended): self = .alreadyAttended

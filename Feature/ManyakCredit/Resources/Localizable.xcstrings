@@ -1,0 +1,105 @@
+{
+  "sourceLanguage": "ko",
+  "strings": {
+    "credit_attendance_claim": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출석 하기"
+          }
+        }
+      }
+    },
+    "credit_attendance_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출석 완료"
+          }
+        }
+      }
+    },
+    "credit_attendance_headline": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "매일 출석하고\n매일 %@ 이프 받으세요"
+          }
+        }
+      }
+    },
+    "credit_attendance_in_progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출석 체크 중"
+          }
+        }
+      }
+    },
+    "credit_attendance_note_expiry": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보상으로 받은 이프는 적립일로부터 30일 동안 사용할 수 있어요"
+          }
+        }
+      }
+    },
+    "credit_attendance_note_reset": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "매일 오전 00시에 초기화돼요"
+          }
+        }
+      }
+    },
+    "credit_charge_history": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내역"
+          }
+        }
+      }
+    },
+    "credit_charge_tab_free": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무료 충전"
+          }
+        }
+      }
+    },
+    "credit_charge_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이프 충전"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -97,7 +97,12 @@ let package = Package(
         // 기능. 기능 타깃끼리는 의존하지 않습니다.
         .target(name: "ManyakChat", dependencies: base + ["ManyakReport"], path: "Feature/ManyakChat"),
         .target(name: "ManyakCreate", dependencies: base, path: "Feature/ManyakCreate"),
-        .target(name: "ManyakCredit", dependencies: base, path: "Feature/ManyakCredit"),
+        .target(
+            name: "ManyakCredit",
+            dependencies: base,
+            path: "Feature/ManyakCredit",
+            resources: [.process("Resources")]
+        ),
         .target(name: "ManyakHome", dependencies: base, path: "Feature/ManyakHome"),
         .target(name: "ManyakLegal", dependencies: base, path: "Feature/ManyakLegal"),
         .target(
