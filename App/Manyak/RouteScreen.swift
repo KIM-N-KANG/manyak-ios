@@ -163,6 +163,15 @@ struct RouteScreen: View {
             )
         case .openSourceLicenses:
             OpenSourceLicensesScreen(licenses: OpenSourceLicense.bundled())
+        case .chatRoom(let chatId):
+            ChatRoomScreen(
+                store: ChatRoomStore(
+                    chatId: chatId,
+                    details: ChatRoomAPI(client: services.authorizedClient),
+                    analytics: services.analytics
+                ),
+                onBack: navigator.pop
+            )
         default:
             RoutePlaceholder()
         }
