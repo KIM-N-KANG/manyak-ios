@@ -271,7 +271,7 @@ final class AppServices {
         return stores
     }
 
-    /// 메인 셸의 권한 단계가 쓰는 권한 포트입니다. 알림 설정 화면에서 직접 켜는 요청은 늘 시스템 창을 띄웁니다.
+    /// 메인 셸의 권한 단계가 쓰는 권한 포트입니다. 이 단계만 Debug 대역을 쓸 수 있고 알림 설정과 광고 재질문은 늘 시스템 포트입니다.
     private static var launchPermissionAuthorizer: any NotificationAuthorizing {
         #if DEBUG
             if DebugSilentNotificationAuthorization.isLaunched {
