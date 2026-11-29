@@ -1,10 +1,13 @@
 #if DEBUG
     import Foundation
+    import ManyakCommon
+    import ManyakNavigation
 
     /// 화면을 누를 도구 없이 시뮬레이터에서 흐름을 확인하는 Debug 전용 조작입니다. 출시 빌드에는 없습니다.
     ///
     /// 실행 인자 `-debugSteps "signIn,checkAll,submit"`의 조작을 2초 간격으로 차례로 실행합니다.
     /// 로그인은 로그인 화면을 거치지 않고 카카오로 바로 부르므로 버튼의 진행 표시는 나타나지 않습니다.
+    /// `tab<탭>`(예: `tabMy`)과 `open<화면>`(예: `openPersonaList`)은 외부 진입 보류 칸에 넣어 실제 라우터로 엽니다.
     enum DebugAutopilot {
         @MainActor
         static func run(_ services: AppServices) async {
@@ -21,12 +24,36 @@
                 case "consentRetry": services.consentStore.send(.retry)
                 case "signOut": await services.termination.signOut()
                 case "retry": await services.termination.retryCleanup()
-                case "themeSystem": services.themeModes.setThemeMode(.system)
-                case "themeLight": services.themeModes.setThemeMode(.light)
-                case "themeDark": services.themeModes.setThemeMode(.dark)
-                default: break
+                default:
+                    if let mode = themeModes[step] {
+                        services.themeModes.setThemeMode(mode)
+                    } else if let destination = destination(for: step) {
+                        services.entries.receive(.appLink(destination))
+                    }
                 }
             }
+        }
+
+        private static let themeModes: [Substring: ThemeMode] = [
+            "themeSystem": .system, "themeLight": .light, "themeDark": .dark,
+        ]
+
+        private static func destination(for step: Substring) -> EntryDestination? {
+            if step.hasPrefix("tab"), let tab = MainTab(rawValue: step.dropFirst(3).lowercased()) {
+                return .tab(tab)
+            }
+            let routes: [Substring: Route] = [
+                "openProfileEdit": .profileEdit,
+                "openPersonaList": .personaList,
+                "openPersonaCreate": .personaCreate(originStoryId: nil),
+                "openInvite": .invite,
+                "openWithdrawal": .withdrawal,
+                "openFeedback": .feedback,
+                "openLicenses": .openSourceLicenses,
+                "openCreditCharge": .creditCharge(initialTab: .freeCharge),
+                "openCreditHistory": .creditCharge(initialTab: .history),
+            ]
+            return routes[step].map { .stack([$0]) }
         }
     }
 #endif
