@@ -6,6 +6,7 @@ import SwiftUI
 struct MainShell: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
+    @Environment(\.scenePhase) private var scenePhase
 
     let services: AppServices
     /// 선택 탭을 적는 장면 단위 상태입니다. 루트가 시스템 종료 뒤 이 값으로 탭을 복원합니다.
@@ -48,6 +49,13 @@ struct MainShell: View {
         .environment(\.manyakExternalEntryArrivals, entryArrivals)
         // 외부 진입의 소비 조건인 프로필 도착과 푸시 수신자 비교에 쓸 회원 정보를 셸이 나타날 때 읽습니다.
         .task { _ = try? await services.memberProfiles.refresh() }
+        // 프로필을 읽지 못해 진입이 남아 있으면 앱이 다시 앞으로 올 때 다시 읽어 소비 계기를 만듭니다.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, services.entries.pending != nil, services.memberProfiles.profile == nil else {
+                return
+            }
+            Task { _ = try? await services.memberProfiles.refresh() }
+        }
         .onChange(
             of: EntryReadiness(entry: services.entries.pending, memberId: services.memberProfiles.profile?.id),
             initial: true
