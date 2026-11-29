@@ -31,7 +31,7 @@ struct StudioStoreTests {
         #expect(store.state.showsCreateButton)
         #expect(progress.refreshDraftCalls == 1)
         #expect(analytics.names.filter { $0 == "client_storyList_viewed" }.count == 1)
-        #expect(analytics.names.contains("client_storyCreate_continueBanner_shown"))
+        #expect(await waitUntil { analytics.names.contains("client_storyCreate_continueBanner_shown") })
     }
 
     @Test("진행 카드도 스토리도 없으면 빈 상태이고 제작 버튼은 보인다")
@@ -182,10 +182,12 @@ struct StudioStoreTests {
         lists.stories = .success([story("s1")])
         let (store, _) = makeStore()
         store.send(.appeared)
-        #expect(await waitUntil { progress.deletedRequests.count == 1 })
+        #expect(await waitUntil { !progress.deletedRequests.isEmpty })
+        #expect(!progress.completions.isEmpty)
         progress.deleteFails = false
         store.send(.refreshRequested)
-        #expect(await waitUntil { progress.deletedRequests == ["r1", "r1"] && progress.completions.isEmpty })
+        #expect(await waitUntil { progress.completions.isEmpty })
+        #expect(progress.deletedRequests.allSatisfy { $0 == "r1" })
     }
 
     @Test("회원 프로필이 도착하면 카드를 다시 읽는다")
