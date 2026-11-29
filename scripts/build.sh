@@ -8,7 +8,6 @@ cd "$ROOT"
 
 DESTINATION="$("$ROOT/scripts/simulator.sh")"
 
-# shellcheck disable=SC2086
 xcodebuild build \
     -project App/Manyak.xcodeproj \
     -scheme Manyak \
