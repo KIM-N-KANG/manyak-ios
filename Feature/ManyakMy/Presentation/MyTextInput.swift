@@ -72,9 +72,7 @@ struct MyTextInput: UIViewRepresentable {
             context.coordinator.lastFocusRequest = focusRequest
             Task { @MainActor [weak textView] in textView?.becomeFirstResponder() }
         }
-        if !isEditable, textView.isFirstResponder {
-            Task { @MainActor [weak textView] in textView?.resignFirstResponder() }
-        }
+
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
@@ -86,7 +84,16 @@ struct MyTextInput: UIViewRepresentable {
 
     private func apply(to textView: UITextView, coordinator: Coordinator) {
         if textView.isEditable != isEditable {
-            textView.isEditable = isEditable
+            if !isEditable, textView.isFirstResponder {
+                // 응답자인 채로 편집을 끄면 키보드가 내려가도 화면의 키보드 여백이 줄지 않아 아래 버튼이 떠 있습니다.
+                // 키보드를 먼저 내린 뒤 편집을 끄고, 델리게이트가 초점 바인딩을 쓰므로 화면 갱신이 끝난 뒤에 합니다.
+                Task { @MainActor [weak textView] in
+                    textView?.resignFirstResponder()
+                    textView?.isEditable = false
+                }
+            } else {
+                textView.isEditable = isEditable
+            }
         }
         let metrics = style.metrics(for: dynamicTypeSize)
         // 글자마다 속성을 다시 입히면 선택과 자동 수정이 흔들리므로 글자 크기가 바뀔 때만 입힙니다.

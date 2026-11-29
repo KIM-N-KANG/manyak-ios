@@ -90,7 +90,14 @@
                 return .failure(.network)
             }
             return .success(
-                (1...12).map { ProfilePreset(key: "프리셋 \($0)", imageURL: nil, thumbnail: nil) }
+                // 이미지는 그려지지 않지만 선택 판정은 주소로 하므로 서로 다른 주소를 둡니다.
+                (1...12).map {
+                    ProfilePreset(
+                        key: "프리셋 \($0)",
+                        imageURL: URL(string: "https://preview.invalid/\($0).png"),
+                        thumbnail: nil
+                    )
+                }
             )
         }
 

@@ -45,6 +45,7 @@ public struct ProfileEditScreen: View {
                         store.send(.back)
                     } label: {
                         Image(systemName: "chevron.backward")
+                            .fontWeight(.semibold)
                     }
                     .accessibilityLabel(MyText.back)
                 }
@@ -113,31 +114,39 @@ struct ProfileEditContent: View {
             case .failed:
                 ProfileEditLoadFailed(onRetry: onRetry)
             case .ready:
-                ScrollView {
-                    VStack(spacing: theme.spacing.block) {
-                        ProfileEditImageButton(
-                            thumbnail: state.imageThumbnail,
-                            url: state.imageURL,
-                            isEnabled: !state.isSubmitting,
-                            action: onOpenPresets
-                        )
-                        MyTextField(
-                            label: MyText.nickname,
-                            text: state.nickname,
-                            counter: MyText.counter(state.nickname.count, NicknameRule.maxLength),
-                            message: nicknameMessage,
-                            isEnabled: !state.isSubmitting,
-                            options: MyTextInput.Options(autocapitalization: .none, autocorrection: .no),
-                            limited: NicknameRule.limited,
-                            onChange: onNicknameChange,
-                            onSubmit: onSubmit
-                        )
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(spacing: theme.spacing.block) {
+                            ProfileEditImageButton(
+                                thumbnail: state.imageThumbnail,
+                                url: state.imageURL,
+                                isEnabled: !state.isSubmitting,
+                                action: onOpenPresets
+                            )
+                            MyTextField(
+                                label: MyText.nickname,
+                                text: state.nickname,
+                                counter: MyText.counter(state.nickname.count, NicknameRule.maxLength),
+                                message: nicknameMessage,
+                                isEnabled: !state.isSubmitting,
+                                options: MyTextInput.Options(autocapitalization: .none, autocorrection: .no),
+                                limited: NicknameRule.limited,
+                                onChange: onNicknameChange,
+                                onSubmit: onSubmit
+                            )
+                            .id(Self.nicknameFieldID)
+                        }
+                        .padding(.horizontal, theme.spacing.gutter)
+                        .padding(.top, theme.spacing.section)
+                        .padding(.bottom, theme.spacing.screenBottom)
                     }
-                    .padding(.horizontal, theme.spacing.gutter)
-                    .padding(.top, theme.spacing.section)
-                    .padding(.bottom, theme.spacing.screenBottom)
+                    .scrollDismissesKeyboard(.interactively)
+                    // 큰 글자에서 키보드가 떠 있으면 오류 문구가 가려지므로 오류가 생기면 입력 칸 끝까지 보이게 합니다.
+                    .onChange(of: state.nicknameError) { _, error in
+                        guard error != nil else { return }
+                        withAnimation { proxy.scrollTo(Self.nicknameFieldID, anchor: .bottom) }
+                    }
                 }
-                .scrollDismissesKeyboard(.interactively)
                 ManyakButton(
                     state.isSubmitting ? MyText.profileEditSubmitting : MyText.profileEditSubmit,
                     isInProgress: state.isSubmitting,
@@ -152,6 +161,8 @@ struct ProfileEditContent: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.colors.surface)
     }
+
+    private static let nicknameFieldID = "nickname"
 
     private var nicknameMessage: MyTextField.Message {
         switch state.nicknameError {
@@ -177,11 +188,12 @@ private struct ProfileEditImageButton: View {
         Button(action: action) {
             ProfileImageCircle(thumbnail: thumbnail, url: url, side: theme.sizes.profileEditImage)
                 .overlay(alignment: .bottomTrailing) {
-                    Image(ManyakIcon.pen)
+                    // textInverse는 두 모양 모두 밝아 다크의 밝은 배지 위에서 보이지 않으므로 배지와 반대로 뒤집히는 바탕색을 씁니다.
+                    Image(ManyakIcon.edit)
                         .resizable()
                         .renderingMode(.template)
                         .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
-                        .foregroundStyle(theme.colors.textInverse)
+                        .foregroundStyle(theme.colors.surface)
                         .frame(width: theme.sizes.profileEditBadge, height: theme.sizes.profileEditBadge)
                         .background(theme.colors.text, in: Circle())
                         .overlay {
