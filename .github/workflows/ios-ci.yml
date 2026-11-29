@@ -1,6 +1,7 @@
 name: iOS CI
 
 # PR에서 단위 테스트 전체만 돌린다. 린트와 앱 타깃 빌드는 커밋 전 로컬 검증이 맡는다.
+# 빌드 캐시는 두지 않는다. 받는 데 걸리는 시간이 아끼는 컴파일 시간과 비슷했고 받기가 멈춰 실패하는 일이 있었다.
 on:
   pull_request:
     branches:
@@ -11,19 +12,6 @@ on:
       - "**/*.md"
       - ".agents/**"
       - ".claude/**"
-  # PR의 캐시는 그 PR만 읽을 수 있고 dev의 캐시는 모든 PR이 읽는다.
-  # 의존성이나 이 워크플로가 바뀐 push와 아래 schedule에서만 돌려 dev에 캐시를 만들어 둔다.
-  push:
-    branches:
-      - dev
-    paths:
-      - Package.resolved
-      - App/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
-      - .github/workflows/ios-ci.yml
-  # 캐시 키에는 Xcode 빌드 번호가 들어 있고 7일 동안 쓰이지 않은 캐시는 지워진다.
-  # 러너의 Xcode가 바뀌거나 캐시가 지워져도 dev에 캐시가 다시 생기도록 매주 월요일 00:00(KST)에 돌린다.
-  schedule:
-    - cron: "0 15 * * 0"
   workflow_dispatch:
 
 permissions:
@@ -48,7 +36,6 @@ jobs:
       # 프로젝트는 Xcode 27 이상과 iOS 26 SDK가 필요하다.
       # 러너에 설치된 Xcode 27 가운데 가장 높은 버전을 고르고 없으면 바로 실패한다.
       - name: Select Xcode 27
-        id: xcode
         run: |
           XCODE="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1)"
           if [ -z "$XCODE" ]; then
@@ -58,20 +45,9 @@ jobs:
           fi
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
-          # 캐시 키에 Xcode 빌드 번호를 넣어 Xcode가 바뀌면 다른 컴파일러의 산출물을 쓰지 않게 한다.
-          BUILD="$(xcodebuild -version | awk '/Build version/ {print $3}')"
-          if [ -z "$BUILD" ]; then
-            echo "::error::Xcode 빌드 번호를 읽지 못했습니다."
-            exit 1
-          fi
-          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
-          # 의존성 잠금 파일의 해시를 한 번만 계산해 두 캐시 키가 함께 쓴다.
-          # 키 식의 hashFiles()는 러너가 느릴 때 120초 제한에 걸려 job을 실패시킨 적이 있다.
-          DEPS="$(cat Package.resolved App/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum -a 256 | cut -c1-16)"
-          echo "deps=$DEPS" >> "$GITHUB_OUTPUT"
 
       # 새 러너에서 시뮬레이터를 처음 부팅하는 데 수 분이 걸려 테스트가 이를 기다린다.
-      # 캐시 복원, 컴파일과 겹치도록 미리 부팅을 시작한다. 실패해도 테스트 단계의 xcodebuild가 다시 부팅한다.
+      # 패키지 받기, 컴파일과 겹치도록 미리 부팅을 시작한다. 실패해도 테스트 단계의 xcodebuild가 다시 부팅한다.
       - name: Boot simulator
         run: |
           DESTINATION="$(scripts/simulator.sh)"
@@ -79,45 +55,8 @@ jobs:
           echo "$DESTINATION"
           nohup xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1 &
 
-      # 받은 SwiftPM 패키지와 테스트 빌드의 컴파일 산출물을 저장한다. 키가 같으면 다시 저장하지 않으므로
-      # 의존성이나 Xcode가 바뀔 때만 새 캐시가 생긴다. 키가 다르면 같은 Xcode의 가장 최근 캐시에서 이어 빌드하고,
-      # 캐시가 없으면 처음부터 빌드한다.
-      # Logs, Index.noindex는 빌드 재사용에 필요 없어 뺀다. CompilationCache.noindex가 없으면 의존성을 모두 다시 컴파일한다.
-      # 캐시가 깨졌으면 키의 버전을 올려 버린다(패키지와 DerivedData 캐시 각각).
-      - name: Restore package cache
-        id: package-cache
-        uses: actions/cache@v4
-        env:
-          # 받기가 멈춘 캐시를 오래 기다리지 않고 포기한 뒤 원격에서 받는다.
-          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 3
-        with:
-          path: |
-            build/SourcePackages
-            ~/Library/Caches/org.swift.swiftpm/manifests
-          key: packages-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-${{ steps.xcode.outputs.deps }}
-          restore-keys: |
-            packages-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-
-
-      # DerivedData는 같은 job이 받은 패키지의 파일 시각에 맞춰져 있어 패키지 캐시를 못 받았으면 처음부터 컴파일한다.
-      - name: Restore DerivedData cache
-        uses: actions/cache@v4
-        env:
-          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 3
-        with:
-          path: |
-            build/PackageDerivedData/Build
-            build/PackageDerivedData/ModuleCache.noindex
-            build/PackageDerivedData/SDKExplicitPrecompiledModules
-            build/PackageDerivedData/SDKStatCaches.noindex
-            build/PackageDerivedData/CompilationCache.noindex
-          key: deriveddata-v2-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-${{ steps.xcode.outputs.deps }}
-          restore-keys: |
-            deriveddata-v2-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-
-
       - name: Unit tests
         run: scripts/test.sh
-        env:
-          MANYAK_SKIP_PACKAGE_UPDATES: ${{ steps.package-cache.outputs.cache-hit == 'true' && '1' || '' }}
 
       - name: Upload test results
         uses: actions/upload-artifact@v4
