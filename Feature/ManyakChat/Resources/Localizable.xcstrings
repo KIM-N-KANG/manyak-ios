@@ -1,0 +1,61 @@
+{
+  "sourceLanguage": "ko",
+  "strings": {
+    "chat_list_deleted_story": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제된 스토리"
+          }
+        }
+      }
+    },
+    "chat_room_ai_notice": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 채팅은 AI로 생성된 가상의 내용이에요"
+          }
+        }
+      }
+    },
+    "chat_room_back": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "뒤로"
+          }
+        }
+      }
+    },
+    "chat_room_ending_badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "엔딩 · %@"
+          }
+        }
+      }
+    },
+    "chat_room_load_error": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅을 불러오지 못했어요"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
