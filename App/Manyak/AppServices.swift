@@ -8,6 +8,7 @@ import ManyakHome
 import ManyakLegal
 import ManyakMy
 import ManyakNetwork
+import ManyakNotification
 import ManyakReport
 
 /// 앱 수명 객체를 한 번만 만들어 생성자로 넘기는 조립 객체입니다.
@@ -48,6 +49,10 @@ final class AppServices {
     let inviteOnboarding: InviteOnboardingRepository
     /// 신고한 화면이 사라져도 제출과 결과 안내를 끝까지 이어 갑니다. 신고를 여는 화면은 이 인스턴스를 받아야 합니다.
     let reportSubmitter: StoryReportSubmitter
+    /// APNs 기기 토큰을 받아 FCM 등록 토큰을 냅니다. `GoogleService-Info.plist`가 없는 빌드는 토큰이 없습니다.
+    let pushTokens: any PushTokenProviding
+    /// 실행마다 회원 화면이 처음 나타날 때의 알림 권한 단계입니다. 끝나기 전에는 초대 안내를 띄우지 않습니다.
+    let notificationPermission = NotificationPermissionStep(authorizer: SystemNotificationAuthorization())
     /// 기능 화면의 요청 객체는 화면마다 만들고 이 요청 계층을 함께 씁니다.
     let authorizedClient: AuthorizedHTTPClient
     /// 초대 공유 문구 끝의 웹 주소입니다. 없으면 주소 줄을 빼고 공유합니다.
@@ -66,7 +71,10 @@ final class AppServices {
         webURL = (info["ManyakWebURL"] as? String).flatMap(URL.init(string:))
         appVersion = info["CFBundleShortVersionString"] as? String
         themeModes = ThemeModeStore(defaults: suites.device)
-        let analytics = Self.makeAnalytics(info: info)
+        // 크래시를 받으려면 첫 화면보다 먼저 초기화해야 합니다. 설정 파일이 없는 빌드는 Firebase 기능 없이 실행됩니다.
+        let firebase = ManyakFirebase.configure()
+        pushTokens = firebase.map { FirebaseMessagingClient($0) } ?? UnavailablePushTokens()
+        let analytics = Self.makeAnalytics(info: info, firebase: firebase)
         self.analytics = analytics
         // 카카오 SDK는 첫 화면과 URL 처리보다 먼저 초기화해야 해서 앱 시작에서 만듭니다.
         providers = ProviderSDK(
@@ -153,8 +161,7 @@ final class AppServices {
         return stores
     }
 
-    /// 크래시를 받으려면 첫 화면보다 먼저 초기화해야 합니다. 설정 파일이 없는 빌드는 크래시 리포트 없이 실행됩니다.
-    private static func makeAnalytics(info: [String: Any]) -> Analytics {
+    private static func makeAnalytics(info: [String: Any], firebase: ManyakFirebase?) -> Analytics {
         #if DEBUG
             let isDebugBuild = true
         #else
@@ -165,7 +172,7 @@ final class AppServices {
             makeAmplitude: { apiKey, deviceId, userId in
                 AmplitudeSDKClient(apiKey: apiKey, deviceId: deviceId, userId: userId)
             },
-            crashlytics: ManyakFirebase.configure().map {
+            crashlytics: firebase.map {
                 FirebaseCrashlyticsClient($0, collectsReports: !isDebugBuild)
             }
         )

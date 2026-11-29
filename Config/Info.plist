@@ -83,6 +83,8 @@
 	</array>
 	<key>ManyakBaseURL</key>
 	<string>$(MANYAK_BASE_URL)</string>
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<false/>
 	<key>ManyakWebURL</key>
 	<string>$(MANYAK_WEB_URL)</string>
 	<key>ManyakGoogleIOSClientID</key>
