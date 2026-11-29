@@ -29,6 +29,11 @@ public struct KakaoSDKError: Error, Equatable, Sendable {
     public static let cancelled = KakaoSDKError(kind: .client, reason: "Cancelled")
 }
 
+/// 사용자가 Google 로그인 화면을 닫은 실패입니다. 앱 타깃의 SDK 구현이 SDK의 취소 오류를 이 값으로 옮겨 넘깁니다.
+public struct GoogleSignInCancelled: Error, Sendable {
+    public init() {}
+}
+
 /// 제공자 SDK 콜백을 SDK 타입 없이 로그인 결과로 바꿉니다.
 public enum ProviderSDKResult {
     /// 카카오톡 로그인이 취소 외 이유로 실패하면 카카오 계정 로그인으로 넘깁니다.
@@ -45,12 +50,10 @@ public enum ProviderSDKResult {
         }
     }
 
-    /// `error`는 Google SDK가 준 오류 그대로입니다. 취소는 SDK의 `kGIDSignInErrorDomain`과 `kGIDSignInErrorCodeCanceled` 값으로 가립니다.
+    /// `error`는 취소를 옮긴 `GoogleSignInCancelled`이거나 Google SDK가 준 오류 그대로입니다.
     public static func google(idToken: String?, error: (any Error)?) -> DomainResult<String> {
+        if error is GoogleSignInCancelled { return .failure(.providerCancelled) }
         if let error = error as NSError? {
-            if error.domain == googleErrorDomain, error.code == googleCanceledCode {
-                return .failure(.providerCancelled)
-            }
             return .failure(.providerFailed(provider: .google, diagnostic: "\(error.domain)#\(error.code)"))
         }
         guard let idToken else { return .failure(.providerFailed(provider: .google, diagnostic: "missing-id-token")) }
@@ -69,9 +72,6 @@ public enum ProviderSDKResult {
         guard let idToken else { return .failure(.providerFailed(provider: .kakao, diagnostic: "missing-id-token")) }
         return .success(idToken)
     }
-
-    private static let googleErrorDomain = "com.google.GIDSignIn"
-    private static let googleCanceledCode = -5
 
     /// 실패 사유만 남깁니다.
     private static func kakaoDiagnostic(_ error: any Error) -> String {

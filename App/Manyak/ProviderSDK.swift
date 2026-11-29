@@ -85,7 +85,7 @@ final class ProviderSDK: ProviderIdentity, ProviderLocalState {
         let result = await withCheckedContinuation { (continuation: CheckedContinuation<DomainResult<String>, Never>) in
             signIn.signIn(withPresenting: presenter) { @Sendable result, error in
                 continuation.resume(
-                    returning: ProviderSDKResult.google(idToken: result?.user.idToken?.tokenString, error: error)
+                    returning: Self.googleResult(idToken: result?.user.idToken?.tokenString, error: error)
                 )
             }
         }
@@ -139,6 +139,14 @@ final class ProviderSDK: ProviderIdentity, ProviderLocalState {
                 finish.resume(Self.kakaoResult(idToken: token?.idToken, error: error))
             }
         }
+    }
+
+    /// 취소는 SDK 상수로 가려 넘깁니다. SDK가 상수를 바꿔도 취소 판정이 따라갑니다.
+    private nonisolated static func googleResult(idToken: String?, error: (any Error)?) -> DomainResult<String> {
+        let nsError = error as NSError?
+        let isCancelled =
+            nsError?.domain == kGIDSignInErrorDomain && nsError?.code == GIDSignInError.Code.canceled.rawValue
+        return ProviderSDKResult.google(idToken: idToken, error: isCancelled ? GoogleSignInCancelled() : error)
     }
 
     /// SDK 오류를 종류와 사유 이름만 남긴 값으로 옮겨 넘깁니다. SDK 오류가 아니면 그대로 넘깁니다.

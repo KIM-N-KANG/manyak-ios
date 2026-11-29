@@ -148,10 +148,9 @@ struct ProviderSDKResultTests {
 
     @Test("Google 로그인 화면을 닫으면 취소이고 그 밖의 SDK 실패는 제공자 실패다")
     func googleErrors() {
-        let cancelled = NSError(domain: "com.google.GIDSignIn", code: -5)
         let keychain = NSError(domain: "com.google.GIDSignIn", code: -2)
 
-        #expect(ProviderSDKResult.google(idToken: nil, error: cancelled) == .failure(.providerCancelled))
+        #expect(ProviderSDKResult.google(idToken: nil, error: GoogleSignInCancelled()) == .failure(.providerCancelled))
         #expect(
             ProviderSDKResult.google(idToken: nil, error: keychain)
                 == .failure(.providerFailed(provider: .google, diagnostic: "com.google.GIDSignIn#-2"))
