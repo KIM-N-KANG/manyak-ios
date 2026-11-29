@@ -51,18 +51,23 @@ public struct HomeScreen<Footer: View>: View {
         switch state.content {
         case .sections:
             ScrollView {
-                VStack(alignment: .leading, spacing: theme.spacing.block) {
-                    ForEach(state.sections) { section in
-                        HomeSectionRow(
-                            section: section,
-                            cardWidth: cardWidth,
-                            onTap: { store.send(.storyTapped(storyId: $0.id, position: $1)) },
-                            onImpressed: { store.send(.storyImpressed(storyId: $0.id, position: $1)) }
-                        )
+                // 세로 스크롤 뷰는 여러 자식 사이에 기본 간격을 넣습니다. 푸터가 자기 위 간격을 가지므로 한 묶음으로 둡니다.
+                VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: theme.spacing.block) {
+                        ForEach(state.sections) { section in
+                            HomeSectionRow(
+                                section: section,
+                                cardWidth: cardWidth,
+                                onTap: { store.send(.storyTapped(storyId: $0.id, position: $1)) },
+                                onImpressed: {
+                                    store.send(.storyImpressed(sectionId: section.id, storyId: $0.id, position: $1))
+                                }
+                            )
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    footer
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                footer
             }
             .manyakRefreshable { [store] in await pullToRefresh(store) }
         case .loading, .failed, .empty:
@@ -101,6 +106,8 @@ public struct HomeScreen<Footer: View>: View {
 /// 섹션 하나입니다. 이름 한 줄 아래 카드를 손으로 끌어 넘깁니다. 스냅과 가장자리 페이드는 없습니다.
 private struct HomeSectionRow: View {
     @Environment(\.manyakTheme) private var theme
+    /// 카드의 보임은 가장 가까운 가로 줄 기준이라 세로로 화면 밖인 섹션도 보인다고 할 수 있습니다. 줄이 세로로도 보일 때만 셉니다.
+    @State private var isRowVisible = false
 
     let section: HomeSection
     let cardWidth: CGFloat
@@ -120,18 +127,26 @@ private struct HomeSectionRow: View {
                     ForEach(Array(section.stories.enumerated()), id: \.offset) { position, story in
                         HomeStoryCard(story: story) { onTap(story, position) }
                             .frame(width: cardWidth)
-                            .modifier(HomeImpression(storyId: story.id) { onImpressed(story, position) })
+                            .modifier(
+                                HomeImpression(storyId: story.id, isRowVisible: isRowVisible) {
+                                    onImpressed(story, position)
+                                }
+                            )
                     }
                 }
                 .padding(.horizontal, theme.spacing.gutter)
             }
+            .onScrollVisibilityChange(threshold: 0.5) { isRowVisible = $0 }
         }
     }
 }
 
 /// 카드가 절반 넘게 1초 동안 보이면 노출로 셉니다. 가로 줄 안의 노출도 같은 기준입니다.
+///
+/// 카드 자리는 순번으로 지켜지므로 새로고침으로 같은 자리에 다른 스토리가 들어오면 그 스토리를 새로 셉니다.
 private struct HomeImpression: ViewModifier {
     let storyId: String
+    let isRowVisible: Bool
     let onImpressed: () -> Void
 
     @State private var isVisible = false
@@ -139,13 +154,18 @@ private struct HomeImpression: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onScrollVisibilityChange(threshold: 0.5) { isVisible = $0 }
-            .task(id: isVisible) {
-                guard isVisible else { return }
+            .task(id: VisibleStory(storyId: storyId, isVisible: isVisible && isRowVisible)) {
+                guard isVisible, isRowVisible else { return }
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
                 onImpressed()
             }
     }
+}
+
+private struct VisibleStory: Equatable {
+    let storyId: String
+    let isVisible: Bool
 }
 
 /// 당겨서 새로고침 표시자는 그 뒤에 시작한 조회가 끝날 때까지 둡니다.

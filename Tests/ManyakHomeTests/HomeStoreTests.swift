@@ -10,9 +10,10 @@ import Testing
 struct HomeStoreTests {
     private let analytics = AnalyticsLog()
     private let sections = FakeHomeSections()
+    private let clock = ManualClock()
 
     private func makeStore() -> (HomeStore, CollectedEffects<HomeEffect>) {
-        let store = HomeStore(sections: sections, analytics: analytics, clock: ManualClock())
+        let store = HomeStore(sections: sections, analytics: analytics, clock: clock)
         return (store, CollectedEffects(store.effects()))
     }
 
@@ -82,6 +83,41 @@ struct HomeStoreTests {
         #expect(await waitUntil { effects.received == [.openStory(storyId: "s2")] })
         let event = try #require(analytics.events.last)
         #expect(event.properties == ["story_id": .string("s2"), "position": .int(1), "section": .string("original")])
+    }
+
+    @Test("노출은 섹션마다 세고 같은 섹션의 같은 카드는 30초 안에 다시 세지 않는다")
+    func impressionsPerSection() async {
+        let (store, _) = makeStore()
+        store.send(.storyImpressed(sectionId: "a", storyId: "s1", position: 0))
+        store.send(.storyImpressed(sectionId: "a", storyId: "s1", position: 0))
+        store.send(.storyImpressed(sectionId: "b", storyId: "s1", position: 2))
+        #expect(await waitUntil { analytics.events.count == 2 })
+        #expect(
+            analytics.events.map(\.properties) == [
+                ["story_id": .string("s1"), "position": .int(0), "section": .string("original")],
+                ["story_id": .string("s1"), "position": .int(2), "section": .string("original")],
+            ]
+        )
+        clock.advance(by: .seconds(31))
+        store.send(.storyImpressed(sectionId: "a", storyId: "s1", position: 0))
+        #expect(await waitUntil { analytics.events.count == 3 })
+        #expect(Set(analytics.names) == ["client_storyList_storyCard_impressed"])
+    }
+
+    @Test("한글 소개는 글자 사이에 줄을 바꿀 자리를 두고 영문 단어는 그대로 둔다")
+    func characterWrapping() {
+        let zwsp = "\u{200B}"
+        #expect(HomeStoryCard.characterWrapped("첫 만남") == ["첫", " ", "만", "남"].joined(separator: zwsp))
+        #expect(HomeStoryCard.characterWrapped("AI 비서") == "AI \(zwsp)비\(zwsp)서")
+        #expect(HomeStoryCard.characterWrapped("") == "")
+    }
+
+    @Test("카드는 제목, 오리지널, 소개, 장르와 턴 수를 한 문장으로 읽는다")
+    func cardAccessibilityLabel() {
+        let card = story(1, isOriginal: true)
+        let label = HomeStoryCard.accessibilityLabel(card)
+        #expect(label.hasPrefix("\(StoryTile.accessibilityLabel(card)), 소개1, 판타지, "))
+        #expect(label.count > StoryTile.accessibilityLabel(card).count + "소개1, 판타지, ".count)
     }
 
     @Test("기본 섹션은 id가 없어 이름과 순번으로 가른다")

@@ -8,7 +8,8 @@ public enum HomeIntent: Sendable {
     case retry
     case pullToRefresh
     case storyTapped(storyId: String, position: Int)
-    case storyImpressed(storyId: String, position: Int)
+    /// 같은 스토리가 여러 섹션에 있으면 노출은 섹션마다 셉니다.
+    case storyImpressed(sectionId: String, storyId: String, position: Int)
 }
 
 public enum HomeEvent: Sendable {
@@ -81,8 +82,8 @@ public final class HomeStore: MviStore<HomeIntent, HomeEvent, HomeState, HomeEff
         case .storyTapped(let storyId, let position):
             analytics.track(.storyCardClicked(storyId: storyId, position: position, section: .original))
             emit(.openStory(storyId: storyId))
-        case .storyImpressed(let storyId, let position):
-            if impressions.shouldRecord(storyId) {
+        case .storyImpressed(let sectionId, let storyId, let position):
+            if impressions.shouldRecord("\(sectionId)/\(storyId)") {
                 analytics.track(.storyCardImpressed(storyId: storyId, position: position, section: .original))
             }
         }

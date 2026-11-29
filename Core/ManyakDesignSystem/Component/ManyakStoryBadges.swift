@@ -242,16 +242,17 @@ public struct ManyakCoverCountBadge: View {
         .background(theme.colors.backgroundOnImage, in: theme.shapes.pill)
         .background(.ultraThinMaterial, in: theme.shapes.pill)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
+        .accessibilityLabel(Self.accessibilityLabel(kind, count: count))
+    }
+
+    /// 뱃지를 감싼 카드가 한 요소로 읽힐 때 이어 붙일 문장입니다.
+    public static func accessibilityLabel(_ kind: Kind, count: Int) -> String {
+        let key: String.LocalizationValue =
+            kind == .turns ? "story_turn_count_description" : "story_like_count_description"
+        return String(format: String(localized: key, bundle: .module), ManyakCompactCount.format(count))
     }
 
     private var iconSize: CGFloat {
         scale == .large ? theme.sizes.iconSmall : theme.sizes.coverBadgeIconCompact
-    }
-
-    private var label: String {
-        let key: String.LocalizationValue =
-            kind == .turns ? "story_turn_count_description" : "story_like_count_description"
-        return String(format: String(localized: key, bundle: .module), ManyakCompactCount.format(count))
     }
 }

@@ -68,4 +68,11 @@ struct ManyakBusinessInfoFooterTests {
         #expect(placements[1].frame == CGRect(x: 0, y: 20, width: 300, height: 32))
         #expect(placements[2].frame.origin == CGPoint(x: 0, y: 56))
     }
+
+    @Test("배치에 넘기는 크기는 무한, NaN과 음수를 0으로 바꾼다")
+    func placeableClampsInvalidSizes() {
+        #expect(FooterFlowLayout.placeable(CGSize(width: CGFloat.infinity, height: 12)) == CGSize(width: 0, height: 12))
+        #expect(FooterFlowLayout.placeable(CGSize(width: 10, height: CGFloat.nan)) == CGSize(width: 10, height: 0))
+        #expect(FooterFlowLayout.placeable(CGSize(width: -4, height: -CGFloat.infinity)) == .zero)
+    }
 }
