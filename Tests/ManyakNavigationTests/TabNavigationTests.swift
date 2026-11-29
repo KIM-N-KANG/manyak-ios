@@ -46,4 +46,102 @@ struct TabNavigationTests {
         navigation.setStack([], for: .home)
         #expect(navigation.showsTabBar)
     }
+
+    @Test("쌓을 때 스택 맨 위와 같은 목적지는 다시 쌓지 않는다")
+    func skipsSameTopDestination() {
+        var navigation = TabNavigation()
+        navigation.push([.storyDetail(storyId: "a")], in: .home)
+        navigation.push([.storyDetail(storyId: "a")], in: .home)
+        #expect(navigation.stack(for: .home) == [.storyDetail(storyId: "a")])
+
+        navigation.push([.storyDetail(storyId: "b")], in: .home)
+        #expect(navigation.stack(for: .home) == [.storyDetail(storyId: "a"), .storyDetail(storyId: "b")])
+    }
+
+    @Test("공지 목록이 맨 위이면 공지 상세 진입은 상세만 더 쌓고 상세가 맨 위이면 쌓지 않는다")
+    func pushesOnlyMissingPartOfDestination() {
+        var navigation = TabNavigation()
+        navigation.push([.noticeList], in: .home)
+        navigation.push([.noticeList, .noticeDetail(noticeId: "n")], in: .home)
+        #expect(navigation.stack(for: .home) == [.noticeList, .noticeDetail(noticeId: "n")])
+
+        navigation.push([.noticeList, .noticeDetail(noticeId: "n")], in: .home)
+        #expect(navigation.stack(for: .home) == [.noticeList, .noticeDetail(noticeId: "n")])
+    }
+
+    @Test("이동은 요청한 탭에 쌓고 선택한 탭은 바꾸지 않는다")
+    func pushesIntoRequestingTab() {
+        var navigation = TabNavigation()
+        navigation.select(.chat)
+        navigation.push([.profileEdit], in: .my)
+
+        #expect(navigation.selectedTab == .chat)
+        #expect(navigation.stack(for: .my) == [.profileEdit])
+        #expect(navigation.stack(for: .chat).isEmpty)
+    }
+
+    @Test("한 화면 돌아가고 탭 루트에서는 변화가 없다")
+    func popsOneScreen() {
+        var navigation = TabNavigation()
+        navigation.push([.noticeList, .noticeDetail(noticeId: "n")], in: .home)
+        navigation.pop(in: .home)
+        #expect(navigation.stack(for: .home) == [.noticeList])
+        navigation.pop(in: .home)
+        navigation.pop(in: .home)
+        #expect(navigation.stack(for: .home).isEmpty)
+    }
+
+    @Test("선택한 탭을 다시 누르면 그 탭 스택을 루트로 되돌리고 루트에서는 변화가 없다")
+    func reselectPopsToRoot() {
+        var navigation = TabNavigation()
+        navigation.select(.home)
+        #expect(navigation == TabNavigation())
+
+        navigation.push([.legal(.terms)], in: .home)
+        navigation.select(.home)
+        #expect(navigation.stack(for: .home).isEmpty)
+        #expect(navigation.selectedTab == .home)
+    }
+
+    @Test("이탈 확인을 기다리는 화면이 있으면 다시 눌러도 스택을 되돌리지 않는다")
+    func reselectKeepsGuardedStack() {
+        var navigation = TabNavigation()
+        navigation.select(.my)
+        navigation.push([.profileEdit], in: .my)
+
+        navigation.select(.my, keepsStack: true)
+
+        #expect(navigation.stack(for: .my) == [.profileEdit])
+    }
+
+    @Test("다른 탭을 고르거나 앱이 탭을 바꿔도 떠난 탭과 고른 탭의 스택은 그대로다")
+    func switchingKeepsStacks() {
+        var navigation = TabNavigation()
+        navigation.push([.storyDetail(storyId: "a")], in: .home)
+        navigation.push([.chatRoom(chatId: "c")], in: .chat)
+
+        navigation.switchTab(to: .chat)
+        #expect(navigation.selectedTab == .chat)
+        #expect(navigation.stack(for: .home) == [.storyDetail(storyId: "a")])
+        #expect(navigation.stack(for: .chat) == [.chatRoom(chatId: "c")])
+
+        navigation.select(.home)
+        #expect(navigation.stack(for: .chat) == [.chatRoom(chatId: "c")])
+    }
+
+    @Test("흐름을 마치면 흐름 화면만 걷어내고 목적 탭의 루트를 고른다")
+    func returnsToRootAfterFlow() {
+        var navigation = TabNavigation()
+        navigation.push(
+            [.storyDetail(storyId: "a"), .createMethod, .createKeyword(draftId: "d", resume: false)],
+            in: .home
+        )
+        navigation.push([.legal(.terms)], in: .studio)
+
+        navigation.returnToRoot(of: .studio, removingFrom: .createMethod)
+
+        #expect(navigation.selectedTab == .studio)
+        #expect(navigation.stack(for: .home) == [.storyDetail(storyId: "a")])
+        #expect(navigation.stack(for: .studio).isEmpty)
+    }
 }
