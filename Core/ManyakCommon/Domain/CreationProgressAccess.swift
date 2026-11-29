@@ -14,8 +14,8 @@ public protocol CreationProgressAccess: AnyObject, Sendable {
     func refreshCompletionRequests() async
     /// 만들던 스토리를 지웁니다. 서버 카드면 서버 초안을, 기기 카드면 기기 기록과 그 기록이 가린 서버 초안을 지웁니다.
     func discard(draftId: String, onServer: Bool) async -> Bool
-    /// 완성 스토리가 내 스토리 목록에 실린 뒤 그 요청 카드를 지웁니다.
-    func deleteCompletionRequest(requestId: String) async
+    /// 완성 스토리가 내 스토리 목록에 실린 뒤 그 요청 카드를 지웁니다. 지우지 못했으면 `false`입니다.
+    func deleteCompletionRequest(requestId: String) async -> Bool
     /// 기록 변화 신호입니다. 구독하는 동안의 변화만 받습니다.
     func changes() -> AsyncStream<CreationProgressChange>
 }

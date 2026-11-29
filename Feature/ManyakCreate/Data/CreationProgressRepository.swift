@@ -7,7 +7,9 @@ import ManyakNetwork
 /// 서버 초안 목록은 마지막 성공 목록을 회원 ID와 함께 메모리에 둡니다. 같은 회원의 다시 읽기가 실패하면 그 목록을 쓰고,
 /// 다른 회원의 목록은 버립니다.
 @MainActor
-public final class CreationProgressRepository: CreationProgressAccess {
+public final class CreationProgressRepository: CreationProgressAccess, UserScopedStore {
+    public nonisolated let storeName = "creation-progress"
+
     private let records: CreationRecordStore
     private let serverDrafts: any ServerDraftList
     private let currentOwnerId: @MainActor () -> String?
@@ -82,7 +84,7 @@ public final class CreationProgressRepository: CreationProgressAccess {
         } else {
             // 기기 기록이 가린 같은 초안의 서버 카드가 있으면 서버를 먼저 지워야 기록을 지운 뒤 서버 카드가 다시 보이지 않습니다.
             let row = try? await records.pendingCreation(draftId: draftId, ownerId: ownerId)
-            if row?.serverDraftVersion != nil, cachedCard != nil {
+            if let base = row?.serverDraftVersion, let cachedCard, cachedCard.version <= base {
                 guard await deleteServerDraft(draftId, ownerId: ownerId) else { return false }
             }
             do {
@@ -96,10 +98,31 @@ public final class CreationProgressRepository: CreationProgressAccess {
         return removed
     }
 
-    public func deleteCompletionRequest(requestId: String) async {
-        guard let ownerId = currentOwnerId() else { return }
-        try? await records.deleteCompletionRequest(requestId: requestId, ownerId: ownerId)
+    public func deleteCompletionRequest(requestId: String) async -> Bool {
+        guard let ownerId = currentOwnerId() else { return false }
+        do {
+            try await records.deleteCompletionRequest(requestId: requestId, ownerId: ownerId)
+        } catch {
+            return false
+        }
         publish(.recordsChanged)
+        return true
+    }
+
+    /// 앱이 회원 프로필 도착과 변경에서 부릅니다.
+    public func memberChanged() {
+        if let ownerId = currentOwnerId(), serverCache?.ownerId != ownerId { serverCache = nil }
+        publish(.memberChanged)
+    }
+
+    /// 로그아웃 정리에서 이전 회원의 서버 초안 목록을 메모리에서 비웁니다. 제작 데이터베이스 행은 남깁니다.
+    public nonisolated func clearUserData() async -> Bool {
+        await clearServerCache()
+        return true
+    }
+
+    private func clearServerCache() {
+        serverCache = nil
     }
 
     public func changes() -> AsyncStream<CreationProgressChange> {

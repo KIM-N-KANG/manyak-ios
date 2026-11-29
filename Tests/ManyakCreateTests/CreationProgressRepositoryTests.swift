@@ -119,6 +119,27 @@ struct CreationProgressRepositoryTests {
         #expect(await iterator.next() == .recordsChanged)
     }
 
+    @Test("기기 기록보다 큰 version으로 따로 보이는 서버 카드는 기기 카드를 지워도 남긴다")
+    func discardKeepsNewerServerCard() async throws {
+        try await store.savePendingCreation(pending("d1", stage: .keywordDraft, createdAt: 1, serverVersion: 2))
+        server.cards = [serverCard("d1", version: 3, createdAt: 1)]
+        let repository = repository()
+        await repository.refreshDrafts()
+        #expect(await repository.discard(draftId: "d1", onServer: false))
+        #expect(server.deleted.isEmpty)
+        #expect(await repository.drafts().map(\.id) == ["server/d1"])
+    }
+
+    @Test("로그아웃 정리는 서버 초안 목록을 비우고 기기 기록은 남긴다")
+    func clearUserData() async throws {
+        try await store.savePendingCreation(pending("d1", stage: .keywordDraft, createdAt: 1))
+        server.cards = [serverCard("s1", version: 1, createdAt: 2)]
+        let repository = repository()
+        await repository.refreshDrafts()
+        #expect(await repository.clearUserData())
+        #expect(await repository.drafts().map(\.id) == ["device/d1"])
+    }
+
     @Test("서버 카드를 지우면 서버 초안만 지운다")
     func discardServerCard() async throws {
         try await store.savePendingCreation(pending("d1", stage: .keywordDraft, createdAt: 1))

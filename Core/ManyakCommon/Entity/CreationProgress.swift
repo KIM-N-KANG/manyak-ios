@@ -88,6 +88,8 @@ public enum CompletionFailure: Equatable, Sendable {
 public enum CreationProgressChange: Equatable, Sendable {
     /// 기기 기록이나 완성 요청이 바뀌었습니다. 카드를 다시 읽습니다.
     case recordsChanged
+    /// 회원 프로필이 도착하거나 바뀌었습니다. 회원 ID가 없어 비어 있던 카드를 다시 읽습니다.
+    case memberChanged
     /// 일반 제작 등록이나 수정이 접수됐습니다. 제출본과 내 스토리를 다시 읽습니다.
     case submissionChanged
     case completionFailed(CompletionFailure)
