@@ -119,6 +119,8 @@ public struct ManyakSizes: Sendable {
     public let mascotAvatar: CGFloat
     /// 128pt. 제작 탭의 스토리, 초안, 검수 제출본 표지 폭
     public let studioCoverWidth: CGFloat
+    /// 제작 단계 표시 막대의 높이입니다.
+    public let stepIndicatorHeight: CGFloat
     /// 8pt. 헤더 공지 버튼 아이콘 위의 안 읽음 점
     public let unreadDot: CGFloat
     /// 6pt. 목록 제목 끝의 안 읽음 점
@@ -219,6 +221,7 @@ public struct ManyakSizes: Sendable {
         tourStepDot: 6,
         mascotAvatar: 48,
         studioCoverWidth: 128,
+        stepIndicatorHeight: 3,
         unreadDot: 8,
         unreadDotInline: 6,
         menuMaxHeight: 240,
