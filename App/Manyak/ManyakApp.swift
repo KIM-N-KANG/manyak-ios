@@ -1,19 +1,14 @@
 import ManyakDesignSystem
 import ManyakNavigation
 import SwiftUI
-import UserNotifications
 
 @main
 struct ManyakApp: App {
-    private let services: AppServices
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
-    init() {
-        let services = AppServices()
-        self.services = services
-        // 알림을 눌러 앱이 처음 시작될 때도 응답을 받도록 첫 화면 전에 위임 객체를 둡니다.
-        UNUserNotificationCenter.current().delegate = services.notificationEntries
-        // 세션 판정과 종료 요청은 화면 수명과 관계없이 앱 수명 동안 돕니다.
-        Task { await services.run() }
+    /// 앱 수명 객체는 앱 위임 객체가 한 번 만듭니다. APNs 기기 토큰을 받는 곳이 앱 위임 객체라서입니다.
+    private var services: AppServices {
+        appDelegate.services
     }
 
     var body: some Scene {
