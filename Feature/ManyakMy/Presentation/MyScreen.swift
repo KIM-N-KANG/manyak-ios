@@ -8,6 +8,7 @@ import SwiftUI
 /// 하위 화면은 `onNavigate`로 경로만 넘기고 앱 타깃 라우터가 마이 탭 스택에 쌓습니다. 머리글은 셸이 그립니다.
 public struct MyScreen: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.manyakToast) private var toast
     @State private var store: MyStore
     private let hasNewNotice: Bool
     private let onNavigate: (Route) -> Void
@@ -32,8 +33,39 @@ public struct MyScreen: View {
                 store.send(.chargeTapped)
                 onNavigate(.creditCharge(initialTab: .freeCharge))
             },
-            onLogout: { store.send(.logout) }
+            onLogout: { store.send(.logout) },
+            onLink: { store.send(.requestLink($0)) }
         )
+        .manyakConfirmationAlert(
+            store.state.linkTarget.map(MyText.linkConfirmTitle) ?? "",
+            isPresented: Binding(
+                get: { store.state.linkTarget != nil && !store.state.isLinking },
+                set: { if !$0 { store.send(.dismissLink) } }
+            ),
+            message: linkConfirmMessage,
+            confirmLabel: MyText.linkConfirmAction,
+            onConfirm: { store.send(.confirmLink) }
+        )
+        .alert(
+            MyText.linkOtherUserTitle,
+            isPresented: Binding(
+                get: { store.state.showsLinkedToOtherUser },
+                set: { if !$0 { store.send(.dismissLinkedToOtherUser) } }
+            )
+        ) {
+            Button(MyText.confirm, role: .cancel) {}
+        } message: {
+            Text(MyText.linkOtherUserMessage)
+        }
+        .task {
+            for await effect in store.effects() {
+                switch effect {
+                case .linked(let target): toast?.show(MyText.linkSucceeded(target), length: .short)
+                case .alreadyLinked: toast?.show(MyText.linkAlreadyLinked, length: .short)
+                case .linkFailed: toast?.show(MyText.linkFailed, length: .short)
+                }
+            }
+        }
         .onAppear { store.send(.appeared) }
         .onDisappear { store.send(.disappeared) }
         .onChange(of: scenePhase) { _, phase in
@@ -43,6 +75,13 @@ public struct MyScreen: View {
             default: break
             }
         }
+    }
+
+    private var linkConfirmMessage: String? {
+        guard let target = store.state.linkTarget, let current = store.state.profile?.linkedProviders.first else {
+            return nil
+        }
+        return MyText.linkConfirmMessage(current: current, target: target)
     }
 }
 
@@ -56,6 +95,7 @@ struct MyContent: View {
     let onRetryProfile: () -> Void
     let onCharge: () -> Void
     let onLogout: () -> Void
+    var onLink: (AuthProvider) -> Void = { _ in }
 
     var body: some View {
         ScrollView {
@@ -64,7 +104,7 @@ struct MyContent: View {
                     model: state.header,
                     onEdit: { onNavigate(.profileEdit) },
                     onRetry: onRetryProfile,
-                    onLink: { _ in }
+                    onLink: onLink
                 )
                 MyCreditCard(balance: state.profile?.creditBalance, onCharge: onCharge)
                     .padding(.horizontal, theme.spacing.gutter)

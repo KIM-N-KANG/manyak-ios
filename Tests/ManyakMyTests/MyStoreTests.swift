@@ -22,6 +22,7 @@ struct MyStoreTests {
     private func makeStore(
         _ handler: @escaping HTTPStub.Handler = { _ in .json(meBody()) },
         policy: CreditPolicy? = .sample,
+        linker: FakeLinker = FakeLinker(),
         signOut: @escaping @Sendable () async -> Void = {}
     ) -> Fixture {
         let stub = HTTPStub(handler: handler)
@@ -34,7 +35,8 @@ struct MyStoreTests {
         )
         let analytics = AnalyticsLog()
         let store = MyStore(
-            profiles: repository,
+            source: repository,
+            linker: linker,
             policy: StubPolicy(policy),
             analytics: analytics,
             appVersion: "1.0.0",
@@ -213,12 +215,13 @@ struct MyStoreTests {
         let stub = HTTPStub { _ in .json(meBody()) }
         let clock = ManualClock()
         let store = MyStore(
-            profiles: MemberProfileRepository(
+            source: MemberProfileRepository(
                 client: makeAuthorizedClient(stub),
                 gate: SessionGate(clock: clock),
                 suites: makeSuites(),
                 clock: clock
             ),
+            linker: FakeLinker(),
             policy: StubPolicy(.sample),
             analytics: analytics,
             appVersion: nil,
@@ -236,5 +239,76 @@ struct MyStoreTests {
         #expect(calls.withLock { $0 } == 1)
         #expect(seen.withLock { $0 } == ["client_account_logoutButton_clicked"])
         #expect(store.state.isLoggingOut)
+    }
+
+    @Test("연동은 확인창을 거쳐 첫 연동 제공자로 재인증하고 성공하면 알린 뒤 회원 정보를 다시 읽는다")
+    func linksAfterConfirm() async throws {
+        let linker = FakeLinker()
+        let fixture = makeStore(linker: linker)
+        let effects = CollectedEffects(fixture.store.effects())
+        fixture.store.send(.appeared)
+        #expect(await waitUntil { fixture.store.state.profile != nil })
+        let requestsBefore = fixture.stub.requests.count
+
+        fixture.store.send(.requestLink(.kakao))
+        fixture.store.send(.confirmLink)
+
+        #expect(await waitUntil { linker.calls.count == 1 && fixture.store.state.isLinking })
+        #expect(linker.calls.first == FakeLinker.Call(current: .google, target: .kakao))
+        linker.results.finish(.success(()))
+        #expect(await waitUntil { effects.received == [.linked(.kakao)] && !fixture.store.state.isLinking })
+        #expect(await waitUntil { fixture.stub.requests.count == requestsBefore + 1 })
+        #expect(fixture.store.state.linkTarget == nil)
+        #expect(fixture.analytics.names.contains("client_account_linkAccountButton_clicked"))
+    }
+
+    @Test("제공자 화면 취소는 안내 없이 닫고 다른 회원에 연동된 계정은 안내창을 띄운다")
+    func linkFailures() async throws {
+        let linker = FakeLinker()
+        let fixture = makeStore(linker: linker)
+        let effects = CollectedEffects(fixture.store.effects())
+        fixture.store.send(.appeared)
+        #expect(await waitUntil { fixture.store.state.profile != nil })
+
+        fixture.store.send(.requestLink(.kakao))
+        fixture.store.send(.confirmLink)
+        #expect(await waitUntil { linker.calls.count == 1 })
+        linker.results.finish(.failure(.providerCancelled))
+        #expect(await waitUntil { !fixture.store.state.isLinking && fixture.store.state.linkTarget == nil })
+        #expect(effects.received.isEmpty)
+
+        fixture.store.send(.requestLink(.kakao))
+        fixture.store.send(.confirmLink)
+        #expect(await waitUntil { linker.calls.count == 2 })
+        linker.results.finish(
+            .failure(.server(status: 409, code: "SOCIAL_ACCOUNT_LINKED_TO_OTHER_USER", requestId: nil))
+        )
+        #expect(await waitUntil { fixture.store.state.showsLinkedToOtherUser })
+        fixture.store.send(.dismissLinkedToOtherUser)
+        #expect(await waitUntil { !fixture.store.state.showsLinkedToOtherUser })
+
+        fixture.store.send(.requestLink(.kakao))
+        fixture.store.send(.confirmLink)
+        #expect(await waitUntil { linker.calls.count == 3 })
+        linker.results.finish(.failure(.server(status: 403, code: "REAUTH_FAILED", requestId: nil)))
+        #expect(await waitUntil { effects.received == [.linkFailed] })
+    }
+}
+
+/// 연동 대역입니다. 결과는 테스트가 끝낼 때까지 붙잡습니다.
+final class FakeLinker: AccountLinking {
+    struct Call: Equatable {
+        let current: AuthProvider
+        let target: AuthProvider
+    }
+
+    private let recorded = Mutex<[Call]>([])
+    let results = AsyncGate<DomainResult<Void>>()
+
+    var calls: [Call] { recorded.withLock { $0 } }
+
+    func link(current: AuthProvider, target: AuthProvider) async throws(CancellationError) -> DomainResult<Void> {
+        recorded.withLock { $0.append(Call(current: current, target: target)) }
+        return await results.wait()
     }
 }
