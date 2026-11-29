@@ -176,6 +176,8 @@ public struct ManyakSizes: Sendable {
     /// 지울 수 있는 칩의 x 아이콘과 최근 검색어 칩 글자의 최대 폭입니다.
     public let chipCloseIcon: CGFloat
     public let recentSearchChipTextMaxWidth: CGFloat
+    /// 목록 카드 표지 뱃지의 아이콘입니다. 상세 표지는 iconSmall입니다.
+    public let coverBadgeIconCompact: CGFloat
 
     static let standard = ManyakSizes(
         minimumTouchTarget: 44,
@@ -228,7 +230,8 @@ public struct ManyakSizes: Sendable {
         skeletonLineBar: 12,
         skeletonGenreBarWidth: 48,
         chipCloseIcon: 14,
-        recentSearchChipTextMaxWidth: 192
+        recentSearchChipTextMaxWidth: 192,
+        coverBadgeIconCompact: 14
     )
 }
 

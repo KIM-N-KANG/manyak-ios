@@ -397,6 +397,17 @@
         }
       }
     },
+    "story_like_count_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "좋아요 수 %@"
+          }
+        }
+      }
+    },
     "story_thumbnail_placeholder": {
       "extractionState": "manual",
       "localizations": {
@@ -404,6 +415,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "썸네일 없음"
+          }
+        }
+      }
+    },
+    "story_turn_count_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "누적 턴 수 %@"
           }
         }
       }
