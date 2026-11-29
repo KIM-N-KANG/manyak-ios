@@ -7,7 +7,10 @@ import SwiftUI
 /// 대화는 화면 끝까지 그리고 헤더의 실제 높이만큼 위 여백을 둬 첫 본문이 헤더에 가리지 않게 합니다.
 public struct ChatRoomScreen: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.manyakToast) private var toast
     @State private var store: ChatRoomStore
+    /// 키보드 위에 남은 채팅방 높이입니다. 입력 영역은 내용만큼 자라고 이 높이를 넘으면 그 안에서 스크롤합니다.
+    @State private var visibleHeight: CGFloat = 0
     /// 겹침 헤더의 실제 높이입니다. 글자 크기가 바뀌면 다시 잽니다.
     @State private var headerHeight: CGFloat = 0
     private let onBack: () -> Void
@@ -22,6 +25,8 @@ public struct ChatRoomScreen: View {
         let state = store.state
         content(state)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // 키보드가 열리면 이 높이가 줄어듭니다.
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { visibleHeight = $0 }
             .background(theme.colors.surface)
             .overlay(alignment: .top) {
                 ChatRoomHeader(title: state.title, onBack: onBack)
@@ -29,6 +34,25 @@ public struct ChatRoomScreen: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .onAppear { store.send(.appeared) }
+            .task {
+                for await effect in store.effects() {
+                    switch effect {
+                    case .inputLocked: toast?.show(ChatText.inputLocked, length: .short)
+                    }
+                }
+            }
+            .manyakConfirmationAlert(
+                ChatText.removeBlockTitle,
+                isPresented: Binding(
+                    get: { store.state.pendingBlockRemoval != nil },
+                    set: { if !$0 { store.send(.composer(.cancelBlockRemoval)) } }
+                ),
+                message: ChatText.removeBlockDescription,
+                confirmLabel: ChatText.removeBlockConfirm,
+                isDestructive: true
+            ) {
+                if let id = store.state.pendingBlockRemoval { store.send(.composer(.confirmBlockRemoval(id: id))) }
+            }
             .manyakImageViewer(url: state.imageViewerURL) { store.send(.closeImageViewer) }
     }
 
@@ -45,6 +69,20 @@ public struct ChatRoomScreen: View {
         case .room:
             ChatTranscript(items: state.transcript, topInset: headerHeight) { url, isCharacter in
                 store.send(.openImage(url, isCharacter: isCharacter))
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                ChatComposer(
+                    draft: state.composer,
+                    isLocked: state.isGenerating,
+                    randomSendAvailability: nil,
+                    maxInputHeight: max(
+                        theme.sizes.input,
+                        visibleHeight - headerHeight - theme.sizes.minimumTouchTarget * 2
+                    ),
+                    onIntent: { store.send(.composer($0)) },
+                    onSend: {}
+                )
+                .background(theme.colors.surface)
             }
         }
     }

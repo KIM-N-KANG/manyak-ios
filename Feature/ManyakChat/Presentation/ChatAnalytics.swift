@@ -18,4 +18,32 @@ extension AnalyticsEvent {
     static func chatCharacterImageClicked(chatId: String) -> AnalyticsEvent {
         AnalyticsEvent("client_chat_characterImage_clicked", ["chat_id": .string(chatId)])
     }
+
+    static func chatAddBlockButtonClicked(chatId: String, kind: ChatInputBlock.Kind) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_chat_addBlockButton_clicked",
+            ["chat_id": .string(chatId), "block_type": .string(kind.analyticsName)]
+        )
+    }
+
+    /// 칸을 실제로 지웠을 때 보냅니다. 쓴 내용이 있어 확인을 띄운 순간에는 보내지 않습니다.
+    static func chatRemoveBlockButtonClicked(chatId: String, kind: ChatInputBlock.Kind) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_chat_removeBlockButton_clicked",
+            ["chat_id": .string(chatId), "block_type": .string(kind.analyticsName)]
+        )
+    }
+
+    static func chatSituationInsertButtonClicked(chatId: String) -> AnalyticsEvent {
+        AnalyticsEvent("client_chat_situationInsertButton_clicked", ["chat_id": .string(chatId)])
+    }
+}
+
+extension ChatInputBlock.Kind {
+    fileprivate var analyticsName: String {
+        switch self {
+        case .situation: "situation"
+        case .dialogue: "dialogue"
+        }
+    }
 }

@@ -1,6 +1,7 @@
 import Foundation
 import ManyakAnalytics
 import ManyakAuth
+import ManyakChat
 import ManyakCommon
 import ManyakCreate
 import ManyakCredit
@@ -55,6 +56,8 @@ final class AppServices {
     let storyLists: StoryListAPI
     /// 기기 귀속 값이라 로그아웃 정리에 넣지 않습니다.
     let recentStorySearches: RecentStorySearches
+    /// 채팅 입력 방식, 추천과 실시간 이미지 같은 기기 설정입니다. 로그아웃해도 남깁니다.
+    let chatPreferences: ChatPreferencesStore
     /// 마이와 스토리 상세가 같은 목록과 생성 항목을 보도록 앱에 하나만 둡니다.
     let personas: PersonaRepository
     /// 가입한 인증 작업이 대기를 기록하고 셸이 홈에서 안내 시트를 띄웁니다.
@@ -120,7 +123,7 @@ final class AppServices {
         webURL = (info["ManyakWebURL"] as? String).flatMap(URL.init(string:))
         appVersion = info["CFBundleShortVersionString"] as? String
         themeModes = ThemeModeStore(defaults: suites.device)
-        recentStorySearches = RecentStorySearches(defaults: suites.device)
+        (recentStorySearches, chatPreferences) = Self.makeDeviceStores(suites.device)
         // 크래시를 받으려면 첫 화면보다 먼저 초기화해야 합니다. 설정 파일이 없는 빌드는 Firebase 기능 없이 실행됩니다.
         let firebase = ManyakFirebase.configure()
         pushTokens = firebase.map { FirebaseMessagingClient($0) } ?? UnavailablePushTokens()
@@ -241,6 +244,11 @@ final class AppServices {
             // 세션의 쓰기 차단 전에 이 기기의 FCM 토큰을 서버에서 지웁니다. 장벽 뒤에는 삭제 요청이 쓸 토큰을 다시 받을 수 없습니다.
             prepareUserSignOut: { await pushRegistrar.closeAndDeleteServerToken() }
         )
+    }
+
+    /// 로그아웃에도 남는 기기 저장소입니다. 초기화 본문 길이 제한 때문에 묶었습니다.
+    private static func makeDeviceStores(_ device: UserDefaults) -> (RecentStorySearches, ChatPreferencesStore) {
+        (RecentStorySearches(defaults: device), ChatPreferencesStore(defaults: device))
     }
 
     private static func makeClient(
