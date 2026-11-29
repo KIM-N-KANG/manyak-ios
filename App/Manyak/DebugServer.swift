@@ -148,6 +148,7 @@
                 + #""publishedAt":"2026-10-01T01:00:00Z"}],"nextCursor":null}"#,
             "/notices/n1": #"{"noticeId":"n1","title":"서비스 점검 안내","tag":"MAINTENANCE","body":"점검 시간\n오전 2시부터 4시까지","#
                 + #""publishedAt":"2026-11-29T01:00:00Z","updatedAt":"2026-11-30T01:00:00Z"}"#,
+            "/users/me/push-settings": #"{"servicePush":true,"marketingPush":true,"marketingNightPush":false}"#,
             "/users/me/notifications/unread-count": #"{"total":2,"news":1,"activity":1}"#,
             "/users/me/notifications": #"{"items":[{"notificationId":"a1","category":"NEWS","type":"NOTICE","#
                 + #""title":"서비스 점검 안내","body":"오전 2시부터 4시까지 점검해요","deepLink":"https://manyak.app/notices/n1","#

@@ -73,11 +73,25 @@ final class AppServices {
     /// 기기 귀속 공지 읽음 기록입니다. 로그아웃에도 남아 정리 배열에 넣지 않습니다.
     let noticeReads: NoticeReadRecord
     /// 마이 공지사항 메뉴의 "새 공지" 배지입니다. 메인 셸이 갱신 계기를 줍니다.
-    let noticeUnread: NoticeUnreadChecker
+    private(set) lazy var noticeUnread = NoticeUnreadChecker(
+        api: NoticeAPI(client: httpClient),
+        record: noticeReads,
+        clock: clock
+    )
     /// 알림함 요청은 앱 전체에서 한 줄로 차례대로 보내야 하므로 하나만 둡니다.
     private(set) lazy var inboxAPI = InboxAPI(client: authorizedClient)
     /// 헤더 종의 점과 알림함이 함께 보는 안 읽은 알림 수입니다.
     private(set) lazy var notificationUnread = NotificationUnreadCounter(api: inboxAPI)
+    /// 동의 시트의 광고성 알림 답 저장과 재질문입니다. 메인 셸이 차례를 줍니다.
+    private(set) lazy var marketingConsent = MarketingConsentFlow(
+        api: PushSettingsAPI(client: authorizedClient),
+        record: MarketingConsentRecord(defaults: memberDefaults),
+        authorizer: SystemNotificationAuthorization(),
+        clock: clock,
+        onSaveFailed: { [toast] in toast.show($0, length: .short) }
+    )
+    /// 회원 suite입니다. 회원 귀속 기록(광고 재질문 단계)이 씁니다.
+    private let memberDefaults: UserDefaults
     /// 기능 화면의 요청 객체는 화면마다 만들고 이 요청 계층을 함께 씁니다.
     let authorizedClient: AuthorizedHTTPClient
     /// 초대 공유 문구 끝의 웹 주소입니다. 없으면 주소 줄을 빼고 공유합니다.
@@ -93,6 +107,7 @@ final class AppServices {
             let suites = UserDefaultsSuites()
         else { preconditionFailure("Info.plist의 서버 주소나 법적 문서 주소, 또는 UserDefaults suite 이름이 잘못됐습니다.") }
         self.links = links
+        memberDefaults = suites.member
         webURL = (info["ManyakWebURL"] as? String).flatMap(URL.init(string:))
         appVersion = info["CFBundleShortVersionString"] as? String
         themeModes = ThemeModeStore(defaults: suites.device)
@@ -114,7 +129,6 @@ final class AppServices {
         let client = Self.makeClient(http: http, providers: providers, deviceIds: deviceIds, analytics: analytics)
         httpClient = client
         noticeReads = NoticeReadRecord(defaults: suites.device)
-        noticeUnread = NoticeUnreadChecker(api: NoticeAPI(client: client), record: noticeReads, clock: clock)
         gate = SessionGate(clock: clock)
         let vault = SessionTokenVault()
         let tokens = SessionTokenProvider(gate: gate, vault: vault, client: client, clock: clock)
@@ -242,7 +256,11 @@ final class AppServices {
         suites: UserDefaultsSuites,
         imageLoader: ManyakImageLoader
     ) -> [any UserScopedStore] {
-        var stores = repositories + [suites.memberCleanup, ImageCacheCleanup(loader: imageLoader)]
+        var stores =
+            repositories + [
+                MarketingConsentRecord(defaults: suites.member), suites.memberCleanup,
+                ImageCacheCleanup(loader: imageLoader),
+            ]
         #if DEBUG
             if DebugServer.Scenario.launched == .cleanupError {
                 stores.append(DebugServer.FailingCleanup())
@@ -289,6 +307,7 @@ final class AppServices {
             case .pending:
                 reportSubmitter.cancelAll()
                 notificationUnread.reset()
+                marketingConsent.reset()
                 pushRegistrar.close()
             case .guest:
                 // 기다리면 그사이 로그인한 회원의 상태 변화를 처리하지 못하므로 따로 돌립니다.

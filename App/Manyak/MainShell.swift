@@ -1,6 +1,7 @@
 import ManyakDesignSystem
 import ManyakMy
 import ManyakNavigation
+import ManyakNotification
 import SwiftUI
 
 /// 동의를 마친 회원의 루트입니다. 홈, 채팅, 제작, 탐색, 마이 다섯 탭마다 화면 스택을 따로 둡니다.
@@ -38,6 +39,8 @@ struct MainShell: View {
     var body: some View {
         // 시트 조건을 본문에서 읽어야 권한 응답이나 대기 표시가 바뀔 때 본문이 다시 그려져 시트가 뜹니다.
         let presentsInviteOnboarding = presentsInviteOnboarding
+        let consent = services.marketingConsent
+        let presentsMarketingConsent = consent.sheet != .hidden
         TabView(selection: router.selection) {
             ForEach(MainTab.allCases, id: \.self) { tab in
                 Tab(value: tab) {
@@ -55,6 +58,34 @@ struct MainShell: View {
         // 탭 바 선택은 글자 색입니다. 탭 내용은 위에서 textBrand로 되돌립니다.
         .tint(theme.colors.text)
         .environment(\.manyakExternalEntryArrivals, entryArrivals)
+        .background {
+            // 초대 안내와 다른 뷰에 붙여 두 시트 수정자가 서로 막지 않게 합니다. 둘은 동시에 뜨지 않습니다.
+            Color.clear
+                .sheet(isPresented: Binding(get: { presentsMarketingConsent }, set: { if !$0 { consent.decline() } })) {
+                    MarketingConsentSheet(
+                        isSubmitting: consent.sheet == .submitting,
+                        onAccept: { Task { await consent.accept() } },
+                        onDecline: { consent.decline() }
+                    )
+                }
+        }
+        .consentNoticeAlert(consent.notice) {
+            Task {
+                if await consent.dismissNotice() {
+                    toast?.show(MarketingConsentFlow.deviceOffHint, length: .long)
+                }
+            }
+        }
+        // 알림 권한 응답이 끝난 뒤 필수 동의 시트의 광고성 알림 답을 저장 경로에 넘기고 비웁니다.
+        .onChange(of: ConsentAnswerHandoff(state: services), initial: true) { _, handoff in
+            guard handoff.isPermissionSettled, let answer = handoff.answer else { return }
+            services.consentStore.send(.marketingAnswerConsumed)
+            Task { await consent.answerFromConsentSheet(answer) }
+        }
+        // 권한, 필수 동의 답과 초대 안내가 끝난 뒤에만 광고 재질문을 판정합니다.
+        .onChange(of: isReadyForReask, initial: true) { _, ready in
+            if ready { Task { await consent.prepareReask() } }
+        }
         .sheet(isPresented: Binding(get: { presentsInviteOnboarding }, set: { _ in })) {
             if let store = inviteOnboardingStore {
                 // 닫기와 등록은 대기 표시를 지우므로 시트가 따라 닫힙니다.
@@ -80,6 +111,8 @@ struct MainShell: View {
             services.pushRegistrar.close()
             services.noticeUnread.reset()
             services.notificationUnread.reset()
+            // 동의 철회로 셸이 사라지면 세션은 회원이어도 재질문을 처음부터 다시 판정합니다.
+            services.marketingConsent.reset()
         }
         // 새 공지 배지는 셸이 처음 나타날 때, 하위 화면에서 탭 루트로 돌아올 때와 포그라운드 복귀 때 다시 읽습니다.
         // 탭 루트 사이 전환은 계기가 아닙니다.
@@ -149,8 +182,14 @@ struct MainShell: View {
     /// 가입 뒤 초대 코드 안내는 홈 탭 루트에서만 띄웁니다. 다른 탭이나 하위 화면에서는 홈 루트로 돌아올 때까지 미룹니다.
     /// 알림 권한 단계가 끝난 뒤에만 띄웁니다. 홈 루트가 자기 시트를 갖게 되면 그 동안에도 띄우지 않도록 조건을 더합니다.
     private var presentsInviteOnboarding: Bool {
-        services.notificationPermission.isSettled && services.inviteOnboarding.isPending
+        services.notificationPermission.isSettled && services.consentStore.state.marketingAnswer == nil
+            && !services.marketingConsent.isBusy && services.inviteOnboarding.isPending
             && router.selectedTab == .home && router.stack(for: .home).isEmpty
+    }
+
+    private var isReadyForReask: Bool {
+        services.notificationPermission.isSettled && services.consentStore.state.marketingAnswer == nil
+            && !services.marketingConsent.isBusy && !services.inviteOnboarding.isPending
     }
 
     /// 탭 바가 보이는 동안 토스트를 탭 바 위로 올립니다. 키보드가 열리면 토스트 창이 키보드를 피하지 않으므로 올리지 않습니다.
@@ -235,4 +274,16 @@ extension MainTab {
 private struct EntryReadiness: Equatable {
     let entry: ExternalEntry?
     let memberId: String?
+}
+
+/// 필수 동의 시트의 광고성 알림 답을 넘길 때입니다. 권한 단계가 끝나거나 답이 생기면 바뀝니다.
+private struct ConsentAnswerHandoff: Equatable {
+    let isPermissionSettled: Bool
+    let answer: Bool?
+
+    @MainActor
+    init(state services: AppServices) {
+        isPermissionSettled = services.notificationPermission.isSettled
+        answer = services.consentStore.state.marketingAnswer
+    }
 }
