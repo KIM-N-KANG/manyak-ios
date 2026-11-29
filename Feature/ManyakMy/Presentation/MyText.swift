@@ -69,4 +69,54 @@ enum MyText {
     static func linkButton(_ provider: AuthProvider) -> String {
         String(format: String(localized: "my_link_button", bundle: .module), providerName(provider))
     }
+
+    static var personaCreateHeader: String { String(localized: "persona_create_header", bundle: .module) }
+    static var personaCreateTitle: String { String(localized: "persona_create_title", bundle: .module) }
+    static var personaCreateDescription: String { String(localized: "persona_create_description", bundle: .module) }
+    static var personaCreateSubmit: String { String(localized: "persona_create_submit", bundle: .module) }
+    static var personaCreateSubmitting: String { String(localized: "persona_create_submitting", bundle: .module) }
+    static var personaEditHeader: String { String(localized: "persona_edit_header", bundle: .module) }
+    static var personaEditDescription: String { String(localized: "persona_edit_description", bundle: .module) }
+    static var personaEditSubmit: String { String(localized: "persona_edit_submit", bundle: .module) }
+    static var personaEditSubmitting: String { String(localized: "persona_edit_submitting", bundle: .module) }
+    static var personaNotFound: String { String(localized: "persona_not_found", bundle: .module) }
+    static var personaBasicInfo: String { String(localized: "persona_basic_info", bundle: .module) }
+    static var personaName: String { String(localized: "persona_name", bundle: .module) }
+    static var personaNamePlaceholder: String { String(localized: "persona_name_placeholder", bundle: .module) }
+    static var personaGender: String { String(localized: "persona_gender", bundle: .module) }
+    static var personaBasicInfoHint: String { String(localized: "persona_basic_info_hint", bundle: .module) }
+    static var personaFeature: String { String(localized: "persona_feature", bundle: .module) }
+    static var personaFeaturePlaceholder: String { String(localized: "persona_feature_placeholder", bundle: .module) }
+    static var personaFeatureHint: String { String(localized: "persona_feature_hint", bundle: .module) }
+    static var personaErrorName: String { String(localized: "persona_error_name", bundle: .module) }
+    static var personaErrorGender: String { String(localized: "persona_error_gender", bundle: .module) }
+    static var personaErrorFeature: String { String(localized: "persona_error_feature", bundle: .module) }
+    static var personaCreated: String { String(localized: "persona_created", bundle: .module) }
+    static var personaCreateFailed: String { String(localized: "persona_create_failed", bundle: .module) }
+    static var personaUpdated: String { String(localized: "persona_updated", bundle: .module) }
+    static var personaUpdateFailed: String { String(localized: "persona_update_failed", bundle: .module) }
+    static var personaDeleted: String { String(localized: "persona_deleted", bundle: .module) }
+    static var personaDeleteFailed: String { String(localized: "persona_delete_failed", bundle: .module) }
+    static var personaListEmpty: String { String(localized: "persona_list_empty", bundle: .module) }
+    static var personaListLoadFailed: String { String(localized: "persona_list_load_failed", bundle: .module) }
+    static var personaListLoading: String { String(localized: "persona_list_loading", bundle: .module) }
+    static var personaAdd: String { String(localized: "persona_add", bundle: .module) }
+    static var personaOptionsKind: String { String(localized: "persona_options_kind", bundle: .module) }
+    static var personaEditAction: String { String(localized: "persona_edit_action", bundle: .module) }
+    static var personaDeleteAction: String { String(localized: "persona_delete_action", bundle: .module) }
+    static var personaDeleteTitle: String { String(localized: "persona_delete_title", bundle: .module) }
+    static var personaDeleteDescription: String { String(localized: "persona_delete_description", bundle: .module) }
+    static var personaDeleteCancel: String { String(localized: "persona_delete_cancel", bundle: .module) }
+    static var personaLimitReached: String { String(localized: "persona_limit_reached", bundle: .module) }
+
+    static func personaOptions(_ name: String) -> String {
+        String(format: String(localized: "persona_options", bundle: .module), name)
+    }
+
+    static func genderName(_ gender: PersonaGender) -> String {
+        switch gender {
+        case .male: String(localized: "persona_gender_male", bundle: .module)
+        case .female: String(localized: "persona_gender_female", bundle: .module)
+        }
+    }
 }

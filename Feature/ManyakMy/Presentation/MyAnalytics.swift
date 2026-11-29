@@ -15,4 +15,15 @@ extension AnalyticsEvent {
             ["nickname_changed": .bool(nicknameChanged), "image_changed": .bool(imageChanged)]
         )
     }
+
+    static let personaListViewed = AnalyticsEvent("client_personaList_viewed")
+    /// 10개 상한에 막혀도 누른 것을 기록합니다.
+    static let personaListCreateButtonClicked = AnalyticsEvent("client_personaList_createButton_clicked")
+    static let personaListPersonaDeleted = AnalyticsEvent("client_personaList_persona_deleted")
+    static let personaCreateViewed = AnalyticsEvent("client_personaCreate_viewed")
+    static let personaCreateFormSubmitted = AnalyticsEvent("client_personaCreate_form_submitted")
+    static let personaCreateCompleted = AnalyticsEvent("client_personaCreate_completed")
+    static let personaEditViewed = AnalyticsEvent("client_personaEdit_viewed")
+    static let personaEditFormSubmitted = AnalyticsEvent("client_personaEdit_form_submitted")
+    static let personaEditCompleted = AnalyticsEvent("client_personaEdit_completed")
 }
