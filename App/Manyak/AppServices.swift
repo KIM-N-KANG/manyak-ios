@@ -10,6 +10,7 @@ import ManyakMy
 import ManyakNetwork
 import ManyakNotification
 import ManyakReport
+import Observation
 
 /// 앱 수명 객체를 한 번만 만들어 생성자로 넘기는 조립 객체입니다.
 ///
@@ -39,7 +40,12 @@ final class AppServices {
     /// 앱 열기 링크와 푸시 탭의 보류 칸입니다. 로그인 전에 받은 진입도 여기서 기다립니다.
     let entries = ExternalEntryInbox()
     /// 알림 센터는 위임 객체를 약하게 잡으므로 앱 수명 동안 여기서 잡아 둡니다.
-    let notificationEntries: NotificationEntryReceiver
+    let notificationResponder: NotificationCenterDelegate
+    /// 실행과 포그라운드 복귀 때 알림 센터에 남은 다른 회원의 알림을 지웁니다.
+    let deliveredNotifications = DeliveredNotificationPruner()
+    /// 앱이 앞에 있을 때의 알림 표시는 네트워크 없이 메모리 값으로 정하므로 회원 세션 여부와 검수 화면 관찰을 여기 둡니다.
+    /// 제작 기능은 검수 결과를 기다리는 화면의 관찰 구현을 `moderation`에 넣습니다.
+    let foregroundNotifications: ForegroundNotificationContext
     let clock: SystemClock
     /// 홈, 탐색과 검색의 공개 스토리 목록 요청입니다.
     let storyLists: StoryListAPI
@@ -118,17 +124,13 @@ final class AppServices {
         memberProfiles = MemberProfileRepository(client: authorizedClient, gate: gate, suites: suites, clock: clock)
         personas = PersonaRepository(client: authorizedClient, gate: gate)
         reportSubmitter = Self.makeReportSubmitter(client: authorizedClient, analytics: analytics, toast: toast)
-        notificationEntries = NotificationEntryReceiver(inbox: entries)
-        let pushDeletion = DeviceTokenDeletionRecord(defaults: suites.device)
-        let pushRegistrar = PushTokenRegistrar(
-            tokens: pushTokens,
-            api: PushTokenAPI(client: authorizedClient),
-            gate: gate,
-            clock: clock,
-            pendingDeletion: pushDeletion
+        (notificationResponder, foregroundNotifications) = Self.makeNotificationResponder(
+            profiles: memberProfiles,
+            analytics: analytics,
+            entries: entries
         )
-        self.pushRegistrar = pushRegistrar
-        pushCleanup = PushNotificationCleanup(tokens: pushTokens, clock: clock, pendingDeletion: pushDeletion)
+        let push = Self.makePush(tokens: pushTokens, client: authorizedClient, gate: gate, clock: clock, suites: suites)
+        (pushRegistrar, pushCleanup) = (push.registrar, push.cleanup)
         let termination = SessionTerminationCoordinator(
             gate: gate,
             vault: vault,
@@ -145,7 +147,7 @@ final class AppServices {
             setDeviceId: { analytics.setDeviceId($0) },
             clock: clock,
             // 세션의 쓰기 차단 전에 이 기기의 FCM 토큰을 서버에서 지웁니다. 장벽 뒤에는 삭제 요청이 쓸 토큰을 다시 받을 수 없습니다.
-            prepareUserSignOut: { await pushRegistrar.closeAndDeleteServerToken() }
+            prepareUserSignOut: { [pushRegistrar = push.registrar] in await pushRegistrar.closeAndDeleteServerToken() }
         )
         self.termination = termination
         consentStore = ConsentStore(
@@ -168,6 +170,42 @@ final class AppServices {
             deviceIds: deviceIds,
             sessionIds: analytics
         )
+    }
+
+    /// 현재 회원 공개 식별자는 회원 세션이고 프로필이 도착했을 때만 확인된 것으로 봅니다.
+    private static func makeNotificationResponder(
+        profiles: MemberProfileRepository,
+        analytics: Analytics,
+        entries: ExternalEntryInbox
+    ) -> (NotificationCenterDelegate, ForegroundNotificationContext) {
+        let context = ForegroundNotificationContext()
+        let responder = NotificationCenterDelegate(
+            currentMemberId: { context.isMember ? profiles.profile?.id : nil },
+            moderation: { context.moderation },
+            analytics: analytics,
+            // 알림함 작업이 안 읽은 수 다시 읽기를 여기에 연결합니다.
+            onForegroundArrival: {},
+            onOpen: { entries.receive($0) }
+        )
+        return (responder, context)
+    }
+
+    private static func makePush(
+        tokens: any PushTokenProviding,
+        client: AuthorizedHTTPClient,
+        gate: SessionGate,
+        clock: SystemClock,
+        suites: UserDefaultsSuites
+    ) -> (registrar: PushTokenRegistrar, cleanup: PushNotificationCleanup) {
+        let pendingDeletion = DeviceTokenDeletionRecord(defaults: suites.device)
+        let registrar = PushTokenRegistrar(
+            tokens: tokens,
+            api: PushTokenAPI(client: client),
+            gate: gate,
+            clock: clock,
+            pendingDeletion: pendingDeletion
+        )
+        return (registrar, PushNotificationCleanup(tokens: tokens, clock: clock, pendingDeletion: pendingDeletion))
     }
 
     private static func makeReportSubmitter(
@@ -231,6 +269,7 @@ final class AppServices {
     private func observeSession() async {
         for await state in await gate.states() {
             sessionState = state
+            foregroundNotifications.isMember = state == .member
             switch state {
             case .pending:
                 reportSubmitter.cancelAll()
@@ -238,8 +277,11 @@ final class AppServices {
             case .guest:
                 // 기다리면 그사이 로그인한 회원의 상태 변화를 처리하지 못하므로 따로 돌립니다.
                 Task { await pushCleanup.retryPendingDeletion() }
-            case .member, .cleanupFailed:
-                break
+                pruneDeliveredNotifications()
+            case .cleanupFailed:
+                pruneDeliveredNotifications()
+            case .member:
+                pruneDeliveredNotifications()
             }
         }
     }
@@ -250,6 +292,29 @@ final class AppServices {
         // 시작 판정 전(pending)에는 복원 중인 회원의 토큰일 수 있어 판정된 게스트일 때만 지웁니다.
         if case .guest = sessionState {
             Task { await pushCleanup.retryPendingDeletion() }
+        }
+        pruneDeliveredNotifications()
+    }
+
+    /// 알림 센터에 남은 다른 회원의 알림을 지웁니다. 회원 세션이 아니면 모두 지우고, 회원이지만 프로필이 아직 없으면
+    /// 프로필이 도착할 때(`observeMemberId`) 지웁니다. 시작 판정 전에는 지우지 않습니다.
+    private func pruneDeliveredNotifications() {
+        let keeping: String?
+        switch sessionState {
+        case .pending: return
+        case .guest, .cleanupFailed: keeping = nil
+        case .member:
+            guard let memberId = memberProfiles.profile?.id else { return }
+            keeping = memberId
+        }
+        Task { await deliveredNotifications.prune(keepingRecipient: keeping) }
+    }
+
+    /// 회원 프로필이 도착하거나 바뀌면 남은 알림을 다시 정리합니다. 셸 밖(동의 시트)에 있는 회원도 포함합니다.
+    private func observeMemberId() async {
+        let profiles = memberProfiles
+        for await memberId in Observations({ profiles.profile?.id }) where memberId != nil {
+            pruneDeliveredNotifications()
         }
     }
 
@@ -270,6 +335,7 @@ final class AppServices {
             group.addTask { await self.termination.observeTerminationRequests() }
             group.addTask { await self.observeSession() }
             group.addTask { await self.pushRegistrar.observeTokenUpdates() }
+            group.addTask { await self.observeMemberId() }
             // 정책은 인증 없는 공개 조회라 세션과 관계없이 읽습니다. 실패하면 로그인 화면이 자리표시 수치를 둡니다.
             // 기기 ID를 읽은 뒤에 보내야 요청이 기기 ID 없이 막히지 않습니다.
             group.addTask { _ = try? await self.creditPolicy.refresh() }
@@ -293,4 +359,12 @@ private struct ImageCacheCleanup: UserScopedStore {
         await loader.removeAllCachedImages()
         return true
     }
+}
+
+/// 앱이 앞에 있을 때 알림 표시 판단이 동기로 읽는 값입니다.
+@MainActor
+final class ForegroundNotificationContext {
+    /// 마지막으로 공개된 세션이 회원인지입니다.
+    var isMember = false
+    var moderation: any ModerationResultWatching = NoModerationResultWatch()
 }
