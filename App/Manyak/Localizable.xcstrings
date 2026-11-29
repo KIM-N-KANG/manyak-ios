@@ -67,17 +67,6 @@
         }
       }
     },
-    "my_logout": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "로그아웃"
-          }
-        }
-      }
-    },
     "session_cleanup_failed": {
       "extractionState": "manual",
       "localizations": {

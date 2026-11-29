@@ -1,5 +1,6 @@
 import ManyakDesignSystem
 import ManyakLegal
+import ManyakMy
 import ManyakNavigation
 import SwiftUI
 
@@ -16,9 +17,57 @@ struct RouteScreen: View {
         switch route {
         case .legal(let document):
             LegalDocumentScreen(document: document, links: services.links, analytics: services.analytics)
+        case .profileEdit:
+            ProfileEditScreen(
+                store: ProfileEditStore(profiles: services.memberProfiles, analytics: services.analytics),
+                onClose: navigator.pop
+            )
+        case .personaList:
+            PersonaListScreen(
+                store: PersonaListStore(personas: services.personas, analytics: services.analytics),
+                onNavigate: navigator.push
+            )
+        case .personaCreate(let originStoryId):
+            personaForm(.create(originStoryId: originStoryId))
+        case .personaEdit(let personaId):
+            personaForm(.edit(personaId: personaId))
+        case .invite:
+            InviteScreen(
+                store: InviteStore(
+                    api: InviteAPI(client: services.authorizedClient),
+                    profiles: services.memberProfiles,
+                    policy: services.creditPolicy,
+                    analytics: services.analytics,
+                    shareURL: services.webURL
+                )
+            )
+        case .withdrawal:
+            WithdrawalScreen(
+                store: WithdrawalStore(
+                    api: WithdrawalAPI(client: services.authorizedClient),
+                    analytics: services.analytics,
+                    endSession: { [services] in services.finishWithdrawal() }
+                )
+            )
+        case .feedback:
+            FeedbackScreen(
+                store: FeedbackStore(
+                    api: FeedbackAPI(client: services.authorizedClient, appVersion: services.appVersion),
+                    analytics: services.analytics
+                )
+            )
+        case .openSourceLicenses:
+            OpenSourceLicensesScreen(licenses: OpenSourceLicense.bundled())
         default:
             RoutePlaceholder()
         }
+    }
+
+    private func personaForm(_ mode: PersonaFormMode) -> some View {
+        PersonaFormScreen(
+            store: PersonaFormStore(mode: mode, personas: services.personas, analytics: services.analytics),
+            onClose: navigator.pop
+        )
     }
 }
 

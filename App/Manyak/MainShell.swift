@@ -1,4 +1,5 @@
 import ManyakDesignSystem
+import ManyakMy
 import ManyakNavigation
 import SwiftUI
 
@@ -18,6 +19,8 @@ struct MainShell: View {
     @State private var isKeyboardVisible = false
     /// 외부 진입을 소비한 횟수입니다. 시트나 덮개를 띄운 화면이 이 값의 변화로 이탈 확인 없이 닫습니다.
     @State private var entryArrivals = 0
+    /// 외부 진입이 시트를 잠시 닫아도 진행 중인 등록과 입력이 남도록 시트 밖에서 셸 수명 동안 잡아 둡니다.
+    @State private var inviteOnboardingStore: InviteOnboardingStore?
 
     init(
         services: AppServices,
@@ -47,8 +50,28 @@ struct MainShell: View {
         // 탭 바 선택은 글자 색입니다. 탭 내용은 위에서 textBrand로 되돌립니다.
         .tint(theme.colors.text)
         .environment(\.manyakExternalEntryArrivals, entryArrivals)
-        // 외부 진입의 소비 조건인 프로필 도착과 푸시 수신자 비교에 쓸 회원 정보를 셸이 나타날 때 읽습니다.
-        .task { _ = try? await services.memberProfiles.refresh() }
+        .sheet(isPresented: invitesOnboarding) {
+            if let store = inviteOnboardingStore {
+                // 닫기와 등록은 대기 표시를 지우므로 시트가 따라 닫힙니다.
+                InviteOnboardingSheet(store: store, onClose: {})
+            }
+        }
+        .onChange(of: services.inviteOnboarding.isPending, initial: true) { _, isPending in
+            guard isPending, inviteOnboardingStore == nil else { return }
+            inviteOnboardingStore = InviteOnboardingStore(
+                api: InviteAPI(client: services.authorizedClient),
+                onboarding: services.inviteOnboarding,
+                profiles: services.memberProfiles,
+                policy: services.creditPolicy,
+                analytics: services.analytics
+            )
+        }
+        .task {
+            // 셸은 회원 확인과 필수 동의 뒤에만 나타나므로 이전 회원의 표시가 이미 지워진 뒤입니다.
+            services.inviteOnboarding.reload()
+            // 외부 진입의 소비 조건인 프로필 도착과 푸시 수신자 비교에 쓸 회원 정보를 셸이 나타날 때 읽습니다.
+            _ = try? await services.memberProfiles.refresh()
+        }
         // 프로필을 읽지 못해 진입이 남아 있으면 앱이 다시 앞으로 올 때 다시 읽어 소비 계기를 만듭니다.
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, services.entries.pending != nil, services.memberProfiles.profile == nil else {
@@ -88,6 +111,18 @@ struct MainShell: View {
         else { return }
         entryArrivals += 1
         router.open(entry.destination(currentMemberId: memberId))
+    }
+
+    /// 가입 뒤 초대 코드 안내는 홈 탭 루트에서만 띄웁니다. 다른 탭이나 하위 화면에서는 홈 루트로 돌아올 때까지 미룹니다.
+    /// 홈 루트가 자기 시트를 갖게 되거나 알림 권한 요청이 생기면 그 동안에도 띄우지 않도록 조건을 더합니다.
+    private var invitesOnboarding: Binding<Bool> {
+        Binding(
+            get: {
+                services.inviteOnboarding.isPending && router.selectedTab == .home
+                    && router.stack(for: .home).isEmpty
+            },
+            set: { _ in }
+        )
     }
 
     /// 탭 바가 보이는 동안 토스트를 탭 바 위로 올립니다. 키보드가 열리면 토스트 창이 키보드를 피하지 않으므로 올리지 않습니다.

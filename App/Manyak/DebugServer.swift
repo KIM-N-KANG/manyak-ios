@@ -134,9 +134,22 @@
                         #"{"signupReward":300,"inviteReward":100,"inviteMonthlyCap":10,"attendanceReward":10,"storyCreationCost":50,"chatImageCost":10}"#
                 )
             default:
-                return Reply(status: 404, body: #"{"code":"NOT_FOUND"}"#)
+                let body = memberData.first { path.hasSuffix($0.key) }?.value
+                return body.map { Reply(body: $0) } ?? Reply(status: 404, body: #"{"code":"NOT_FOUND"}"#)
             }
         }
+
+        /// 회원 화면이 읽는 조회의 고정 응답입니다. 탭과 하위 화면을 실제 서버 없이 그려 보는 데만 씁니다.
+        private static let memberData: [String: String] = [
+            "/auth/me": #"{"id":"debug-member","nickname":"디버그","profileImageUrl":null,"#
+                + #""profileThumbnailBase64":null,"linkedProviders":["KAKAO"],"creditBalance":120,"attendedToday":false}"#,
+            "/users/me/personas": #"[{"id":"p1","name":"나그네","description":"여행을 좋아하는 대학생"}]"#,
+            "/users/me/invite": #"{"inviteCode":"DEBUG123","monthlyRewardCount":1,"monthlyRewardLimit":10}"#,
+            "/users/me/trials": #"{"chatTurn":{"used":0,"limit":5},"chatImage":{"used":0,"limit":3},"#
+                + #""storyCreation":{"used":0,"limit":1},"storylineGeneration":{"used":0,"limit":3}}"#,
+            "/users/me/credits/transactions": #"{"items":[{"type":"EARN","reason":"ATTENDANCE","amount":10,"#
+                + #""title":null,"expiresAt":null,"createdAt":"2026-11-29T09:00:00Z"}],"nextCursor":null}"#,
+        ]
 
         private static func tokens(isNewUser: Bool) -> String {
             #"{"accessToken":"debug-access","refreshToken":"debug-refresh","expiresIn":1800,"tokenType":"Bearer","isNewUser":"#
