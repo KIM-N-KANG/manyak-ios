@@ -83,7 +83,6 @@ struct ConsentSheetContent: View {
                     onSignOut: nil
                 )
             case .required, .checking, .satisfied:
-                // 시트가 닫히는 동안에도 마지막 항목을 그대로 그려 내용이 먼저 사라지지 않게 합니다.
                 ConsentForm(state: state, onIntent: onIntent)
             }
         }

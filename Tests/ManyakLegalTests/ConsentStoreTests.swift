@@ -125,6 +125,57 @@ struct ConsentStoreTests {
         #expect(store.state.marketingAnswer == true)
     }
 
+    @Test("가입 완료 응답이 대기 해제와 회원 공개보다 먼저 닿아도 선택 항목의 답을 잃지 않는다")
+    func completionBeforePendingClearKeepsAnswer() async {
+        let store = await signupStore()
+        store.send(.toggleAll)
+        #expect(await waitUntil { store.state.isAllChecked })
+        store.send(.submit)
+        #expect(await waitUntil { signups.completions.waitingCount == 1 })
+
+        signups.completions.finish(.success(()))
+        #expect(await waitUntil { store.state.marketingAnswer == true })
+        signups.publish(nil)
+        #expect(await waitUntil { store.state.target == nil })
+        #expect(store.state.marketingAnswer == true)
+        session.send(.member)
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        records.fetches.finish(.success(ConsentStatus(required: [])))
+
+        #expect(await waitUntil { store.state.isSatisfied })
+        #expect(store.state.marketingAnswer == true)
+    }
+
+    @Test("이전 회원의 늦은 기록 결과는 다음 회원의 시트에 닿지 않는다")
+    func previousMemberRecordIsDropped() async {
+        let store = await signedInStore()
+        records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .terms, version: "v1.5")])))
+        #expect(await waitUntil { store.state.isSheetPresented })
+        store.send(.toggle(.terms))
+        #expect(await waitUntil { store.state.isEveryRequiredChecked })
+        store.send(.submit)
+        #expect(await waitUntil { records.records.waitingCount == 1 })
+
+        session.send(.pending)
+        session.send(.guest(notice: nil))
+        session.send(.member)
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .privacy, version: "v1.8")])))
+        #expect(await waitUntil { store.state.required.first?.item == .privacy })
+
+        // 이전 회원의 기록이 아직 끝나지 않았어도 다음 회원의 제출을 받습니다.
+        store.send(.toggle(.privacy))
+        #expect(await waitUntil { store.state.isEveryRequiredChecked })
+        store.send(.submit)
+        #expect(await waitUntil { records.records.waitingCount == 2 })
+        #expect(records.records.requests.last == [RequiredConsent(item: .privacy, version: "v1.8")])
+
+        records.records.finish(.failure(.unauthorized))
+        records.records.finish(.success(ConsentStatus(required: [])))
+        #expect(await waitUntil { store.state.isSatisfied })
+        #expect(store.state.notice == nil)
+    }
+
     @Test("대기가 남은 가입 실패는 같은 시트에서 다시 제출하게 하고 대기가 사라진 실패는 시트를 닫는다")
     func signupFailure() async {
         let store = await signupStore()

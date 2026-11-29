@@ -218,7 +218,8 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
         }
         switch event {
         case .targetCleared:
-            return ConsentState()
+            // 가입 완료 중의 대기 해제는 회원 공개보다 먼저 닿을 수 있어 선택 항목의 답을 가입 취소로 보고 지우지 않습니다.
+            return ConsentState(marketingAnswer: state.target == .signup ? state.marketingAnswer : nil)
         case .signupRequired(let signup):
             return ConsentState(target: .signup, phase: .required, required: signup.required)
         case .checkStarted(let origin):
@@ -237,6 +238,7 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
         case .loadFailed:
             state.phase = .loadFailed
             state.required = []
+            state.notice = nil
             state.isSubmitting = false
             state.isRefreshing = false
         case .forbidden:
@@ -307,8 +309,11 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
     private func subjectChanged(_ subject: ConsentSubjects.Subject) {
         switch subject {
         case .none:
-            // 제출은 멈추지 않습니다. 두 흐름의 도착 순서가 보장되지 않아 가입 완료 중에 대기 해제가 회원 공개보다 먼저 닿을 수 있습니다.
-            // 대상이 없는 동안 닿은 확인 결과는 `reduce`가 버립니다.
+            // 회원의 기록은 멈춰 늦은 결과가 다음 회원의 시트에 닿지 않게 합니다. 가입 완료는 멈추지 않습니다.
+            // 두 흐름의 도착 순서가 보장되지 않아 가입 완료 중에 대기 해제가 회원 공개보다 먼저 닿을 수 있습니다.
+            if case .member = state.target {
+                cancel(Work.submit)
+            }
             cancel(Work.load)
             dispatch(.targetCleared)
         case .signup(let signup):

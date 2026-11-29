@@ -63,7 +63,7 @@ public final class MemberConsentRepository: MemberConsent, UserScopedStore, Cons
     private func request(_ request: HTTPRequest) async throws(CancellationError) -> DomainResult<ConsentStatus> {
         guard let work = await gate.begin() else { return .failure(.unauthorized) }
         // 확인하는 동안 이전 결과로 회원 화면을 열지 않습니다.
-        _ = await gate.commit(work) { self.setSatisfied(false) }
+        guard await gate.commit(work, { self.setSatisfied(false) }) != nil else { return .failure(.unauthorized) }
         let result = try await client.send(request, decoding: ConsentResponse.self).flatMap(\.status)
         let committed = await gate.commit(work) {
             self.setSatisfied((try? result.get())?.isSatisfied == true)

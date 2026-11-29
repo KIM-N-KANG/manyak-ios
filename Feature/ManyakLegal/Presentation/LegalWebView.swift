@@ -66,6 +66,12 @@ struct LegalWebView: UIViewRepresentable {
             guard frame.isMainFrame else {
                 return navigation == .document ? .allow : .cancel
             }
+            // 리디렉션처럼 사용자가 누르지 않은 이동이 문서 밖으로 가면 앱 밖으로 넘기지 않고 읽기 실패로 보여 재시도를 둡니다.
+            // 막기만 하면 이동 취소는 실패로 알려지지 않아 진행 표시가 끝나지 않습니다.
+            if navigation != .document, navigationAction.navigationType != .linkActivated {
+                parent.onFailed()
+                return .cancel
+            }
             switch navigation {
             case .document:
                 return .allow
@@ -93,9 +99,9 @@ struct LegalWebView: UIViewRepresentable {
             fail(error)
         }
 
-        /// 웹 콘텐츠 프로세스가 끝나면 빈 화면이 남으므로 같은 문서를 다시 읽습니다.
+        /// 웹 콘텐츠 프로세스가 끝나면 빈 화면이 남으므로 같은 문서를 다시 읽습니다. 첫 읽기 전에 끝났을 수 있어 주소로 읽습니다.
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            webView.reload()
+            webView.load(URLRequest(url: parent.url))
         }
 
         private func fail(_ error: any Error) {
