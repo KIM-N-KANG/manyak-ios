@@ -23,6 +23,8 @@ final class AppServices {
     let creditPolicy: CreditPolicyRepository
     /// 체험 잔여를 보이는 화면은 이 인스턴스를 받아야 로그아웃 정리가 같은 값을 비웁니다.
     let trials: TrialsRepository
+    /// 충전 화면을 닫았다 바로 다시 열어도 5초 간격이 이어지도록 충전 Store마다 이 인스턴스를 넘깁니다.
+    let creditRefreshLimiter: MemberCreditRefreshLimiter
     let termination: SessionTerminationCoordinator
     let links: LegalDocumentLinks
     /// 기기 귀속 값이라 로그아웃 정리에 넣지 않습니다. 마이의 테마 변경도 이 인스턴스를 받습니다.
@@ -89,6 +91,7 @@ final class AppServices {
         consents = MemberConsentRepository(client: authorizedClient, gate: gate)
         creditPolicy = CreditPolicyRepository(client: client)
         trials = TrialsRepository(client: authorizedClient, gate: gate)
+        creditRefreshLimiter = MemberCreditRefreshLimiter(clock: clock)
         memberProfiles = MemberProfileRepository(client: authorizedClient, gate: gate, suites: suites, clock: clock)
         personas = PersonaRepository(client: authorizedClient, gate: gate)
         notificationEntries = NotificationEntryReceiver(inbox: entries)
