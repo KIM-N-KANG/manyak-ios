@@ -130,6 +130,7 @@
 				F2AB5FB218DA8B84623F4557 /* Sources */,
 				4F6F5CC3FCCF73F75AE9CCF4 /* Frameworks */,
 				55B558C7EF820E6E00E5993B /* Resources */,
+				A7C1E0F2B3D4C5E6F7081920 /* 오픈소스 고지 목록 생성 */,
 			);
 			buildRules = (
 			);
@@ -241,6 +242,25 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "\"${SRCROOT}/../scripts/lint.sh\"\n";
+		};
+		A7C1E0F2B3D4C5E6F7081920 /* 오픈소스 고지 목록 생성 */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "오픈소스 고지 목록 생성";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "python3 \"${SRCROOT}/../scripts/generate-licenses.py\" \"${SRCROOT}/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved\" \"${SRCROOT}/../Core/ManyakDesignSystem/Resources/Licenses\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/OpenSourceLicenses.json\" \"${BUILD_DIR%/Build/*}/SourcePackages/checkouts\" \"${SRCROOT}/../build/SourcePackages/checkouts\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
