@@ -73,9 +73,13 @@ private enum EntryTarget {
     case creditCharge(CreditChargeTab)
 
     init?(percentEncodedPath: String, query: [URLQueryItem]) {
+        // 맨 앞 빗금과 끝 빗금 하나만 허용하고 빈 조각이 생기는 겹친 빗금은 모르는 경로로 봅니다.
+        var encoded = percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false)
+        if encoded.first?.isEmpty == true { encoded.removeFirst() }
+        if encoded.last?.isEmpty == true { encoded.removeLast() }
         var segments: [String] = []
-        for encoded in percentEncodedPath.split(separator: "/") {
-            guard let segment = encoded.removingPercentEncoding, !segment.isEmpty else { return nil }
+        for piece in encoded {
+            guard let segment = piece.removingPercentEncoding, Self.isPlainSegment(segment) else { return nil }
             segments.append(segment)
         }
         switch segments {
@@ -94,6 +98,14 @@ private enum EntryTarget {
         default:
             return nil
         }
+    }
+
+    /// 식별자는 화면이 요청 경로에 그대로 넣으므로 디코딩한 빗금, 점 경로, 공백과 제어 문자를 받지 않습니다.
+    /// 받으면 외부 링크 하나로 인증 요청이 다른 API 경로로 갈 수 있습니다.
+    private static func isPlainSegment(_ segment: String) -> Bool {
+        guard !segment.isEmpty, segment != ".", segment != ".." else { return false }
+        let disallowed = CharacterSet(charactersIn: "/\\").union(.whitespacesAndNewlines).union(.controlCharacters)
+        return segment.unicodeScalars.allSatisfy { !disallowed.contains($0) }
     }
 
     var destination: EntryDestination {

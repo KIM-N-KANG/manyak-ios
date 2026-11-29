@@ -61,9 +61,30 @@ struct EntryLinkTests {
     @Test("경로의 퍼센트 인코딩은 풀어서 식별자로 쓴다")
     func decodesPercentEncodedSegment() {
         #expect(
-            EntryLink.destination(forWebLink: "https://manyak.app/stories/a%2Fb")
-                == .stack([.storyDetail(storyId: "a/b")])
+            EntryLink.destination(forWebLink: "https://manyak.app/stories/story%2D1")
+                == .stack([.storyDetail(storyId: "story-1")])
         )
+    }
+
+    @Test(
+        "요청 경로를 바꿀 수 있는 식별자는 해석하지 않는다",
+        arguments: [
+            "https://manyak.app/stories/a%2Fb",
+            "https://manyak.app/stories/..%2F..%2Fmembers%2Fme",
+            "https://manyak.app/stories/..",
+            "https://manyak.app/stories/.",
+            "https://manyak.app/stories/%2E%2E",
+            "https://manyak.app/stories/a%5Cb",
+            "https://manyak.app/stories/a%20b",
+            "https://manyak.app/stories/a%0Ab",
+            "https://manyak.app/notices/..%2Fadmin",
+            "https://manyak.app//stories/story-1",
+            "https://manyak.app/stories//story-1",
+            "https://manyak.app/stories/story-1//",
+        ]
+    )
+    func rejectsPathChangingIdentifiers(link: String) {
+        #expect(EntryLink.destination(forWebLink: link) == nil)
     }
 
     @Test(
