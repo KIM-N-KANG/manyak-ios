@@ -26,7 +26,7 @@ PR 전 화면 검사입니다. 시뮬레이터에서 화면을 실행해서 보�
 
 1. 기기를 확인합니다: `xcrun simctl list devices booted`. 없으면 `xcrun simctl list devices available`에서 iPhone 하나를 골라 `xcrun simctl boot <UDID>`로 켜고 `open -a Simulator`로 창을 엽니다. 켜진 기기가 둘 이상일 수 있으므로 모든 명령에 `booted` 대신 UDID를 씁니다.
 2. 처음 값을 적습니다: `xcrun simctl ui <UDID> appearance`, `xcrun simctl ui <UDID> content_size`.
-3. 현재 브랜치를 빌드합니다: `scripts/build.sh`. 산출물은 `build/DerivedData/Build/Products/Debug-iphonesimulator/Manyak.app`입니다. 시뮬레이터 빌드는 ad-hoc으로 서명되어 Keychain을 쓰므로 로그인, 시작 판정, 로그아웃 흐름도 이 빌드로 봅니다. 실제 로그인 없이 그 흐름을 재현하는 Debug 실행 인자(`-debugServer`, `-debugSteps`)는 `App/Manyak/DebugServer.swift`와 `DebugAutopilot.swift` 머리말에 있습니다.
+3. 현재 브랜치를 빌드합니다: `scripts/build.sh`. 산출물은 `build/DerivedData/Build/Products/Debug-iphonesimulator/Manyak.app`입니다. 시뮬레이터 빌드는 ad-hoc으로 서명되어 Keychain을 쓰므로 로그인, 시작 판정, 로그아웃 흐름도 이 빌드로 봅니다. 실제 로그인 없이 그 흐름을 재현하는 Debug 실행 인자(`-debugServer`, `-debugSteps`)는 `App/Manyak/DebugServer.swift`와 `DebugAutopilot.swift` 머리말에 있습니다. 답할 사람이 없는 시뮬레이터에서는 `-debugSkipNotificationPermission YES`를 함께 넘겨 메인 셸의 알림 권한 창이 캡처를 가리지 않게 합니다(`App/Manyak/DebugNotificationPermission.swift`). 이미 떠 있는 권한 창은 앱을 꺼도 남으므로 `xcrun simctl shutdown <UDID>`와 `boot <UDID>`로 기기를 다시 켜서 지웁니다.
 4. 설치하고 엽니다: `xcrun simctl install <UDID> <Manyak.app 경로>`, `xcrun simctl launch <UDID> app.manyak`. 덮어쓰기 설치라 로그인과 앱 데이터는 유지됩니다. 로그아웃 상태인지 첫 화면 캡처로 확인합니다.
 
 ## 3. 살펴보기
