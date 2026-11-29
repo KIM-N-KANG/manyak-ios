@@ -4,13 +4,23 @@ import ManyakCommon
 /// 생성 스트림을 여는 요청입니다.
 public enum ChatStreamRequest: Equatable, Sendable {
     /// 이어쓰기입니다. `lastTurnId`는 화면이 본 마지막 턴이며 첫 턴은 `nil`을 명시해 보냅니다.
-    case `continue`(userInput: String, lastTurnId: Int64?, realtimeImage: Bool)
+    case `continue`(userInput: String, source: ChatInputSource, lastTurnId: Int64?, realtimeImage: Bool)
     /// 마지막 턴의 재생성입니다. 사용자 입력은 다시 보내지 않습니다.
     case regenerate(turnId: Int64, realtimeImage: Bool)
     /// 입력 수정입니다. 그 턴부터 숨기고 고친 입력으로 새 턴을 만듭니다. 입력의 앞뒤 공백은 보낼 때 지웁니다.
     case edit(turnId: Int64, userInput: String, realtimeImage: Bool)
     /// 같은 생성을 처음부터 다시 받습니다. 새 생성과 과금을 시작하지 않습니다.
     case reconnect(generationId: String)
+}
+
+/// 보낸 입력이 어디서 왔는지입니다. 서버는 문장만으로 추천을 그대로 보냈는지 가릴 수 없어 클라이언트가 정합니다.
+public enum ChatInputSource: Equatable, Sendable {
+    /// 직접 쓴 입력입니다.
+    case typed
+    /// 추천을 그대로 보냈습니다. 순번은 1부터이며 원본 턴이 없으면(처음 추천) 순번도 싣지 않습니다.
+    case choice(sourceTurnId: Int64?, order: Int)
+    /// 추천을 채운 뒤 고쳐 보냈습니다.
+    case editedChoice(sourceTurnId: Int64?, order: Int)
 }
 
 /// 생성 스트림에서 받은 진행 이벤트입니다. 끝은 `ChatStreamEnd`로 따로 돌려줍니다.

@@ -21,7 +21,12 @@ struct ChatStreamAPITests {
 
     private func collect(
         _ stub: HTTPStub,
-        _ request: ChatStreamRequest = .continue(userInput: "문을 연다", lastTurnId: nil, realtimeImage: false)
+        _ request: ChatStreamRequest = .continue(
+            userInput: "문을 연다",
+            source: .typed,
+            lastTurnId: nil,
+            realtimeImage: false
+        )
     ) async throws -> (ChatStreamEnd, [ChatStreamEvent]) {
         let received = Mutex<[ChatStreamEvent]>([])
         let api = ChatStreamAPI(client: makeAuthorizedClient(stub), clock: clock)
@@ -42,6 +47,30 @@ struct ChatStreamAPITests {
         let body = try #require(request.httpBody.flatMap { String(data: $0, encoding: .utf8) })
         #expect(body.contains(#""lastTurnId":null"#))
         #expect(body.contains(#""realtimeImage":false"#))
+        #expect(body.contains(#""userSource":"typed""#))
+        #expect(!body.contains("sourceTurnId"))
+    }
+
+    @Test("추천에서 온 입력은 원본 턴과 1부터 센 순번을 싣고 원본 턴이 없으면 순번도 싣지 않는다")
+    func choiceSource() async throws {
+        let stub = HTTPStub { _ in Self.sse("event: completed\ndata: {}\n\n") }
+        _ = try await collect(
+            stub,
+            .continue(userInput: "문", source: .choice(sourceTurnId: 7, order: 2), lastTurnId: 7, realtimeImage: true)
+        )
+        _ = try await collect(
+            stub,
+            .continue(
+                userInput: "문",
+                source: .editedChoice(sourceTurnId: nil, order: 1),
+                lastTurnId: nil,
+                realtimeImage: true
+            )
+        )
+        let bodies = stub.requests.compactMap { $0.httpBody.flatMap { String(data: $0, encoding: .utf8) } }
+        #expect(bodies[0].contains(#""userSource":"choice""#) && bodies[0].contains(#""sourceTurnId":7"#))
+        #expect(bodies[0].contains(#""choiceOrder":2"#))
+        #expect(bodies[1].contains(#""userSource":"edited_choice""#) && !bodies[1].contains("choiceOrder"))
     }
 
     @Test("재생성, 입력 수정은 각자의 경로로 POST하고 재연결은 본문 없는 GET이다")
