@@ -8,6 +8,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 LOGS="build/verify"
+rm -rf "$LOGS"
 mkdir -p "$LOGS"
 
 step() {

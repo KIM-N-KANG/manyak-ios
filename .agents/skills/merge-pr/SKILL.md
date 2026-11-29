@@ -31,6 +31,7 @@ description: manyak-ios의 기능 PR을 머지해 달라는 요청에 사용합�
    - 로컬 head 브랜치에 커밋하지 않은 변경이나 push하지 않은 커밋이 있는지 봅니다(`git status --short --branch`, 로컬 끝 커밋과 `headRefOid` 비교). worktree에 체크아웃돼 있으면 `git -C <worktree> status --short --branch`로 봅니다. 사용자가 Xcode에서 바꾼 `App/Manyak.xcodeproj` 안의 파일처럼 PR과 무관한 변경은 보고만 하고 넘어갑니다. PR에 빠진 변경일 수 있는 것만 확인받습니다.
    - base가 `dev`인지 확인합니다. 다른 기능 브랜치가 base면 아래 PR이 먼저 머지돼야 합니다.
    - 이 저장소에는 CI가 없습니다. 검증은 PR 전 로컬 `scripts/verify.sh`(린트, 전체 단위 테스트, 앱 빌드)가 유일합니다. PR 본문 검증 절에 그 통과 출력이 있고 마지막 줄의 커밋 해시가 PR의 끝 커밋(`headRefOid`)이거나 그 뒤로 문서와 스킬만 바뀌었는지 봅니다. 코드를 바꾼 PR인데 출력이 없거나 해시가 그 앞의 커밋이면 머지하지 않습니다. head 브랜치를 체크아웃할 수 있으면 `scripts/verify.sh`를 직접 돌려 통과를 확인한 뒤 본문에 출력을 더하고, 그럴 수 없으면 알립니다. 문서와 에이전트 스킬만 바꾼 PR은 출력이 없어도 됩니다(`gh pr diff <번호> --name-only`로 확인).
+   - 코드를 바꾼 PR의 head가 `origin/dev`보다 뒤처져 있고 그 사이 `dev`에 코드 변경이 들어왔으면(`git log --oneline <head>..origin/dev`), head 브랜치에서 `git merge origin/dev`로 합치고 `scripts/verify.sh`를 다시 통과시켜 push한 뒤 머지합니다. 머지 뒤의 `dev`를 다시 검사하는 단계가 없어 합친 결과의 검증은 여기서만 할 수 있습니다.
    - `mergeable`이 `CONFLICTING`이면 머지하지 않습니다. `UNKNOWN`이면 잠시 뒤 다시 조회합니다. 충돌 해결은 따로 요청받아 합니다.
    - PR 본문의 검증과 체크리스트에서 체크되지 않은 항목을 봅니다. "해당 없음"처럼 이유가 적힌 항목은 넘어가고, 이유 없이 비어 있거나 남은 일로 적힌 항목만 머지 전에 알립니다. 사용자가 이미 알고 머지를 요청했다면 다시 확인하지 않습니다.
 3. 위에 쌓인 PR이 있으면 머지 전에 base를 `dev`로 옮깁니다: `gh pr edit <위 PR 번호> --base dev`. 아래 PR의 브랜치를 먼저 지우면 위 PR은 retarget되지 않고 닫히며, 그 뒤 head를 바꾸면 다시 열 수 없습니다.

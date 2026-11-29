@@ -11,9 +11,9 @@ description: 현재 브랜치의 변경으로 Draft PR을 만들거나 기존 PR
 
 - 새 PR이든 기존 PR에 push하는 요청이든, 코드나 빌드 구성을 바꿨으면 push 전에 `scripts/verify.sh`를 돌립니다. 린트, 전체 단위 테스트, 앱 빌드를 차례로 돌리고 단계별 결과와 걸린 시간을 출력합니다. 실패하면 PR을 만들거나 push하지 않고 원인을 고칩니다. 이 저장소에는 CI가 없으므로 이 단계가 유일한 자동 검증입니다.
 - 통과한 출력(단계별 시간과 마지막 줄의 커밋 해시)을 PR 본문 검증 절에 그대로 넣습니다. 마지막 줄에 "커밋하지 않은 변경"이 붙어 있으면 커밋한 뒤 다시 돌립니다. 문서와 스킬만 바꿨으면 돌리지 않고 그렇게 적습니다.
-- 리뷰어와 동시에 돌릴 수 있습니다. pr-reviewer는 시뮬레이터와 `build/`를 쓰지 않습니다. ui-reviewer와는 같은 시뮬레이터를 쓰므로 차례로 돌립니다.
+- 검증을 끝낸 뒤에 리뷰어를 띄웁니다. pr-reviewer와 ui-reviewer도 `build/`와 시뮬레이터를 쓸 수 있어 동시에 돌리면 xcodebuild끼리 충돌합니다.
 
-- 먼저 `gh pr list --state open --head <브랜치>`로 열린 PR이 있는지 봅니다. 새 PR을 만들 때만 리뷰합니다. 기존 PR에 커밋을 push만 하는 요청은 사용자가 요청했거나 변경이 클 때만 리뷰합니다.
+- `gh pr list --state open --head <브랜치>`로 열린 PR이 있는지 봅니다. 새 PR을 만들 때만 리뷰합니다. 기존 PR에 커밋을 push만 하는 요청은 사용자가 요청했거나 변경이 클 때만 리뷰합니다.
 - PR이 향할 base(기본 `dev`, 사용자 지정이나 쌓인 PR이면 그 브랜치)를 fetch한 뒤, `<base>...HEAD`와 커밋하지 않은 변경(`git status --short`, `git diff`)을 함께 리뷰 범위로 잡습니다. 리뷰어에게도 같은 base를 넘깁니다.
 - 코드 리뷰는 pr-review 스킬로 합니다. Claude Code는 `pr-reviewer` 서브에이전트로 실행합니다.
 - UI 변경 여부는 ui-review 스킬 1번의 대상 기준으로 판단합니다. 화면 코드나 여러 화면이 함께 쓰는 코드(`Core/ManyakDesignSystem`, `App/Manyak/`의 셸과 테마, 기능 타깃의 `Presentation`과 리소스)가 바뀌었으면 UI 변경이고, 데이터 계층이나 빌드 설정만 바뀌었으면 아닙니다.
