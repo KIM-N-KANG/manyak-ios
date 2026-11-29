@@ -67,12 +67,13 @@ struct MyTextInput: UIViewRepresentable {
         context.coordinator.parent = self
         apply(to: textView, coordinator: context.coordinator)
         context.coordinator.receive(text, in: textView)
+        // 응답자 변경은 델리게이트를 바로 불러 초점 바인딩을 쓰므로 화면 갱신이 끝난 뒤에 합니다.
         if isEditable, focusRequest != context.coordinator.lastFocusRequest {
             context.coordinator.lastFocusRequest = focusRequest
-            textView.becomeFirstResponder()
+            Task { @MainActor [weak textView] in textView?.becomeFirstResponder() }
         }
         if !isEditable, textView.isFirstResponder {
-            textView.resignFirstResponder()
+            Task { @MainActor [weak textView] in textView?.resignFirstResponder() }
         }
     }
 

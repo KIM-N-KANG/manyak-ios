@@ -50,7 +50,10 @@ struct ProfilePresetSheet: View {
                 ScrollView {
                     grid {
                         ForEach(presets) { preset in
-                            PresetCell(preset: preset, isSelected: preset.imageURL == selectedURL) {
+                            PresetCell(
+                                preset: preset,
+                                isSelected: preset.imageURL != nil && preset.imageURL == selectedURL
+                            ) {
                                 onSelect(preset)
                             }
                         }

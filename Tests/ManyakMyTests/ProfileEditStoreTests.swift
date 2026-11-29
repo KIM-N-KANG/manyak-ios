@@ -100,9 +100,11 @@ struct ProfileEditStoreTests {
     @Test("받아 둔 프로필로 한 번 채우고 요청하지 않는다")
     func fillsFromCache() async throws {
         let fixture = try await makeStore()
+        // 받아 둔 프로필로 처음부터 채워져 있습니다.
+        #expect(fixture.store.state.load == .ready)
         fixture.store.send(.appeared)
 
-        #expect(await waitUntil { fixture.store.state.load == .ready })
+        #expect(await waitUntil { fixture.analytics.names == ["client_profileEdit_viewed"] })
         #expect(fixture.store.state.nickname == "이야기꾼")
         #expect(!fixture.store.state.isDirty)
         #expect(fixture.stub.requests.count == 1)
@@ -158,6 +160,29 @@ struct ProfileEditStoreTests {
 
         #expect(await waitUntil { fixture.effects.received == [.saved] })
         #expect(try body(of: fixture.stub.requests.last) == ["profileImagePreset": "모험가"])
+    }
+
+    @Test("주소를 모르는 프리셋은 원래 이미지가 없어도 바뀐 것으로 본다")
+    func presetWithoutURLCountsAsChange() {
+        var state = ProfileEditStore.reduce(
+            ProfileEditState(),
+            .filled(
+                MemberProfile(
+                    id: "1",
+                    nickname: "이야기꾼",
+                    profileImageURL: nil,
+                    profileThumbnail: nil,
+                    linkedProviders: [],
+                    creditBalance: 0,
+                    attendedToday: false
+                )
+            )
+        )
+        state = ProfileEditStore.reduce(
+            state,
+            .presetSelected(ProfilePreset(key: "모험가", imageURL: nil, thumbnail: nil))
+        )
+        #expect(state.imageChanged)
     }
 
     @Test("프리셋은 처음 시트를 열 때 한 번만 읽는다")
@@ -223,6 +248,7 @@ struct ProfileEditStoreTests {
         #expect(await waitUntil { fixture.effects.received == [.close] })
 
         fixture.store.send(.nicknameChanged("새닉네임"))
+        #expect(await waitUntil { fixture.store.state.isDirty })
         fixture.store.send(.back)
         #expect(await waitUntil { fixture.store.state.isExitAlertPresented })
         #expect(fixture.store.state.blocksSystemBack)
@@ -231,6 +257,7 @@ struct ProfileEditStoreTests {
         #expect(fixture.store.state.nickname == "새닉네임")
 
         fixture.store.send(.back)
+        #expect(await waitUntil { fixture.store.state.isExitAlertPresented })
         fixture.store.send(.confirmExit)
         #expect(await waitUntil { fixture.effects.received == [.close, .close] })
     }

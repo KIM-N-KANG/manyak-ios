@@ -72,7 +72,7 @@ public struct ProfileEditScreen: View {
                 load: store.state.presetLoad,
                 presets: store.state.presets,
                 selectedURL: store.state.imageURL,
-                maxGridHeight: screenHeight * 0.7,
+                maxGridHeight: screenHeight * theme.sizes.presetGridMaxHeightRatio,
                 onSelect: { store.send(.selectPreset($0)) },
                 onRetry: { store.send(.retryPresets) }
             )

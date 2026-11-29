@@ -73,9 +73,11 @@ public struct ProfileEditState: Equatable, Sendable {
         original.map { nickname != $0.nickname } ?? false
     }
 
+    /// 주소를 모르는 프리셋이나 이미지가 없는 원래 프로필은 서로 같은 이미지로 보지 않습니다.
     var imageChanged: Bool {
         guard let selectedPreset else { return false }
-        return selectedPreset.imageURL != original?.profileImageURL
+        guard let url = selectedPreset.imageURL else { return true }
+        return url != original?.profileImageURL
     }
 
     var isDirty: Bool {
@@ -127,7 +129,9 @@ public final class ProfileEditStore: MviStore<
     init(source profiles: any ProfileEditSource, analytics: any AnalyticsTracking) {
         self.profiles = profiles
         self.analytics = analytics
-        super.init(initialState: ProfileEditState())
+        // 받아 둔 프로필이 있으면 처음부터 채워 들어오는 화면의 첫 프레임에 골격이 비치지 않게 합니다.
+        let initial = profiles.profile.map { Self.reduce(ProfileEditState(), .filled($0)) } ?? ProfileEditState()
+        super.init(initialState: initial)
     }
 
     public override func handle(_ intent: ProfileEditIntent) async {

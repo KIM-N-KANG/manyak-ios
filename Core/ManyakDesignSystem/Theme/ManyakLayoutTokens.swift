@@ -161,6 +161,8 @@ public struct ManyakSizes: Sendable {
     public let profileEditBadge: CGFloat
     /// 2pt. 연필 배지를 이미지와 떼어 보이는 경계
     public let profileEditBadgeBorder: CGFloat
+    /// 0.7. 프로필 프리셋 시트에서 격자가 화면 높이에서 차지할 수 있는 최대 비율
+    public let presetGridMaxHeightRatio: CGFloat
 
     static let standard = ManyakSizes(
         minimumTouchTarget: 44,
@@ -203,7 +205,8 @@ public struct ManyakSizes: Sendable {
         businessInfoLinkSeparatorHeight: 12,
         profileEditImage: 96,
         profileEditBadge: 32,
-        profileEditBadgeBorder: 2
+        profileEditBadgeBorder: 2,
+        presetGridMaxHeightRatio: 0.7
     )
 }
 
