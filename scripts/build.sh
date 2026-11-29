@@ -13,4 +13,5 @@ xcodebuild build \
     -configuration Debug \
     -destination "$DESTINATION" \
     -derivedDataPath build/DerivedData \
+    -clonedSourcePackagesDirPath build/SourcePackages \
     CODE_SIGNING_ALLOWED=NO
