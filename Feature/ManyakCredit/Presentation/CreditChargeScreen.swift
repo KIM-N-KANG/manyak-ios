@@ -25,7 +25,10 @@ public struct CreditChargeScreen<InviteEntry: View>: View {
             state: store.state,
             onSelectTab: { store.send(.selectTab($0)) },
             onClaimAttendance: { store.send(.claimAttendance) },
-            onRefresh: { [store] in await pullToRefresh(store) },
+            onRefresh: { [store] tab in await pullToRefresh(store, tab: tab) },
+            onRetryHistory: { store.send(.retryHistory) },
+            onReachHistoryEnd: { store.send(.reachHistoryEnd) },
+            onRetryHistoryMore: { store.send(.retryHistoryMore) },
             inviteEntry: inviteEntry
         )
         .navigationTitle(String(localized: "credit_charge_title", bundle: .module))
@@ -52,10 +55,10 @@ public struct CreditChargeScreen<InviteEntry: View>: View {
 
 /// 당겨서 새로고침 표시자는 Store가 그 새로고침을 끝냈다고 알릴 때까지 둡니다.
 @MainActor
-private func pullToRefresh(_ store: CreditChargeStore) async {
+private func pullToRefresh(_ store: CreditChargeStore, tab: CreditChargeTab) async {
     let finished = store.state.finishedPullToRefreshes
-    store.send(.pullToRefresh)
-    for await count in Observations({ store.state.finishedPullToRefreshes }) where count > finished {
+    store.send(.pullToRefresh(tab))
+    for await done in Observations({ store.state.hasFinishedPullToRefresh(after: finished, on: tab) }) where done {
         return
     }
 }
@@ -67,7 +70,10 @@ struct CreditChargeContent<InviteEntry: View>: View {
     let state: CreditChargeState
     let onSelectTab: (CreditChargeTab) -> Void
     let onClaimAttendance: () -> Void
-    let onRefresh: @Sendable () async -> Void
+    let onRefresh: @Sendable (CreditChargeTab) async -> Void
+    let onRetryHistory: () -> Void
+    let onReachHistoryEnd: () -> Void
+    let onRetryHistoryMore: () -> Void
     let inviteEntry: InviteEntry
 
     var body: some View {
@@ -83,17 +89,47 @@ struct CreditChargeContent<InviteEntry: View>: View {
                     attendanceReward: state.attendanceReward,
                     attendanceButton: state.attendanceButton,
                     onClaimAttendance: onClaimAttendance,
-                    onRefresh: onRefresh,
+                    onRefresh: { [onRefresh] in await onRefresh(.freeCharge) },
                     inviteEntry: inviteEntry
                 )
             case .history:
-                // 내역 목록은 다음 작업에서 채웁니다. 탭 전환이 화면을 바꾸는 자리만 둡니다.
-                Color.clear
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                HistoryTab(
+                    history: state.history,
+                    onRetry: onRetryHistory,
+                    onReachEnd: onReachHistoryEnd,
+                    onRetryMore: onRetryHistoryMore,
+                    onRefresh: { [onRefresh] in await onRefresh(.history) }
+                )
+                .equatable()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(theme.colors.surface)
+    }
+}
+
+/// 내역 탭입니다. 잔액이나 출석이 바뀌어도 내역이 같으면 행 문구를 다시 만들지 않도록 내역만 비교합니다.
+///
+/// 콜백은 같은 Store로 보내는 일정한 동작이라 비교에서 뺍니다.
+private struct HistoryTab: View, Equatable {
+    let history: CreditHistoryState
+    let onRetry: () -> Void
+    let onReachEnd: () -> Void
+    let onRetryMore: () -> Void
+    let onRefresh: @Sendable () async -> Void
+
+    var body: some View {
+        ManyakCreditHistoryList(
+            ManyakCreditHistoryListModel(history),
+            onRetry: onRetry,
+            onReachEnd: onReachEnd,
+            onRetryMore: onRetryMore,
+            onRefresh: onRefresh
+        )
+    }
+
+    nonisolated static func == (lhs: HistoryTab, rhs: HistoryTab) -> Bool {
+        lhs.history == rhs.history
     }
 }
 

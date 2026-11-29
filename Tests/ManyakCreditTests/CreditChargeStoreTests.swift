@@ -14,6 +14,7 @@ import Testing
 struct CreditChargeStoreTests {
     private let clock = ManualClock()
     private let attendance = FakeAttendanceClaimer()
+    private let transactions = FakeCreditTransactionReader()
     private let analytics = AnalyticsLog()
 
     private func makeStore(
@@ -27,6 +28,7 @@ struct CreditChargeStoreTests {
             members: members,
             policy: StubPolicy(policy),
             attendance: attendance,
+            transactions: transactions,
             refreshLimiter: limiter ?? MemberCreditRefreshLimiter(clock: clock),
             analytics: analytics
         )
@@ -248,6 +250,7 @@ struct CreditChargeStoreTests {
             members: members,
             policy: StubPolicy(.sample),
             attendance: attendance,
+            transactions: transactions,
             refreshLimiter: MemberCreditRefreshLimiter(clock: clock),
             analytics: analytics
         )
@@ -275,7 +278,7 @@ struct CreditChargeStoreTests {
         let (store, members) = await loadedStore(MemberCredit(balance: 100, attendedToday: false))
         let effects = EffectLog(store)
 
-        store.send(.pullToRefresh)
+        store.send(.pullToRefresh(.freeCharge))
         #expect(await waitUntil { members.refreshes.waitingCount == 1 })
         members.refreshes.resolve(.failure(.network))
 
@@ -283,7 +286,7 @@ struct CreditChargeStoreTests {
         #expect(effects.received == [.refreshFailed])
         #expect(store.state.balance == 100)
 
-        store.send(.pullToRefresh)
+        store.send(.pullToRefresh(.freeCharge))
         #expect(await waitUntil { members.refreshes.waitingCount == 1 })
         members.refreshes.resolve(.success(MemberCredit(balance: 50, attendedToday: false)))
 
@@ -314,6 +317,7 @@ struct CreditChargeStoreTests {
             members: members,
             policy: policy,
             attendance: attendance,
+            transactions: transactions,
             refreshLimiter: MemberCreditRefreshLimiter(clock: clock),
             analytics: analytics
         )
