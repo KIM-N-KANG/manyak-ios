@@ -94,6 +94,7 @@ private struct StoryOnboardingRoot: View {
     var body: some View {
         let navigator = TabNavigator(
             push: { stack.append($0) },
+            pushRoutes: { stack.append(contentsOf: $0) },
             pop: { if !stack.isEmpty { stack.removeLast() } },
             switchTab: { _ in },
             returnToRoot: { _, _ in stack.removeAll() }

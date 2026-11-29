@@ -13,6 +13,7 @@ import ManyakNotice
 import ManyakNotification
 import ManyakOnboarding
 import ManyakReport
+import ManyakStudio
 import Observation
 
 /// 앱 수명 객체를 한 번만 만들어 생성자로 넘기는 조립 객체입니다.
@@ -99,6 +100,13 @@ final class AppServices {
     let authorizedClient: AuthorizedHTTPClient
     /// 제작 데이터베이스입니다. 로그아웃에서 지우지 않고 회원 ID로 격리하므로 정리 배열에 넣지 않습니다.
     let creationRecords = CreationRecordStore()
+    /// 제작 탭의 기기 진행 카드와 완성 요청입니다. 서버 초안 목록을 회원 ID와 함께 메모리에 둡니다.
+    private(set) lazy var creationProgress = CreationProgressRepository(
+        records: creationRecords,
+        client: authorizedClient,
+        currentOwnerId: { [memberProfiles] in memberProfiles.profile?.id }
+    )
+    private(set) lazy var studioLists = StudioAPI(client: authorizedClient)
     /// 초대 공유 문구 끝의 웹 주소입니다. 없으면 주소 줄을 빼고 공유합니다.
     let webURL: URL?
     /// `CFBundleShortVersionString`입니다. 마이 하단과 피드백 요청에 싣습니다.

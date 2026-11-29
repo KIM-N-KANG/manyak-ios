@@ -38,6 +38,11 @@ final class AppRouter {
         navigation.rootEntryCount(for: tab)
     }
 
+    /// 앱의 이동이 `tab`의 루트를 연 횟수입니다. 제작 탭은 이 값이 바뀌면 목록을 바로 다시 읽습니다.
+    func rootReturnCount(for tab: MainTab) -> Int {
+        navigation.rootReturnCount(for: tab)
+    }
+
     /// 탭 바에서 고른 탭입니다. 이미 선택한 탭이면 다시 누르기라 그 탭 스택을 루트로 되돌립니다.
     ///
     /// 하위 화면에서는 탭 바가 숨으므로 보통은 탭 루트의 다시 누르기라 변화가 없습니다. 이탈 확인을 기다리는 화면이
@@ -80,6 +85,7 @@ final class AppRouter {
         if let navigator = navigators[tab] { return navigator }
         let navigator = TabNavigator(
             push: { [weak self] in self?.push([$0], in: tab) },
+            pushRoutes: { [weak self] in self?.push($0, in: tab) },
             pop: { [weak self] in self?.pop(in: tab) },
             switchTab: { [weak self] in self?.switchTab(to: $0) },
             returnToRoot: { [weak self] in self?.returnToRoot(of: $0, removingFrom: $1, in: tab) }
@@ -117,6 +123,8 @@ final class AppRouter {
 /// 기능 화면의 생성자에는 필요한 콜백만 꺼내 넘깁니다(예: `onOpenStory: { navigator.push(.storyDetail(storyId: $0)) }`).
 struct TabNavigator {
     let push: (Route) -> Void
+    /// 여러 화면을 한 번에 쌓습니다. 카드로 연 추가 정보 초안처럼 아래 단계 화면을 함께 둘 때 씁니다.
+    let pushRoutes: ([Route]) -> Void
     let pop: () -> Void
     let switchTab: (MainTab) -> Void
     let returnToRoot: (_ tab: MainTab, _ flowStart: Route) -> Void

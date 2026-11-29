@@ -11,6 +11,7 @@ public struct TabNavigation: Equatable, Sendable {
     }
     private var stacks: [MainTab: [Route]] = [:]
     private var rootEntries: [MainTab: Int] = [:]
+    private var rootReturns: [MainTab: Int] = [:]
 
     public init(selectedTab: MainTab = .home) {
         self.selectedTab = selectedTab
@@ -30,6 +31,13 @@ public struct TabNavigation: Equatable, Sendable {
     /// 탐색 탭은 이 값이 바뀔 때만 새로 섞습니다. 상세를 쌓은 채 돌아오면 세지 않아 보던 순서와 위치가 남습니다.
     public func rootEntryCount(for tab: MainTab) -> Int {
         rootEntries[tab] ?? 0
+    }
+
+    /// 흐름 종료나 외부 진입이 앱의 이동으로 `tab`의 루트를 연 횟수입니다. 탭 바 선택은 세지 않습니다.
+    ///
+    /// 제작 탭은 이 값이 바뀌면 보이는지와 관계없이 목록을 바로 다시 읽습니다.
+    public func rootReturnCount(for tab: MainTab) -> Int {
+        rootReturns[tab] ?? 0
     }
 
     /// 선택한 탭이 루트일 때만 하단 탭이 보입니다.
@@ -86,6 +94,7 @@ public struct TabNavigation: Equatable, Sendable {
         }
         setStack([], for: tab)
         selectedTab = tab
+        rootReturns[tab, default: 0] += 1
     }
 
     /// 외부 진입의 목적지를 엽니다. 탭 목적지는 그 탭을 고르고 스택은 그대로 둡니다. 화면 목적지는 지금 선택한 탭의
@@ -94,6 +103,7 @@ public struct TabNavigation: Equatable, Sendable {
         switch destination {
         case .tab(let tab):
             selectedTab = tab
+            rootReturns[tab, default: 0] += 1
         case .stack(let routes):
             push(routes, in: selectedTab)
         }

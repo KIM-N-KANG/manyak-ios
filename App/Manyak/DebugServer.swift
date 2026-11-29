@@ -161,6 +161,21 @@
                 + #""storyCreation":{"used":0,"limit":1},"storylineGeneration":{"used":0,"limit":3}}"#,
             "/users/me/credits/transactions": #"{"items":[{"type":"EARN","reason":"ATTENDANCE_REWARD","amount":10,"#
                 + #""title":null,"expiresAt":null,"createdAt":"2026-11-29T09:00:00Z"}],"nextCursor":null}"#,
+            "/users/me/stories": #"[{"id":"st1","title":"비 오는 날의 탐정 사무소","thumbnailUrlSm":null,"#
+                + #""oneLineIntro":"사라진 고양이를 찾는 의뢰","genres":["추리","일상"],"likeCount":12,"turnCount":340,"#
+                + #""createdAt":"2026-11-20T03:00:00Z","visibility":"PUBLIC","isOriginal":false},"#
+                + #"{"id":"st2","title":"별을 삼킨 마법사","thumbnailUrlSm":null,"oneLineIntro":"","genres":["판타지"],"#
+                + #""likeCount":0,"turnCount":5,"createdAt":"2026-11-10T03:00:00Z","visibility":"PRIVATE","isOriginal":false}]"#,
+            "/stories/submissions": #"[{"submissionId":"sub1","kind":"CREATE","status":"REJECTED","storyId":null,"#
+                + #""createdAt":"2026-11-28T03:00:00Z","payload":{"title":"검수에 걸린 이야기"},"#
+                + #""issues":[{"path":"title"},{"path":"world"}],"imageErrors":[],"errorCode":null},"#
+                + #"{"submissionId":"sub2","kind":"CREATE","status":"PENDING","storyId":null,"#
+                + #""createdAt":"2026-11-29T03:00:00Z","payload":{"title":""},"issues":[],"imageErrors":[]}]"#,
+            "/users/me/story-drafts": #"[{"kind":"DRAFT","draftId":"draft-simple","mode":"SIMPLE","#
+                + #""stage":"STORY_DRAFT","version":2,"title":null,"oneLineIntro":"폐교에 남은 마지막 학생이 밤마다 듣는 종소리","#
+                + #""thumbnailUrl":null,"createdAt":"2026-11-29T05:00:00Z"},{"kind":"DRAFT","draftId":"draft-general","#
+                + #""mode":"GENERAL","stage":"GENERAL_DRAFT","version":1,"title":"바다 아래 도서관","oneLineIntro":null,"#
+                + #""thumbnailUrl":null,"createdAt":"2026-11-27T05:00:00Z"}]"#,
         ]
 
         private static func tokens(isNewUser: Bool) -> String {
