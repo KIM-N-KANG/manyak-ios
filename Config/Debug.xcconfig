@@ -19,5 +19,10 @@ MANYAK_GOOGLE_SERVER_CLIENT_ID = $(GOOGLE_SERVER_CLIENT_ID_DEBUG)
 MANYAK_KAKAO_NATIVE_APP_KEY = $(KAKAO_NATIVE_APP_KEY_DEBUG)
 MANYAK_AMPLITUDE_API_KEY = $(AMPLITUDE_API_KEY_DEBUG)
 
+// 시뮬레이터 빌드는 팀과 인증서 없이 ad-hoc으로 서명합니다. 서명하지 않은 앱은 Keychain을 쓰지 못해(-34018)
+// 첫 실행의 재설치 정리와 로그인이 실패합니다. 기기 빌드는 Shared.xcconfig의 자동 서명을 그대로 씁니다.
+CODE_SIGN_STYLE[sdk=iphonesimulator*] = Manual
+CODE_SIGN_IDENTITY[sdk=iphonesimulator*] = -
+
 // 개발자별 덮어쓰기(로컬 서버 주소, 서명 팀). 커밋하지 않습니다.
 #include? "Local.xcconfig"
