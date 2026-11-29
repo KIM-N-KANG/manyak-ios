@@ -183,8 +183,8 @@ private struct SocialServer: Sendable {
             guard let notice = Self.restartNotice(for: error) else { return .failure(error) }
             let pending = pending
             _ = await gate.commitIsolated(work) { gate in
-                // 먼저 끝난 같은 코드의 제출이 이미 회원을 공개했으면 그 결과를 덮지 않습니다.
-                guard pending.clear(ifCode: code) else { return false }
+                // 같은 코드의 다른 제출이 먼저 회원을 공개했으면 대기를 지우기 전이라도 그 결과를 덮지 않습니다.
+                guard case .guest = gate.state, pending.clear(ifCode: code) else { return false }
                 gate.publish(.guest(notice: notice))
                 return true
             }

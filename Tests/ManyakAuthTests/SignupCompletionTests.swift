@@ -7,9 +7,14 @@ import Testing
 
 @testable import ManyakAuth
 
-/// 불린 횟수를 세는 가입 안내 기록 대역입니다.
+/// 불린 횟수를 세는 가입 안내 기록 대역입니다. `gate`를 주면 기록하는 동안 테스트가 열 때까지 붙잡힙니다.
 final class CountingSignupOnboarding: SignupOnboardingWriter {
     private let count = Mutex(0)
+    private let gate: Latch?
+
+    init(gate: Latch? = nil) {
+        self.gate = gate
+    }
 
     var calls: Int {
         count.withLock { $0 }
@@ -17,6 +22,7 @@ final class CountingSignupOnboarding: SignupOnboardingWriter {
 
     func markPending() async {
         count.withLock { $0 += 1 }
+        await gate?.wait()
     }
 }
 
@@ -185,6 +191,42 @@ struct SignupCompletionTests {
 
         #expect(try await first.value.failure == .unauthorized)
         #expect(await gate.state == .member)
+    }
+
+    @Test("회원을 공개한 뒤 대기를 지우기 전에 같은 코드의 거절이 와도 회원 공개를 덮지 않는다")
+    func rejectionBeforePendingClearKeepsMember() async throws {
+        let latch = Latch()
+        let onboarding = CountingSignupOnboarding(gate: latch)
+        let calls = Mutex(0)
+        let stub = HTTPStub { request in
+            guard request.url?.path().hasSuffix("/auth/social/complete") == true else { return Self.consentRequired }
+            let call = calls.withLock { calls in
+                calls += 1
+                return calls
+            }
+            return call == 1 ? Self.issued(isNewUser: true) : .json(#"{"code":"CONSENT_TOKEN_INVALID"}"#, status: 401)
+        }
+        stubs.hold(stub)
+        let client = makeClient(stub)
+        let tokens = SessionTokenProvider(gate: gate, vault: vault, client: client, clock: clock)
+        let signIn = SocialSignIn(
+            gate: gate,
+            tokens: tokens,
+            client: client,
+            identity: FakeProviderIdentity(),
+            signupOnboarding: [onboarding]
+        )
+        _ = try await signIn.signIn(with: .google).get()
+        let first = Task { try await signIn.completeSignup(consenting: Self.required) }
+        #expect(await waitUntil { onboarding.calls == 1 })
+
+        let second = try await signIn.completeSignup(consenting: Self.required)
+        latch.open()
+
+        #expect(second.failure == .unauthorized)
+        try await first.value.get()
+        #expect(await gate.state == .member)
+        #expect(signIn.pendingSignup == nil)
     }
 
     @Test("대기 흐름은 지금 값부터 공개, 취소와 새 로그인의 변경을 차례로 보낸다")
