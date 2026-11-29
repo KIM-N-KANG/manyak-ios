@@ -1,14 +1,25 @@
 name: iOS CI
 
+# PR에서 단위 테스트 전체만 돌린다. 린트와 앱 타깃 빌드는 커밋 전 로컬 검증이 맡는다.
 on:
   pull_request:
     branches:
       - dev
       - main
+    # 문서와 에이전트 스킬만 바꾼 PR은 테스트 결과가 달라지지 않는다.
+    paths-ignore:
+      - "**/*.md"
+      - ".agents/**"
+      - ".claude/**"
+  # PR의 캐시는 그 PR만 읽을 수 있고 dev의 캐시는 모든 PR이 읽는다.
+  # 의존성이나 이 워크플로가 바뀐 push에서만 돌려 dev에 캐시를 만들어 둔다.
   push:
     branches:
       - dev
-      - main
+    paths:
+      - Package.resolved
+      - App/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+      - .github/workflows/ios-ci.yml
   workflow_dispatch:
 
 permissions:
@@ -20,11 +31,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Lint, test and build
+  test:
+    name: Unit tests
     # macos-latest 이미지에는 Xcode 26까지만 있어 Xcode 27 전용 이미지를 쓴다.
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -52,20 +63,19 @@ jobs:
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
 
       # 새 러너에서 시뮬레이터를 처음 부팅하는 데 수 분이 걸려 테스트가 이를 기다린다.
-      # 캐시 복원, 린트, 컴파일과 겹치도록 미리 부팅을 시작한다. 실패해도 테스트 단계의 xcodebuild가 다시 부팅한다.
+      # 캐시 복원, 컴파일과 겹치도록 미리 부팅을 시작한다. 실패해도 테스트 단계의 xcodebuild가 다시 부팅한다.
       - name: Boot simulator
         run: |
-          mkdir -p build
           DESTINATION="$(scripts/simulator.sh)"
           UDID="${DESTINATION##*,id=}"
           echo "$DESTINATION"
-          nohup sh -c "date -u +%FT%TZ; xcrun simctl bootstatus '$UDID' -b; date -u +%FT%TZ" > build/simulator-boot.log 2>&1 &
+          nohup xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1 &
 
-      # 받은 SwiftPM 패키지와 테스트, 앱 빌드 각각의 컴파일 산출물을 저장한다. 키가 같으면 다시 저장하지 않으므로
+      # 받은 SwiftPM 패키지와 테스트 빌드의 컴파일 산출물을 저장한다. 키가 같으면 다시 저장하지 않으므로
       # 의존성이나 Xcode가 바뀔 때만 새 캐시가 생긴다. 키가 다르면 같은 Xcode의 가장 최근 캐시에서 이어 빌드하고,
       # 캐시가 없으면 처음부터 빌드한다.
       # Logs, Index.noindex는 빌드 재사용에 필요 없어 뺀다. CompilationCache.noindex가 없으면 의존성을 모두 다시 컴파일한다.
-      # 캐시가 깨졌으면 키의 v1을 올려 버린다(패키지와 DerivedData 캐시 각각).
+      # 캐시가 깨졌으면 키의 버전을 올려 버린다(패키지와 DerivedData 캐시 각각).
       - name: Restore package cache
         id: package-cache
         uses: actions/cache@v4
@@ -92,49 +102,14 @@ jobs:
             build/PackageDerivedData/SDKExplicitPrecompiledModules
             build/PackageDerivedData/SDKStatCaches.noindex
             build/PackageDerivedData/CompilationCache.noindex
-            build/DerivedData/Build
-            build/DerivedData/ModuleCache.noindex
-            build/DerivedData/SDKExplicitPrecompiledModules
-            build/DerivedData/SDKStatCaches.noindex
-            build/DerivedData/CompilationCache.noindex
-          key: deriveddata-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'App/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: deriveddata-v2-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'App/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: |
-            deriveddata-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-
-
-      # brew install은 러너 상태에 따라 수 분씩 걸려 고정 버전의 릴리스 바이너리를 체크섬과 함께 받는다.
-      # 버전을 올릴 때는 로컬 swiftlint와 같은 버전으로 맞추고 체크섬도 바꾼다.
-      - name: Install SwiftLint
-        env:
-          SWIFTLINT_VERSION: 0.65.1
-          SWIFTLINT_SHA256: c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0
-        run: |
-          DIR="$RUNNER_TEMP/swiftlint"
-          mkdir -p "$DIR"
-          curl -fsSL --retry 3 -o "$DIR/swiftlint.zip" \
-            "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/portable_swiftlint.zip"
-          echo "$SWIFTLINT_SHA256  $DIR/swiftlint.zip" | shasum -a 256 -c -
-          unzip -q -o "$DIR/swiftlint.zip" swiftlint -d "$DIR"
-          echo "$DIR" >> "$GITHUB_PATH"
-          "$DIR/swiftlint" version
-
-      # swift-format 검사와 SwiftLint. 위반이 있으면 실패한다.
-      - name: Lint
-        run: scripts/lint.sh
+            deriveddata-v2-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-
 
       - name: Unit tests
         run: scripts/test.sh
         env:
           MANYAK_SKIP_PACKAGE_UPDATES: ${{ steps.package-cache.outputs.cache-hit == 'true' && '1' || '' }}
-
-      # 서명 팀과 비밀값 없이 ad-hoc 서명으로 시뮬레이터용 Debug 빌드를 만든다.
-      - name: Build debug app
-        run: scripts/build.sh
-        env:
-          MANYAK_SKIP_PACKAGE_UPDATES: ${{ steps.package-cache.outputs.cache-hit == 'true' && '1' || '' }}
-
-      - name: Show simulator boot time
-        if: ${{ !cancelled() }}
-        run: cat build/simulator-boot.log || true
 
       - name: Upload test results
         uses: actions/upload-artifact@v4

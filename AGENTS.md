@@ -89,7 +89,7 @@ scripts/build.sh                     # 시뮬레이터용 Debug 빌드(ad-hoc �
 scripts/import-android-icons.py      # Android 아이콘 리소스를 Asset Catalog로 변환(사용법은 파일 머리말)
 ```
 
-- 포맷 규칙은 swift-format(`.swift-format`), 코드 스멜은 SwiftLint(`.swiftlint.yml`)가 봅니다. 앱 타깃의 빌드 단계가 `scripts/lint.sh`를 실행하므로 위반이 있으면 Xcode 빌드도 실패합니다.
+- 포맷 규칙은 swift-format(`.swift-format`), 코드 스멜은 SwiftLint(`.swiftlint.yml`)가 봅니다. 앱 타깃의 빌드 단계가 `scripts/lint.sh`를 실행하므로 위반이 있으면 Xcode 빌드와 `scripts/build.sh`도 실패합니다.
 - SwiftLint는 `brew install swiftlint`로 설치합니다. swift-format은 Xcode에 들어 있습니다.
 - 시뮬레이터는 사용할 수 있는 첫 iPhone을 씁니다. `MANYAK_SIMULATOR="iPhone 18 Pro" scripts/test.sh`처럼 기기를 지정할 수 있습니다.
 - 제공자와 분석 키는 `Config/Secrets.xcconfig`에서 읽습니다. `cp Config/Secrets.example.xcconfig Config/Secrets.xcconfig` 후 채우고, 값이 없어도 빌드는 되며 해당 기능만 실행할 때 실패합니다.
@@ -99,8 +99,8 @@ scripts/import-android-icons.py      # Android 아이콘 리소스를 Asset Cata
 
 ## 검증
 
-- CI(`.github/workflows/ios-ci.yml`)가 PR에서 `scripts/lint.sh`, `scripts/test.sh`, `scripts/build.sh`를 돌립니다. **같은 전체 작업을 로컬에서 자동으로 반복하지 않습니다.**
-- 로컬에서는 `scripts/lint.sh`와 바꾼 타깃의 `scripts/test.sh <타깃>Tests`만 돌립니다. 인자 없는 전체 `scripts/test.sh`는 사용자가 요청했을 때만 돌리고, 전체 테스트는 CI가 맡습니다. 앱 타깃(`App/Manyak/`)을 바꿨으면 `scripts/build.sh`로 빌드를 확인합니다.
+- CI(`.github/workflows/ios-ci.yml`)는 PR에서 전체 `scripts/test.sh`만 돌립니다. 문서와 에이전트 스킬만 바꾼 PR에서는 돌지 않습니다. **전체 테스트를 로컬에서 자동으로 반복하지 않습니다.**
+- 린트와 앱 타깃 빌드는 CI가 보지 않으므로 로컬 검증이 유일한 확인입니다. 코드를 바꿨으면 `scripts/lint.sh`와 바꾼 타깃의 `scripts/test.sh <타깃>Tests`를 돌리고, 앱 타깃(`App/Manyak/`)이나 앱 빌드에 영향을 주는 구성을 바꿨으면 `scripts/build.sh`로 빌드를 확인합니다. 인자 없는 전체 `scripts/test.sh`는 사용자가 요청했을 때만 돌립니다.
 - 단위 테스트는 Swift Testing, UI 테스트는 XCUITest로 씁니다. XCUITest는 로컬에서만 돌립니다.
 - PR 전 리뷰: `create-pr` 스킬이 PR을 만들기 전에 pr-review 스킬(Claude Code는 `pr-reviewer` 서브에이전트)로 diff를 리뷰하고, UI를 바꿨으면 ui-review 스킬(`ui-reviewer`)로 시뮬레이터 화면을 검사합니다. 남은 지적은 PR 본문 "리뷰 참고"에, 화면 검사 결과는 화면 절에 남깁니다.
 - UI 동작에 대한 주장은 ui-review 스킬 절차로 시뮬레이터에서 확인합니다. 확인하지 못했으면 코드로만 판단했다고 밝힙니다. 시뮬레이터 결과를 실기기 통과로 표시하지 않습니다.
