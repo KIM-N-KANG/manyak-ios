@@ -15,6 +15,10 @@ extension AnalyticsEvent {
     /// 서버가 탈퇴를 확인한 직후, 회원 식별자를 지우는 종료 정리 전에 보냅니다.
     static let withdrawalCompleted = AnalyticsEvent("client_withdrawal_completed")
 
+    static let feedbackViewed = AnalyticsEvent("client_feedback_viewed")
+    /// 입력한 본문과 이메일은 싣지 않습니다.
+    static let feedbackFormSubmitted = AnalyticsEvent("client_feedback_form_submitted")
+
     static let profileEditViewed = AnalyticsEvent("client_profileEdit_viewed")
 
     /// 입력한 닉네임은 싣지 않고 무엇이 바뀌었는지만 싣습니다.

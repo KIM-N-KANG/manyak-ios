@@ -12,6 +12,149 @@
         }
       }
     },
+    "feedback_body_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "피드백 내용"
+          }
+        }
+      }
+    },
+    "feedback_body_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 이런 점이 불편했어요, 이런 기능이 있으면 좋겠어요"
+          }
+        }
+      }
+    },
+    "feedback_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보내주신 피드백은 다음 개선에 꼼꼼히 참고할게요"
+          }
+        }
+      }
+    },
+    "feedback_email_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "답변이 필요하시면 이메일을 남겨주세요"
+          }
+        }
+      }
+    },
+    "feedback_email_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "답변 받을 이메일"
+          }
+        }
+      }
+    },
+    "feedback_email_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: contact@manyak.app"
+          }
+        }
+      }
+    },
+    "feedback_error_email": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이메일 형식을 확인해주세요"
+          }
+        }
+      }
+    },
+    "feedback_error_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "피드백 내용을 입력해주세요"
+          }
+        }
+      }
+    },
+    "feedback_submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "피드백 보내기"
+          }
+        }
+      }
+    },
+    "feedback_submit_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "피드백 전송에 실패했어요"
+          }
+        }
+      }
+    },
+    "feedback_submitted": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "소중한 피드백을 보내주셔서 감사해요"
+          }
+        }
+      }
+    },
+    "feedback_submitting": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "피드백 전송 중"
+          }
+        }
+      }
+    },
+    "feedback_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "써보면서 아쉬웠던 점이 있나요?\n불편한 점이나 바라는 기능을 알려주세요"
+          }
+        }
+      }
+    },
     "input_counter": {
       "extractionState": "manual",
       "localizations": {

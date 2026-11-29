@@ -262,4 +262,18 @@ enum MyText {
         case .dark: String(localized: "my_theme_dark", bundle: .module)
         }
     }
+
+    static var feedbackBodyLabel: String { String(localized: "feedback_body_label", bundle: .module) }
+    static var feedbackBodyPlaceholder: String { String(localized: "feedback_body_placeholder", bundle: .module) }
+    static var feedbackDescription: String { String(localized: "feedback_description", bundle: .module) }
+    static var feedbackEmailDescription: String { String(localized: "feedback_email_description", bundle: .module) }
+    static var feedbackEmailLabel: String { String(localized: "feedback_email_label", bundle: .module) }
+    static var feedbackEmailPlaceholder: String { String(localized: "feedback_email_placeholder", bundle: .module) }
+    static var feedbackErrorEmail: String { String(localized: "feedback_error_email", bundle: .module) }
+    static var feedbackErrorEmpty: String { String(localized: "feedback_error_empty", bundle: .module) }
+    static var feedbackSubmit: String { String(localized: "feedback_submit", bundle: .module) }
+    static var feedbackSubmitFailed: String { String(localized: "feedback_submit_failed", bundle: .module) }
+    static var feedbackSubmitted: String { String(localized: "feedback_submitted", bundle: .module) }
+    static var feedbackSubmitting: String { String(localized: "feedback_submitting", bundle: .module) }
+    static var feedbackTitle: String { String(localized: "feedback_title", bundle: .module) }
 }
