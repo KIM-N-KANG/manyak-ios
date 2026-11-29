@@ -26,6 +26,13 @@
 		FACA11B82D1D54044873BB38 /* ManyakOnboarding in Frameworks */ = {isa = PBXBuildFile; productRef = 6FAFA3BB588B49C5FEDDED8D /* ManyakOnboarding */; };
 		AE06B13441D3FB7F188B8571 /* ManyakStory in Frameworks */ = {isa = PBXBuildFile; productRef = FE3D7F6D8530455262193646 /* ManyakStory */; };
 		34B5BD5F50B5E1786EB4BD67 /* ManyakStudio in Frameworks */ = {isa = PBXBuildFile; productRef = 3C87960E8B3D823FA1CE83B3 /* ManyakStudio */; };
+		116DD4EBC969AD785F02F1B0 /* AmplitudeSwift in Frameworks */ = {isa = PBXBuildFile; productRef = ACD1F67F7B23C6EC7AA83C18 /* AmplitudeSwift */; };
+		D60CF92562BE0AA98B5A8964 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8873AE3FD776398486384A63 /* FirebaseCore */; };
+		2D6471ECEB0DE23DA9D7D635 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = BD694B82A3B0311BBD043A1E /* FirebaseCrashlytics */; };
+		9CF5FC70A7CD98D984288693 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = E514CAA26B9E000AA8DAF6CE /* GoogleSignIn */; };
+		0430A8E3CC4470E70E9A6147 /* KakaoSDKAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 14A0371FB0EA23D40D3BCFA7 /* KakaoSDKAuth */; };
+		6AA5608C34599BCD486BB680 /* KakaoSDKUser in Frameworks */ = {isa = PBXBuildFile; productRef = 906E395EF89A47647206E5DC /* KakaoSDKUser */; };
+		FB254C0C63F29F7C25A5D8F8 /* KakaoSDKCommon in Frameworks */ = {isa = PBXBuildFile; productRef = FECE8B2373C11359FD7EC743 /* KakaoSDKCommon */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -69,6 +76,13 @@
 				FACA11B82D1D54044873BB38 /* ManyakOnboarding in Frameworks */,
 				AE06B13441D3FB7F188B8571 /* ManyakStory in Frameworks */,
 				34B5BD5F50B5E1786EB4BD67 /* ManyakStudio in Frameworks */,
+				116DD4EBC969AD785F02F1B0 /* AmplitudeSwift in Frameworks */,
+				D60CF92562BE0AA98B5A8964 /* FirebaseCore in Frameworks */,
+				2D6471ECEB0DE23DA9D7D635 /* FirebaseCrashlytics in Frameworks */,
+				9CF5FC70A7CD98D984288693 /* GoogleSignIn in Frameworks */,
+				0430A8E3CC4470E70E9A6147 /* KakaoSDKAuth in Frameworks */,
+				6AA5608C34599BCD486BB680 /* KakaoSDKUser in Frameworks */,
+				FB254C0C63F29F7C25A5D8F8 /* KakaoSDKCommon in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -145,6 +159,13 @@
 				6FAFA3BB588B49C5FEDDED8D /* ManyakOnboarding */,
 				FE3D7F6D8530455262193646 /* ManyakStory */,
 				3C87960E8B3D823FA1CE83B3 /* ManyakStudio */,
+				ACD1F67F7B23C6EC7AA83C18 /* AmplitudeSwift */,
+				8873AE3FD776398486384A63 /* FirebaseCore */,
+				BD694B82A3B0311BBD043A1E /* FirebaseCrashlytics */,
+				E514CAA26B9E000AA8DAF6CE /* GoogleSignIn */,
+				14A0371FB0EA23D40D3BCFA7 /* KakaoSDKAuth */,
+				906E395EF89A47647206E5DC /* KakaoSDKUser */,
+				FECE8B2373C11359FD7EC743 /* KakaoSDKCommon */,
 			);
 			productName = Manyak;
 			productReference = 5D5B871DD1DFAF2B8A7EB99E /* Manyak.app */;
@@ -176,6 +197,10 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				715E1E3F015A64BA0327CAEF /* XCLocalSwiftPackageReference ".." */,
+				B1AEFB267FECCA2E4BFAEFD7 /* XCRemoteSwiftPackageReference "Amplitude-Swift" */,
+				8B10AA99435314F39209B974 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				7B9EE08C84BCA09F2AC9832B /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+				2BCDC68D62DE40F79E77AD00 /* XCRemoteSwiftPackageReference "kakao-ios-sdk" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 86024CAD1E83101D97359D73 /* Products */;
@@ -286,6 +311,41 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		B1AEFB267FECCA2E4BFAEFD7 /* XCRemoteSwiftPackageReference "Amplitude-Swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/amplitude/Amplitude-Swift.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.20.1;
+			};
+		};
+		8B10AA99435314F39209B974 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.2.0;
+			};
+		};
+		7B9EE08C84BCA09F2AC9832B /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 10.1.0;
+			};
+		};
+		2BCDC68D62DE40F79E77AD00 /* XCRemoteSwiftPackageReference "kakao-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/kakao/kakao-ios-sdk.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.30.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		2FF6678D38AA98E40F91BB00 /* ManyakCommon */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -362,6 +422,41 @@
 		3C87960E8B3D823FA1CE83B3 /* ManyakStudio */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ManyakStudio;
+		};
+		ACD1F67F7B23C6EC7AA83C18 /* AmplitudeSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B1AEFB267FECCA2E4BFAEFD7 /* XCRemoteSwiftPackageReference "Amplitude-Swift" */;
+			productName = AmplitudeSwift;
+		};
+		8873AE3FD776398486384A63 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8B10AA99435314F39209B974 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		BD694B82A3B0311BBD043A1E /* FirebaseCrashlytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8B10AA99435314F39209B974 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCrashlytics;
+		};
+		E514CAA26B9E000AA8DAF6CE /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7B9EE08C84BCA09F2AC9832B /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+		14A0371FB0EA23D40D3BCFA7 /* KakaoSDKAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2BCDC68D62DE40F79E77AD00 /* XCRemoteSwiftPackageReference "kakao-ios-sdk" */;
+			productName = KakaoSDKAuth;
+		};
+		906E395EF89A47647206E5DC /* KakaoSDKUser */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2BCDC68D62DE40F79E77AD00 /* XCRemoteSwiftPackageReference "kakao-ios-sdk" */;
+			productName = KakaoSDKUser;
+		};
+		FECE8B2373C11359FD7EC743 /* KakaoSDKCommon */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2BCDC68D62DE40F79E77AD00 /* XCRemoteSwiftPackageReference "kakao-ios-sdk" */;
+			productName = KakaoSDKCommon;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
