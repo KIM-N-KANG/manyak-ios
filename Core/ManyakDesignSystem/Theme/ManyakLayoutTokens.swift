@@ -253,6 +253,12 @@ public struct ManyakMotion: Sendable {
     public let loginBackdropCrossfadeMillis: Int
     /// 로그인 가입 혜택 배지가 한 방향으로 떠오르거나 내려앉는 시간
     public let floatingBadgeMillis: Int
+    /// 탐색 칸에서 새 표지가 겹쳐 나타나는 시간, 대각선 한 칸마다 늦추는 시간과 그 상한입니다.
+    public let tileSwapMillis: Int
+    public let tileSwapWaveStepMillis: Int
+    public let tileSwapWaveMaxMillis: Int
+    /// 새 표지가 나타나기 시작하는 배율입니다.
+    public let tileSwapStartScale: CGFloat
 
     static let standard = ManyakMotion(
         elementEnterMillis: 200,
@@ -268,6 +274,15 @@ public struct ManyakMotion: Sendable {
         refreshMinimumMillis: 300,
         loginBackdropHoldMillis: 4000,
         loginBackdropCrossfadeMillis: 1200,
-        floatingBadgeMillis: 1200
+        floatingBadgeMillis: 1200,
+        tileSwapMillis: 420,
+        tileSwapWaveStepMillis: 45,
+        tileSwapWaveMaxMillis: 450,
+        tileSwapStartScale: 0.96
     )
+
+    /// 천천히 멈추는 감속 곡선입니다. 새로 들어온 요소가 제자리에 내려앉는 느낌을 줍니다. Android, 웹과 같은 곡선입니다.
+    public func settle(millis: Int) -> Animation {
+        .timingCurve(0.22, 1, 0.36, 1, duration: Double(millis) / 1000)
+    }
 }

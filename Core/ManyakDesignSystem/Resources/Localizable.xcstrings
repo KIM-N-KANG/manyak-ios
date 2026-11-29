@@ -407,17 +407,6 @@
           }
         }
       }
-    },
-    "story_turn_count_description": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "누적 턴 수 %@"
-          }
-        }
-      }
     }
   },
   "version": "1.0"
