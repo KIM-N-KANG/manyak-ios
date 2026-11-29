@@ -12,7 +12,7 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
     public private(set) var state: State
 
     @ObservationIgnored private let intents: AsyncStream<Intent>.Continuation
-    @ObservationIgnored private let events: AsyncStream<Event>.Continuation
+    @ObservationIgnored private let events: AsyncStream<MviEventMessage<Event>>.Continuation
     @ObservationIgnored private let effectQueue = EffectQueue<Effect>()
     @ObservationIgnored private var tasks: [AnyHashable: (token: UInt64, task: Task<Void, Never>)] = [:]
     @ObservationIgnored private var lastTaskToken: UInt64 = 0
@@ -20,7 +20,7 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
     public init(initialState: State) {
         state = initialState
         let (intentStream, intents) = AsyncStream.makeStream(of: Intent.self, bufferingPolicy: .unbounded)
-        let (eventStream, events) = AsyncStream.makeStream(of: Event.self, bufferingPolicy: .unbounded)
+        let (eventStream, events) = AsyncStream.makeStream(of: MviEventMessage<Event>.self, bufferingPolicy: .unbounded)
         self.intents = intents
         self.events = events
         // 소비 루프가 Store를 강하게 잡으면 화면이 사라져도 Store가 해제되지 않습니다.
@@ -31,9 +31,14 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
             }
         }
         Task { [weak self] in
-            for await event in eventStream {
-                guard let self else { return }
-                self.state = Self.reduce(self.state, event)
+            for await message in eventStream {
+                switch message {
+                case .event(let event):
+                    guard let self else { return }
+                    self.state = Self.reduce(self.state, event)
+                case .reduced(let waiter):
+                    waiter.resume()
+                }
             }
         }
     }
@@ -76,6 +81,7 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
     /// 앞 Intent가 보낸 Event가 아직 `reduce`되지 않은 `state`를 볼 수 있으므로
     /// 중복 실행은 `state`가 아니라 `launch`의 작업 키와 `.singleFlight`로 막습니다.
     /// 서로 겹치면 안 되는 다른 작업은 `isRunning(_:)`으로 막고, 취소할 작업도 `state`가 아니라 작업 키로 정합니다.
+    /// 보낼 값이나 그 요청을 막는 잠금을 `state`로 정해야 하면 먼저 `awaitDispatchedEvents()`를 기다립니다.
     open func handle(_ intent: Intent) async {
         preconditionFailure("\(Self.self)가 handle(_:)을 구현하지 않았습니다.")
     }
@@ -86,7 +92,18 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
     }
 
     public final func dispatch(_ event: Event) {
-        Self.enqueue(event, into: events)
+        Self.enqueue(.event(event), into: events)
+    }
+
+    /// 지금까지 통로에 넣은 Event가 모두 `state`에 반영될 때까지 기다립니다.
+    ///
+    /// Intent 처리는 앞 Intent가 보낸 Event가 반영되기 전 `state`를 볼 수 있습니다. 부수효과의 내용(보낼 값)이나
+    /// 그 부수효과를 막는 잠금을 `state`로 정해야 하면 먼저 이것을 기다립니다. 기다리는 동안 다음 Intent는 처리하지 않습니다.
+    /// 그 사이 시작한 작업이 보내는 Event는 기다리지 않습니다.
+    public final func awaitDispatchedEvents() async {
+        await withCheckedContinuation { waiter in
+            Self.enqueue(.reduced(waiter), into: events)
+        }
     }
 
     public final func emit(_ effect: Effect) {
@@ -128,6 +145,7 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
     ///
     /// 서로 겹치면 안 되는 다른 종류의 작업을 시작하기 전에 확인합니다.
     /// `state`는 앞 Intent가 보낸 Event가 반영되기 전일 수 있어 이 확인을 대신하지 못합니다.
+    /// `awaitDispatchedEvents()`를 기다려도 작업이 보내는 시작과 끝 Event는 아직 반영되지 않았을 수 있습니다.
     /// `cancel(_:)`은 키를 바로 지우므로 취소한 작업이 아직 끝나지 않았어도 `false`입니다.
     public final func isRunning<Key: Hashable & Sendable>(_ key: Key) -> Bool {
         tasks[AnyHashable(key)] != nil
@@ -168,7 +186,7 @@ public enum LaunchPolicy: Sendable {
 /// 취소 여부를 보내는 작업의 `Task.isCancelled`로 판단하므로 `launch` 작업과 그 구조화된 하위 작업에서만 씁니다.
 /// 구조화되지 않은 `Task`에 넘기면 Store가 작업을 취소해도 결과가 닿습니다.
 public struct MviOutput<Event: Sendable, Effect: Sendable>: Sendable {
-    fileprivate let events: AsyncStream<Event>.Continuation
+    fileprivate let events: AsyncStream<MviEventMessage<Event>>.Continuation
     fileprivate let effectQueue: EffectQueue<Effect>
 
     /// 취소 확인과 전달이 Store와 같은 메인 액터에서 일어나므로 취소 뒤의 결과는 Store에 닿지 않습니다.
@@ -176,7 +194,7 @@ public struct MviOutput<Event: Sendable, Effect: Sendable>: Sendable {
     public func send(_ event: Event) {
         guard !Task.isCancelled else { return }
         // Store가 이미 해제돼 통로가 닫혔으면 결과를 받을 화면도 없습니다.
-        _ = events.yield(event)
+        _ = events.yield(.event(event))
     }
 
     @MainActor
@@ -184,4 +202,10 @@ public struct MviOutput<Event: Sendable, Effect: Sendable>: Sendable {
         guard !Task.isCancelled else { return }
         effectQueue.push(effect)
     }
+}
+
+/// Event 통로의 값입니다. 기다림 표시는 그 앞에 넣은 Event가 모두 반영된 뒤에 풀립니다.
+private enum MviEventMessage<Event: Sendable>: Sendable {
+    case event(Event)
+    case reduced(CheckedContinuation<Void, Never>)
 }

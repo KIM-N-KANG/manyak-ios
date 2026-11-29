@@ -289,4 +289,15 @@ struct ProfileEditStoreTests {
         gates.open(1)
         #expect(await waitUntil { fixture.effects.received == [.saved] })
     }
+
+    @Test("저장 중에는 닉네임과 프리셋을 바꾸지 않는다")
+    func submittingLocksInput() {
+        var state = ProfileEditState()
+        state.nickname = "이야기꾼"
+        state.isSubmitting = true
+        let preset = ProfilePreset(key: "프리셋", imageURL: nil, thumbnail: nil)
+
+        #expect(ProfileEditStore.reduce(state, .nicknameChanged("다른닉네임")) == state)
+        #expect(ProfileEditStore.reduce(state, .presetSelected(preset)) == state)
+    }
 }
