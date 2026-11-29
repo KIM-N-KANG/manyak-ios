@@ -6,7 +6,6 @@ import UserNotifications
 @main
 struct ManyakApp: App {
     private let services: AppServices
-    @State private var toast = ManyakToastCenter()
 
     init() {
         let services = AppServices()
@@ -23,7 +22,7 @@ struct ManyakApp: App {
         WindowGroup(id: "main") {
             root
                 .manyakImageLoader(services.imageLoader)
-                .manyakToastOverlay(toast)
+                .manyakToastOverlay(services.toast)
                 .manyakTheme()
                 .manyakThemeMode(services.themeModes)
                 .onOpenURL { url in
