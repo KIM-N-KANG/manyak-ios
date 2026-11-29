@@ -200,13 +200,32 @@
     final class PreviewMembers: MemberCreditAccess {
         private(set) var memberCredit: MemberCredit?
         @ObservationIgnored private let refreshed: MemberCredit?
+        @ObservationIgnored private let later: MemberCredit?
+        @ObservationIgnored private let delay: Duration
+        @ObservationIgnored private var reads = 0
 
-        init(_ credit: MemberCredit?) {
+        /// - Parameters:
+        ///   - credit: 다시 읽기가 돌려줄 값입니다. `nil`이면 다시 읽기가 실패합니다.
+        ///   - later: 있으면 두 번째 다시 읽기부터 이 값을 돌려줍니다. 출석 뒤 다시 읽기를 흉내 냅니다.
+        init(
+            _ credit: MemberCredit?,
+            initial: MemberCredit? = nil,
+            later: MemberCredit? = nil,
+            delay: Duration = .milliseconds(300)
+        ) {
             refreshed = credit
+            memberCredit = initial
+            self.later = later
+            self.delay = delay
         }
 
         func refreshMemberCredit() async throws(CancellationError) -> DomainResult<MemberCredit> {
-            try? await Task.sleep(for: .milliseconds(300))
+            reads += 1
+            try? await Task.sleep(for: delay)
+            if reads > 1, let later {
+                memberCredit = later
+                return .success(later)
+            }
             guard let refreshed else { return .failure(.network) }
             memberCredit = refreshed
             return .success(refreshed)

@@ -131,6 +131,8 @@ public struct ManyakSizes: Sendable {
     public let borderWidth: CGFloat
     /// 1pt. 입력과 검색 메뉴의 경계
     public let inputBorderWidth: CGFloat
+    /// 1.5pt. 밑줄 탭의 선택 표시선
+    public let underlineTabIndicator: CGFloat
     /// 4pt. 같은 밝기의 바탕과 겹치는 떠 있는 판의 그림자
     public let selectMenuElevation: CGFloat
     /// 3pt. 로그인 가입 혜택 배지가 떠오르는 높이
@@ -165,6 +167,7 @@ public struct ManyakSizes: Sendable {
         choiceListMaxHeight: 284,
         borderWidth: 1,
         inputBorderWidth: 1,
+        underlineTabIndicator: 1.5,
         selectMenuElevation: 4,
         floatingBadgeLift: 3,
         headlineShadowRadius: 6

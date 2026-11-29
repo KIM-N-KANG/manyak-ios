@@ -53,6 +53,33 @@ public struct ManyakCreditAmount: View {
     }
 }
 
+/// 회원 잔액 상자입니다. 중립 배경 위에 "내 이프"를 두고 그 아래 오른쪽에 큰 수치를 둡니다.
+///
+/// VoiceOver는 "내 이프"와 수치를 한 요소로 읽습니다. 잔액을 모르면 수치 자리에만 자리표시를 둡니다.
+public struct ManyakCreditBalanceCard: View {
+    @Environment(\.manyakTheme) private var theme
+
+    private let balance: Int?
+
+    /// - Parameter balance: 받지 못했으면 `nil`입니다. 0으로 바꿔 넘기지 않습니다.
+    public init(balance: Int?) {
+        self.balance = balance
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.inline) {
+            Text(String(localized: "credit_balance_label", bundle: .module))
+                .manyakTextStyle(theme.typography.bodyMediumStrong)
+                .foregroundStyle(theme.colors.textSubtle)
+            ManyakCreditAmount(balance, style: \.headlineSmall)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(theme.spacing.gutter)
+        .background(theme.colors.backgroundNeutral, in: theme.shapes.card)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// 이프 부족 시트가 그릴 값입니다. 소비 화면이 자기 Store의 부족 상태에서 만듭니다.
 public struct ManyakCreditShortageSheetModel: Equatable, Sendable {
     public var isPresented: Bool

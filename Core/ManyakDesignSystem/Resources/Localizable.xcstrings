@@ -34,6 +34,17 @@
         }
       }
     },
+    "credit_balance_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 이프"
+          }
+        }
+      }
+    },
     "credit_shortage_attendance": {
       "extractionState": "manual",
       "localizations": {

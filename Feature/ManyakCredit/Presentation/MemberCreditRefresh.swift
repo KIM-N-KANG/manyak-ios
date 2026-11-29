@@ -30,3 +30,24 @@ struct MemberCreditRefreshSchedule: Equatable {
         lastSuccess = now
     }
 }
+
+/// 충전 화면들이 함께 쓰는 자동 재조회 간격 기록입니다. 앱 조립 객체가 하나만 만들어 충전 Store마다 넘깁니다.
+///
+/// Store는 충전 화면을 열 때마다 새로 생기므로 기록을 Store에 두면 닫았다 바로 다시 열 때 같은 조회가 반복됩니다.
+@MainActor
+public final class MemberCreditRefreshLimiter {
+    private let clock: any AppClock
+    private var schedule = MemberCreditRefreshSchedule()
+
+    public init(clock: any AppClock) {
+        self.clock = clock
+    }
+
+    func shouldRefresh(_ trigger: MemberCreditRefreshTrigger) -> Bool {
+        schedule.shouldRefresh(trigger, at: clock.continuousNow())
+    }
+
+    func recordSuccess() {
+        schedule.recordSuccess(at: clock.continuousNow())
+    }
+}
