@@ -1,4 +1,5 @@
 import ManyakDesignSystem
+import ManyakMy
 import ManyakNavigation
 import SwiftUI
 
@@ -47,8 +48,25 @@ struct MainShell: View {
         // 탭 바 선택은 글자 색입니다. 탭 내용은 위에서 textBrand로 되돌립니다.
         .tint(theme.colors.text)
         .environment(\.manyakExternalEntryArrivals, entryArrivals)
-        // 외부 진입의 소비 조건인 프로필 도착과 푸시 수신자 비교에 쓸 회원 정보를 셸이 나타날 때 읽습니다.
-        .task { _ = try? await services.memberProfiles.refresh() }
+        .sheet(isPresented: invitesOnboarding) {
+            InviteOnboardingSheet(
+                store: InviteOnboardingStore(
+                    api: InviteAPI(client: services.authorizedClient),
+                    onboarding: services.inviteOnboarding,
+                    profiles: services.memberProfiles,
+                    policy: services.creditPolicy,
+                    analytics: services.analytics
+                ),
+                // 닫기와 등록은 대기 표시를 지우므로 시트가 따라 닫힙니다.
+                onClose: {}
+            )
+        }
+        .task {
+            // 셸은 회원 확인과 필수 동의 뒤에만 나타나므로 이전 회원의 표시가 이미 지워진 뒤입니다.
+            services.inviteOnboarding.reload()
+            // 외부 진입의 소비 조건인 프로필 도착과 푸시 수신자 비교에 쓸 회원 정보를 셸이 나타날 때 읽습니다.
+            _ = try? await services.memberProfiles.refresh()
+        }
         // 프로필을 읽지 못해 진입이 남아 있으면 앱이 다시 앞으로 올 때 다시 읽어 소비 계기를 만듭니다.
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, services.entries.pending != nil, services.memberProfiles.profile == nil else {
@@ -88,6 +106,17 @@ struct MainShell: View {
         else { return }
         entryArrivals += 1
         router.open(entry.destination(currentMemberId: memberId))
+    }
+
+    /// 가입 뒤 초대 코드 안내는 홈 탭 루트에서만 띄웁니다. 다른 탭이나 하위 화면에서는 홈 루트로 돌아올 때까지 미룹니다.
+    private var invitesOnboarding: Binding<Bool> {
+        Binding(
+            get: {
+                services.inviteOnboarding.isPending && router.selectedTab == .home
+                    && router.stack(for: .home).isEmpty
+            },
+            set: { _ in }
+        )
     }
 
     /// 탭 바가 보이는 동안 토스트를 탭 바 위로 올립니다. 키보드가 열리면 토스트 창이 키보드를 피하지 않으므로 올리지 않습니다.
