@@ -205,6 +205,50 @@ struct SocialSignInTests {
         #expect(await gate.state == .pending)
     }
 
+    @Test("서버 응답을 기다리는 사이 종료가 시작되면 늦은 가입 대기를 공개하지 않는다")
+    func barrierDuringServerDropsLatePending() async throws {
+        let latch = Latch()
+        let stub = HTTPStub { _ in
+            await latch.wait()
+            return Self.consentRequired
+        }
+        let signIn = signIn(stub)
+        let pending = Task { try await signIn.signIn(with: .google) }
+        #expect(await waitUntil { stub.requests.count == 1 })
+
+        let gate = gate
+        let closing = Task { await gate.closeBarrier() }
+        while await gate.begin() != nil {
+            await Task.yield()
+        }
+        latch.open()
+        await closing.value
+
+        #expect(try await pending.value.failure == .unauthorized)
+        #expect(signIn.pendingSignup == nil)
+        #expect(await gate.state == .pending)
+    }
+
+    @Test("진행 중인 로그인이 있으면 새 로그인을 시작하지 않고 앞의 가입 대기를 지우지 않는다")
+    func concurrentSignInRefused() async throws {
+        let latch = Latch()
+        let stub = HTTPStub { _ in
+            await latch.wait()
+            return Self.consentRequired
+        }
+        let identity = FakeProviderIdentity()
+        let signIn = signIn(stub, identity: identity)
+        let first = Task { try await signIn.signIn(with: .google) }
+        #expect(await waitUntil { stub.requests.count == 1 })
+
+        let second = try await signIn.signIn(with: .kakao)
+        latch.open()
+
+        #expect(second.failure == .providerCancelled)
+        #expect(identity.providers == [.google])
+        #expect(try await first.value.get() == .consentRequired(try #require(signIn.pendingSignup)))
+    }
+
     @Test("종료 정리 중에는 로그인을 시작하지 않는다")
     func closedBarrierBlocksSignIn() async throws {
         await gate.closeBarrier()

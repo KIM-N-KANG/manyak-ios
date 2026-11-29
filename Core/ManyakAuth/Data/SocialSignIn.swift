@@ -12,6 +12,8 @@ public final class SocialSignIn: Sendable {
     private let server: SocialServer
     private let identity: any ProviderIdentity
     private let pending: PendingSignupStore
+    /// 진행 중인 로그인이 있는지입니다. 게스트 세대 안의 두 로그인은 세대로 구분되지 않아 하나만 둡니다.
+    private let isSigningIn = Mutex(false)
 
     /// 서버 인증은 무인증 `client`로 보냅니다. 토큰은 `tokens`가 저장하고 회원을 공개합니다.
     public convenience init(
@@ -38,7 +40,14 @@ public final class SocialSignIn: Sendable {
 
     /// `provider`의 SDK에서 ID 토큰을 받아 서버에 로그인합니다. 사용자가 제공자 화면을 닫으면 `providerCancelled`입니다.
     /// 종료 정리 중이거나 그 사이 세션이 바뀌었으면 결과를 반영하지 않고 `unauthorized`입니다.
+    /// 이미 진행 중인 로그인이 있으면 시작하지 않고 안내 없는 `providerCancelled`입니다.
     public func signIn(with provider: AuthProvider) async throws(CancellationError) -> DomainResult<SignInOutcome> {
+        let started = isSigningIn.withLock { isSigningIn in
+            defer { isSigningIn = true }
+            return !isSigningIn
+        }
+        guard started else { return .failure(.providerCancelled) }
+        defer { isSigningIn.withLock { $0 = false } }
         // 공유 기기에서 끝내지 않은 가입이 다음 로그인에 섞이지 않게 먼저 버립니다.
         pending.clear()
         guard let work = await gate.begin() else { return .failure(.unauthorized) }
