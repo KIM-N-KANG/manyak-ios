@@ -79,7 +79,12 @@ let package = Package(
             path: "Feature/ManyakCredit",
             resources: [.process("Resources")]
         ),
-        .target(name: "ManyakHome", dependencies: base, path: "Feature/ManyakHome"),
+        .target(
+            name: "ManyakHome",
+            dependencies: base,
+            path: "Feature/ManyakHome",
+            resources: [.process("Resources")]
+        ),
         .target(
             name: "ManyakLegal",
             dependencies: base,
