@@ -13,15 +13,11 @@ public actor DeviceIdStore: DeviceIdAccess {
     }
 
     /// 앱이 쓰는 파일 위치입니다. 출시 뒤에는 바꾸지 않습니다.
-    public static func defaultFileURL() throws -> URL {
-        let support = try FileManager.default.url(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask,
-            appropriateFor: nil,
-            create: true
-        )
-        return support.appending(path: "device-id", directoryHint: .notDirectory)
-    }
+    /// 폴더는 쓸 때 만듭니다. 첫 잠금 해제 전 시작에서 폴더를 만들다 실패해 앱 조립이 멈추지 않게 합니다.
+    public static let defaultFileURL = URL.applicationSupportDirectory.appending(
+        path: "device-id",
+        directoryHint: .notDirectory
+    )
 
     // 액터 안에서 기다림 없이 읽고 쓰므로 동시에 불러도 값을 두 번 만들지 않습니다.
     public func deviceId() -> String? {

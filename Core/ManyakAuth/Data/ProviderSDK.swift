@@ -26,6 +26,11 @@ public final class ProviderSDK: ProviderIdentity {
     /// 앱이 다시 활성화된 뒤 복귀 URL을 기다리는 시간입니다. URL과 활성화 알림의 순서가 정해져 있지 않습니다.
     static let kakaoTalkReturnGrace: Duration = .seconds(1)
 
+    #if DEBUG
+        /// 화면 확인용 Debug 서버로 띄운 앱이 제공자 화면 없이 서버에 보내는 ID 토큰입니다. 출시 빌드에는 없습니다.
+        public var debugIdToken: String?
+    #endif
+
     /// `presentingViewController`는 제공자 로그인 화면을 띄울 기준 화면을 현재 창에서 찾습니다.
     public init(
         configuration: ProviderConfiguration,
@@ -55,8 +60,20 @@ public final class ProviderSDK: ProviderIdentity {
         return configuration.google != nil && GIDSignIn.sharedInstance.handle(url)
     }
 
+    /// 두 SDK가 이 기기에 남긴 로그인 상태를 지웁니다. 로그인 직후에도 지우므로 대개 지울 것이 없지만 종료마다 둘 다 실행합니다.
+    /// 카카오는 원격 로그아웃 없이 로컬 토큰만 지웁니다. 서버에 보낸 것은 ID 토큰뿐이라 카카오 세션을 이어 쓰지 않습니다.
+    func clearLocalState() -> Bool {
+        GIDSignIn.sharedInstance.signOut()
+        TokenManager.manager.deleteToken()
+        // 두 SDK 모두 지우기 결과를 돌려주지 않아 남은 상태를 다시 읽어 판정합니다.
+        return GIDSignIn.sharedInstance.currentUser == nil && TokenManager.manager.getToken() == nil
+    }
+
     func idToken(for provider: AuthProvider) async -> DomainResult<String> {
-        switch provider {
+        #if DEBUG
+            if let debugIdToken { return .success(debugIdToken) }
+        #endif
+        return switch provider {
         case .google: await googleIdToken()
         case .kakao: await kakaoIdToken()
         }
