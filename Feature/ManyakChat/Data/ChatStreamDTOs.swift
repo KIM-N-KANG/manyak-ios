@@ -5,11 +5,16 @@ import ManyakNetwork
 extension ChatStreamRequest {
     func httpRequest(chatId: String) -> HTTPRequest {
         switch self {
-        case .continue(let userInput, let lastTurnId, let realtimeImage):
+        case .continue(let userInput, let source, let lastTurnId, let realtimeImage):
             HTTPRequest(
                 .post,
                 "chats/\(chatId)/turns/stream",
-                body: ContinueBody(userInput: userInput, lastTurnId: lastTurnId, realtimeImage: realtimeImage)
+                body: ContinueBody(
+                    userInput: userInput,
+                    source: source,
+                    lastTurnId: lastTurnId,
+                    realtimeImage: realtimeImage
+                )
             )
         case .regenerate(let turnId, let realtimeImage):
             HTTPRequest(
@@ -36,18 +41,31 @@ extension ChatStreamRequest {
 
 /// 이어쓰기 본문입니다. 서버는 `lastTurnId`가 빠지면 마지막 턴 비교를 건너뛰므로 첫 턴도 `null`을 명시합니다.
 /// `realtimeImage`도 서버 기본값(켬)에 기대지 않고 늘 보냅니다.
+/// 추천에서 온 입력은 원본 턴과 순번을 함께 싣고, 원본 턴이 없으면 순번도 싣지 않습니다.
 struct ContinueBody: Encodable, Sendable {
     let userInput: String
+    let source: ChatInputSource
     let lastTurnId: Int64?
     let realtimeImage: Bool
 
     private enum CodingKeys: String, CodingKey {
-        case userInput, lastTurnId, realtimeImage
+        case userInput, userSource, sourceTurnId, choiceOrder, lastTurnId, realtimeImage
     }
 
     func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(userInput, forKey: .userInput)
+        switch source {
+        case .typed:
+            try container.encode("typed", forKey: .userSource)
+        case .choice(let turnId, let order), .editedChoice(let turnId, let order):
+            let isChoice = if case .choice = source { true } else { false }
+            try container.encode(isChoice ? "choice" : "edited_choice", forKey: .userSource)
+            if let turnId {
+                try container.encode(turnId, forKey: .sourceTurnId)
+                try container.encode(order, forKey: .choiceOrder)
+            }
+        }
         try container.encode(lastTurnId, forKey: .lastTurnId)
         try container.encode(realtimeImage, forKey: .realtimeImage)
     }

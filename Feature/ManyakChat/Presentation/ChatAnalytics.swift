@@ -39,6 +39,35 @@ extension AnalyticsEvent {
     }
 }
 
+extension AnalyticsEvent {
+    /// 새 턴을 여는 전송입니다. `input_mode`는 `block`, `plain`, 추천을 바로 보내면 `choice`입니다. 입력 원문은 싣지 않습니다.
+    static func chatMessageInputSubmitted(chatId: String, turnNumber: Int, inputMode: String) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_chat_messageInput_submitted",
+            ["chat_id": .string(chatId), "turn_number": .int(turnNumber), "input_mode": .string(inputMode)]
+        )
+    }
+
+    static func chatChoiceOptionSelected(chatId: String, turnNumber: Int, position: Int) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_chat_choiceOption_selected",
+            ["chat_id": .string(chatId), "turn_number": .int(turnNumber), "position": .int(position)]
+        )
+    }
+
+    static func chatChoiceFillButtonClicked(chatId: String, turnNumber: Int, position: Int) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_chat_choiceFillButton_clicked",
+            ["chat_id": .string(chatId), "turn_number": .int(turnNumber), "position": .int(position)]
+        )
+    }
+
+    /// 실패 안내를 띄울 때만 보냅니다. 이어받았거나 저장된 턴을 확인한 경우와 화면 이탈은 보내지 않습니다.
+    static func chatStreamErrorShown(chatId: String, turnNumber: Int) -> AnalyticsEvent {
+        AnalyticsEvent("client_chat_streamError_shown", ["chat_id": .string(chatId), "turn_number": .int(turnNumber)])
+    }
+}
+
 extension ChatInputBlock.Kind {
     fileprivate var analyticsName: String {
         switch self {

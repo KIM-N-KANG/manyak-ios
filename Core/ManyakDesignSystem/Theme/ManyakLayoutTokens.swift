@@ -300,6 +300,10 @@ public struct ManyakMotion: Sendable {
     public let tileSwapStartScale: CGFloat
     /// 제작 대기의 순환 문구와 글자 위를 지나는 밝은 띠의 한 주기입니다.
     public let shimmerCycleMillis: Int
+    /// 채팅 응답 대기 문구가 다음 문구로 넘어가는 간격입니다.
+    public let cyclingPhraseMillis: Int
+    /// 채팅 "다음 내용 준비 중" 위를 반짝임 띠가 한 번 지나가는 시간입니다.
+    public let writingShimmerMillis: Int
 
     static let standard = ManyakMotion(
         elementEnterMillis: 200,
@@ -320,7 +324,9 @@ public struct ManyakMotion: Sendable {
         tileSwapWaveStepMillis: 45,
         tileSwapWaveMaxMillis: 450,
         tileSwapStartScale: 0.96,
-        shimmerCycleMillis: 4000
+        shimmerCycleMillis: 4000,
+        cyclingPhraseMillis: 4000,
+        writingShimmerMillis: 2000
     )
 
     /// 행을 펼치고 접는 튕김 없는 스프링입니다. 채팅 시작 시트의 행과 접는 입력이 씁니다.

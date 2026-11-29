@@ -5,4 +5,10 @@
 public protocol ChatDevicePreferences: Sendable {
     var inputMode: ChatInputMode { get }
     func setInputMode(_ mode: ChatInputMode)
+    /// AI 추천 입력입니다. 기본은 켬입니다.
+    var choicesEnabled: Bool { get }
+    func setChoicesEnabled(_ enabled: Bool)
+    /// 실시간 이미지입니다. 기본은 끔입니다. 요청마다 이 값을 명시해 보냅니다.
+    var realtimeImageEnabled: Bool { get }
+    func setRealtimeImageEnabled(_ enabled: Bool)
 }
