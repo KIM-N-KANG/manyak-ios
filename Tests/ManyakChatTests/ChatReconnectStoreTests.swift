@@ -1,0 +1,147 @@
+import Foundation
+import ManyakTesting
+import Testing
+
+@testable import ManyakChat
+@testable import ManyakCommon
+
+@MainActor
+@Suite("채팅방 재연결과 이어받기")
+struct ChatReconnectStoreTests {
+    private let analytics = AnalyticsLog()
+    private let details = FakeChatDetails()
+    private let streams = FakeStreams()
+    private let clock = ManualClock()
+
+    private func makeStore() -> ChatRoomStore {
+        ChatRoomStore(
+            chatId: "chat-1",
+            details: details,
+            streams: streams,
+            choices: FakeChoices(),
+            preferences: FakeChatPreferences(choicesEnabled: false),
+            trials: nil,
+            analytics: analytics,
+            clock: clock
+        )
+    }
+
+    private func opened(_ detail: ChatDetail) async -> (ChatRoomStore, CollectedEffects<ChatRoomEffect>) {
+        let store = makeStore()
+        let effects = CollectedEffects(store.effects())
+        store.send(.appeared)
+        _ = await waitUntil { details.calls.waitingCount == 1 }
+        details.calls.resolve(.success(detail))
+        _ = await waitUntil { store.state.content == .room }
+        return (store, effects)
+    }
+
+    private func send(_ store: ChatRoomStore, _ text: String) async {
+        if let id = store.state.composer.blocks.last?.id { store.send(.composer(.editBlock(id: id, text: text))) }
+        _ = await waitUntil { store.state.composer.hasInput }
+        store.send(.send)
+        _ = await waitUntil { streams.calls.waitingCount == 1 }
+    }
+
+    @Test("받은 뒤 끊기면 아는 생성 ID로 곧바로 다시 붙어 처음부터 다시 받고 완료한다")
+    func reconnectsImmediatelyWithKnownId() async {
+        let (store, effects) = await opened(chatDetail(turns: [turn(1)]))
+        await send(store, "문을 연다")
+        await streams.emit(.started(generationId: "g1"))
+        await streams.emit(.token("앞"))
+        #expect(await waitUntil { store.state.generation?.pieces == [.text("앞")] })
+        streams.calls.resolve(.success(.dropped))
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        #expect(streams.requests.last == .reconnect(generationId: "g1"))
+        #expect(clock.pendingSleepCount == 0)
+        await streams.emit(.started(generationId: "g1"))
+        #expect(await waitUntil { store.state.generation?.pieces == [] })
+        await streams.emit(.token("앞뒤"))
+        streams.calls.resolve(.success(.completed))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1), turn(2)])))
+        #expect(await waitUntil { !store.state.isGenerating && store.state.detail?.turns.count == 2 })
+        #expect(effects.received.isEmpty)
+    }
+
+    @Test("재연결은 즉시와 1, 2, 4초 뒤 최대 4회이고 다 쓰면 결과를 상세로 판정한다")
+    func reconnectBudget() async {
+        let (store, effects) = await opened(chatDetail(turns: [turn(1)]))
+        await send(store, "문을 연다")
+        await streams.emit(.started(generationId: "g1"))
+        streams.calls.resolve(.success(.dropped))
+        // 첫 재연결은 아는 ID로 즉시 보내고 404로 열리지 못합니다.
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        streams.calls.resolve(.success(.rejected(status: 404, error: .server(status: 404, code: nil, requestId: nil))))
+        for seconds in [1, 2, 4] {
+            #expect(await waitUntil { clock.pendingSleepCount == 1 })
+            clock.advance(by: .seconds(seconds))
+            // 직전 차례에서 생성 ID를 받지 못했으니 상세로 찾습니다.
+            #expect(await waitUntil { details.calls.waitingCount == 1 })
+            details.calls.resolve(.success(chatDetail(turns: [turn(1)], generating: generating("g1"))))
+            #expect(await waitUntil { streams.calls.waitingCount == 1 })
+            streams.calls.resolve(
+                .success(.rejected(status: 503, error: .server(status: 503, code: nil, requestId: nil)))
+            )
+        }
+        // 차례를 다 쓴 생성이 상세에 그대로 진행 중이면 다시 따라가지 않고 실패로 끝냅니다.
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)], generating: generating("g1"))))
+        #expect(await waitUntil { effects.received == [.streamFailed] })
+        #expect(streams.requests.filter { $0 == .reconnect(generationId: "g1") }.count == 4)
+        #expect(store.state.composer.userInput == "문을 연다")
+    }
+
+    @Test("409 거절 뒤 상세에 다른 생성이 진행 중이면 입력을 되살리고 그 생성을 이어받는다")
+    func conflictResumesOtherGeneration() async {
+        let (store, effects) = await opened(chatDetail(turns: [turn(1)]))
+        await send(store, "문을 연다")
+        streams.calls.resolve(.success(.rejected(status: 409, error: .server(status: 409, code: nil, requestId: nil))))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(
+            .success(chatDetail(turns: [turn(1)], generating: generating("other", input: "다른 기기 입력")))
+        )
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        #expect(streams.requests.last == .reconnect(generationId: "other"))
+        #expect(store.state.generation?.userInput == "다른 기기 입력")
+        #expect(store.state.composer.userInput == "문을 연다")
+        streams.calls.resolve(.success(.completed))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1), turn(2)])))
+        #expect(await waitUntil { !store.state.isGenerating && store.state.detail?.turns.count == 2 })
+        #expect(effects.received.isEmpty)
+        // 받는 동안 잠겼던 입력은 되살린 그대로입니다.
+        #expect(store.state.composer.userInput == "문을 연다")
+    }
+
+    @Test("진입한 방에 생성 중인 턴이 있으면 보내지 않고 그 생성에 곧바로 붙는다")
+    func resumesOnEntry() async {
+        let store = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)], generating: generating("g9", input: "보낸 입력"))))
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        #expect(streams.requests == [.reconnect(generationId: "g9")])
+        #expect(store.state.isGenerating)
+        #expect(store.state.transcript.map(\.id).suffix(2) == ["turn-1", "generation"])
+    }
+
+    @Test("입력 수정 중인 방에 들어오면 고친 턴 자리에 진행 블록을 두고 뒤 턴을 숨긴다")
+    func editResumeHidesLaterTurns() async {
+        let store = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        let edit = GeneratingTurn(kind: .edit, userInput: "고친 입력", targetTurnId: 2, generationId: "g")
+        details.calls.resolve(.success(chatDetail(turns: [turn(1), turn(2), turn(3)], generating: edit)))
+        #expect(await waitUntil { store.state.isGenerating })
+        #expect(store.state.transcript.map(\.id) == ["notice", "prologue", "turn-1", "generation"])
+        let regenerate = ChatGenerationView(kind: .regenerate(turnId: 3), userInput: nil, realtimeImage: false)
+        var state = store.state
+        state.generation = regenerate
+        #expect(state.transcript.map(\.id).suffix(3) == ["turn-1", "turn-2", "turn-3"])
+    }
+}
+
+func generating(_ id: String, input: String = "입력") -> GeneratingTurn {
+    GeneratingTurn(kind: .continue, userInput: input, targetTurnId: nil, generationId: id)
+}
