@@ -27,6 +27,7 @@ extension EnvironmentValues {
 extension View {
     /// 앱 루트에 한 번 둡니다. SwiftUI 기본 강조색, 글꼴과 글자 색이 앱 내용에 나타나지 않게 합니다.
     public func manyakTheme() -> some View {
+        ManyakFonts.register()
         let theme = ManyakTheme.standard
         return
             self
@@ -39,7 +40,7 @@ extension View {
 
 /// 번들 글꼴 등록입니다.
 public enum ManyakFonts {
-    /// 첫 화면을 그리기 전에 한 번 부릅니다. 이미 등록한 글꼴은 다시 등록하지 않습니다.
+    /// `manyakTheme()`이 그리기 전에 부릅니다. 이미 등록한 글꼴은 다시 등록하지 않습니다.
     public static func register() {
         for face in ManyakFontFace.allCases where UIFont(name: face.rawValue, size: 12) == nil {
             guard let url = Bundle.module.url(forResource: face.fileName, withExtension: nil) else {

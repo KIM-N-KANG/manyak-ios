@@ -45,7 +45,8 @@ public struct ManyakTextStyle: Sendable, Equatable {
         self.relativeTo = relativeTo
     }
 
-    public var font: Font {
+    /// 행간과 자간 없이 글꼴만 바꾸면 위에서 내려온 행간이 남으므로 `manyakTextStyle(_:)`로만 적용합니다.
+    var font: Font {
         .custom(face.rawValue, size: size, relativeTo: relativeTo)
     }
 

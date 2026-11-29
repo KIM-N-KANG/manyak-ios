@@ -5,10 +5,6 @@
     struct ManyakThemePreview: View {
         @Environment(\.manyakTheme) private var theme
 
-        init() {
-            ManyakFonts.register()
-        }
-
         var body: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: theme.spacing.section) {
