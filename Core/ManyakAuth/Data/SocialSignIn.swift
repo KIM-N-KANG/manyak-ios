@@ -17,17 +17,7 @@ public final class SocialSignIn: Sendable {
 
     /// 서버 인증은 무인증 `client`로 보냅니다. 토큰은 `tokens`가 저장하고 회원을 공개합니다.
     /// 새 계정의 토큰을 저장하면 `signupOnboarding`을 모두 부릅니다.
-    public convenience init(
-        gate: SessionGate,
-        tokens: SessionTokenProvider,
-        client: HTTPClient,
-        providers: ProviderSDK,
-        signupOnboarding: [any SignupOnboardingWriter]
-    ) {
-        self.init(gate: gate, tokens: tokens, client: client, identity: providers, signupOnboarding: signupOnboarding)
-    }
-
-    init(
+    public init(
         gate: SessionGate,
         tokens: SessionTokenProvider,
         client: HTTPClient,

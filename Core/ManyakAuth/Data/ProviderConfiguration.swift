@@ -5,14 +5,14 @@ import Foundation
 /// 키가 비었거나 복귀 URL 스킴이 등록되지 않은 제공자는 `nil`이며 SDK를 부르지 않고 `providerNotConfigured`로 끝냅니다.
 /// Google SDK는 스킴이 없으면 예외로 앱을 끝내므로 키만 보지 않고 스킴까지 확인합니다.
 public struct ProviderConfiguration: Sendable, Equatable {
-    struct Google: Sendable, Equatable {
-        let clientID: String
+    public struct Google: Sendable, Equatable {
+        public let clientID: String
         /// ID 토큰의 대상(aud)입니다. 서버가 이 값으로 토큰을 검증합니다.
-        let serverClientID: String
+        public let serverClientID: String
     }
 
-    let google: Google?
-    let kakaoAppKey: String?
+    public let google: Google?
+    public let kakaoAppKey: String?
 
     public init(infoDictionary: [String: Any]) {
         let schemes = Self.urlSchemes(in: infoDictionary)

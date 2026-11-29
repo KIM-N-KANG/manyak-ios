@@ -70,7 +70,7 @@ final class FakeCrashlytics: CrashlyticsClient {
 }
 
 extension Analytics {
-    /// Fake SDK로 만든 어댑터입니다. `hasAmplitudeKey`가 거짓이면 실제 조립처럼 Amplitude를 만들지 않습니다.
+    /// Fake SDK로 만든 어댑터입니다. `hasAmplitudeKey`가 거짓이면 빈 키 설정으로 만들어 Amplitude를 만들지 않습니다.
     static func fake(
         log: SDKCallLog,
         hasAmplitudeKey: Bool = true,
@@ -78,13 +78,12 @@ extension Analytics {
         sessionId: Int64 = 1_700_000_000_000
     ) -> Analytics {
         Analytics(
-            makeAmplitude: { deviceId, userId in
-                guard hasAmplitudeKey else { return nil }
+            configuration: AnalyticsConfiguration(amplitudeAPIKey: hasAmplitudeKey ? "key" : "", isDebugBuild: false),
+            makeAmplitude: { _, deviceId, userId in
                 log.append(.amplitudeCreated(deviceId: deviceId, userId: userId))
                 return FakeAmplitude(log: log, sessionId: sessionId)
             },
-            crashlytics: hasFirebase ? FakeCrashlytics(log: log) : nil,
-            debugLog: nil
+            crashlytics: hasFirebase ? FakeCrashlytics(log: log) : nil
         )
     }
 }
