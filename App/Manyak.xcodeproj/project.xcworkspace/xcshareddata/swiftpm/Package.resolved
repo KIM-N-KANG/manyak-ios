@@ -1,5 +1,5 @@
 {
-  "originHash" : "d5eb056ea6dc67e239d3edebe410ecfd6de54d05eeea5ea89b7aefcaf3a55508",
+  "originHash" : "b3ccb39c66a3f3d921b1a029789694f0d7b7fa05629943156faf8c8d8d8aa280",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -116,6 +116,15 @@
       "state" : {
         "revision" : "5459ee5603def3db0fe14ca522185f42c48d978e",
         "version" : "8.1.5"
+      }
+    },
+    {
+      "identity" : "grdb.swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/groue/GRDB.swift.git",
+      "state" : {
+        "revision" : "92a554cd0d5e8d67cb18993c6054e73fe42c066c",
+        "version" : "7.12.0"
       }
     },
     {
