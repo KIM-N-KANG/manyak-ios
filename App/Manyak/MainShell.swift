@@ -69,8 +69,11 @@ struct MainShell: View {
         .task {
             // 셸은 회원 확인과 필수 동의 뒤에만 나타나므로 이전 회원의 표시가 이미 지워진 뒤입니다.
             services.inviteOnboarding.reload()
+            // 체험 잔여는 회원 세션과 필수 동의가 준비될 때 읽습니다. 셸은 그 뒤에만 나타납니다.
+            async let trials: Void? = try? services.trials.refresh()
             // 외부 진입의 소비 조건인 프로필 도착과 푸시 수신자 비교에 쓸 회원 정보를 셸이 나타날 때 읽습니다.
             _ = try? await services.memberProfiles.refresh()
+            _ = await trials
         }
         // 프로필을 읽지 못해 진입이 남아 있으면 앱이 다시 앞으로 올 때 다시 읽어 소비 계기를 만듭니다.
         .onChange(of: scenePhase) { _, phase in
