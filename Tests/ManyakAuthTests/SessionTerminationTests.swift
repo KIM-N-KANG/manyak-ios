@@ -166,6 +166,20 @@ struct SessionTerminationTests {
         #expect(await harness.gate.begin() != nil)
     }
 
+    @Test("사용자 로그아웃만 정리 전에 회원 상태에서 준비를 부르고 탈퇴 종료는 부르지 않는다")
+    func preparesOnlyUserSignOut() async {
+        let signingOut = TerminationHarness(logsSignOutPreparation: true)
+        await signingOut.startAsMember()
+        await signingOut.coordinator.signOut()
+        #expect(signingOut.log.all.first == "prepare sign out while member")
+
+        let withdrawing = TerminationHarness(logsSignOutPreparation: true)
+        await withdrawing.startAsMember()
+        await withdrawing.coordinator.signOutAfterWithdrawal()
+        #expect(!withdrawing.log.all.contains { $0.hasPrefix("prepare sign out") })
+        #expect(await withdrawing.gate.state == .guest(notice: nil))
+    }
+
     @Test("정리 중에는 pending을 공개하고 이전 세대의 작업을 반영하지 않는다")
     func closesBarrier() async throws {
         let harness = TerminationHarness()

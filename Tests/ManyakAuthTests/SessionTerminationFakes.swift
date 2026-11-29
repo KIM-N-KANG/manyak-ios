@@ -196,11 +196,13 @@ struct TerminationHarness {
         journal: TerminationJournalRead = .absent,
         isInstalled: Bool = true,
         failingStore: Int = 0,
-        failingProviders: Int = 0
+        failingProviders: Int = 0,
+        logsSignOutPreparation: Bool = false
     ) {
         let log = log
         let clock = clock
-        gate = SessionGate(clock: clock)
+        let gate = SessionGate(clock: clock)
+        self.gate = gate
         storage = FakeTokenStorage(tokens)
         vault = SessionTokenVault(storage: storage)
         self.journal = FakeJournal(journal)
@@ -233,7 +235,12 @@ struct TerminationHarness {
             beginDeviceIdChange: { log.append("begin device id change") },
             setDeviceId: { log.append("set device id \($0)") },
             journal: self.journal,
-            clock: clock
+            clock: clock,
+            prepareUserSignOut: {
+                guard logsSignOutPreparation else { return }
+                let state = await gate.state
+                log.append("prepare sign out while \(state)")
+            }
         )
     }
 
