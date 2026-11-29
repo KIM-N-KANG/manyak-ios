@@ -147,7 +147,7 @@
             "/users/me/invite": #"{"inviteCode":"DEBUG123","monthlyRewardCount":1,"monthlyRewardLimit":10}"#,
             "/users/me/trials": #"{"chatTurn":{"used":0,"limit":5},"chatImage":{"used":0,"limit":3},"#
                 + #""storyCreation":{"used":0,"limit":1},"storylineGeneration":{"used":0,"limit":3}}"#,
-            "/users/me/credits/transactions": #"{"items":[{"type":"EARN","reason":"ATTENDANCE","amount":10,"#
+            "/users/me/credits/transactions": #"{"items":[{"type":"EARN","reason":"ATTENDANCE_REWARD","amount":10,"#
                 + #""title":null,"expiresAt":null,"createdAt":"2026-11-29T09:00:00Z"}],"nextCursor":null}"#,
         ]
 
