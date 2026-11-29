@@ -168,6 +168,7 @@ struct RouteScreen: View {
                 store: ChatRoomStore(
                     chatId: chatId,
                     details: ChatRoomAPI(client: services.authorizedClient),
+                    preferences: services.chatPreferences,
                     analytics: services.analytics
                 ),
                 onBack: navigator.pop

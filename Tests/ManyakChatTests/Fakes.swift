@@ -48,3 +48,34 @@ func chatDetail(
 func turn(_ id: Int64, ending: String? = nil) -> ChatTurn {
     ChatTurn(id: id, userInput: "입력 \(id)", aiOutput: "응답 \(id)", choices: ["선택 \(id)"], reachedEnding: ending)
 }
+
+/// 기기 설정 대역입니다. 저장한 값을 메모리에만 둡니다.
+final class FakeChatPreferences: ChatDevicePreferences {
+    private let mode: Mutex<ChatInputMode>
+
+    init(inputMode: ChatInputMode = .block) {
+        mode = Mutex(inputMode)
+    }
+
+    var inputMode: ChatInputMode {
+        mode.withLock { $0 }
+    }
+
+    func setInputMode(_ mode: ChatInputMode) {
+        self.mode.withLock { $0 = mode }
+    }
+}
+
+/// Store가 내보낸 Effect를 도착 순서대로 모읍니다.
+@MainActor
+final class CollectedEffects<Effect: Sendable> {
+    private(set) var received: [Effect] = []
+
+    init(_ effects: AsyncStream<Effect>) {
+        Task { [weak self] in
+            for await effect in effects {
+                self?.received.append(effect)
+            }
+        }
+    }
+}
