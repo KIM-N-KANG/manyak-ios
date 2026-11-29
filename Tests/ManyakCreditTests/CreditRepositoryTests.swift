@@ -1,4 +1,5 @@
 import Foundation
+import ManyakAuth
 import ManyakCommon
 import ManyakTesting
 import Synchronization
@@ -79,7 +80,7 @@ struct TrialsRepositoryTests {
         let stub = HTTPStub { _ in
             fails.withLock { $0 } ? .json(#"{"status":500}"#, status: 500) : .json(trialsBody(chatTurnUsed: 2))
         }
-        let repository = TrialsRepository(client: makeAuthorizedClient(stub))
+        let repository = TrialsRepository(client: makeAuthorizedClient(stub), gate: SessionGate(clock: ManualClock()))
         #expect(repository.trials == nil)
 
         try await repository.refresh()
@@ -100,7 +101,7 @@ struct TrialsRepositoryTests {
             _ = try await gates.wait()
             return .json(trialsBody(chatTurnUsed: 4))
         }
-        let repository = TrialsRepository(client: makeAuthorizedClient(stub))
+        let repository = TrialsRepository(client: makeAuthorizedClient(stub), gate: SessionGate(clock: ManualClock()))
         gates.open(1)
         try await repository.refresh()
         #expect(repository.trials != nil)
@@ -116,6 +117,27 @@ struct TrialsRepositoryTests {
         #expect(repository.storeName == "credit-trials")
     }
 
+    @Test("종료 장벽이 닫히면 그 전에 보낸 요청의 응답을 쓰지 않고 장벽이 닫힌 동안에는 요청하지 않는다")
+    func barrierDropsResponse() async throws {
+        let gates = ResponseGates()
+        let stub = HTTPStub { _ in
+            _ = try await gates.wait()
+            return .json(trialsBody(chatTurnUsed: 4))
+        }
+        let gate = SessionGate(clock: ManualClock())
+        let repository = TrialsRepository(client: makeAuthorizedClient(stub), gate: gate)
+
+        let late = Task { try await repository.refresh() }
+        #expect(await waitUntil { gates.arrivals == 1 })
+        await gate.closeBarrier()
+        gates.open(1)
+        try await late.value
+        try await repository.refresh()
+
+        #expect(repository.trials == nil)
+        #expect(stub.requests.count == 1)
+    }
+
     @Test("나중에 보낸 요청보다 늦게 온 앞 요청의 응답은 쓰지 않는다")
     func dropsOutOfOrderResponse() async throws {
         let gates = ResponseGates()
@@ -123,7 +145,7 @@ struct TrialsRepositoryTests {
             let index = try await gates.wait()
             return .json(trialsBody(chatTurnUsed: index))
         }
-        let repository = TrialsRepository(client: makeAuthorizedClient(stub))
+        let repository = TrialsRepository(client: makeAuthorizedClient(stub), gate: SessionGate(clock: ManualClock()))
 
         let first = Task { try await repository.refresh() }
         #expect(await waitUntil { gates.arrivals == 1 })
