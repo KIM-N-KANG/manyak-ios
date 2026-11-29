@@ -1,3 +1,4 @@
+import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
 
@@ -7,6 +8,10 @@ import SwiftUI
 struct StartSettingSection: View {
     @Environment(\.manyakTheme) private var theme
 
+    let personas: [Persona]
+    let selectedPersona: Persona?
+    let onSelectPersona: (String?) -> Void
+    let onCreatePersona: () -> Void
     let settings: [StoryDetail.StartSetting]
     let selected: StoryDetail.StartSetting
     let onSelect: (String) -> Void
@@ -14,6 +19,14 @@ struct StartSettingSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.section) {
+            group(StoryDetailText.persona, info: (StoryDetailText.personaInfo, StoryDetailText.personaInfoTooltip)) {
+                PersonaSelect(
+                    personas: personas,
+                    selected: selectedPersona,
+                    onSelect: onSelectPersona,
+                    onCreate: onCreatePersona
+                )
+            }
             group(
                 StoryDetailText.settingName,
                 info: (StoryDetailText.settingNameInfo, StoryDetailText.settingNameInfoTooltip)
@@ -95,6 +108,42 @@ struct StoryInfoTooltipButton: View {
     }
 }
 
+/// 페르소나 고르기 칸입니다. 기본 주인공, 내 페르소나 순서이고 메뉴 끝에 "페르소나 생성하기"를 둡니다.
+/// 생성 자체로는 고른 주인공을 바꾸지 않습니다.
+private struct PersonaSelect: View {
+    let personas: [Persona]
+    let selected: Persona?
+    let onSelect: (String?) -> Void
+    let onCreate: () -> Void
+
+    var body: some View {
+        Menu {
+            Picker(
+                StoryDetailText.personaSelect,
+                selection: Binding(get: { selected?.id }, set: onSelect)
+            ) {
+                Text(StoryDetailText.personaDefault).tag(String?.none)
+                ForEach(personas) { persona in
+                    Text(persona.name).tag(Optional(persona.id))
+                }
+            }
+            Section {
+                Button(action: onCreate) {
+                    Label {
+                        Text(StoryDetailText.personaCreate)
+                    } icon: {
+                        Image(ManyakIcon.add)
+                    }
+                }
+            }
+        } label: {
+            SelectField(value: selected?.name ?? StoryDetailText.personaDefault)
+        }
+        .accessibilityLabel(StoryDetailText.personaSelect)
+        .accessibilityValue(selected?.name ?? StoryDetailText.personaDefault)
+    }
+}
+
 /// 시작 상황 고르기 칸입니다. 시스템 메뉴로 항목을 보이고 고른 항목에 체크를 둡니다.
 private struct StartSettingSelect: View {
     @Environment(\.manyakTheme) private var theme
@@ -114,25 +163,7 @@ private struct StartSettingSelect: View {
                 }
             }
         } label: {
-            HStack(spacing: theme.spacing.compact) {
-                Text(selected.name)
-                    .manyakTextStyle(theme.typography.bodyLarge)
-                    .foregroundStyle(theme.colors.text)
-                    .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Image(ManyakIcon.angleDown)
-                    .resizable()
-                    .frame(width: theme.sizes.icon, height: theme.sizes.icon)
-                    .foregroundStyle(theme.colors.textSubtle)
-            }
-            .padding(.horizontal, theme.spacing.controlHorizontal)
-            .padding(.vertical, theme.spacing.controlVertical)
-            .frame(minHeight: theme.sizes.control)
-            .background(theme.colors.surfaceRaised, in: theme.shapes.control)
-            .overlay {
-                theme.shapes.control.strokeBorder(theme.colors.borderInput, lineWidth: theme.sizes.inputBorderWidth)
-            }
-            .contentShape(theme.shapes.control)
+            SelectField(value: selected.name)
         }
         .accessibilityLabel(StoryDetailText.settingSelect)
         .accessibilityValue(selected.name)
@@ -162,5 +193,34 @@ struct StoryPassageView: View {
                 }
             }
         }
+    }
+}
+
+/// 고르기 칸의 모양입니다. 고른 값과 오른쪽 꺾쇠를 둡니다.
+private struct SelectField: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let value: String
+
+    var body: some View {
+        HStack(spacing: theme.spacing.compact) {
+            Text(value)
+                .manyakTextStyle(theme.typography.bodyLarge)
+                .foregroundStyle(theme.colors.text)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            Image(ManyakIcon.angleDown)
+                .resizable()
+                .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                .foregroundStyle(theme.colors.textSubtle)
+        }
+        .padding(.horizontal, theme.spacing.controlHorizontal)
+        .padding(.vertical, theme.spacing.controlVertical)
+        .frame(minHeight: theme.sizes.control)
+        .background(theme.colors.surfaceRaised, in: theme.shapes.control)
+        .overlay {
+            theme.shapes.control.strokeBorder(theme.colors.borderInput, lineWidth: theme.sizes.inputBorderWidth)
+        }
+        .contentShape(theme.shapes.control)
     }
 }

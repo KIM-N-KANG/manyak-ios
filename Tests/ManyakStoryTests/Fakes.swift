@@ -2,6 +2,7 @@ import ManyakAnalytics
 import ManyakCommon
 import ManyakReport
 import ManyakTesting
+import Observation
 import Synchronization
 
 @testable import ManyakStory
@@ -111,4 +112,56 @@ final class CollectedEffects<Effect: Sendable> {
             }
         }
     }
+}
+
+@MainActor
+@Observable
+final class FakePersonas: PersonaAccess {
+    var personas: [Persona]?
+    var createdPersona: CreatedPersona?
+    @ObservationIgnored private(set) var refreshCount = 0
+    @ObservationIgnored private(set) var consumeCount = 0
+
+    init(personas: [Persona]? = nil) {
+        self.personas = personas
+    }
+
+    func refreshPersonas() async throws(CancellationError) -> DomainResult<[Persona]> {
+        refreshCount += 1
+        return .success(personas ?? [])
+    }
+
+    func consumeCreatedPersona() {
+        consumeCount += 1
+        createdPersona = nil
+    }
+}
+
+/// 채팅 시작 대역입니다. 받은 인자를 남기고 결과는 `calls.resolve(_:)`로 줍니다.
+final class FakeChats: ChatStarter {
+    struct Request: Equatable {
+        let storyId: String
+        let startSettingId: String?
+        let personaId: String?
+    }
+
+    let calls = PendingCalls<String>()
+    private let received = Mutex<[Request]>([])
+
+    var requests: [Request] {
+        received.withLock { $0 }
+    }
+
+    func startChat(
+        storyId: String,
+        startSettingId: String?,
+        personaId: String?
+    ) async throws(CancellationError) -> DomainResult<String> {
+        received.withLock { $0.append(Request(storyId: storyId, startSettingId: startSettingId, personaId: personaId)) }
+        return try await calls.call()
+    }
+}
+
+func persona(_ index: Int) -> Persona {
+    Persona(id: "p\(index)", name: "페르소나\(index)", description: "")
 }

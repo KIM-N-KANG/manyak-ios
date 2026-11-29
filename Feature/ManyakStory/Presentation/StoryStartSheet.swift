@@ -1,0 +1,226 @@
+import ManyakCommon
+import ManyakDesignSystem
+import SwiftUI
+
+/// 채팅 시작 시트입니다. 고른 페르소나와 시작 상황을 한 번 더 보이고 그 자리에서 바꾼 뒤 채팅 하나를 만듭니다.
+///
+/// 한 번에 한 행만 펼치고 고르면 접힙니다. 만드는 동안 시트를 닫을 수 없고 버튼 자리에 스피너를 둡니다.
+struct StoryStartSheet: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let state: StoryDetailState
+    let send: (StoryDetailIntent) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.section) {
+            VStack(alignment: .leading, spacing: theme.spacing.compact) {
+                Text(StoryDetailText.sheetTitle)
+                    .manyakTextStyle(theme.typography.titleLarge)
+                    .foregroundStyle(theme.colors.text)
+                    .accessibilityAddTraits(.isHeader)
+                Text(StoryDetailText.sheetDescription)
+                    .manyakTextStyle(theme.typography.bodyLarge)
+                    .foregroundStyle(theme.colors.textSubtle)
+            }
+            VStack(spacing: 0) {
+                personaRow
+                if let setting = state.selectedStartSetting, let settings = state.detail?.startSettings {
+                    theme.colors.surfaceRaised.frame(height: theme.sizes.borderWidth)
+                    startSettingRow(setting, settings: settings)
+                }
+            }
+            .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.control)
+            .clipShape(theme.shapes.control)
+            ManyakButton(StoryDetailText.sheetStart, isInProgress: state.isStartingChat, fillsWidth: true) {
+                send(.startChat)
+            }
+        }
+        .animation(.spring(duration: 0.3, bounce: 0), value: state.expandedSheetRow)
+        .allowsHitTesting(!state.isStartingChat)
+        .manyakSheetContent(isLocked: state.isStartingChat)
+    }
+
+    private var personaRow: some View {
+        let selected = state.selectedPersona
+        return VStack(alignment: .leading, spacing: 0) {
+            SheetRowHeader(
+                label: StoryDetailText.persona,
+                value: selected?.name ?? StoryDetailText.personaDefault,
+                detail: nil,
+                isExpanded: state.expandedSheetRow == .persona,
+                isExpandable: true
+            ) { send(.toggleSheetRow(.persona)) }
+            if state.expandedSheetRow == .persona {
+                ChoiceList(
+                    choices: [(nil, StoryDetailText.personaDefault)] + state.personas.map { ($0.id, $0.name) },
+                    selected: selected?.id,
+                    onSelect: { send(.selectPersona($0)) }
+                )
+                theme.colors.border
+                    .frame(height: theme.sizes.borderWidth)
+                    .padding(.horizontal, theme.spacing.gutter)
+                Button {
+                    send(.createPersona)
+                } label: {
+                    HStack(spacing: theme.spacing.compact) {
+                        Image(ManyakIcon.add)
+                            .resizable()
+                            .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                        Text(StoryDetailText.personaCreate)
+                            .manyakTextStyle(theme.typography.bodyLarge)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(theme.colors.textSubtle)
+                    .padding(.horizontal, theme.spacing.gutter)
+                    .frame(minHeight: theme.sizes.control)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.manyakPressedOverlay(Rectangle()))
+            }
+        }
+    }
+
+    private func startSettingRow(
+        _ setting: StoryDetail.StartSetting,
+        settings: [StoryDetail.StartSetting]
+    ) -> some View {
+        let canExpand = settings.count > 1
+        return VStack(alignment: .leading, spacing: 0) {
+            SheetRowHeader(
+                label: StoryDetailText.sheetStartSetting,
+                value: setting.name,
+                detail: Self.preview(setting.startSituation),
+                isExpanded: state.expandedSheetRow == .startSetting,
+                isExpandable: canExpand
+            ) { if canExpand { send(.toggleSheetRow(.startSetting)) } }
+            if canExpand, state.expandedSheetRow == .startSetting {
+                ChoiceList(
+                    choices: settings.map { ($0.id, $0.name) },
+                    selected: setting.id,
+                    onSelect: { id in
+                        send(.toggleSheetRow(.startSetting))
+                        if let id { send(.selectStartSetting(id: id)) }
+                    }
+                )
+            }
+        }
+    }
+
+    /// 상황 설명의 글 조각만 이어 붙인 미리보기입니다. 장면 그림 마커는 남기지 않습니다.
+    static func preview(_ situation: String) -> String {
+        ManyakPassage.segments(situation)
+            .compactMap { segment in
+                if case .text(let text) = segment { text } else { nil }
+            }
+            .joined(separator: " ")
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+    }
+}
+
+/// 시트 카드의 행 머리입니다. 라벨 아래 값을 두고 펼칠 수 있으면 오른쪽에 꺾쇠를 둡니다.
+/// 펼침이 반응이라 눌림 덮개를 두지 않습니다.
+private struct SheetRowHeader: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let label: String
+    let value: String
+    let detail: String?
+    let isExpanded: Bool
+    let isExpandable: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .center, spacing: theme.spacing.compact) {
+                VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                    Text(label)
+                        .manyakTextStyle(theme.typography.bodyMedium)
+                        .foregroundStyle(theme.colors.textSubtle)
+                    if !isExpanded {
+                        Text(value)
+                            .manyakTextStyle(theme.typography.bodyLargeStrong)
+                            .foregroundStyle(theme.colors.text)
+                        if let detail, !detail.isEmpty {
+                            Text(detail)
+                                .manyakTextStyle(theme.typography.bodyMedium)
+                                .foregroundStyle(theme.colors.textSubtle)
+                                .lineLimit(2)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if isExpandable {
+                    Image(ManyakIcon.angleDown)
+                        .resizable()
+                        .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                        .foregroundStyle(theme.colors.textSubtle)
+                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                }
+            }
+            .padding(theme.spacing.gutter)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(!isExpandable)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(isExpanded ? "" : value)
+    }
+}
+
+/// 펼친 행의 선택지입니다. 고른 항목은 채움과 체크를 둡니다. 다섯 줄 반을 넘으면 목록 안에서 스크롤하고
+/// 열 때 고른 항목이 보이게 둡니다.
+private struct ChoiceList: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let choices: [(id: String?, name: String)]
+    let selected: String?
+    let onSelect: (String?) -> Void
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: theme.spacing.inline) {
+                    ForEach(Array(choices.enumerated()), id: \.offset) { index, choice in
+                        Button {
+                            onSelect(choice.id)
+                        } label: {
+                            HStack(spacing: theme.spacing.compact) {
+                                Text(choice.name)
+                                    .manyakTextStyle(theme.typography.bodyLarge)
+                                    .foregroundStyle(theme.colors.text)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                if choice.id == selected {
+                                    Image(ManyakIcon.check)
+                                        .resizable()
+                                        .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                                        .foregroundStyle(theme.colors.text)
+                                }
+                            }
+                            .padding(.horizontal, theme.spacing.compact)
+                            .padding(.vertical, theme.spacing.component)
+                            .frame(minHeight: theme.sizes.control)
+                            .background(
+                                choice.id == selected ? theme.colors.overlayPressed : .clear,
+                                in: theme.shapes.menuItem
+                            )
+                            .contentShape(theme.shapes.menuItem)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(choice.id == selected ? [.isSelected, .isButton] : .isButton)
+                        .id(index)
+                    }
+                }
+                .padding(.horizontal, theme.spacing.compact)
+                .padding(.bottom, theme.spacing.compact)
+            }
+            .frame(maxHeight: theme.sizes.choiceListMaxHeight)
+            .fixedSize(horizontal: false, vertical: true)
+            .onAppear {
+                // 고른 항목보다 두 칸 위부터 보입니다.
+                let index = choices.firstIndex { $0.id == selected } ?? 0
+                proxy.scrollTo(max(0, index - 2), anchor: .top)
+            }
+        }
+    }
+}

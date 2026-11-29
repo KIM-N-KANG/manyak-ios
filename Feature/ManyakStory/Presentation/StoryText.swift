@@ -40,6 +40,22 @@ enum StoryDetailText {
     static var deleting: String { String(localized: "delete_in_progress", bundle: .module) }
     static var deleteFailed: String { String(localized: "studio_story_delete_failed", bundle: .module) }
 
+    static var persona: String { String(localized: "story_detail_persona", bundle: .module) }
+    static var personaCreate: String { String(localized: "story_detail_persona_create", bundle: .module) }
+    static var personaDefault: String { String(localized: "story_detail_persona_default", bundle: .module) }
+    static var personaInfo: String { String(localized: "story_detail_persona_info", bundle: .module) }
+    static var personaInfoTooltip: String { String(localized: "story_detail_persona_info_tooltip", bundle: .module) }
+    static var personaSelect: String { String(localized: "story_detail_persona_select", bundle: .module) }
+    static var personaLimitReached: String { String(localized: "persona_limit_reached", bundle: .module) }
+    static var startChat: String { String(localized: "story_detail_start_chat", bundle: .module) }
+    static var startChatFailed: String { String(localized: "story_detail_start_chat_failed", bundle: .module) }
+    static var sheetTitle: String { String(localized: "story_detail_start_sheet_title", bundle: .module) }
+    static var sheetDescription: String { String(localized: "story_detail_start_sheet_description", bundle: .module) }
+    static var sheetStart: String { String(localized: "story_detail_start_sheet_start", bundle: .module) }
+    static var sheetStartSetting: String {
+        String(localized: "story_detail_start_sheet_start_setting", bundle: .module)
+    }
+
     static func characterImageMissing(_ name: String) -> String {
         String(format: String(localized: "story_detail_character_image_missing", bundle: .module), name)
     }
