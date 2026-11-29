@@ -130,8 +130,9 @@ public struct ConsentState: Equatable, Sendable {
         !required.isEmpty && required.allSatisfy { checked.contains($0.item) }
     }
 
+    /// 필수 항목이 없으면 선택 항목만으로 정합니다. 전체 동의가 선택 항목을 끌 수 있어야 합니다.
     var isAllChecked: Bool {
-        isEveryRequiredChecked && marketingOptIn
+        required.allSatisfy { checked.contains($0.item) } && marketingOptIn
     }
 
     var isLocked: Bool {
@@ -191,18 +192,24 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
             dispatch(.allToggled)
         case .toggleMarketing:
             dispatch(.marketingToggled)
+        // 아래는 `state`로 보낼 내용이나 잠금을 정하므로 앞 Intent가 보낸 체크와 잠금이 반영된 뒤에 판단합니다.
+        // 반영 전 `state`를 보면 방금 끈 항목을 동의로 보내거나 진행 중인 가입을 취소합니다.
         case .submit:
+            await awaitDispatchedEvents()
             submit()
         case .retry:
+            await awaitDispatchedEvents()
             guard state.phase == .loadFailed, !state.isLocked else { return }
             dispatch(.refreshStarted)
             startLoad()
         case .openDocument(let document):
+            await awaitDispatchedEvents()
             guard !state.isLocked else { return }
             dispatch(.documentChanged(document))
         case .closeDocument:
             dispatch(.documentChanged(nil))
         case .signOut:
+            await awaitDispatchedEvents()
             abandon()
         case .marketingAnswerConsumed:
             dispatch(.marketingAnswerConsumed)
@@ -276,9 +283,9 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
         return state
     }
 
-    /// 제출, 재확인과 로그아웃 중에는 체크를 바꾸지 않습니다.
+    /// 제출, 재확인과 로그아웃 중에는 체크를 바꾸지 않습니다. 대상이 사라진 뒤 늦게 닿은 토글도 버립니다.
     private nonisolated static func reduceChecks(_ state: ConsentState, _ event: ConsentEvent) -> ConsentState {
-        guard !state.isLocked else { return state }
+        guard state.target != nil, state.phase == .required, !state.isLocked else { return state }
         var state = state
         switch event {
         case .toggled(let item):
