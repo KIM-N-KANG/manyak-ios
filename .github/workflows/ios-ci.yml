@@ -12,7 +12,7 @@ on:
       - ".agents/**"
       - ".claude/**"
   # PR의 캐시는 그 PR만 읽을 수 있고 dev의 캐시는 모든 PR이 읽는다.
-  # 의존성이나 이 워크플로가 바뀐 push에서만 돌려 dev에 캐시를 만들어 둔다.
+  # 의존성이나 이 워크플로가 바뀐 push와 아래 schedule에서만 돌려 dev에 캐시를 만들어 둔다.
   push:
     branches:
       - dev
@@ -20,6 +20,10 @@ on:
       - Package.resolved
       - App/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
       - .github/workflows/ios-ci.yml
+  # 캐시 키에는 Xcode 빌드 번호가 들어 있고 7일 동안 쓰이지 않은 캐시는 지워진다.
+  # 러너의 Xcode가 바뀌거나 캐시가 지워져도 dev에 캐시가 다시 생기도록 매주 월요일 00:00(KST)에 돌린다.
+  schedule:
+    - cron: "0 15 * * 0"
   workflow_dispatch:
 
 permissions:

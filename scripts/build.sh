@@ -8,7 +8,7 @@ cd "$ROOT"
 
 DESTINATION="$("$ROOT/scripts/simulator.sh")"
 
-# CI가 Package.resolved와 같은 패키지 캐시를 되살렸을 때만 원격 저장소 갱신을 건너뜁니다.
+# MANYAK_SKIP_PACKAGE_UPDATES=1이면 원격 저장소 갱신을 건너뜁니다. CI는 앱 빌드를 돌리지 않습니다.
 PACKAGE_FLAGS=""
 if [ "${MANYAK_SKIP_PACKAGE_UPDATES:-}" = 1 ]; then
     PACKAGE_FLAGS="-skipPackageUpdates"
