@@ -45,6 +45,16 @@ extension CreditTransaction {
         }
     }
 
+    /// 행의 날짜 줄입니다. 만료일이 있으면 발생일 옆에 이어 둡니다.
+    public var dateLine: String {
+        guard let expiryText else { return createdDateText }
+        return String(
+            format: String(localized: "credit_history_date_line", bundle: .module),
+            createdDateText,
+            expiryText
+        )
+    }
+
     /// 획득은 `+`, 소모와 소멸은 `-`를 붙인 절대값입니다.
     public var amountText: String {
         let key: String.LocalizationValue = isEarned ? "credit_history_amount_earned" : "credit_history_amount_spent"

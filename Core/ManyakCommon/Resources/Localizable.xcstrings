@@ -56,6 +56,17 @@
         }
       }
     },
+    "credit_history_date_line": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "credit_history_deleted_story": {
       "extractionState": "manual",
       "localizations": {

@@ -47,6 +47,14 @@ struct CreditTextTests {
         #expect(row(.spend, .chatTurn).expiryText == nil)
     }
 
+    @Test("날짜 줄은 만료일이 있으면 발생일 옆에 잇고 없으면 발생일만 둔다")
+    func dateLine() {
+        let earned = row(.earn, .attendanceReward, createdAt: "2026-09-01T15:10:00Z", expiresAt: "2026-10-01T15:10:00Z")
+
+        #expect(earned.dateLine == "2026-09-02 · 2026-10-02 만료")
+        #expect(row(.spend, .chatTurn).dateLine == "2026-10-16")
+    }
+
     @Test("획득은 +, 소모와 소멸은 -를 붙이고 천 단위로 끊는다")
     func amountSign() {
         #expect(row(.earn, .attendanceReward, amount: 1250).amountText == "+1,250")
