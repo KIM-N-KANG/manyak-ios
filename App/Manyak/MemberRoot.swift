@@ -65,7 +65,7 @@ struct MemberRoot: View {
             let chat = Route.chatRoom(chatId: chatId)
             return (.home, fromDetail ? [.storyDetail(storyId: storyId), chat] : [chat])
         case .create:
-            return (.studio, [.createKeyword(draftId: UUID().uuidString, resume: false)])
+            return (.studio, [.createKeyword(draftId: UUID().uuidString.lowercased(), resume: false)])
         }
     }
 }
@@ -97,7 +97,7 @@ private struct StoryOnboardingRoot: View {
             pushRoutes: { stack.append(contentsOf: $0) },
             replaceTop: {
                 if !stack.isEmpty { stack.removeLast() }
-                stack.append($0)
+                if stack.last != $0 { stack.append($0) }
             },
             pop: { if !stack.isEmpty { stack.removeLast() } },
             switchTab: { _ in },

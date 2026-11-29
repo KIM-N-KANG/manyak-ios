@@ -185,7 +185,7 @@ struct RouteScreen: View {
                     navigator.push(.generalCreate(draftId: UUID().uuidString.lowercased(), resume: false))
                 }
             )
-        case .createKeyword(let draftId, _):
+        case .createKeyword(let draftId, false):
             KeywordScreen(
                 store: KeywordStore(
                     draftId: draftId,

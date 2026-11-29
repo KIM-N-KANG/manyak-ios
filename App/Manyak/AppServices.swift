@@ -182,7 +182,7 @@ final class AppServices {
             suites: suites,
             stores: [
                 consents, trials, memberProfiles, personas, inviteOnboarding, storyOnboarding, pushCleanup,
-                creationProgress,
+                creationProgress, creationSessions,
             ],
             imageLoader: imageLoader,
             deviceIds: deviceIds,
