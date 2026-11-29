@@ -8,7 +8,8 @@ enum PresentingViewController {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
         var top = scene?.keyWindow?.rootViewController
-        while let presented = top?.presentedViewController {
+        // 닫히는 중인 시트 위에는 띄울 수 없어 그 아래 화면에서 멈춥니다.
+        while let presented = top?.presentedViewController, !presented.isBeingDismissed {
             top = presented
         }
         return top
