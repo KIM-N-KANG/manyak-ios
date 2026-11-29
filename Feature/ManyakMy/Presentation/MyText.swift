@@ -183,4 +183,72 @@ enum MyText {
         case .failed: String(localized: "invite_code_error_failed", bundle: .module)
         }
     }
+
+    static var linkAlreadyLinked: String { String(localized: "my_link_already_linked", bundle: .module) }
+    static var linkConfirmAction: String { String(localized: "my_link_confirm_action", bundle: .module) }
+    static var linkConfirmIrreversible: String { String(localized: "my_link_confirm_irreversible", bundle: .module) }
+    static var linkFailed: String { String(localized: "my_link_failed", bundle: .module) }
+    static var linkOtherUserTitle: String { String(localized: "my_link_other_user_title", bundle: .module) }
+    static var linkOtherUserMessage: String {
+        String(localized: "my_link_other_user_reason", bundle: .module) + "\n"
+            + String(localized: "my_link_other_user_action_guide", bundle: .module)
+    }
+    static var confirm: String { String(localized: "common_confirm", bundle: .module) }
+
+    static func linkConfirmTitle(_ target: AuthProvider) -> String {
+        String(format: String(localized: "my_link_confirm_title", bundle: .module), providerName(target))
+    }
+
+    /// 같은 계정 이용 혜택, 현재 제공자 재인증 뒤 대상 연동 순서, 해제 불가를 차례로 둡니다.
+    static func linkConfirmMessage(current: AuthProvider, target: AuthProvider) -> String {
+        [
+            String(
+                format: String(localized: "my_link_confirm_benefit", bundle: .module),
+                providerName(current),
+                providerName(target)
+            ),
+            String(
+                format: String(localized: "my_link_confirm_reauth", bundle: .module),
+                providerName(current),
+                providerName(target)
+            ),
+            linkConfirmIrreversible,
+        ]
+        .joined(separator: "\n")
+    }
+
+    static func linkSucceeded(_ target: AuthProvider) -> String {
+        String(format: String(localized: "my_link_succeeded", bundle: .module), providerName(target))
+    }
+
+    static var withdrawalTitle: String { String(localized: "withdrawal_title", bundle: .module) }
+    static var withdrawalDescription: String { String(localized: "withdrawal_description", bundle: .module) }
+    static var withdrawalSubmit: String { String(localized: "withdrawal_submit", bundle: .module) }
+    static var withdrawalSubmitting: String { String(localized: "withdrawal_submitting", bundle: .module) }
+    static var withdrawalFailed: String { String(localized: "withdrawal_failed", bundle: .module) }
+
+    static func withdrawalConfirmation(_ item: WithdrawalConfirmation) -> (title: String, detail: String) {
+        switch item {
+        case .credit:
+            (
+                String(localized: "withdrawal_confirm_credit", bundle: .module),
+                String(localized: "withdrawal_confirm_credit_description", bundle: .module)
+            )
+        case .library:
+            (
+                String(localized: "withdrawal_confirm_library", bundle: .module),
+                String(localized: "withdrawal_confirm_library_description", bundle: .module)
+            )
+        case .published:
+            (
+                String(localized: "withdrawal_confirm_published", bundle: .module),
+                String(localized: "withdrawal_confirm_published_description", bundle: .module)
+            )
+        case .socialLogin:
+            (
+                String(localized: "withdrawal_confirm_social_login", bundle: .module),
+                String(localized: "withdrawal_confirm_social_login_description", bundle: .module)
+            )
+        }
+    }
 }

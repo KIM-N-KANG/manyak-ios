@@ -16,11 +16,28 @@ public enum MyIntent: Sendable {
     /// 이프 카드의 충전입니다. 이동은 화면이 콜백으로 합니다.
     case chargeTapped
     case logout
+    /// 연동 계정 줄의 점선 버튼입니다. 연동 확인창을 엽니다.
+    case requestLink(AuthProvider)
+    /// 확인창의 연동하기입니다. 확인창이 닫히며 보내는 취소와 순서가 바뀌어도 되도록 대상을 싣습니다.
+    case confirmLink(AuthProvider)
+    case dismissLink
+    /// 다른 회원에 연동된 계정 안내의 확인입니다.
+    case dismissLinkedToOtherUser
 }
 
 public enum MyEvent: Sendable {
     case inputsChanged(MyInputs)
     case logoutStarted
+    case linkTargetChanged(AuthProvider?)
+    case linkStarted
+    case linkFinished(showsLinkedToOtherUser: Bool)
+    case linkedToOtherUserDismissed
+}
+
+public enum MyEffect: Equatable, Sendable {
+    case linked(AuthProvider)
+    case alreadyLinked
+    case linkFailed
 }
 
 /// 마이가 앱 수명 저장소에서 비추는 값입니다.
@@ -34,6 +51,11 @@ public struct MyInputs: Equatable, Sendable {
 public struct MyState: Equatable, Sendable {
     var inputs: MyInputs
     var isLoggingOut = false
+    /// 확인창을 연 연동 대상입니다.
+    var linkTarget: AuthProvider?
+    /// 제공자 화면 두 번과 요청 두 번이 끝날 때까지입니다. 확인창은 닫혀 있습니다.
+    var isLinking = false
+    var showsLinkedToOtherUser = false
     /// `CFBundleShortVersionString`입니다. 모르면 "알 수 없음"을 보입니다.
     let appVersion: String?
 
@@ -65,14 +87,16 @@ enum MyProfileHeaderModel: Equatable {
 /// 다시 읽는 계기는 마이 탭 루트 표시입니다. 탭 선택, 하위 화면에서 루트로 복귀, 마이가 보이는 중의 포그라운드
 /// 복귀가 해당하고, 직전 조회 성공 뒤 5초 안이면 생략합니다. 보이는 동안 다시 불린 `onAppear`는 계기가 아닙니다.
 @MainActor
-public final class MyStore: MviStore<MyIntent, MyEvent, MyState, Never> {
+public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
     private enum Work: Hashable {
         case inputs
         case refresh
         case logout
+        case link
     }
 
     private let profiles: any MemberProfileSource
+    private let linker: any AccountLinking
     private let policy: any CreditPolicyAccess
     private let analytics: any AnalyticsTracking
     private let signOut: @Sendable () async -> Void
@@ -85,6 +109,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, Never> {
     /// - Parameter signOut: 세션 종료 조정자의 사용자 로그아웃입니다. 정리가 끝나 루트가 바뀔 때까지 돌아오지 않습니다.
     public convenience init(
         profiles: MemberProfileRepository,
+        linker: AccountLinker,
         policy: any CreditPolicyAccess,
         analytics: any AnalyticsTracking,
         appVersion: String?,
@@ -92,6 +117,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, Never> {
     ) {
         self.init(
             source: profiles,
+            linker: linker,
             policy: policy,
             analytics: analytics,
             appVersion: appVersion,
@@ -101,12 +127,14 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, Never> {
 
     init(
         source profiles: any MemberProfileSource,
+        linker: any AccountLinking,
         policy: any CreditPolicyAccess,
         analytics: any AnalyticsTracking,
         appVersion: String?,
         signOut: @escaping @Sendable () async -> Void
     ) {
         self.profiles = profiles
+        self.linker = linker
         self.policy = policy
         self.analytics = analytics
         self.signOut = signOut
@@ -150,6 +178,29 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, Never> {
             analytics.track(.accountCreditChargeButtonClicked)
         case .logout:
             logout()
+        case .requestLink, .confirmLink, .dismissLink, .dismissLinkedToOtherUser:
+            await handleLink(intent)
+        }
+    }
+
+    private func handleLink(_ intent: MyIntent) async {
+        switch intent {
+        case .requestLink(let target):
+            // 진행 중에는 확인창을 다시 열지 않으므로 시도로 기록하지 않습니다.
+            guard !isRunning(Work.link) else { return }
+            analytics.track(.accountLinkAccountButtonClicked(target))
+            dispatch(.linkTargetChanged(target))
+        case .confirmLink(let target):
+            // 현재 제공자는 앞서 받은 프로필이 반영된 `state`에서 읽습니다.
+            await awaitDispatchedEvents()
+            link(target)
+        case .dismissLink:
+            guard !isRunning(Work.link) else { return }
+            dispatch(.linkTargetChanged(nil))
+        case .dismissLinkedToOtherUser:
+            dispatch(.linkedToOtherUserDismissed)
+        default:
+            break
         }
     }
 
@@ -160,6 +211,17 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, Never> {
             state.inputs = inputs
         case .logoutStarted:
             state.isLoggingOut = true
+        case .linkTargetChanged(let target):
+            guard !state.isLinking else { break }
+            state.linkTarget = target
+        case .linkStarted:
+            state.isLinking = true
+        case .linkFinished(let showsLinkedToOtherUser):
+            state.isLinking = false
+            state.linkTarget = nil
+            state.showsLinkedToOtherUser = showsLinkedToOtherUser
+        case .linkedToOtherUserDismissed:
+            state.showsLinkedToOtherUser = false
         }
         return state
     }
@@ -197,6 +259,40 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, Never> {
             } else {
                 try await profiles.refresh()
             }
+        }
+    }
+
+    /// 재인증은 이미 연동된 첫 제공자로 합니다. 프로필을 아직 받지 못했으면 시작하지 않습니다.
+    /// 연동 결과의 정본은 프로필이라 칩을 미리 더하지 않고 다시 읽습니다.
+    private func link(_ target: AuthProvider) {
+        guard let current = state.profile?.linkedProviders.first else { return }
+        let linker = linker
+        let profiles = profiles
+        let started = launch(Work.link) { output throws(CancellationError) in
+            let result = try await linker.link(current: current, target: target)
+            var showsLinkedToOtherUser = false
+            switch result {
+            case .success:
+                await output.emit(.linked(target))
+                _ = try await profiles.refresh()
+            case .failure(let error):
+                switch AccountLinkFailure(error) {
+                case .cancelled:
+                    break
+                case .alreadyLinked:
+                    // 서버 상태가 화면과 다르다는 뜻이라 표시를 맞춥니다.
+                    await output.emit(.alreadyLinked)
+                    _ = try await profiles.refresh()
+                case .linkedToOtherUser:
+                    showsLinkedToOtherUser = true
+                case .failed:
+                    await output.emit(.linkFailed)
+                }
+            }
+            await output.send(.linkFinished(showsLinkedToOtherUser: showsLinkedToOtherUser))
+        }
+        if started {
+            dispatch(.linkStarted)
         }
     }
 

@@ -28,6 +28,7 @@
                 scenario = MyScenario(rawValue: name) ?? .googleOnly
                 store = MyStore(
                     source: PreviewProfiles(scenario: scenario),
+                    linker: PreviewLinker(),
                     policy: PreviewPolicy(inviteReward: scenario == .unknownPolicy ? nil : 2_000),
                     analytics: PreviewAnalytics(),
                     appVersion: "1.0.0",
@@ -128,5 +129,12 @@
 
     private struct PreviewAnalytics: AnalyticsTracking {
         func track(_ event: AnalyticsEvent) {}
+    }
+
+    private struct PreviewLinker: AccountLinking {
+        func link(current: AuthProvider, target: AuthProvider) async throws(CancellationError) -> DomainResult<Void> {
+            try? await Task.sleep(for: .seconds(1))
+            return .success(())
+        }
     }
 #endif
