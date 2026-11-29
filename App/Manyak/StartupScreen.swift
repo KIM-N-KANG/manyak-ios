@@ -34,3 +34,8 @@ struct StartupScreen<Failure: View>: View {
         .background(theme.colors.surface)
     }
 }
+
+#Preview {
+    StartupScreen(showsConsentFailure: false) { EmptyView() }
+        .manyakTheme()
+}

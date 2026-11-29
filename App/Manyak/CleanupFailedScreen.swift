@@ -12,3 +12,8 @@ struct CleanupFailedScreen: View {
             .background(theme.colors.surface)
     }
 }
+
+#Preview {
+    CleanupFailedScreen(onRetry: {})
+        .manyakTheme()
+}

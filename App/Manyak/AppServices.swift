@@ -20,6 +20,8 @@ final class AppServices {
     let consents: MemberConsentRepository
     let consentStore: ConsentStore
     let creditPolicy: CreditPolicyRepository
+    /// 체험 잔여를 보이는 화면은 이 인스턴스를 받아야 로그아웃 정리가 같은 값을 비웁니다.
+    let trials: TrialsRepository
     let termination: SessionTerminationCoordinator
     let links: LegalDocumentLinks
 
@@ -55,6 +57,7 @@ final class AppServices {
         signIn = SocialSignIn(gate: gate, tokens: tokens, client: client, providers: providers, signupOnboarding: [])
         consents = MemberConsentRepository(client: authorizedClient, gate: gate)
         creditPolicy = CreditPolicyRepository(client: client)
+        trials = TrialsRepository(client: authorizedClient, gate: gate)
         let termination = SessionTerminationCoordinator(
             gate: gate,
             vault: vault,
@@ -63,7 +66,7 @@ final class AppServices {
             suites: suites,
             stores: Self.memberStores(
                 consents: consents,
-                trials: TrialsRepository(client: authorizedClient, gate: gate),
+                trials: trials,
                 suites: suites,
                 imageLoader: imageLoader
             ),

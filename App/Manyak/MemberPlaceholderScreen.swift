@@ -23,3 +23,8 @@ struct MemberPlaceholderScreen: View {
         .background(theme.colors.surface)
     }
 }
+
+#Preview {
+    MemberPlaceholderScreen(onSignOut: {})
+        .manyakTheme()
+}

@@ -141,6 +141,7 @@ public actor SessionTerminationCoordinator {
         switch await readStoredTokens() {
         case .absent:
             // 기기 백업에서 복원한 기기에는 토큰 없이 이전 회원 suite가 따라옵니다.
+            // 지우지 못해도 토큰이 없는 한 다음 시작이 같은 정리를 다시 하므로 로그인 화면을 막지 않습니다.
             _ = await suites.memberCleanup.clearUserData()
             await gate.publish(.guest(notice: nil))
         case .available:
