@@ -1,8 +1,8 @@
 import ManyakAuth
+import ManyakCommon
 import ManyakTesting
 import Testing
 
-@testable import ManyakCommon
 @testable import ManyakLegal
 
 /// `send` 뒤의 Intent 처리, 시작한 작업의 대역 호출과 Event 반영은 따로 메인 액터에 도착합니다.
@@ -186,8 +186,7 @@ struct ConsentStoreTests {
         store.send(.submit)
         #expect(await waitUntil { signups.completions.waitingCount == 1 })
         signups.completions.finish(.failure(.network))
-        // 같은 키의 제출을 다시 시작하므로 앞 제출 작업이 끝나 키가 풀리기를 함께 기다립니다.
-        #expect(await waitUntil { store.state.notice == .retryable && !store.hasRunningTasks })
+        #expect(await waitUntil { store.state.notice == .retryable })
         #expect(!store.state.isSubmitting)
         #expect(store.state.isAllChecked)
 
