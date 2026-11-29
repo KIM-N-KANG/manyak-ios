@@ -73,7 +73,7 @@ public struct ManyakGenreBadge: View {
             .frame(minHeight: scale.minHeight(theme))
             .background(
                 tone == .onImage ? theme.colors.backgroundOnImage : theme.colors.backgroundNeutral,
-                in: .capsule
+                in: theme.shapes.pill
             )
     }
 }

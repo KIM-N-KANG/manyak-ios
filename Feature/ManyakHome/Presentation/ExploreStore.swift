@@ -34,7 +34,8 @@ public enum ExploreEffect: Equatable, Sendable {
     case refreshFailed
 }
 
-public enum ExploreLoad: Equatable, Sendable {
+/// 목록 페이지 요청의 진행입니다. 탐색과 검색 결과가 함께 씁니다.
+public enum StoryListLoad: Equatable, Sendable {
     case idle
     case loading
     case failed
@@ -45,8 +46,8 @@ public struct ExploreState: Equatable, Sendable {
     var nextCursor: String?
     /// 첫 페이지를 한 번이라도 받았는지입니다. 받기 전에는 골격이나 실패 화면을 보입니다.
     var hasLoaded = false
-    var firstPage = ExploreLoad.idle
-    var more = ExploreLoad.idle
+    var firstPage = StoryListLoad.idle
+    var more = StoryListLoad.idle
     /// 새로 섞은 첫 페이지를 받은 횟수입니다.
     public internal(set) var order = 0
     /// 첫 페이지 요청이 끝난 횟수입니다. 당겨서 새로고침 표시자는 이 값이 오를 때까지 둡니다.
@@ -65,8 +66,7 @@ public struct ExploreState: Equatable, Sendable {
 
     /// 다음 페이지를 받는 동안 목록 끝에 잇는 골격 칸 수입니다. 마지막 줄이 한 칸만 차 있으면 빈 칸부터 채웁니다.
     var trailingSkeletonCount: Int {
-        guard more == .loading else { return 0 }
-        return items.count.isMultiple(of: 2) ? 4 : 5
+        more == .loading ? nextPageSkeletonCount(items.count) : 0
     }
 
     var canLoadMore: Bool {
@@ -143,7 +143,7 @@ public final class ExploreStore: MviStore<ExploreIntent, ExploreEvent, ExploreSt
             // 받던 다음 페이지는 취소됐습니다. 새 순서의 첫 페이지 뒤에 다시 받습니다.
             state.more = .idle
         case .firstPageLoaded(let page):
-            state.items = Self.removingDuplicates(page.items, after: [])
+            state.items = removingDuplicateStories(page.items, after: [])
             state.nextCursor = page.nextCursor
             state.hasLoaded = true
             state.firstPage = .idle
@@ -155,22 +155,13 @@ public final class ExploreStore: MviStore<ExploreIntent, ExploreEvent, ExploreSt
         case .moreStarted:
             state.more = .loading
         case .moreLoaded(let page):
-            state.items += Self.removingDuplicates(page.items, after: state.items)
+            state.items += removingDuplicateStories(page.items, after: state.items)
             state.nextCursor = page.nextCursor
             state.more = .idle
         case .moreFailed:
             state.more = .failed
         }
         return state
-    }
-
-    /// 같은 스토리가 두 번 오면 먼저 받은 값을 둡니다.
-    private nonisolated static func removingDuplicates(
-        _ incoming: [StorySummary],
-        after existing: [StorySummary]
-    ) -> [StorySummary] {
-        var seen = Set(existing.map(\.id))
-        return incoming.filter { seen.insert($0.id).inserted }
     }
 
     private func loadFirstPage(isPullToRefresh: Bool) {
@@ -200,4 +191,15 @@ public final class ExploreStore: MviStore<ExploreIntent, ExploreEvent, ExploreSt
         }
         if started { dispatch(.moreStarted) }
     }
+}
+
+/// 다음 페이지를 받는 동안 목록 끝에 잇는 골격 칸 수입니다. 두 줄을 온전히 잇고 마지막 줄이 한 칸만 차 있으면 빈 칸부터 채웁니다.
+func nextPageSkeletonCount(_ storyCount: Int) -> Int {
+    storyCount.isMultiple(of: 2) ? 4 : 5
+}
+
+/// 같은 스토리가 두 번 오면 먼저 받은 값을 둡니다.
+func removingDuplicateStories(_ incoming: [StorySummary], after existing: [StorySummary]) -> [StorySummary] {
+    var seen = Set(existing.map(\.id))
+    return incoming.filter { seen.insert($0.id).inserted }
 }

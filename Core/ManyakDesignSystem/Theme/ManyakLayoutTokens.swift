@@ -173,6 +173,9 @@ public struct ManyakSizes: Sendable {
     public let skeletonTitleBar: CGFloat
     public let skeletonLineBar: CGFloat
     public let skeletonGenreBarWidth: CGFloat
+    /// 지울 수 있는 칩의 x 아이콘과 최근 검색어 칩 글자의 최대 폭입니다.
+    public let chipCloseIcon: CGFloat
+    public let recentSearchChipTextMaxWidth: CGFloat
 
     static let standard = ManyakSizes(
         minimumTouchTarget: 44,
@@ -223,7 +226,9 @@ public struct ManyakSizes: Sendable {
         exploreOriginalTagWidth: 72,
         skeletonTitleBar: 16,
         skeletonLineBar: 12,
-        skeletonGenreBarWidth: 48
+        skeletonGenreBarWidth: 48,
+        chipCloseIcon: 14,
+        recentSearchChipTextMaxWidth: 192
     )
 }
 

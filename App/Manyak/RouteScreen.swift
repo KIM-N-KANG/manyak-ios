@@ -1,5 +1,6 @@
 import ManyakCredit
 import ManyakDesignSystem
+import ManyakHome
 import ManyakLegal
 import ManyakMy
 import ManyakNavigation
@@ -72,6 +73,17 @@ struct RouteScreen: View {
                     api: FeedbackAPI(client: services.authorizedClient, appVersion: services.appVersion),
                     analytics: services.analytics
                 )
+            )
+        case .storySearch:
+            StorySearchScreen(
+                store: StorySearchStore(
+                    pages: services.storyLists,
+                    genres: services.storyLists,
+                    recents: services.recentStorySearches,
+                    analytics: services.analytics,
+                    clock: services.clock
+                ),
+                onOpenStory: { navigator.push(.storyDetail(storyId: $0)) }
             )
         case .openSourceLicenses:
             OpenSourceLicensesScreen(licenses: OpenSourceLicense.bundled())

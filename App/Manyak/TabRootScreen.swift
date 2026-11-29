@@ -32,7 +32,8 @@ struct TabRootScreen: View {
             ExploreScreen(
                 store: ExploreStore(pages: services.storyLists, analytics: services.analytics, clock: services.clock),
                 entry: rootEntry,
-                onOpenStory: { navigator.push(.storyDetail(storyId: $0)) }
+                onOpenStory: { navigator.push(.storyDetail(storyId: $0)) },
+                onOpenSearch: { navigator.push(.storySearch) }
             )
             .tabRootHeader(.explore)
         case .my:
