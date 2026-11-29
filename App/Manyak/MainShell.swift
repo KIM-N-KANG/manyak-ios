@@ -164,7 +164,7 @@ struct MainShell: View {
     /// 보류한 외부 진입을 엽니다. 메인 셸이 보이고 회원 프로필이 도착한 뒤에만 소비하고 칸을 비웁니다.
     ///
     /// 화면 목적지는 지금 선택한 탭(복원한 탭 포함) 위에 쌓고 탭 목적지는 그 탭을 고릅니다. 열기 전에 열린 시트와 덮개를
-    /// 닫도록 알립니다. 신규 가입 온보딩이 생기면 온보딩 동안은 소비하지 않습니다.
+    /// 닫도록 알립니다. 가입 온보딩 동안은 셸이 없어 보류가 유지되고, 마친 뒤 완료 계기의 탭과 스택 위에서 소비합니다.
     private func consumeExternalEntry() {
         guard services.entries.pending != nil, let memberId = services.memberProfiles.profile?.id,
             let entry = services.entries.take()
