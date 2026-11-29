@@ -37,5 +37,6 @@ public protocol MemberCreditAccess: AnyObject, Observable, Sendable {
     /// 회원이 아니거나 아직 받지 못했으면 `nil`입니다. 화면은 이 값을 0으로 바꿔 보이지 않습니다.
     var memberCredit: MemberCredit? { get }
     /// 서버에서 다시 읽습니다. 실패해도 세션을 바꾸지 않고 받아 둔 값을 유지합니다.
+    /// 다시 읽기가 겹치면 나중에 시작한 요청의 결과를 먼저 시작한 요청의 늦은 응답으로 덮지 않습니다.
     func refreshMemberCredit() async throws(CancellationError) -> DomainResult<MemberCredit>
 }

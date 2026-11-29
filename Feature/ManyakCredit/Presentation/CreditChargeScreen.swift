@@ -224,7 +224,7 @@ private struct AttendanceHeadline: View {
                     headline(amount: Self.placeholder, amountOpacity: reduceMotion ? 1 : pulse(at: context.date))
                 }
                 // 자리표시는 실제 값이 아니라 VoiceOver가 수치 없이 읽습니다.
-                .accessibilityLabel(Text(Self.sentence(amount: "")))
+                .accessibilityLabel(Text(Self.sentenceWithoutAmount))
             }
         }
         .manyakTextStyle(theme.typography.titleMediumStrong)
@@ -239,6 +239,13 @@ private struct AttendanceHeadline: View {
         var number = AttributedString(amount)
         number.swiftUI.foregroundColor = theme.colors.text.opacity(amountOpacity)
         return Text(AttributedString(parts[0]) + number + AttributedString(parts[1]))
+    }
+
+    private static var sentenceWithoutAmount: String {
+        String(localized: "credit_attendance_headline", bundle: .module)
+            .components(separatedBy: "%@")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .joined(separator: " ")
     }
 
     private static func sentence(amount: String) -> String {

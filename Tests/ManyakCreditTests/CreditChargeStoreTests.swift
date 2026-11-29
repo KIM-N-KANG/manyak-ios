@@ -88,7 +88,7 @@ struct CreditChargeStoreTests {
         #expect(members.refreshes.callCount == 2)
     }
 
-    @Test("KST 자정을 넘겨 돌아오면 다시 읽어 지난 날의 출석 완료를 풀어 준다")
+    @Test("KST 자정을 넘긴 뒤 돌아오면 다시 읽어 지난 날의 출석 완료를 풀어 준다")
     func midnightReturn() async throws {
         clock.setWallTime(try Date("2026-11-29T14:59:00Z", strategy: .iso8601))
         let (store, members) = await loadedStore(MemberCredit(balance: 100, attendedToday: true))
@@ -214,6 +214,62 @@ struct CreditChargeStoreTests {
         #expect(await waitUntil { attendance.calls.callCount == 2 })
     }
 
+    @Test("출석이 성공하면 그 뒤 회원 정보를 다시 읽지 못해도 출석 완료로 두고 다음 조회 결과를 따른다")
+    func attendanceSucceedsWithoutRefresh() async throws {
+        let (store, members) = await loadedStore(MemberCredit(balance: 100, attendedToday: false))
+
+        store.send(.claimAttendance)
+        #expect(await waitUntil { attendance.calls.waitingCount == 1 })
+        attendance.calls.resolve(.success(.rewarded(amount: 700)))
+        #expect(await waitUntil { members.refreshes.waitingCount == 1 })
+        members.refreshes.resolve(.failure(.network))
+
+        #expect(await waitUntil { !store.state.isClaimingAttendance })
+        #expect(store.state.attendanceButton == .attended)
+
+        store.send(.claimAttendance)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(attendance.calls.callCount == 1)
+
+        // 다음 날 돌아와 서버가 미출석이라고 하면 다시 누를 수 있습니다.
+        clock.advance(by: .seconds(5))
+        returnFromBackground(store)
+        #expect(await waitUntil { members.refreshes.waitingCount == 1 })
+        members.refreshes.resolve(.success(MemberCredit(balance: 800, attendedToday: false)))
+        #expect(await waitUntil { store.state.attendanceButton == .available })
+    }
+
+    @Test("출석 전에 시작한 조회의 응답은 출석 결과를 덮지 않는다")
+    func staleRefreshAfterAttendance() async throws {
+        // 기준 저장소는 늦게 온 앞 요청의 응답을 저장하지 않는다고 보고 Store가 받는 직접 결과만 확인합니다.
+        let members = OrderedMembers(MemberCredit(balance: 100, attendedToday: false))
+        let store = CreditChargeStore(
+            initialTab: .freeCharge,
+            members: members,
+            policy: StubPolicy(.sample),
+            attendance: attendance,
+            refreshLimiter: MemberCreditRefreshLimiter(clock: clock),
+            analytics: analytics
+        )
+        store.send(.appeared)
+        #expect(await waitUntil { members.refreshes.waitingCount == 1 })
+
+        store.send(.claimAttendance)
+        #expect(await waitUntil { attendance.calls.waitingCount == 1 })
+        attendance.calls.resolve(.success(.rewarded(amount: 700)))
+        #expect(await waitUntil { members.refreshes.waitingCount == 2 })
+
+        members.refreshes.resolve(.success(MemberCredit(balance: 55, attendedToday: false)))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(store.state.balance == 100)
+        #expect(store.state.attendanceButton == .claiming)
+
+        members.refreshes.resolve(.success(MemberCredit(balance: 800, attendedToday: true)))
+
+        #expect(await waitUntil { store.state.balance == 800 })
+        #expect(await waitUntil { store.state.attendanceButton == .attended })
+    }
+
     @Test("당겨서 새로고침은 간격 없이 읽고 실패하면 받아 둔 잔액을 두고 안내한다")
     func pullToRefresh() async throws {
         let (store, members) = await loadedStore(MemberCredit(balance: 100, attendedToday: false))
@@ -267,6 +323,22 @@ struct CreditChargeStoreTests {
         policy.policy = .sample
 
         #expect(await waitUntil { store.state.attendanceReward == 700 })
+    }
+}
+
+/// 다시 읽기 결과를 저장하지 않는 회원 정보 대역입니다. 응답 순서를 지키는 저장소에서 늦은 응답이 버려진 경우입니다.
+@MainActor
+@Observable
+final class OrderedMembers: MemberCreditAccess {
+    let memberCredit: MemberCredit?
+    @ObservationIgnored let refreshes = PendingCalls<MemberCredit>()
+
+    init(_ memberCredit: MemberCredit?) {
+        self.memberCredit = memberCredit
+    }
+
+    func refreshMemberCredit() async throws(CancellationError) -> DomainResult<MemberCredit> {
+        try await refreshes.call()
     }
 }
 

@@ -20,10 +20,12 @@ public enum CreditChargeIntent: Sendable {
 
 public enum CreditChargeEvent: Sendable {
     case inputsChanged(CreditChargeInputs)
-    case memberCreditRefreshed(MemberCredit)
+    /// `epoch`는 조회를 시작할 때까지 시작한 출석 요청 수입니다.
+    case memberCreditRefreshed(MemberCredit, epoch: Int)
     case tabSelected(CreditChargeTab)
-    case attendanceStarted
-    case attendanceFinished
+    case attendanceStarted(epoch: Int)
+    /// 지급과 이미 출석은 성공입니다.
+    case attendanceFinished(succeeded: Bool)
     case pullToRefreshFinished
 }
 
@@ -43,6 +45,10 @@ public struct CreditChargeState: Equatable, Sendable {
     var selectedTab: CreditChargeTab
     var inputs: CreditChargeInputs
     var isClaimingAttendance = false
+    /// 마지막으로 시작한 출석 요청의 번호입니다. 그 전에 시작한 조회의 늦은 응답은 출석 결과를 덮지 않습니다.
+    var attendanceEpoch = 0
+    /// 출석이 성공했지만 그 뒤 이 화면이 다시 읽은 회원 정보가 아직 없습니다. 그동안은 출석 완료로 봅니다.
+    var hasUnconfirmedAttendance = false
     /// 끝난 당겨서 새로고침 수입니다. 화면이 새로고침 표시자를 언제 거둘지 이 값이 늘어난 것으로 압니다.
     var finishedPullToRefreshes = 0
 
@@ -57,7 +63,10 @@ public struct CreditChargeState: Equatable, Sendable {
     }
 
     var attendanceButton: AttendanceButton {
-        AttendanceButton(attendedToday: inputs.memberCredit?.attendedToday, isClaiming: isClaimingAttendance)
+        AttendanceButton(
+            attendedToday: hasUnconfirmedAttendance ? true : inputs.memberCredit?.attendedToday,
+            isClaiming: isClaimingAttendance
+        )
     }
 }
 
@@ -85,6 +94,7 @@ public final class CreditChargeStore: MviStore<
     private var hasAppeared = false
     private var isVisible = false
     private var wentToBackground = false
+    private var attendanceEpoch = 0
 
     public init(
         initialTab: CreditChargeTab,
@@ -150,14 +160,21 @@ public final class CreditChargeStore: MviStore<
         switch event {
         case .inputsChanged(let inputs):
             state.inputs = inputs
-        case .memberCreditRefreshed(let credit):
+        case .memberCreditRefreshed(let credit, let epoch):
+            guard epoch >= state.attendanceEpoch else { break }
             state.inputs.memberCredit = credit
+            state.hasUnconfirmedAttendance = false
         case .tabSelected(let tab):
             state.selectedTab = tab
-        case .attendanceStarted:
+        case .attendanceStarted(let epoch):
             state.isClaimingAttendance = true
-        case .attendanceFinished:
+            state.attendanceEpoch = epoch
+        case .attendanceFinished(let succeeded):
             state.isClaimingAttendance = false
+            // 출석 뒤 다시 읽기가 실패해도 받은 보상을 안내한 버튼이 다시 눌리지 않게 합니다.
+            if succeeded, state.inputs.memberCredit?.attendedToday != true {
+                state.hasUnconfirmedAttendance = true
+            }
         case .pullToRefreshFinished:
             state.finishedPullToRefreshes += 1
         }
@@ -178,15 +195,16 @@ public final class CreditChargeStore: MviStore<
         }
     }
 
-    /// 진행 중 조회가 있거나 직전 성공 뒤 5초 안이면 보내지 않습니다.
+    /// 이 화면의 자동 조회가 진행 중이거나 직전 성공 뒤 5초 안이면 보내지 않습니다.
     private func refreshAutomatically(_ trigger: MemberCreditRefreshTrigger) {
         guard refreshLimiter.shouldRefresh(trigger) else { return }
         let members = members
         let refreshLimiter = refreshLimiter
+        let epoch = attendanceEpoch
         launch(Work.automaticRefresh) { output throws(CancellationError) in
             guard case .success(let credit) = try await members.refreshMemberCredit() else { return }
             await refreshLimiter.recordSuccess()
-            await output.send(.memberCreditRefreshed(credit))
+            await output.send(.memberCreditRefreshed(credit, epoch: epoch))
         }
     }
 
@@ -194,11 +212,12 @@ public final class CreditChargeStore: MviStore<
     private func pullToRefresh() {
         let members = members
         let refreshLimiter = refreshLimiter
+        let epoch = attendanceEpoch
         launch(Work.pullToRefresh) { output throws(CancellationError) in
             switch try await members.refreshMemberCredit() {
             case .success(let credit):
                 await refreshLimiter.recordSuccess()
-                await output.send(.memberCreditRefreshed(credit))
+                await output.send(.memberCreditRefreshed(credit, epoch: epoch))
             case .failure:
                 await output.emit(.refreshFailed)
             }
@@ -211,21 +230,22 @@ public final class CreditChargeStore: MviStore<
         let members = members
         let attendance = attendance
         let refreshLimiter = refreshLimiter
+        let epoch = attendanceEpoch + 1
         let started = launch(Work.attendance) { output throws(CancellationError) in
             let result = try await attendance.claimAttendance()
             await output.emit(.attendance(AttendanceOutcome(result)))
-            if case .success = result,
-                case .success(let credit) = try await members.refreshMemberCredit()
-            {
+            let succeeded = (try? result.get()) != nil
+            if succeeded, case .success(let credit) = try await members.refreshMemberCredit() {
                 await refreshLimiter.recordSuccess()
                 // 잠금을 풀기 전에 새 출석 여부를 반영해야 버튼이 한순간 "출석 하기"로 돌아가지 않습니다.
-                await output.send(.memberCreditRefreshed(credit))
+                await output.send(.memberCreditRefreshed(credit, epoch: epoch))
             }
-            await output.send(.attendanceFinished)
+            await output.send(.attendanceFinished(succeeded: succeeded))
         }
         guard started else { return }
+        attendanceEpoch = epoch
         analytics.track(.creditChargeAttendanceButtonClicked)
         // 잠금을 작업 안이 아니라 여기서 보내야 빠른 응답의 잠금 해제보다 먼저 반영됩니다.
-        dispatch(.attendanceStarted)
+        dispatch(.attendanceStarted(epoch: epoch))
     }
 }
