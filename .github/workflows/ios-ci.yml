@@ -65,13 +65,28 @@ jobs:
       # 의존성이나 Xcode가 바뀔 때만 새 캐시가 생긴다. 키가 다르면 같은 Xcode의 가장 최근 캐시에서 이어 빌드하고,
       # 캐시가 없으면 처음부터 빌드한다.
       # Logs, Index.noindex는 빌드 재사용에 필요 없어 뺀다. CompilationCache.noindex가 없으면 의존성을 모두 다시 컴파일한다.
-      # 캐시가 깨졌으면 키의 v1을 올려 버린다.
-      - name: Restore build cache
-        id: build-cache
+      # 캐시가 깨졌으면 키의 v1을 올려 버린다(패키지와 DerivedData 캐시 각각).
+      - name: Restore package cache
+        id: package-cache
         uses: actions/cache@v4
+        env:
+          # 받기가 멈춘 캐시를 오래 기다리지 않고 포기한 뒤 원격에서 받는다.
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 3
         with:
           path: |
             build/SourcePackages
+            ~/Library/Caches/org.swift.swiftpm/manifests
+          key: packages-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'App/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            packages-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-
+
+      # DerivedData는 같은 job이 받은 패키지의 파일 시각에 맞춰져 있어 패키지 캐시를 못 받았으면 처음부터 컴파일한다.
+      - name: Restore DerivedData cache
+        uses: actions/cache@v4
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 3
+        with:
+          path: |
             build/PackageDerivedData/Build
             build/PackageDerivedData/ModuleCache.noindex
             build/PackageDerivedData/SDKExplicitPrecompiledModules
@@ -82,9 +97,9 @@ jobs:
             build/DerivedData/SDKExplicitPrecompiledModules
             build/DerivedData/SDKStatCaches.noindex
             build/DerivedData/CompilationCache.noindex
-          key: build-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'App/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: deriveddata-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'App/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: |
-            build-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-
+            deriveddata-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-
 
       # brew install은 러너 상태에 따라 수 분씩 걸려 고정 버전의 릴리스 바이너리를 체크섬과 함께 받는다.
       # 버전을 올릴 때는 로컬 swiftlint와 같은 버전으로 맞추고 체크섬도 바꾼다.
@@ -109,13 +124,13 @@ jobs:
       - name: Unit tests
         run: scripts/test.sh
         env:
-          MANYAK_SKIP_PACKAGE_UPDATES: ${{ steps.build-cache.outputs.cache-hit == 'true' && '1' || '' }}
+          MANYAK_SKIP_PACKAGE_UPDATES: ${{ steps.package-cache.outputs.cache-hit == 'true' && '1' || '' }}
 
       # 서명 팀과 비밀값 없이 ad-hoc 서명으로 시뮬레이터용 Debug 빌드를 만든다.
       - name: Build debug app
         run: scripts/build.sh
         env:
-          MANYAK_SKIP_PACKAGE_UPDATES: ${{ steps.build-cache.outputs.cache-hit == 'true' && '1' || '' }}
+          MANYAK_SKIP_PACKAGE_UPDATES: ${{ steps.package-cache.outputs.cache-hit == 'true' && '1' || '' }}
 
       - name: Show simulator boot time
         if: ${{ !cancelled() }}
