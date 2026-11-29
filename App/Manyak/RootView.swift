@@ -84,12 +84,12 @@ struct RootView: View {
         case .login:
             LoginGraph(services: services, isUnderSheet: services.consentStore.state.isSheetPresented)
         case .member:
-            MainShell(
+            MemberRoot(
                 services: services,
-                selectedTab: initialTab,
-                lastSelectedTab: $lastSelectedTab
+                initialTab: initialTab,
+                lastSelectedTab: $lastSelectedTab,
+                onShellAppear: { hasShownMainShell = true }
             )
-            .onAppear { hasShownMainShell = true }
         case .cleanupFailed:
             CleanupFailedScreen(onRetry: { Task { await services.termination.retryCleanup() } })
         }

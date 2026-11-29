@@ -10,6 +10,7 @@ import ManyakMy
 import ManyakNetwork
 import ManyakNotice
 import ManyakNotification
+import ManyakOnboarding
 import ManyakReport
 import Observation
 
@@ -56,6 +57,7 @@ final class AppServices {
     let personas: PersonaRepository
     /// 가입한 인증 작업이 대기를 기록하고 셸이 홈에서 안내 시트를 띄웁니다.
     let inviteOnboarding: InviteOnboardingRepository
+    let storyOnboarding: StoryOnboardingRepository
     /// 신고한 화면이 사라져도 제출과 결과 안내를 끝까지 이어 갑니다. 신고를 여는 화면은 이 인스턴스를 받아야 합니다.
     let reportSubmitter: StoryReportSubmitter
     /// APNs 기기 토큰을 받아 FCM 등록 토큰을 냅니다. `GoogleService-Info.plist`가 없는 빌드는 토큰이 없습니다.
@@ -123,9 +125,8 @@ final class AppServices {
             presentingViewController: PresentingViewController.top
         )
 
-        let clock = SystemClock()
+        let (clock, deviceIds) = (SystemClock(), DeviceIdStore(fileURL: DeviceIdStore.defaultFileURL))
         self.clock = clock
-        let deviceIds = DeviceIdStore(fileURL: DeviceIdStore.defaultFileURL)
         let client = Self.makeClient(http: http, providers: providers, deviceIds: deviceIds, analytics: analytics)
         httpClient = client
         noticeReads = NoticeReadRecord(defaults: suites.device)
@@ -135,14 +136,15 @@ final class AppServices {
         let authorizedClient = AuthorizedHTTPClient(client: client, tokens: tokens)
         self.authorizedClient = authorizedClient
         let inviteOnboarding = InviteOnboardingRepository(suites: suites)
-        self.inviteOnboarding = inviteOnboarding
+        let storyOnboarding = StoryOnboardingRepository(suites: suites)
+        (self.inviteOnboarding, self.storyOnboarding) = (inviteOnboarding, storyOnboarding)
         // 신규 가입 안내를 가진 기능은 `signupOnboarding`에 기록 구현을 넣습니다.
         signIn = SocialSignIn(
             gate: gate,
             tokens: tokens,
             client: client,
             identity: providers,
-            signupOnboarding: [inviteOnboarding]
+            signupOnboarding: [inviteOnboarding, storyOnboarding]
         )
         consents = MemberConsentRepository(client: authorizedClient, gate: gate)
         creditPolicy = CreditPolicyRepository(client: client)
@@ -166,7 +168,7 @@ final class AppServices {
             providers: providers,
             suites: suites,
             stores: Self.memberStores(
-                [consents, trials, memberProfiles, personas, inviteOnboarding, pushCleanup],
+                [consents, trials, memberProfiles, personas, inviteOnboarding, storyOnboarding, pushCleanup],
                 suites: suites,
                 imageLoader: imageLoader
             ),

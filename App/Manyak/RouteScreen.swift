@@ -19,6 +19,8 @@ struct RouteScreen: View {
     let route: Route
     let services: AppServices
     let navigator: TabNavigator
+    /// 가입 온보딩 스택의 상세는 채팅방을 쌓지 않고 온보딩을 마칩니다. 메인 셸에서는 `nil`입니다.
+    var onStoryChatStarted: ((_ storyId: String, _ chatId: String) -> Void)?
 
     var body: some View {
         switch route {
@@ -139,7 +141,13 @@ struct RouteScreen: View {
                 onEdit: { navigator.push(.storyEdit(storyId: $0)) },
                 // 지운 상세와 그 위 화면을 걷고 제작 탭 루트에서 목록을 봅니다.
                 onDeleted: { navigator.returnToRoot(.studio, .storyDetail(storyId: storyId)) },
-                onOpenChat: { navigator.push(.chatRoom(chatId: $0)) },
+                onOpenChat: { chatId in
+                    if let onStoryChatStarted {
+                        onStoryChatStarted(storyId, chatId)
+                    } else {
+                        navigator.push(.chatRoom(chatId: chatId))
+                    }
+                },
                 onCreatePersona: { navigator.push(.personaCreate(originStoryId: storyId)) }
             )
         case .storySearch:
