@@ -81,7 +81,8 @@ let package = Package(
         .target(
             name: "ManyakCreate",
             dependencies: base + [.product(name: "GRDB", package: "GRDB.swift")],
-            path: "Feature/ManyakCreate"
+            path: "Feature/ManyakCreate",
+            resources: [.process("Resources")]
         ),
         .target(
             name: "ManyakCredit",
@@ -193,7 +194,9 @@ let package = Package(
         ),
         .testTarget(
             name: "ManyakCreateTests",
-            dependencies: ["ManyakCreate", "ManyakTesting", .product(name: "GRDB", package: "GRDB.swift")],
+            dependencies: [
+                "ManyakCreate", "ManyakTesting", "ManyakAnalytics", .product(name: "GRDB", package: "GRDB.swift"),
+            ],
             path: "Tests/ManyakCreateTests"
         ),
         .testTarget(

@@ -105,6 +105,8 @@ final class AppServices {
     let creationRecords: CreationRecordStore
     /// 제작 탭의 기기 진행 카드와 완성 요청입니다. 서버 초안 목록을 회원 ID와 함께 메모리에 두고 로그아웃 정리에서 비웁니다.
     let creationProgress: CreationProgressRepository
+    /// 간편 제작 세 단계가 같은 초안 ID로 함께 쓰는 세션입니다.
+    let creationSessions = SimpleCreationSessions()
     private(set) lazy var studioLists = StudioAPI(client: authorizedClient)
     /// 초대 공유 문구 끝의 웹 주소입니다. 없으면 주소 줄을 빼고 공유합니다.
     let webURL: URL?
@@ -180,7 +182,7 @@ final class AppServices {
             suites: suites,
             stores: [
                 consents, trials, memberProfiles, personas, inviteOnboarding, storyOnboarding, pushCleanup,
-                creationProgress,
+                creationProgress, creationSessions,
             ],
             imageLoader: imageLoader,
             deviceIds: deviceIds,
