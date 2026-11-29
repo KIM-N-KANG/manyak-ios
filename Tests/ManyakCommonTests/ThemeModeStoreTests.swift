@@ -44,7 +44,7 @@ struct ThemeModeStoreTests {
         #expect(ThemeModeStore(defaults: defaults).themeMode == .dark)
     }
 
-    @Test("구독하면 지금 선택을 먼저 받고 바뀔 때마다 받는다")
+    @Test("구독하면 지금 선택을 먼저 받고 바뀔 때마다 받는다", .timeLimit(.minutes(1)))
     func streamsCurrentThenChanges() async throws {
         let defaults = try makeDefaults()
         defer { defaults.removePersistentDomain(forName: suiteName) }

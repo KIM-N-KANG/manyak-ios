@@ -21,21 +21,27 @@ public final class ThemeModeStore: ThemeModeAccess, @unchecked Sendable {
         defaults.string(forKey: Self.key).flatMap(ThemeMode.init(rawValue:)) ?? .system
     }
 
+    /// 저장과 전달을 한 잠금 안에서 해 구독자가 마지막으로 받은 값이 늘 저장한 값과 같습니다.
     public func setThemeMode(_ mode: ThemeMode) {
-        defaults.set(mode.rawValue, forKey: Self.key)
-        for continuation in observers.withLock({ Array($0.values) }) {
-            continuation.yield(mode)
+        observers.withLock { observers in
+            defaults.set(mode.rawValue, forKey: Self.key)
+            for continuation in observers.values {
+                continuation.yield(mode)
+            }
         }
     }
 
     public func themeModes() -> AsyncStream<ThemeMode> {
         let (stream, continuation) = AsyncStream.makeStream(of: ThemeMode.self, bufferingPolicy: .bufferingNewest(1))
         let id = UUID()
-        observers.withLock { $0[id] = continuation }
         continuation.onTermination = { [weak self] _ in
             self?.observers.withLock { _ = $0.removeValue(forKey: id) }
         }
-        continuation.yield(themeMode)
+        // 등록과 지금 값 읽기를 같은 잠금 안에서 해 그 사이에 바뀐 값을 이전 값이 덮지 않게 합니다.
+        observers.withLock { observers in
+            observers[id] = continuation
+            continuation.yield(themeMode)
+        }
         return stream
     }
 }
