@@ -18,8 +18,8 @@ public struct NoticeAPI: NoticeReading {
     }
 
     func detail(id: String) async throws(CancellationError) -> DomainResult<NoticeDetail> {
-        let path = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(["/"])) ?? id
-        return try await client.send(HTTPRequest(.get, "notices/\(path)"), decoding: NoticeDetailDTO.self)
+        // 요청 계층이 경로를 인코딩합니다. 빗금과 점 경로는 진입 해석이 이미 막습니다.
+        try await client.send(HTTPRequest(.get, "notices/\(id)"), decoding: NoticeDetailDTO.self)
             .map(\.entity)
     }
 }

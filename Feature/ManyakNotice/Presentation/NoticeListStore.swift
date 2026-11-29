@@ -21,6 +21,7 @@ public enum NoticeListEvent: Sendable {
     case morePageStarted
     case morePageLoaded(NoticePage)
     case morePageFailed
+    case pullToRefreshStarted
     case refreshed(NoticePage)
     case pullToRefreshFinished
 }
@@ -52,10 +53,10 @@ public struct NoticeListState: Equatable, Sendable {
 /// 공지 목록의 Store입니다. 커서를 이어 붙이고 다음 페이지 실패 뒤에는 자동으로 다시 읽지 않습니다.
 @MainActor
 public final class NoticeListStore: MviStore<NoticeListIntent, NoticeListEvent, NoticeListState, NoticeListEffect> {
+    /// 첫 페이지, 새로고침과 다음 페이지는 한 작업 키라 동시에 돌지 않습니다. 첫 페이지와 새로고침은 진행 중인 조회를
+    /// 취소하고 새로 시작하며 다음 페이지는 다른 조회가 돌 때 시작하지 않습니다.
     private enum Work: Hashable {
-        case firstPage
-        case morePage
-        case pullToRefresh
+        case page
     }
 
     private let api: any NoticeReading
@@ -80,11 +81,11 @@ public final class NoticeListStore: MviStore<NoticeListIntent, NoticeListEvent, 
             loadFirstPage()
         case .reachEnd:
             await awaitDispatchedEvents()
-            guard state.loadsMoreAtEnd else { return }
+            guard state.loadsMoreAtEnd, !isRunning(Work.page) else { return }
             loadMore()
         case .retryMore:
             await awaitDispatchedEvents()
-            guard state.load == .loaded, state.nextCursor != nil, !state.isLoadingMore else { return }
+            guard state.load == .loaded, state.nextCursor != nil, !isRunning(Work.page) else { return }
             loadMore()
         case .pullToRefresh:
             pullToRefresh()
@@ -108,6 +109,10 @@ public final class NoticeListStore: MviStore<NoticeListIntent, NoticeListEvent, 
         case .firstPageFailed:
             state.load = .failed
             state.notices = []
+        case .pullToRefreshStarted:
+            // 새로고침이 읽던 다음 페이지를 취소하므로 그 표시와 실패 표시를 여기서 거둡니다.
+            state.isLoadingMore = false
+            state.loadMoreFailed = false
         case .morePageStarted:
             state.isLoadingMore = true
             state.loadMoreFailed = false
@@ -126,9 +131,8 @@ public final class NoticeListStore: MviStore<NoticeListIntent, NoticeListEvent, 
 
     private func loadFirstPage() {
         let api = api
-        cancel(Work.morePage)
         dispatch(.firstPageStarted)
-        launch(Work.firstPage, policy: .restart) { output throws(CancellationError) in
+        launch(Work.page, policy: .restart) { output throws(CancellationError) in
             switch try await api.page(after: nil) {
             case .success(let page): await output.send(.firstPageLoaded(page))
             case .failure: await output.send(.firstPageFailed)
@@ -138,8 +142,8 @@ public final class NoticeListStore: MviStore<NoticeListIntent, NoticeListEvent, 
 
     private func pullToRefresh() {
         let api = api
-        cancel(Work.morePage)
-        launch(Work.pullToRefresh, policy: .restart) { output throws(CancellationError) in
+        dispatch(.pullToRefreshStarted)
+        launch(Work.page, policy: .restart) { output throws(CancellationError) in
             switch try await api.page(after: nil) {
             case .success(let page): await output.send(.refreshed(page))
             case .failure: await output.emit(.refreshFailed)
@@ -152,7 +156,7 @@ public final class NoticeListStore: MviStore<NoticeListIntent, NoticeListEvent, 
         let api = api
         let cursor = state.nextCursor
         dispatch(.morePageStarted)
-        launch(Work.morePage, policy: .singleFlight) { output throws(CancellationError) in
+        launch(Work.page, policy: .singleFlight) { output throws(CancellationError) in
             switch try await api.page(after: cursor) {
             case .success(let page): await output.send(.morePageLoaded(page))
             case .failure: await output.send(.morePageFailed)

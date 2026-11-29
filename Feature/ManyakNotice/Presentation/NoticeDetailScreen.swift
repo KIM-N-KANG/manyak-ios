@@ -101,7 +101,7 @@ private struct NoticeDetailSkeleton: View {
             VStack(alignment: .leading, spacing: theme.spacing.component) {
                 block(0.8, height: theme.sizes.icon)
                 block(0.3, height: theme.sizes.iconTiny)
-                ForEach([1.0, 1.0, 0.9, 0.65], id: \.self) { fraction in
+                ForEach(Array([1.0, 1.0, 0.9, 0.65].enumerated()), id: \.offset) { _, fraction in
                     block(fraction, height: theme.sizes.iconSmall)
                 }
                 Spacer(minLength: 0)
@@ -119,4 +119,18 @@ private struct NoticeDetailSkeleton: View {
             .frame(height: height)
             .containerRelativeFrame(.horizontal) { width, _ in width * fraction }
     }
+}
+
+#Preview {
+    NoticeDetailContent(
+        detail: NoticeDetail(
+            id: "n1",
+            title: "서비스 점검 안내",
+            tag: .maintenance,
+            body: "점검 시간\n오전 2시부터 4시까지",
+            publishedAt: .now.addingTimeInterval(-2 * 24 * 60 * 60),
+            updatedAt: .now
+        )
+    )
+    .manyakTheme()
 }

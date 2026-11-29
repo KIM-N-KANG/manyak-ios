@@ -37,6 +37,8 @@ public final class NoticeUnreadChecker {
         guard refreshing == nil else { return }
         refreshing = Task {
             let result = try? await api.page(after: nil)
+            // 셸이 사라져 취소된 조회는 다음 셸의 조회와 결과를 건드리지 않습니다.
+            guard !Task.isCancelled else { return }
             if case .success(let page) = result {
                 notices = page.items
             } else {

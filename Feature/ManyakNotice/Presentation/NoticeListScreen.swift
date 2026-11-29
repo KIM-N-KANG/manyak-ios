@@ -212,3 +212,28 @@ struct NoticeTagBadge: View {
             )
     }
 }
+
+#Preview {
+    var state = NoticeListState()
+    state.load = .loaded
+    state.notices = [
+        NoticeSummary(id: "n1", title: "서비스 점검 안내", tag: .maintenance, publishedAt: .now),
+        NoticeSummary(
+            id: "n2",
+            title: "새 기능 소개",
+            tag: .update,
+            publishedAt: .now.addingTimeInterval(-40 * 24 * 60 * 60)
+        ),
+    ]
+    return NoticeListContent(
+        state: state,
+        readIds: [],
+        now: .now,
+        onOpen: { _ in },
+        onRetry: {},
+        onReachEnd: {},
+        onRetryMore: {},
+        onRefresh: {}
+    )
+    .manyakTheme()
+}

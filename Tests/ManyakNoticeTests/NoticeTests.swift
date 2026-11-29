@@ -122,6 +122,25 @@ struct NoticeStoreTests {
         #expect(await waitUntil { store.state.notices.count == 2 && !store.state.loadMoreFailed })
     }
 
+    @Test("새로고침이 실패해도 목록과 다음 페이지 읽기를 이어 간다")
+    func refreshFailureKeepsPaging() async {
+        let api = FakeNoticeReading()
+        api.setPage(after: nil, .success(NoticePage(items: [notice("a", daysAgo: 1, now: now)], nextCursor: "c1")))
+        let store = NoticeListStore(reading: api)
+        store.send(.appeared)
+        #expect(await waitUntil { store.state.load == .loaded })
+
+        api.setPage(after: nil, .failure(.network))
+        store.send(.pullToRefresh)
+        #expect(await waitUntil { store.state.finishedPullToRefreshes == 1 })
+        #expect(store.state.notices.map(\.id) == ["a"])
+        #expect(!store.state.isLoadingMore)
+
+        api.setPage(after: "c1", .success(NoticePage(items: [notice("b", daysAgo: 1, now: now)], nextCursor: nil)))
+        store.send(.reachEnd)
+        #expect(await waitUntil { store.state.notices.map(\.id) == ["a", "b"] })
+    }
+
     @Test("첫 조회 실패는 실패 자리를 두고 다시 시도로 읽는다")
     func firstPageFailureAndRetry() async {
         let api = FakeNoticeReading()

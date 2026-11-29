@@ -41,6 +41,7 @@ struct RouteScreen: View {
             NoticeListScreen(
                 store: NoticeListStore(api: NoticeAPI(client: services.httpClient)),
                 record: services.noticeReads,
+                now: services.clock.now,
                 onOpenNotice: { navigator.push(.noticeDetail(noticeId: $0)) }
             )
         case .noticeDetail(let noticeId):
