@@ -25,6 +25,33 @@ enum MyText {
     static var creditBalanceLabel: String { String(localized: "my_credit_balance_label", bundle: .module) }
     static var creditCharge: String { String(localized: "my_credit_charge", bundle: .module) }
 
+    static var back: String { String(localized: "my_back", bundle: .module) }
+    static var profileEditTitle: String { String(localized: "profile_edit_header", bundle: .module) }
+    static var profileImageButton: String { String(localized: "profile_edit_image_button", bundle: .module) }
+    static var nickname: String { String(localized: "profile_edit_nickname", bundle: .module) }
+    static var nicknameHint: String { String(localized: "profile_edit_nickname_hint", bundle: .module) }
+    static var nicknameTooShort: String { String(localized: "profile_edit_error_too_short", bundle: .module) }
+    static var nicknameInvalidCharacter: String {
+        String(localized: "profile_edit_error_invalid_character", bundle: .module)
+    }
+    static var nicknameTaken: String { String(localized: "profile_edit_error_taken", bundle: .module) }
+    static var nicknameRejected: String { String(localized: "profile_edit_error_rejected", bundle: .module) }
+    static var profileEditSubmit: String { String(localized: "profile_edit_submit", bundle: .module) }
+    static var profileEditSubmitting: String { String(localized: "profile_edit_submitting", bundle: .module) }
+    static var profileEditSaved: String { String(localized: "profile_edit_saved", bundle: .module) }
+    static var profileEditSaveFailed: String { String(localized: "profile_edit_save_failed", bundle: .module) }
+    static var profileEditExitTitle: String { String(localized: "profile_edit_exit_title", bundle: .module) }
+    static var profileEditExitDescription: String {
+        String(localized: "profile_edit_exit_description", bundle: .module)
+    }
+    static var profileEditExitLeave: String { String(localized: "profile_edit_exit_leave", bundle: .module) }
+    static var presetSheetTitle: String { String(localized: "profile_preset_sheet_title", bundle: .module) }
+    static var presetLoadFailed: String { String(localized: "profile_preset_load_failed", bundle: .module) }
+
+    static func counter(_ count: Int, _ limit: Int) -> String {
+        String(format: String(localized: "input_counter", bundle: .module), count, limit)
+    }
+
     /// 값을 모를 때 수치 자리를 채우는 표시입니다. 대체 금액이 아닙니다.
     static let amountPlaceholder = "000"
 

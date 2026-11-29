@@ -155,6 +155,14 @@ public struct ManyakSizes: Sendable {
     public let businessInfoFooterTopGap: CGFloat
     /// 12pt. 푸터 문서 링크 사이 세로선 높이
     public let businessInfoLinkSeparatorHeight: CGFloat
+    /// 96pt. 프로필 수정의 원형 이미지
+    public let profileEditImage: CGFloat
+    /// 32pt. 프로필 수정 이미지의 연필 배지
+    public let profileEditBadge: CGFloat
+    /// 2pt. 연필 배지를 이미지와 떼어 보이는 경계
+    public let profileEditBadgeBorder: CGFloat
+    /// 0.7. 프로필 프리셋 시트에서 격자가 화면 높이에서 차지할 수 있는 최대 비율
+    public let presetGridMaxHeightRatio: CGFloat
 
     static let standard = ManyakSizes(
         minimumTouchTarget: 44,
@@ -194,7 +202,11 @@ public struct ManyakSizes: Sendable {
         accountChip: 24,
         accountChipDash: 3,
         businessInfoFooterTopGap: 48,
-        businessInfoLinkSeparatorHeight: 12
+        businessInfoLinkSeparatorHeight: 12,
+        profileEditImage: 96,
+        profileEditBadge: 32,
+        profileEditBadgeBorder: 2,
+        presetGridMaxHeightRatio: 0.7
     )
 }
 
