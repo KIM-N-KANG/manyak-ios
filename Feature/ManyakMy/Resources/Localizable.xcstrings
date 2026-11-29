@@ -12,6 +12,358 @@
         }
       }
     },
+    "invite_code_copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초대 코드를 복사했어요"
+          }
+        }
+      }
+    },
+    "invite_code_copy_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초대 코드 복사에 실패했어요"
+          }
+        }
+      }
+    },
+    "invite_code_error_already_redeemed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 초대 코드를 입력했어요"
+          }
+        }
+      }
+    },
+    "invite_code_error_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "코드를 입력해주세요"
+          }
+        }
+      }
+    },
+    "invite_code_error_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초대 코드 입력에 실패했어요"
+          }
+        }
+      }
+    },
+    "invite_code_error_not_found": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "코드를 다시 확인해주세요"
+          }
+        }
+      }
+    },
+    "invite_code_error_self": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 코드는 입력할 수 없어요"
+          }
+        }
+      }
+    },
+    "invite_code_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초대 코드"
+          }
+        }
+      }
+    },
+    "invite_code_load_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초대 코드를 불러오지 못했어요"
+          }
+        }
+      }
+    },
+    "invite_code_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: ABCD1234"
+          }
+        }
+      }
+    },
+    "invite_code_redeemed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "친구 초대 보상으로 %@ 이프를 받았어요"
+          }
+        }
+      }
+    },
+    "invite_copy_code": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "코드 복사하기"
+          }
+        }
+      }
+    },
+    "invite_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "친구가 내 초대 코드를 등록하면 모두 %@ 이프를 받아요"
+          }
+        }
+      }
+    },
+    "invite_guide_line_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초대 보상은 매월 최대 10회까지 받을 수 있으며, 매월 1일 초기화돼요. (한국 시간 기준)"
+          }
+        }
+      }
+    },
+    "invite_guide_line_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초대 코드는 계정당 한 번 입력할 수 있어요."
+          }
+        }
+      }
+    },
+    "invite_guide_line_3": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보상으로 받은 이프는 적립일부터 30일 동안 사용할 수 있어요."
+          }
+        }
+      }
+    },
+    "invite_guide_line_4": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "본 이벤트는 사전 고지 없이 변경되거나 종료될 수 있어요."
+          }
+        }
+      }
+    },
+    "invite_guide_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이용 안내"
+          }
+        }
+      }
+    },
+    "invite_monthly_reward": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이번 달 받은 보상 %1$lld/%2$lld회"
+          }
+        }
+      }
+    },
+    "invite_my_code": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 초대 코드"
+          }
+        }
+      }
+    },
+    "invite_onboarding_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금은 건너뛰고 나중에 등록해도 돼요"
+          }
+        }
+      }
+    },
+    "invite_onboarding_skip": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "닫기"
+          }
+        }
+      }
+    },
+    "invite_onboarding_submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "등록하기"
+          }
+        }
+      }
+    },
+    "invite_onboarding_submitting": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "등록 중"
+          }
+        }
+      }
+    },
+    "invite_onboarding_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초대 코드를 등록하면\n%@ 이프를 받을 수 있어요"
+          }
+        }
+      }
+    },
+    "invite_redeem_submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "등록"
+          }
+        }
+      }
+    },
+    "invite_redeem_submitting": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초대 코드 등록 중"
+          }
+        }
+      }
+    },
+    "invite_redeem_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "받은 초대 코드가 있나요?"
+          }
+        }
+      }
+    },
+    "invite_share": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공유하기"
+          }
+        }
+      }
+    },
+    "invite_share_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초대 코드 등록하고 %1$@ 이프 받기 🎁\n초대 코드: %2$@\n%3$@"
+          }
+        }
+      }
+    },
+    "invite_share_subject": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초대 코드 등록하고 %@ 이프 받기 🎁"
+          }
+        }
+      }
+    },
+    "invite_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "친구를 초대하고\n함께 이프를 받아보세요"
+          }
+        }
+      }
+    },
     "my_app_version": {
       "extractionState": "manual",
       "localizations": {

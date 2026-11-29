@@ -26,4 +26,27 @@ extension AnalyticsEvent {
     static let personaEditViewed = AnalyticsEvent("client_personaEdit_viewed")
     static let personaEditFormSubmitted = AnalyticsEvent("client_personaEdit_form_submitted")
     static let personaEditCompleted = AnalyticsEvent("client_personaEdit_completed")
+
+    static let inviteViewed = AnalyticsEvent("client_invite_viewed")
+    static let inviteCopyButtonClicked = AnalyticsEvent("client_invite_copyButton_clicked")
+    static let inviteShareButtonClicked = AnalyticsEvent("client_invite_shareButton_clicked")
+    static let inviteOnboardingShown = AnalyticsEvent("client_inviteOnboarding_shown")
+    static let inviteOnboardingSkipped = AnalyticsEvent("client_inviteOnboarding_skipped")
+
+    /// 입력한 코드는 싣지 않습니다.
+    static func inviteCodeInputSubmitted(source: InviteRedeemSource) -> AnalyticsEvent {
+        AnalyticsEvent("client_invite_codeInput_submitted", ["source": .string(source.rawValue)])
+    }
+
+    static func inviteCodeInputSucceeded(source: InviteRedeemSource) -> AnalyticsEvent {
+        AnalyticsEvent("client_invite_codeInput_succeeded", ["source": .string(source.rawValue)])
+    }
+
+    static func inviteCodeInputFailed(source: InviteRedeemSource, errorType: String?) -> AnalyticsEvent {
+        var properties: [String: AnalyticsValue] = ["source": .string(source.rawValue)]
+        if let errorType {
+            properties["error_type"] = .string(errorType)
+        }
+        return AnalyticsEvent("client_invite_codeInput_failed", properties)
+    }
 }
