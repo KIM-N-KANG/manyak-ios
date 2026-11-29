@@ -1,4 +1,6 @@
+import Foundation
 import ManyakChat
+import ManyakCreate
 import ManyakCredit
 import ManyakDesignSystem
 import ManyakHome
@@ -172,6 +174,28 @@ struct RouteScreen: View {
                     analytics: services.analytics
                 ),
                 onBack: navigator.pop
+            )
+        case .createMethod:
+            CreateMethodScreen(
+                analytics: services.analytics,
+                onSelectSimple: {
+                    navigator.push(.createKeyword(draftId: UUID().uuidString.lowercased(), resume: false))
+                },
+                onSelectGeneral: {
+                    navigator.push(.generalCreate(draftId: UUID().uuidString.lowercased(), resume: false))
+                }
+            )
+        case .createKeyword(let draftId, _):
+            KeywordScreen(
+                store: KeywordStore(
+                    draftId: draftId,
+                    catalog: SimpleCreationAPI(client: services.httpClient),
+                    sessions: services.creationSessions,
+                    analytics: services.analytics,
+                    clock: services.clock
+                ),
+                onOpenStoryline: { navigator.replaceTop(.createStoryline(draftId: $0, resume: false)) },
+                onClose: { navigator.returnToRoot(.studio, .createMethod) }
             )
         default:
             RoutePlaceholder()

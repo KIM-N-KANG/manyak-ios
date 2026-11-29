@@ -171,6 +171,14 @@
                 + #""issues":[{"path":"title"},{"path":"world"}],"imageErrors":[],"errorCode":null},"#
                 + #"{"submissionId":"sub2","kind":"CREATE","status":"PENDING","storyId":null,"#
                 + #""createdAt":"2026-11-29T03:00:00Z","payload":{"title":""},"issues":[],"imageErrors":[]}]"#,
+            "/stories/simple/tags": #"[{"id":101,"name":"다정한","category":"PROTAGONIST"},"#
+                + #"{"id":102,"name":"냉소적인","category":"PROTAGONIST"},{"id":103,"name":"비밀이 많은","category":"PROTAGONIST"},"#
+                + #"{"id":104,"name":"천재","category":"PROTAGONIST"},{"id":201,"name":"수상한","category":"SUPPORTING_CHARACTER"},"#
+                + #"{"id":202,"name":"든든한","category":"SUPPORTING_CHARACTER"}]"#,
+            "/stories/genres": #"{"genres":[{"id":1,"name":"로맨스"},{"id":2,"name":"판타지"},{"id":3,"name":"미스터리"},"#
+                + #"{"id":4,"name":"괴담"},{"id":5,"name":"무협"},{"id":6,"name":"타임루프"},{"id":7,"name":"생존"}],"#
+                + #""featuredGenres":[{"id":1,"name":"로맨스"},{"id":2,"name":"판타지"},{"id":3,"name":"미스터리"},"#
+                + #"{"id":4,"name":"괴담"}]}"#,
             "/users/me/story-drafts": #"[{"kind":"DRAFT","draftId":"draft-simple","mode":"SIMPLE","#
                 + #""stage":"STORY_DRAFT","version":2,"title":null,"oneLineIntro":"폐교에 남은 마지막 학생이 밤마다 듣는 종소리","#
                 + #""thumbnailUrl":null,"createdAt":"2026-11-29T05:00:00Z"},{"kind":"DRAFT","draftId":"draft-general","#

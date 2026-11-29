@@ -71,6 +71,10 @@ final class AppRouter {
         navigation.push(routes, in: tab)
     }
 
+    func replaceTop(with route: Route, in tab: MainTab) {
+        navigation.replaceTop(with: route, in: tab)
+    }
+
     func pop(in tab: MainTab) {
         navigation.pop(in: tab)
     }
@@ -86,6 +90,7 @@ final class AppRouter {
         let navigator = TabNavigator(
             push: { [weak self] in self?.push([$0], in: tab) },
             pushRoutes: { [weak self] in self?.push($0, in: tab) },
+            replaceTop: { [weak self] in self?.replaceTop(with: $0, in: tab) },
             pop: { [weak self] in self?.pop(in: tab) },
             switchTab: { [weak self] in self?.switchTab(to: $0) },
             returnToRoot: { [weak self] in self?.returnToRoot(of: $0, removingFrom: $1, in: tab) }
@@ -125,6 +130,8 @@ struct TabNavigator {
     let push: (Route) -> Void
     /// 여러 화면을 한 번에 쌓습니다. 카드로 연 추가 정보 초안처럼 아래 단계 화면을 함께 둘 때 씁니다.
     let pushRoutes: ([Route]) -> Void
+    /// 맨 위 화면을 바꿉니다. 간편 제작 키워드에서 스토리라인으로 넘어갈 때 씁니다.
+    let replaceTop: (Route) -> Void
     let pop: () -> Void
     let switchTab: (MainTab) -> Void
     let returnToRoot: (_ tab: MainTab, _ flowStart: Route) -> Void
