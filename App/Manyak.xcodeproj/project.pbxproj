@@ -29,6 +29,7 @@
 		116DD4EBC969AD785F02F1B0 /* AmplitudeSwift in Frameworks */ = {isa = PBXBuildFile; productRef = ACD1F67F7B23C6EC7AA83C18 /* AmplitudeSwift */; };
 		D60CF92562BE0AA98B5A8964 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8873AE3FD776398486384A63 /* FirebaseCore */; };
 		2D6471ECEB0DE23DA9D7D635 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = BD694B82A3B0311BBD043A1E /* FirebaseCrashlytics */; };
+		A7F3C2D19E4B5A6C7D8E9F01 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = B8E4D3C2AF5B6C7D8E9F0A12 /* FirebaseMessaging */; };
 		9CF5FC70A7CD98D984288693 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = E514CAA26B9E000AA8DAF6CE /* GoogleSignIn */; };
 		0430A8E3CC4470E70E9A6147 /* KakaoSDKAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 14A0371FB0EA23D40D3BCFA7 /* KakaoSDKAuth */; };
 		6AA5608C34599BCD486BB680 /* KakaoSDKUser in Frameworks */ = {isa = PBXBuildFile; productRef = 906E395EF89A47647206E5DC /* KakaoSDKUser */; };
@@ -79,6 +80,7 @@
 				116DD4EBC969AD785F02F1B0 /* AmplitudeSwift in Frameworks */,
 				D60CF92562BE0AA98B5A8964 /* FirebaseCore in Frameworks */,
 				2D6471ECEB0DE23DA9D7D635 /* FirebaseCrashlytics in Frameworks */,
+				A7F3C2D19E4B5A6C7D8E9F01 /* FirebaseMessaging in Frameworks */,
 				9CF5FC70A7CD98D984288693 /* GoogleSignIn in Frameworks */,
 				0430A8E3CC4470E70E9A6147 /* KakaoSDKAuth in Frameworks */,
 				6AA5608C34599BCD486BB680 /* KakaoSDKUser in Frameworks */,
@@ -163,6 +165,7 @@
 				ACD1F67F7B23C6EC7AA83C18 /* AmplitudeSwift */,
 				8873AE3FD776398486384A63 /* FirebaseCore */,
 				BD694B82A3B0311BBD043A1E /* FirebaseCrashlytics */,
+				B8E4D3C2AF5B6C7D8E9F0A12 /* FirebaseMessaging */,
 				E514CAA26B9E000AA8DAF6CE /* GoogleSignIn */,
 				14A0371FB0EA23D40D3BCFA7 /* KakaoSDKAuth */,
 				906E395EF89A47647206E5DC /* KakaoSDKUser */,
@@ -457,6 +460,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 8B10AA99435314F39209B974 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseCrashlytics;
+		};
+		B8E4D3C2AF5B6C7D8E9F0A12 /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8B10AA99435314F39209B974 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
 		};
 		E514CAA26B9E000AA8DAF6CE /* GoogleSignIn */ = {
 			isa = XCSwiftPackageProductDependency;
