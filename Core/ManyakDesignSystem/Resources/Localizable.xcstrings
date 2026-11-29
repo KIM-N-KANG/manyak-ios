@@ -1,6 +1,237 @@
 {
   "sourceLanguage": "ko",
   "strings": {
+    "business_info_address": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "경기도 용인시 기흥구 서천동로21번길 6-5, 3층 303호"
+          }
+        }
+      }
+    },
+    "business_info_address_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주소"
+          }
+        }
+      }
+    },
+    "business_info_company": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나그네랩"
+          }
+        }
+      }
+    },
+    "business_info_company_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상호"
+          }
+        }
+      }
+    },
+    "business_info_email": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "contact@manyak.app"
+          }
+        }
+      }
+    },
+    "business_info_email_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이메일"
+          }
+        }
+      }
+    },
+    "business_info_ftc": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사업자정보 확인"
+          }
+        }
+      }
+    },
+    "business_info_hosting": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vercel Inc., Oracle Corporation"
+          }
+        }
+      }
+    },
+    "business_info_hosting_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "호스팅서비스 제공자"
+          }
+        }
+      }
+    },
+    "business_info_links": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "약관 및 정책"
+          }
+        }
+      }
+    },
+    "business_info_mail_order_number": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "신고 접수"
+          }
+        }
+      }
+    },
+    "business_info_mail_order_number_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "통신판매업 신고번호"
+          }
+        }
+      }
+    },
+    "business_info_open_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "링크를 열 수 있는 브라우저가 없어요"
+          }
+        }
+      }
+    },
+    "business_info_phone": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "010-8126-6089"
+          }
+        }
+      }
+    },
+    "business_info_phone_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전화"
+          }
+        }
+      }
+    },
+    "business_info_privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개인정보 처리방침"
+          }
+        }
+      }
+    },
+    "business_info_registration_number": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "202-04-55303"
+          }
+        }
+      }
+    },
+    "business_info_registration_number_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사업자등록번호"
+          }
+        }
+      }
+    },
+    "business_info_representative": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "강경현"
+          }
+        }
+      }
+    },
+    "business_info_representative_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대표"
+          }
+        }
+      }
+    },
+    "business_info_terms": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서비스 이용약관"
+          }
+        }
+      }
+    },
     "character_image_open": {
       "extractionState": "manual",
       "localizations": {
