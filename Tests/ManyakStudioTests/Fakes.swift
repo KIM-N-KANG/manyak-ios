@@ -145,9 +145,13 @@ final class FakeProgress: CreationProgressAccess {
 
     func discard(draftId: String, onServer: Bool) async -> Bool { true }
 
-    func deleteCompletionRequest(requestId: String) async {
+    var deleteFails = false
+
+    func deleteCompletionRequest(requestId: String) async -> Bool {
         deletedRequests.append(requestId)
+        guard !deleteFails else { return false }
         completions.removeAll { $0.requestId == requestId }
+        return true
     }
 
     func changes() -> AsyncStream<CreationProgressChange> {

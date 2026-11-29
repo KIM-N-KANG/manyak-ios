@@ -6,24 +6,38 @@ import SwiftUI
 /// 글 영역은 위 묶음과 아래 묶음을 양 끝에 둡니다. 글자 크기를 키워도 잘리지 않게 고정 높이를 주지 않습니다.
 struct StudioCardRow<Cover: View, Top: View, Bottom: View>: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @ViewBuilder let cover: Cover
     @ViewBuilder let top: Top
     @ViewBuilder let bottom: Bottom
 
     var body: some View {
-        HStack(alignment: .top, spacing: theme.spacing.gutter) {
-            StudioCover { cover }
-            VStack(alignment: .leading, spacing: 0) {
-                top
-                Spacer(minLength: theme.spacing.inline)
-                bottom
+        // 접근성 글자 크기에서는 표지 옆 글 영역이 너무 좁아지므로 표지 아래에 글을 둡니다.
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: theme.spacing.compact) {
+                StudioCover { cover }
+                VStack(alignment: .leading, spacing: 0) {
+                    top
+                    bottom.padding(.top, theme.spacing.inline)
+                }
             }
-            .padding(.vertical, theme.spacing.inline)
-            .frame(maxWidth: .infinity, minHeight: theme.sizes.studioCoverWidth * 4 / 3, alignment: .topLeading)
+            .padding(.horizontal, theme.spacing.gutter)
+            .padding(.vertical, theme.spacing.compact)
+        } else {
+            HStack(alignment: .top, spacing: theme.spacing.gutter) {
+                StudioCover { cover }
+                VStack(alignment: .leading, spacing: 0) {
+                    top
+                    Spacer(minLength: theme.spacing.inline)
+                    bottom
+                }
+                .padding(.vertical, theme.spacing.inline)
+                .frame(maxWidth: .infinity, minHeight: theme.sizes.studioCoverWidth * 4 / 3, alignment: .topLeading)
+            }
+            .padding(.horizontal, theme.spacing.gutter)
+            .padding(.vertical, theme.spacing.compact)
         }
-        .padding(.horizontal, theme.spacing.gutter)
-        .padding(.vertical, theme.spacing.compact)
     }
 }
 
@@ -94,7 +108,7 @@ struct StudioMetaChip: View {
                 .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
             Text(text)
                 .manyakTextStyle(theme.typography.bodyMedium)
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(theme.colors.textSubtle)
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -306,12 +320,12 @@ struct StudioVisibilityBadge: View {
                 .manyakTextStyle(theme.typography.labelSmall)
                 .lineLimit(1)
         }
-        .foregroundStyle(isPublic ? theme.colors.text : theme.colors.textOnImage)
+        .foregroundStyle(isPublic ? theme.colors.textOnImageLight : theme.colors.textOnImage)
         .padding(.horizontal, theme.spacing.compact)
         .padding(.vertical, theme.spacing.hairline)
         .frame(minHeight: theme.sizes.storyBadgeCompact)
         .background(
-            isPublic ? theme.colors.surface.opacity(0.9) : theme.colors.backgroundOnImage,
+            isPublic ? theme.colors.backgroundOnImageLight : theme.colors.backgroundOnImage,
             in: theme.shapes.pill
         )
         .background(.ultraThinMaterial, in: theme.shapes.pill)
@@ -332,13 +346,13 @@ struct StudioShimmer: ViewModifier {
                     GeometryReader { proxy in
                         let width = proxy.size.width
                         let band = theme.sizes.shimmerBandHalfWidth
-                        let cycle = 4.0
+                        let cycle = Double(theme.motion.shimmerCycleMillis) / 1000
                         let progress =
                             timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle)
                             / cycle
                         let x = -band + (width + band * 2) * progress
                         LinearGradient(
-                            colors: [.clear, theme.colors.surface.opacity(0.8), .clear],
+                            colors: [.clear, theme.colors.surface, .clear],
                             startPoint: .leading,
                             endPoint: .trailing
                         )

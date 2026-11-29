@@ -156,17 +156,46 @@ struct StudioStoreTests {
         #expect(progress.refreshCompletionCalls == 2)
     }
 
-    @Test("이어서 만들기는 일반 제작이 아니면 기록하고 그 카드를 연다")
+    @Test("이어서 만들기는 기록하고 그 카드를 연다")
     func resume() async {
         let (store, effects) = makeStore()
         let card = draft("d1", stage: .general)
         store.send(.resumeTapped(card))
         #expect(await waitUntil { effects.received == [.resume(card)] })
-        #expect(!analytics.names.contains("client_storyCreate_continueBanner_clicked"))
-        let simple = draft("d2", stage: .keyword)
-        store.send(.resumeTapped(simple))
-        #expect(await waitUntil { effects.received.last == .resume(simple) })
-        #expect(analytics.names.contains("client_storyCreate_continueBanner_clicked"))
+        #expect(analytics.names == ["client_storyCreate_continueBanner_clicked"])
+    }
+
+    @Test("첫 조회 중 조용한 다시 읽기가 끼어들어 실패해도 골격에 머물지 않고 실패 화면이다")
+    func silentReloadDuringBlockingFailure() async {
+        lists.stories = .failure(.network)
+        let (store, _) = makeStore()
+        store.send(.appeared)
+        store.send(.refreshRequested)
+        #expect(await waitUntil { store.state.content == .failed })
+        #expect(!store.state.isLoading)
+    }
+
+    @Test("완성 요청을 지우지 못하면 다음 정리에서 다시 지운다")
+    func retriesFailedDeletion() async {
+        progress.completions = [completed("r1", storyId: "s1")]
+        progress.deleteFails = true
+        lists.stories = .success([story("s1")])
+        let (store, _) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { progress.deletedRequests.count == 1 })
+        progress.deleteFails = false
+        store.send(.refreshRequested)
+        #expect(await waitUntil { progress.deletedRequests == ["r1", "r1"] && progress.completions.isEmpty })
+    }
+
+    @Test("회원 프로필이 도착하면 카드를 다시 읽는다")
+    func memberChangedReloads() async {
+        let (store, _) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { store.state.content == .empty })
+        progress.drafts = [draft("d1", stage: .keyword)]
+        progress.send(.memberChanged)
+        #expect(await waitUntil { store.state.drafts.count == 1 })
     }
 
     private func draft(_ id: String, stage: CreationDraftSummary.Stage) -> CreationDraftSummary {

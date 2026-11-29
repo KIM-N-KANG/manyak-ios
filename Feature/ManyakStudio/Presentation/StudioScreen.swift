@@ -192,7 +192,10 @@ struct StudioCreateButton: View {
             .contentShape(theme.shapes.pill)
         }
         .buttonStyle(.manyakPressedOverlay(theme.shapes.pill))
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isExpanded)
+        .animation(
+            reduceMotion ? nil : .easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000),
+            value: isExpanded
+        )
         .accessibilityLabel(StudioText.createStoryShort)
     }
 }

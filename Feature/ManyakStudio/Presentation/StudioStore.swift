@@ -22,7 +22,8 @@ public enum StudioIntent: Sendable {
 public enum StudioEvent: Sendable {
     case visibilityChanged(Bool)
     case foregroundChanged(Bool)
-    case draftsLoaded([CreationDraftSummary])
+    /// `serverChecked`는 서버 초안 목록을 다시 받아 본 뒤의 카드인지입니다. 첫 골격은 그때까지 둡니다.
+    case draftsLoaded([CreationDraftSummary], serverChecked: Bool)
     case completionsLoaded([CompletionRequestSummary])
     case submissionsLoaded([StorySubmission]?)
     case storiesLoadStarted
@@ -104,6 +105,8 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
 
     private enum Work: Hashable {
         case progress
+        case serverDrafts
+        case completionCheck
         case submissions
         case stories
         case changes
@@ -121,6 +124,10 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
     private var reloadedForRequests: Set<String> = []
     /// 지우기를 요청한 완성 요청입니다. 목록을 다시 읽기 전의 상태로 같은 요청을 두 번 지우지 않습니다.
     private var deletingRequests: Set<String> = []
+    /// 첫 조회나 다시 시도로 오류 화면을 낼 내 스토리 조회가 진행 중입니다. 이를 대신하는 조용한 조회도 실패하면 오류 화면입니다.
+    private var blockingStoriesPending = false
+    /// 서버 초안 목록을 한 번이라도 다시 받아 봤습니다. 그 뒤의 카드 읽기는 모두 첫 골격을 걷을 수 있습니다.
+    private var hasCheckedServerDrafts = false
 
     public init(
         lists: any StudioLists,
@@ -156,7 +163,7 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
             await awaitDispatchedEvents()
             emit(state.drafts.count >= Self.draftLimit ? .showMessage(.draftLimit) : .openCreate)
         case .resumeTapped(let draft):
-            if let stage = draft.analyticsStage { analytics.track(.continueBannerClicked(stage: stage)) }
+            analytics.track(.continueBannerClicked(stage: draft.analyticsStage))
             emit(.resume(draft))
         case .storyTapped(let storyId, let position):
             analytics.track(.studioStoryCardClicked(storyId: storyId, position: position))
@@ -176,9 +183,9 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
             state.isVisible = visible
         case .foregroundChanged(let active):
             state.isForeground = active
-        case .draftsLoaded(let drafts):
+        case .draftsLoaded(let drafts, let serverChecked):
             state.drafts = drafts
-            state.draftsReady = true
+            if serverChecked { state.draftsReady = true }
         case .completionsLoaded(let completions):
             state.completions = completions
         case .submissionsLoaded(let submissions):
@@ -244,26 +251,49 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
     }
 
     private func reloadAll(stories mode: StoriesMode) {
-        loadProgress(refreshingServer: true)
-        loadSubmissions()
+        loadLocalProgress()
+        refreshServerDrafts()
+        checkCompletions()
+        loadSubmissions(policy: .restart)
         loadStories(mode)
     }
 
-    private func loadProgress(refreshingServer: Bool) {
+    /// 기기 기록과 마지막으로 받은 서버 초안 목록으로 카드를 다시 읽습니다. 서버를 부르지 않습니다.
+    private func loadLocalProgress() {
         let progress = progress
+        let serverChecked = hasCheckedServerDrafts
         launch(Work.progress, policy: .restart) { [weak self] output throws(CancellationError) in
-            // 완성 요청은 기기 기록이라 서버 초안 목록을 기다리지 않고 먼저 보입니다.
             await output.send(.completionsLoaded(await progress.completionRequests()))
-            if refreshingServer {
-                async let refreshed: Void = { _ = await progress.refreshDrafts() }()
-                async let checked: Void = progress.refreshCompletionRequests()
-                _ = await (refreshed, checked)
-            }
-            if Task.isCancelled { throw CancellationError() }
-            await output.send(.completionsLoaded(await progress.completionRequests()))
-            await output.send(.draftsLoaded(await progress.drafts()))
+            await output.send(.draftsLoaded(await progress.drafts(), serverChecked: serverChecked))
             await self?.progressLoaded()
         }
+    }
+
+    /// 서버 초안 목록을 다시 받습니다. 진행 중이면 그 결과를 함께 씁니다.
+    private func refreshServerDrafts() {
+        let progress = progress
+        launch(Work.serverDrafts) { [weak self] _ throws(CancellationError) in
+            await progress.refreshDrafts()
+            await self?.serverDraftsRefreshed()
+        }
+    }
+
+    private func serverDraftsRefreshed() {
+        hasCheckedServerDrafts = true
+        loadLocalProgress()
+    }
+
+    /// 완성 중인 요청의 결과를 서버에 확인하고 카드를 다시 읽습니다.
+    private func checkCompletions() {
+        let progress = progress
+        launch(Work.completionCheck) { [weak self] _ throws(CancellationError) in
+            await progress.refreshCompletionRequests()
+            await self?.completionsChecked()
+        }
+    }
+
+    private func completionsChecked() {
+        loadLocalProgress()
     }
 
     private func progressLoaded() async {
@@ -272,20 +302,27 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
         reconcileCompletedRequests()
     }
 
-    private func loadSubmissions() {
+    private func loadSubmissions(policy: LaunchPolicy) {
         let lists = lists
-        launch(Work.submissions, policy: .restart) { output throws(CancellationError) in
+        launch(Work.submissions, policy: policy) { output throws(CancellationError) in
             let result = try await lists.submissions()
             await output.send(.submissionsLoaded(try? result.get()))
         }
     }
 
-    private func loadStories(_ mode: StoriesMode) {
+    private func loadStories(_ requested: StoriesMode) {
+        if requested == .blocking {
+            blockingStoriesPending = true
+            dispatch(.storiesLoadStarted)
+        }
+        // 오류 화면을 낼 조회를 조용한 조회가 대신하면 그 실패도 오류 화면으로 보여 골격에 머물지 않습니다.
+        let mode = blockingStoriesPending ? StoriesMode.blocking : requested
         let lists = lists
         let analytics = analytics
-        if mode == .blocking { dispatch(.storiesLoadStarted) }
         launch(Work.stories, policy: .restart) { [weak self] output throws(CancellationError) in
-            switch try await lists.myStories() {
+            let result = try await lists.myStories()
+            await self?.storiesFinished()
+            switch result {
             case .success(let stories):
                 await output.send(.storiesLoaded(stories))
                 await self?.storiesLoaded()
@@ -299,6 +336,10 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
                 await output.send(.refreshFinished)
             }
         }
+    }
+
+    private func storiesFinished() {
+        blockingStoriesPending = false
     }
 
     private func storiesLoaded() async {
@@ -321,12 +362,14 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
     private func apply(_ change: CreationProgressChange) {
         switch change {
         case .recordsChanged:
-            loadProgress(refreshingServer: false)
+            loadLocalProgress()
+        case .memberChanged:
+            reloadAll(stories: state.storiesLoaded ? .silent : .blocking)
         case .submissionChanged:
-            loadSubmissions()
+            loadSubmissions(policy: .restart)
             loadStories(.silent)
         case .completionFailed(let failure):
-            loadProgress(refreshingServer: false)
+            loadLocalProgress()
             emit(.showMessage(.completionFailed(failure)))
         }
     }
@@ -346,11 +389,12 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
     private func pollTick() async -> Bool {
         await awaitDispatchedEvents()
         guard state.isVisible, state.isForeground else { return false }
+        // 이미 도는 확인과 조회는 기다리고 새로 시작하지 않습니다.
         if state.completions.contains(where: { $0.status == .completing }) {
-            loadProgress(refreshingServer: true)
+            checkCompletions()
         }
         if state.submissions.contains(where: { $0.status == .pending }) {
-            loadSubmissions()
+            loadSubmissions(policy: .singleFlight)
         }
         return true
     }
@@ -367,8 +411,10 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
             if storyIds.contains(storyId) {
                 guard deletingRequests.insert(request.requestId).inserted else { continue }
                 let progress = progress
-                launch(Work.reconcile(request.requestId)) { _ throws(CancellationError) in
-                    await progress.deleteCompletionRequest(requestId: request.requestId)
+                launch(Work.reconcile(request.requestId)) { [weak self] _ throws(CancellationError) in
+                    if await !progress.deleteCompletionRequest(requestId: request.requestId) {
+                        await self?.deleteFailed(request.requestId)
+                    }
                 }
             } else if reloadedForRequests.insert(request.requestId).inserted {
                 loadStories(.silent)
@@ -376,24 +422,28 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
         }
     }
 
+    /// 지우지 못한 요청은 다음 정리에서 다시 지웁니다.
+    private func deleteFailed(_ requestId: String) {
+        deletingRequests.remove(requestId)
+    }
+
     private func trackShownBanners() {
         for draft in state.drafts {
-            guard let stage = draft.analyticsStage, shownBanners.insert("\(draft.id)/\(stage)").inserted else {
-                continue
-            }
+            let stage = draft.analyticsStage
+            guard shownBanners.insert("\(draft.id)/\(stage)").inserted else { continue }
             analytics.track(.continueBannerShown(stage: stage))
         }
     }
 }
 
 extension CreationDraftSummary {
-    /// 이어서 만들기 분석의 `stage`입니다. 일반 제작은 보내지 않습니다.
-    var analyticsStage: String? {
+    /// 이어서 만들기 분석의 `stage`입니다.
+    var analyticsStage: String {
         switch stage {
         case .keyword: "KEYWORD_DRAFT"
         case .generatingStorylines: "STORYLINE_GENERATION"
         case .storyline, .additionalInfo: "STORY_DRAFT"
-        case .general: nil
+        case .general: "GENERAL_DRAFT"
         }
     }
 }
