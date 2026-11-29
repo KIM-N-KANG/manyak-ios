@@ -40,7 +40,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d일 전"
+            "value": "%lld일 전"
           }
         }
       }
@@ -106,7 +106,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d시간 전"
+            "value": "%lld시간 전"
           }
         }
       }
@@ -150,7 +150,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d분 전"
+            "value": "%lld분 전"
           }
         }
       }

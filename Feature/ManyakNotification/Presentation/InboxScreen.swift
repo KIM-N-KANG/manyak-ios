@@ -84,14 +84,25 @@ struct InboxContent: View {
             Rectangle()
                 .fill(theme.colors.border)
                 .frame(height: theme.sizes.borderWidth)
-            page(state.page(state.category))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // 분류마다 화면을 따로 살려 두어 탭을 오가도 스크롤 위치가 남습니다.
+            ZStack {
+                ForEach(NotificationCategory.allCases, id: \.self) { category in
+                    let isSelected = category == state.category
+                    if isSelected || state.page(category).load != .idle {
+                        page(category, state.page(category))
+                            .opacity(isSelected ? 1 : 0)
+                            .allowsHitTesting(isSelected)
+                            .accessibilityHidden(!isSelected)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(theme.colors.surface)
     }
 
     @ViewBuilder
-    private func page(_ page: InboxPageState) -> some View {
+    private func page(_ category: NotificationCategory, _ page: InboxPageState) -> some View {
         switch page.load {
         case .idle,
             .loading where page.items.isEmpty:
@@ -100,20 +111,20 @@ struct InboxContent: View {
             ManyakLoadFailedView(message: InboxText.loadFailed, onRetry: onRetry)
         default:
             if page.items.isEmpty {
-                InboxEmpty(category: state.category)
+                InboxEmpty(category: category)
             } else {
-                list(page)
+                list(category, page)
             }
         }
     }
 
-    private func list(_ page: InboxPageState) -> some View {
+    private func list(_ category: NotificationCategory, _ page: InboxPageState) -> some View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 ForEach(page.items) { item in
                     InboxRow(item: item, now: now) { onOpen(item) }
                         .onAppear {
-                            if item.id == page.items.last?.id { onReachEnd() }
+                            if category == state.category, item.id == page.items.last?.id { onReachEnd() }
                         }
                 }
                 if page.isLoadingMore {
@@ -125,8 +136,6 @@ struct InboxContent: View {
             }
             .padding(.vertical, theme.spacing.compact)
         }
-        // 분류마다 스크롤 위치를 따로 둡니다.
-        .id(state.category)
         .manyakRefreshable(action: onRefresh)
     }
 }
@@ -300,4 +309,38 @@ public struct NotificationBellButton: View {
                 }
             }
     }
+}
+
+#Preview {
+    var state = InboxState()
+    state.pages[.news] = InboxPageState(
+        load: .loaded,
+        items: [
+            InboxNotification(
+                id: "a1",
+                category: .news,
+                type: "NOTICE",
+                title: "서비스 점검 안내",
+                body: "오전 2시부터 4시까지 점검해요",
+                deepLink: nil,
+                storyId: nil,
+                noticeId: "n1",
+                noticeTag: "MAINTENANCE",
+                createdAt: .now.addingTimeInterval(-3_300),
+                isRead: false
+            )
+        ]
+    )
+    state.unread = UnreadCount(total: 1, news: 1, activity: 0)
+    return InboxContent(
+        state: state,
+        now: .now,
+        onSelect: { _ in },
+        onOpen: { _ in },
+        onRetry: {},
+        onReachEnd: {},
+        onRetryMore: {},
+        onRefresh: {}
+    )
+    .manyakTheme()
 }

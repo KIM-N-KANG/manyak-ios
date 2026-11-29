@@ -1,4 +1,5 @@
 import Foundation
+import ManyakAnalytics
 import ManyakCommon
 import ManyakNavigation
 import ManyakTesting
@@ -88,7 +89,7 @@ struct InboxStoreTests {
         api.pages[.news] = .success(InboxPage(items: [item("a", noticeId: "n1")], nextCursor: nil))
         api.unread = .success(UnreadCount(total: 1, news: 1, activity: 0))
         let counter = NotificationUnreadCounter(requests: api)
-        let store = InboxStore(requests: api, counter: counter)
+        let store = InboxStore(requests: api, counter: counter, analytics: NoAnalytics(), clock: ManualClock())
         store.send(.appeared)
         #expect(await waitUntil { store.state.page(.news).load == .loaded && counter.count.total == 1 })
         var effects = store.effects().makeAsyncIterator()
@@ -108,7 +109,7 @@ struct InboxStoreTests {
         api.unread = .success(UnreadCount(total: 1, news: 1, activity: 0))
         api.readAllResult = .failure(.network)
         let counter = NotificationUnreadCounter(requests: api)
-        let store = InboxStore(requests: api, counter: counter)
+        let store = InboxStore(requests: api, counter: counter, analytics: NoAnalytics(), clock: ManualClock())
         store.send(.appeared)
         #expect(await waitUntil { store.state.page(.news).load == .loaded && store.state.unread.total == 1 })
         var effects = store.effects().makeAsyncIterator()
@@ -119,6 +120,32 @@ struct InboxStoreTests {
         #expect(await waitUntil { !store.state.isReadingAll })
         #expect(!store.state.page(.news).items[0].isRead)
         #expect(store.state.unread.total == 1)
+        #expect(store.state.page(.news).load == .loaded)
+    }
+
+    @Test("안 읽은 수 조회가 실패하면 0으로 둔다")
+    func counterFailureIsZero() async {
+        let api = FakeInboxRequests()
+        api.unread = .success(UnreadCount(total: 3, news: 2, activity: 1))
+        let counter = NotificationUnreadCounter(requests: api)
+        counter.refresh()
+        #expect(await waitUntil { counter.count.total == 3 })
+
+        api.unread = .failure(.network)
+        counter.refresh()
+        #expect(await waitUntil { counter.count == .zero })
+    }
+
+    @Test("응답의 분류는 요청한 분류이고 읽은 시각이 있으면 읽음이다")
+    func dtoMapsRequestedCategory() throws {
+        let json =
+            #"{"items":[{"notificationId":"a","category":"NEWS","type":"NOTICE","title":"t","body":"b","#
+            + #""createdAt":"2026-11-29T01:00:00Z","readAt":"2026-11-29T02:00:00Z"}],"nextCursor":"c"}"#
+        let dto = try JSONDecoder().decode(InboxPageDTO.self, from: Data(json.utf8))
+        let page = dto.entity(.activity)
+        #expect(page.items[0].category == .activity)
+        #expect(page.items[0].isRead)
+        #expect(page.nextCursor == "c")
     }
 
     @Test("읽음 뒤에 도착한 이전 조회 응답이 읽음을 되돌리지 않는다")
@@ -139,7 +166,12 @@ struct InboxStoreTests {
         let api = FakeInboxRequests()
         api.pages[.news] = .success(InboxPage(items: [], nextCursor: nil))
         api.pages[.activity] = .success(InboxPage(items: [item("b", category: .activity)], nextCursor: nil))
-        let store = InboxStore(requests: api, counter: NotificationUnreadCounter(requests: api))
+        let store = InboxStore(
+            requests: api,
+            counter: NotificationUnreadCounter(requests: api),
+            analytics: NoAnalytics(),
+            clock: ManualClock()
+        )
         store.send(.appeared)
         #expect(await waitUntil { store.state.page(.news).load == .loaded })
 
@@ -182,4 +214,8 @@ private final class FakeInboxRequests: InboxRequesting {
     func markAllRead() async throws(CancellationError) -> DomainResult<Void> {
         readAllResult
     }
+}
+
+private struct NoAnalytics: AnalyticsTracking {
+    func track(_ event: AnalyticsEvent) {}
 }

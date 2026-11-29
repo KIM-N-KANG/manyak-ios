@@ -1,4 +1,5 @@
 import Foundation
+import ManyakAnalytics
 import ManyakCommon
 import Observation
 
@@ -23,10 +24,12 @@ public enum InboxEvent: Sendable {
     case morePageStarted(NotificationCategory)
     case morePageLoaded(NotificationCategory, InboxPage)
     case morePageFailed(NotificationCategory)
+    case pullToRefreshStarted(NotificationCategory)
     case pullToRefreshFinished
     case markedRead(String)
     case allMarkedRead(at: Date)
-    case readAllFinished(restoring: InboxState.Snapshot?)
+    case readAllSucceeded
+    case readAllFailed(restoring: InboxState.Snapshot)
     case unreadChanged(UnreadCount)
 }
 
@@ -52,10 +55,9 @@ public struct InboxPageState: Equatable, Sendable {
 }
 
 public struct InboxState: Equatable, Sendable {
-    /// 모두 읽음 실패 때 되돌릴 두 분류 목록과 수입니다.
+    /// 모두 읽음 실패 때 되돌릴 읽음 표시와 수입니다. 그사이 받은 목록은 그대로 둡니다.
     public struct Snapshot: Equatable, Sendable {
-        let pages: [NotificationCategory: InboxPageState]
-        let readIds: Set<String>
+        let unreadIds: Set<String>
         let allReadAt: Date?
         let unread: UnreadCount
     }
@@ -64,7 +66,8 @@ public struct InboxState: Equatable, Sendable {
     var pages: [NotificationCategory: InboxPageState] = [.news: InboxPageState(), .activity: InboxPageState()]
     /// 이 화면에서 읽음으로 바꾼 알림입니다. 읽음 요청 전에 시작한 조회의 응답이 늦게 와도 읽음을 되돌리지 않습니다.
     var readIds: Set<String> = []
-    /// 모두 읽음을 누른 시각입니다. 그 전에 만들어진 알림은 늦게 온 조회 응답에서도 읽음으로 둡니다.
+    /// 모두 읽음 요청이 끝나기 전에 누른 시각입니다. 그 전에 만들어진 알림은 늦게 온 조회 응답에서도 읽음으로 둡니다.
+    /// 요청이 끝나면 비웁니다. 그 뒤에 시작한 조회는 서버가 읽음을 반영한 값입니다.
     var allReadAt: Date?
     var unread = UnreadCount.zero
     var isReadingAll = false
@@ -92,15 +95,30 @@ public final class InboxStore: MviStore<InboxIntent, InboxEvent, InboxState, Inb
 
     private let api: any InboxRequesting
     private let counter: NotificationUnreadCounter
+    private let analytics: any AnalyticsTracking
+    private let clock: any AppClock
+    private var openingIds: Set<String> = []
     private var hasAppeared = false
 
-    public convenience init(api: InboxAPI, counter: NotificationUnreadCounter) {
-        self.init(requests: api, counter: counter)
+    public convenience init(
+        api: InboxAPI,
+        counter: NotificationUnreadCounter,
+        analytics: any AnalyticsTracking,
+        clock: any AppClock
+    ) {
+        self.init(requests: api, counter: counter, analytics: analytics, clock: clock)
     }
 
-    init(requests api: any InboxRequesting, counter: NotificationUnreadCounter) {
+    init(
+        requests api: any InboxRequesting,
+        counter: NotificationUnreadCounter,
+        analytics: any AnalyticsTracking,
+        clock: any AppClock
+    ) {
         self.api = api
         self.counter = counter
+        self.analytics = analytics
+        self.clock = clock
         super.init(initialState: InboxState(unread: counter.count))
     }
 
@@ -145,6 +163,10 @@ public final class InboxStore: MviStore<InboxIntent, InboxEvent, InboxState, Inb
         case .firstPageStarted, .firstPageLoaded, .firstPageFailed, .morePageStarted, .morePageLoaded,
             .morePageFailed:
             reducePage(&state, event)
+        case .pullToRefreshStarted(let category):
+            // 새로고침이 읽던 다음 페이지를 취소하므로 그 표시와 실패 표시를 여기서 거둡니다.
+            state.pages[category, default: InboxPageState()].isLoadingMore = false
+            state.pages[category, default: InboxPageState()].loadMoreFailed = false
         case .pullToRefreshFinished:
             state.finishedPullToRefreshes += 1
         case .markedRead(let id):
@@ -159,13 +181,21 @@ public final class InboxStore: MviStore<InboxIntent, InboxEvent, InboxState, Inb
                 state.pages[category] = state.page(category).markingRead { _ in true }
             }
             state.unread = .zero
-        case .readAllFinished(let snapshot):
+        case .readAllSucceeded:
             state.isReadingAll = false
-            if let snapshot {
-                state.pages = snapshot.pages
-                state.readIds = snapshot.readIds
-                state.allReadAt = snapshot.allReadAt
-                state.unread = snapshot.unread
+            state.allReadAt = nil
+        case .readAllFailed(let snapshot):
+            state.isReadingAll = false
+            state.allReadAt = snapshot.allReadAt
+            state.unread = snapshot.unread
+            for category in NotificationCategory.allCases {
+                var page = state.page(category)
+                page.items = page.items.map {
+                    var item = $0
+                    if snapshot.unreadIds.contains(item.id) { item.isRead = false }
+                    return item
+                }
+                state.pages[category] = page
             }
         case .unreadChanged(let count):
             state.unread = count
@@ -241,6 +271,7 @@ public final class InboxStore: MviStore<InboxIntent, InboxEvent, InboxState, Inb
     /// 당겨서 새로고침입니다. 실패하면 보던 목록을 두고 짧은 토스트를 냅니다.
     private func refresh(_ category: NotificationCategory) {
         let api = api
+        dispatch(.pullToRefreshStarted(category))
         launch(Work.page(category), policy: .restart) { output throws(CancellationError) in
             switch try await api.page(category, after: nil) {
             case .success(let page): await output.send(.firstPageLoaded(category, page))
@@ -252,6 +283,12 @@ public final class InboxStore: MviStore<InboxIntent, InboxEvent, InboxState, Inb
     }
 
     private func open(_ notification: InboxNotification) {
+        // 같은 카드를 연달아 누르면 이동이 두 번 쌓이지 않게 처리 중에는 무시합니다.
+        guard openingIds.insert(notification.id).inserted else { return }
+        defer { openingIds.remove(notification.id) }
+        if let event = AnalyticsEvent.notificationOpened(deepLink: notification.deepLink, type: notification.type) {
+            analytics.track(event)
+        }
         let isRead = notification.isRead || state.readIds.contains(notification.id)
         if !isRead {
             dispatch(.markedRead(notification.id))
@@ -272,27 +309,29 @@ public final class InboxStore: MviStore<InboxIntent, InboxEvent, InboxState, Inb
 
     private func readAll() {
         guard state.canReadAll else { return }
-        let snapshot = InboxState.Snapshot(
-            pages: state.pages,
-            readIds: state.readIds,
-            allReadAt: state.allReadAt,
-            unread: state.unread
+        let unreadIds = Set(
+            NotificationCategory.allCases.flatMap { state.page($0).items.filter { !$0.isRead }.map(\.id) }
         )
+        let snapshot = InboxState.Snapshot(unreadIds: unreadIds, allReadAt: state.allReadAt, unread: state.unread)
         let counterSnapshot = counter.count
-        dispatch(.allMarkedRead(at: Date()))
+        dispatch(.allMarkedRead(at: clock.now()))
         counter.set(.zero)
         let api = api
         let counter = counter
+        // 화면이 먼저 사라져도 요청과 수 되돌리기는 끝까지 갑니다. 화면 반영만 Store 작업으로 기다립니다.
+        let request = Task { @MainActor () -> Bool in
+            let succeeded = if case .success = try? await api.markAllRead() { true } else { false }
+            if !succeeded { counter.set(counterSnapshot) }
+            counter.refresh()
+            return succeeded
+        }
         launch(Work.readAll, policy: .singleFlight) { output throws(CancellationError) in
-            let result = try await api.markAllRead()
-            if case .failure = result {
-                await counter.set(counterSnapshot)
-                await output.send(.readAllFinished(restoring: snapshot))
-                await output.emit(.readAllFailed)
+            if await request.value {
+                await output.send(.readAllSucceeded)
             } else {
-                await output.send(.readAllFinished(restoring: nil))
+                await output.send(.readAllFailed(restoring: snapshot))
+                await output.emit(.readAllFailed)
             }
-            await counter.refresh()
         }
     }
 }

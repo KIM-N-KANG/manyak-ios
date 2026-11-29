@@ -40,7 +40,12 @@ struct RouteScreen: View {
             }
         case .notificationInbox:
             InboxScreen(
-                store: InboxStore(api: services.inboxAPI, counter: services.notificationUnread),
+                store: InboxStore(
+                    api: services.inboxAPI,
+                    counter: services.notificationUnread,
+                    analytics: services.analytics,
+                    clock: services.clock
+                ),
                 now: services.clock.now,
                 onNavigate: { destination in
                     switch destination {

@@ -13,6 +13,8 @@ public final class NotificationUnreadCounter {
     @ObservationIgnored private let api: any InboxRequesting
     @ObservationIgnored private var refreshing: Task<Void, Never>?
     @ObservationIgnored private var needsRefresh = false
+    /// 낙관적 반영 뒤에 도착한 이전 조회 응답이 그 값을 덮지 않게 반영마다 올립니다.
+    @ObservationIgnored private var generation = 0
 
     public convenience init(api: InboxAPI) {
         self.init(requests: api)
@@ -35,9 +37,12 @@ public final class NotificationUnreadCounter {
         refreshing = Task {
             repeat {
                 needsRefresh = false
+                let started = generation
                 let result = try? await api.unreadCount()
                 guard !Task.isCancelled else { return }
-                if case .success(let value) = result {
+                if generation != started {
+                    needsRefresh = true
+                } else if case .success(let value) = result {
                     count = value
                 } else {
                     count = .zero
@@ -56,6 +61,7 @@ public final class NotificationUnreadCounter {
     }
 
     func set(_ value: UnreadCount) {
+        generation += 1
         count = value
     }
 }
