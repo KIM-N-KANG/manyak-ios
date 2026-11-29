@@ -14,38 +14,23 @@ public struct ExploreScreen: View {
     @State private var position = ScrollPosition(edge: .top)
     private let entry: Int
     private let onOpenStory: (String) -> Void
-    private let onOpenSearch: () -> Void
 
     /// - Parameters:
     ///   - entry: 탐색 진입 번호입니다. 앱이 다른 탭에서 루트인 탐색 탭으로 들어올 때만 올립니다.
     public init(
         store: ExploreStore,
         entry: Int,
-        onOpenStory: @escaping (String) -> Void,
-        onOpenSearch: @escaping () -> Void
+        onOpenStory: @escaping (String) -> Void
     ) {
         _store = State(wrappedValue: store)
         self.entry = entry
         self.onOpenStory = onOpenStory
-        self.onOpenSearch = onOpenSearch
     }
 
     public var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(theme.colors.surface)
-            .toolbar {
-                // 알림 버튼이 생기면 그 바로 왼쪽에 둡니다.
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: onOpenSearch) {
-                        Image(ManyakIcon.search)
-                            .resizable()
-                            .frame(width: theme.sizes.tabIcon, height: theme.sizes.tabIcon)
-                            .foregroundStyle(theme.colors.text)
-                    }
-                    .accessibilityLabel(HomeText.searchLabel)
-                }
-            }
             .onChange(of: entry, initial: true) { old, new in
                 if old != new { position.scrollTo(edge: .top) }
                 store.send(.entered(new))
@@ -90,6 +75,27 @@ public struct ExploreScreen: View {
     }
 }
 
+/// 탐색 헤더의 검색 버튼입니다. 앱이 헤더 오른쪽에 알림 버튼 바로 왼쪽으로 둡니다.
+public struct ExploreSearchButton: View {
+    @Environment(\.manyakTheme) private var theme
+
+    private let action: () -> Void
+
+    public init(action: @escaping () -> Void) {
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Image(ManyakIcon.search)
+                .resizable()
+                .frame(width: theme.sizes.tabIcon, height: theme.sizes.tabIcon)
+                .foregroundStyle(theme.colors.text)
+        }
+        .accessibilityLabel(HomeText.searchLabel)
+    }
+}
+
 /// 당겨서 새로고침 표시자는 그 뒤에 시작한 첫 페이지 요청이 끝날 때까지 둡니다.
 @MainActor
 private func pullToRefresh(_ store: ExploreStore) async {
@@ -128,8 +134,7 @@ private func pullToRefresh(_ store: ExploreStore) async {
         ExploreScreen(
             store: ExploreStore(pages: PreviewExplorePages(), analytics: PreviewAnalytics(), clock: SystemClock()),
             entry: 0,
-            onOpenStory: { _ in },
-            onOpenSearch: {}
+            onOpenStory: { _ in }
         )
         .manyakTheme()
     }
