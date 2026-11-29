@@ -184,6 +184,17 @@ public struct ManyakSizes: Sendable {
     public let coverBadgeIconCompact: CGFloat
     /// 가로 스크롤 줄의 남은 쪽 가장자리를 투명하게 지우는 폭입니다.
     public let edgeFadeWidth: CGFloat
+    /// 가입 온보딩 캐러셀입니다. 가운데 카드는 화면 폭의 비율과 최대 폭 중 작은 쪽이고 옆 카드는 이만큼 줄고 흐려집니다.
+    public let onboardingCardWidthRatio: CGFloat
+    public let onboardingCardMaxWidth: CGFloat
+    public let onboardingSideCardScale: CGFloat
+    public let onboardingSideCardOpacity: CGFloat
+    /// 쓸 수 있는 높이가 이보다 낮으면 캐러셀 높이를 고정하고 화면을 세로로 스크롤합니다.
+    public let onboardingCompactScreenHeight: CGFloat
+    public let onboardingCompactCarouselHeight: CGFloat
+    /// 흰 글 영역이 같은 밝기의 바탕에 묻히지 않게 기능 카드 아래만 살짝 가라앉히는 그림자입니다.
+    public let featureCardShadowRadius: CGFloat
+    public let featureCardShadowOffset: CGFloat
 
     static let standard = ManyakSizes(
         minimumTouchTarget: 44,
@@ -240,7 +251,15 @@ public struct ManyakSizes: Sendable {
         chipCloseIcon: 14,
         recentSearchChipTextMaxWidth: 192,
         coverBadgeIconCompact: 14,
-        edgeFadeWidth: 40
+        edgeFadeWidth: 40,
+        onboardingCardWidthRatio: 0.76,
+        onboardingCardMaxWidth: 360,
+        onboardingSideCardScale: 0.88,
+        onboardingSideCardOpacity: 0.4,
+        onboardingCompactScreenHeight: 600,
+        onboardingCompactCarouselHeight: 420,
+        featureCardShadowRadius: 16,
+        featureCardShadowOffset: 8
     )
 }
 

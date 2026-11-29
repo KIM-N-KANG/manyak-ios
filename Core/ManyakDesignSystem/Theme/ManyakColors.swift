@@ -87,6 +87,8 @@ public struct ManyakColors: Sendable {
     public let textOnImageSubtle: Color
     public let backgroundOnImage: Color
     public let tourScrim: Color
+    /// 기능 카드 아래의 옅은 그림자입니다. 다크에서는 바탕이 어두워 더 진하게 둡니다.
+    public let featureCardShadow: Color
     public let backgroundBrandBold: Color
     public let backgroundBrandBoldPressed: Color
     public let backgroundBrandSubtle: Color
@@ -142,6 +144,7 @@ extension ManyakColors {
         textOnImageSubtle: .token(Palette.white, Palette.white, lightAlpha: 0.8, darkAlpha: 0.8),
         backgroundOnImage: .token(Palette.white, Palette.white, lightAlpha: 0.15, darkAlpha: 0.15),
         tourScrim: .token(Palette.black, Palette.black, lightAlpha: 0.5, darkAlpha: 0.5),
+        featureCardShadow: .token(Palette.black, Palette.black, lightAlpha: 0.12, darkAlpha: 0.3),
         backgroundBrandBold: .token(Palette.green800, Palette.green800),
         backgroundBrandBoldPressed: .token(Palette.green900, Palette.green900),
         backgroundBrandSubtle: .token(Palette.green50, Palette.green950),
