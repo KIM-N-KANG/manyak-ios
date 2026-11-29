@@ -7,6 +7,7 @@ import ManyakDesignSystem
 import ManyakLegal
 import ManyakMy
 import ManyakNetwork
+import ManyakReport
 
 /// 앱 수명 객체를 한 번만 만들어 생성자로 넘기는 조립 객체입니다.
 ///
@@ -16,6 +17,8 @@ final class AppServices {
     let analytics: Analytics
     let providers: ProviderSDK
     let imageLoader = ManyakImageLoader()
+    /// 앱 수명 객체(신고 제출기 등)도 결과를 알리므로 화면 수명이 아니라 여기서 한 번 만듭니다.
+    let toast = ManyakToastCenter()
     let gate: SessionGate
     let signIn: SocialSignIn
     let consents: MemberConsentRepository
@@ -39,6 +42,8 @@ final class AppServices {
     let personas: PersonaRepository
     /// 가입한 인증 작업이 대기를 기록하고 셸이 홈에서 안내 시트를 띄웁니다.
     let inviteOnboarding: InviteOnboardingRepository
+    /// 신고한 화면이 사라져도 제출과 결과 안내를 끝까지 이어 갑니다. 스토리 상세, 채팅, 제작이 이 인스턴스를 받습니다.
+    let reportSubmitter: StoryReportSubmitter
     /// 기능 화면의 요청 객체는 화면마다 만들고 이 요청 계층을 함께 씁니다.
     let authorizedClient: AuthorizedHTTPClient
     /// 초대 공유 문구 끝의 웹 주소입니다. 없으면 주소 줄을 빼고 공유합니다.
@@ -94,6 +99,13 @@ final class AppServices {
         creditRefreshLimiter = MemberCreditRefreshLimiter(clock: clock)
         memberProfiles = MemberProfileRepository(client: authorizedClient, gate: gate, suites: suites, clock: clock)
         personas = PersonaRepository(client: authorizedClient, gate: gate)
+        let toast = toast
+        reportSubmitter = StoryReportSubmitter(
+            reports: StoryReportAPI(client: authorizedClient),
+            analytics: analytics,
+            crashes: analytics,
+            showToast: { toast.show($0, length: .short) }
+        )
         notificationEntries = NotificationEntryReceiver(inbox: entries)
         let termination = SessionTerminationCoordinator(
             gate: gate,
@@ -102,7 +114,7 @@ final class AppServices {
             providers: providers,
             suites: suites,
             stores: Self.memberStores(
-                [consents, trials, memberProfiles, personas, inviteOnboarding],
+                [consents, trials, memberProfiles, personas, inviteOnboarding, ReportCancellation(reportSubmitter)],
                 suites: suites,
                 imageLoader: imageLoader
             ),
@@ -185,6 +197,25 @@ final class AppServices {
                 group.addTask { await DebugAutopilot.run(self) }
             #endif
         }
+    }
+}
+
+/// 세션 종료는 진행 중인 신고 제출을 취소합니다. 취소한 제출은 토스트와 분석 이벤트를 내지 않습니다.
+/// 제출기는 회원 데이터를 저장하지 않지만 종료 순서에 끼울 곳이 정리 배열이라 여기에 등록합니다.
+private struct ReportCancellation: UserScopedStore {
+    let submitter: StoryReportSubmitter
+
+    init(_ submitter: StoryReportSubmitter) {
+        self.submitter = submitter
+    }
+
+    var storeName: String {
+        "story_report_submissions"
+    }
+
+    func clearUserData() async -> Bool {
+        await submitter.cancelAll()
+        return true
     }
 }
 
