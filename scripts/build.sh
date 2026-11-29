@@ -7,6 +7,13 @@ cd "$ROOT"
 
 DESTINATION="$("$ROOT/scripts/simulator.sh")"
 
+# CI가 Package.resolved와 같은 패키지 캐시를 되살렸을 때만 원격 저장소 갱신을 건너뜁니다.
+PACKAGE_FLAGS=""
+if [ "${MANYAK_SKIP_PACKAGE_UPDATES:-}" = 1 ]; then
+    PACKAGE_FLAGS="-skipPackageUpdates"
+fi
+
+# shellcheck disable=SC2086
 xcodebuild build \
     -project App/Manyak.xcodeproj \
     -scheme Manyak \
@@ -14,4 +21,5 @@ xcodebuild build \
     -destination "$DESTINATION" \
     -derivedDataPath build/DerivedData \
     -clonedSourcePackagesDirPath build/SourcePackages \
+    $PACKAGE_FLAGS \
     CODE_SIGNING_ALLOWED=NO
