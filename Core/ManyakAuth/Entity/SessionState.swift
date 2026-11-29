@@ -10,12 +10,16 @@ public enum SessionState: Sendable, Equatable {
     case cleanupFailed
 }
 
-/// 세션이 사용자 의사와 관계없이 끝난 이유입니다. 로그인 화면이 안내 문구를 고르는 데 씁니다.
-public enum SessionEndNotice: Sendable, Equatable {
+/// 세션이나 동의를 기다리던 가입이 사용자 의사와 관계없이 끝난 이유입니다. 로그인 화면이 안내 문구를 고르는 데 씁니다.
+public enum SessionEndNotice: Sendable, Equatable, CaseIterable {
     /// 재발급이 401로 거절됐거나 저장된 토큰이 손상됐습니다.
     case reauthenticationRequired
     /// 재발급이 403으로 거절됐습니다. 정지 사유는 보이지 않습니다.
     case accountSuspended
     /// 서버 회전은 끝났지만 새 토큰을 저장하지 못했습니다. 이전 refresh 토큰은 이미 쓸 수 없습니다.
     case tokenPersistenceFailed
+    /// 가입 대기 코드가 만료됐거나 이미 쓰였습니다. 소셜 인증부터 다시 해야 합니다.
+    case signupExpired
+    /// 가입을 기다리는 사이 약관 버전이나 필요한 항목이 바뀌었습니다. 소셜 인증부터 다시 해 현행 버전을 받습니다.
+    case signupOutdated
 }

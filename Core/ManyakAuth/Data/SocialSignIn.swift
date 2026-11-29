@@ -16,26 +16,46 @@ public final class SocialSignIn: Sendable {
     private let isSigningIn = Mutex(false)
 
     /// 서버 인증은 무인증 `client`로 보냅니다. 토큰은 `tokens`가 저장하고 회원을 공개합니다.
+    /// 새 계정의 토큰을 저장하면 `signupOnboarding`을 모두 부릅니다.
     public convenience init(
         gate: SessionGate,
         tokens: SessionTokenProvider,
         client: HTTPClient,
-        providers: ProviderSDK
+        providers: ProviderSDK,
+        signupOnboarding: [any SignupOnboardingWriter]
     ) {
-        self.init(gate: gate, tokens: tokens, client: client, identity: providers)
+        self.init(gate: gate, tokens: tokens, client: client, identity: providers, signupOnboarding: signupOnboarding)
     }
 
-    init(gate: SessionGate, tokens: SessionTokenProvider, client: HTTPClient, identity: any ProviderIdentity) {
+    init(
+        gate: SessionGate,
+        tokens: SessionTokenProvider,
+        client: HTTPClient,
+        identity: any ProviderIdentity,
+        signupOnboarding: [any SignupOnboardingWriter] = []
+    ) {
         let pending = PendingSignupStore()
         self.gate = gate
         self.identity = identity
         self.pending = pending
-        server = SocialServer(gate: gate, tokens: tokens, client: client, pending: pending)
+        server = SocialServer(
+            gate: gate,
+            tokens: tokens,
+            client: client,
+            pending: pending,
+            signupOnboarding: signupOnboarding
+        )
     }
 
     /// 동의를 기다리는 가입입니다. 프로세스 메모리에만 있어 앱을 다시 시작하면 없습니다.
     public var pendingSignup: PendingSignup? {
         pending.signup
+    }
+
+    /// 지금 가입 대기부터 바뀔 때마다 받는 흐름입니다. 루트는 값이 있는 동안 로그인 화면 위에 가입 동의 시트를 둡니다.
+    /// 가입 완료, 취소, 대기 만료와 새 로그인이 값을 지웁니다.
+    public func pendingSignups() -> AsyncStream<PendingSignup?> {
+        pending.updates()
     }
 
     /// `provider`의 SDK에서 ID 토큰을 받아 서버에 로그인합니다. 사용자가 제공자 화면을 닫으면 `providerCancelled`입니다.
@@ -65,6 +85,36 @@ public final class SocialSignIn: Sendable {
         if Task.isCancelled { throw CancellationError() }
         return result
     }
+
+    /// 가입 대기에 `consents`의 버전으로 동의하고 가입을 완료합니다. 성공하면 토큰을 저장하고 회원을 공개한 뒤 대기를 지웁니다.
+    ///
+    /// 대기 코드가 만료됐거나 그 사이 약관이 바뀌었으면 대기를 지우고 로그인 화면에 종료 안내를 남긴 뒤 `unauthorized`입니다.
+    /// 소셜 인증을 자동으로 다시 하지 않습니다. 그 밖의 실패는 대기를 유지하므로 같은 시트에서 다시 제출할 수 있습니다.
+    /// 대기가 이미 없으면 요청하지 않고 `unauthorized`입니다.
+    public func completeSignup(
+        consenting consents: [RequiredConsent]
+    ) async throws(CancellationError) -> DomainResult<Void> {
+        guard let code = pending.consentToken else { return .failure(.unauthorized) }
+        guard let work = await gate.begin() else {
+            // 종료 정리가 시작됐으면 시트가 제출 중으로 멈추지 않게 대기를 버립니다.
+            pending.clear(ifCode: code)
+            return .failure(.unauthorized)
+        }
+        let server = server
+        let task = await gate.start(work) { await server.complete(code: code, consents: consents, for: work) }
+        guard let task else {
+            pending.clear(ifCode: code)
+            return .failure(.unauthorized)
+        }
+        let result = await task.value
+        if Task.isCancelled { throw CancellationError() }
+        return result
+    }
+
+    /// 동의하지 않고 가입을 그만둡니다. 서버의 대기 코드는 만료로 사라지므로 요청하지 않습니다.
+    public func cancelSignup() {
+        pending.clear()
+    }
 }
 
 /// 소셜 서버 인증의 의존과 상태 없는 단계입니다. 인증 작업으로 등록돼 장벽이 닫히면 취소됩니다.
@@ -73,6 +123,7 @@ private struct SocialServer: Sendable {
     let tokens: SessionTokenProvider
     let client: HTTPClient
     let pending: PendingSignupStore
+    let signupOnboarding: [any SignupOnboardingWriter]
 
     func signIn(_ provider: AuthProvider, idToken: String, for work: SessionWork) async -> DomainResult<SignInOutcome> {
         let response: DomainResult<SocialAuthResponse>
@@ -104,9 +155,63 @@ private struct SocialServer: Sendable {
         }
     }
 
+    func complete(code: String, consents: [RequiredConsent], for work: SessionWork) async -> DomainResult<Void> {
+        let response: DomainResult<IssuedTokens>
+        do {
+            response = try await client.send(
+                HTTPRequest(
+                    .post,
+                    "auth/social/complete",
+                    headers: ["X-Manyak-Consent-Token": code],
+                    body: SignupConsentBody(consents)
+                ),
+                decoding: IssuedTokens.self
+            )
+        } catch {
+            // 장벽이 닫혔습니다. 정리가 끝난 로그인 화면에 쓸 수 없는 대기가 남지 않게 지웁니다.
+            pending.clear(ifCode: code)
+            return .failure(.unauthorized)
+        }
+        switch response {
+        case .success(let issued):
+            let result = await adopt(issued, for: work)
+            // 서버가 코드를 소비했으므로 저장에 실패했어도 같은 코드로 다시 보낼 수 없습니다.
+            // 회원을 공개한 뒤에 지워야 루트가 대기 해제를 가입 취소로 보고 로그인 화면을 먼저 열지 않습니다.
+            pending.clear(ifCode: code)
+            return result.map { _ in () }
+        case .failure(let error):
+            guard let notice = Self.restartNotice(for: error) else { return .failure(error) }
+            let pending = pending
+            _ = await gate.commitIsolated(work) { gate in
+                // 먼저 끝난 같은 코드의 제출이 이미 회원을 공개했으면 그 결과를 덮지 않습니다.
+                guard pending.clear(ifCode: code) else { return false }
+                gate.publish(.guest(notice: notice))
+                return true
+            }
+            return .failure(.unauthorized)
+        }
+    }
+
+    /// 소셜 인증부터 다시 해야 하는 실패의 안내입니다. 400은 코드를 소비하지 않지만 버전만 바꿔 다시 보내지 않습니다.
+    private static func restartNotice(for error: DomainError) -> SessionEndNotice? {
+        switch error {
+        case .unauthorized:
+            .signupExpired
+        case .server(400, "CONSENT_VERSION_MISMATCH", _), .server(400, "CONSENT_REQUIRED_MISSING", _):
+            .signupOutdated
+        default:
+            nil
+        }
+    }
+
     private func adopt(_ issued: IssuedTokens, for work: SessionWork) async -> DomainResult<SignInOutcome> {
         switch await tokens.adopt(issued, for: work) {
         case .stored:
+            if issued.isNewUser {
+                for writer in signupOnboarding {
+                    await writer.markPending()
+                }
+            }
             return .success(.member)
         case .writeFailed:
             // 서버에는 세션이 생겼지만 남기지 못했습니다. 종료 정리가 저장하지 못한 refresh 토큰으로 서버 로그아웃을 시도합니다.
@@ -138,28 +243,102 @@ private struct SocialServer: Sendable {
 
 /// 가입 대기 코드와 공개 항목입니다. 코드는 다른 API의 인증 수단이 아니며 디스크, 로그와 분석에 남기지 않습니다.
 final class PendingSignupStore: Sendable {
-    private let value = Mutex<(code: String, signup: PendingSignup)?>(nil)
+    private typealias Observer = AsyncStream<PendingSignup?>.Continuation
+
+    private struct Box {
+        var value: (code: String, signup: PendingSignup)?
+        var observers: [UInt64: Observer] = [:]
+        var lastID: UInt64 = 0
+    }
+
+    private let box = Mutex(Box())
+
+    deinit {
+        for observer in box.withLock({ Array($0.observers.values) }) {
+            observer.finish()
+        }
+    }
 
     var signup: PendingSignup? {
-        value.withLock { $0?.signup }
+        box.withLock { $0.value?.signup }
     }
 
     /// 가입 완료 요청의 `X-Manyak-Consent-Token` 값입니다.
     var consentToken: String? {
-        value.withLock { $0?.code }
+        box.withLock { $0.value?.code }
+    }
+
+    /// 공개 항목만 내보냅니다. 화면은 마지막 값만 쓰므로 밀린 값은 버립니다.
+    func updates() -> AsyncStream<PendingSignup?> {
+        let (stream, continuation) = AsyncStream.makeStream(
+            of: PendingSignup?.self,
+            bufferingPolicy: .bufferingNewest(1)
+        )
+        let id = box.withLock { box in
+            box.lastID &+= 1
+            box.observers[box.lastID] = continuation
+            // 등록과 첫 값을 같은 잠금 안에서 넣어야 사이에 바뀐 값을 놓치거나 뒤집어 받지 않습니다.
+            continuation.yield(box.value?.signup)
+            return box.lastID
+        }
+        continuation.onTermination = { [weak self] _ in
+            self?.box.withLock { _ = $0.observers.removeValue(forKey: id) }
+        }
+        return stream
     }
 
     func publish(code: String, signup: PendingSignup) {
-        value.withLock { $0 = (code, signup) }
+        box.withLock { box in
+            box.value = (code, signup)
+            Self.notify(box)
+        }
     }
 
     func clear() {
-        value.withLock { $0 = nil }
+        box.withLock { box in
+            guard box.value != nil else { return }
+            box.value = nil
+            Self.notify(box)
+        }
+    }
+
+    /// `code`의 대기가 아직 남아 있을 때만 지웁니다. 지웠으면 `true`입니다.
+    @discardableResult
+    func clear(ifCode code: String) -> Bool {
+        box.withLock { box in
+            guard box.value?.code == code else { return false }
+            box.value = nil
+            Self.notify(box)
+            return true
+        }
+    }
+
+    /// 잠금 안에서 보내야 두 변경의 값이 관찰자에게 거꾸로 닿지 않습니다. `yield`는 받는 쪽 코드를 실행하지 않습니다.
+    private static func notify(_ box: Box) {
+        for observer in box.observers.values {
+            observer.yield(box.value?.signup)
+        }
     }
 }
 
 private struct SocialAuthBody: Encodable, Sendable {
     let idToken: String
+}
+
+/// 동의한 항목의 버전입니다. 빠진 항목은 보내지 않습니다. 광고 동의 답은 싣지 않습니다.
+private struct SignupConsentBody: Encodable, Sendable {
+    let terms: String?
+    let privacy: String?
+    let age14: String?
+
+    init(_ consents: [RequiredConsent]) {
+        func version(of item: ConsentItem) -> String? {
+            consents.first { $0.item == item }?.version
+        }
+        terms = version(of: .terms)
+        privacy = version(of: .privacy)
+        age14 = version(of: .age14)
+    }
 }
 
 /// `status`에 따라 있는 필드가 다릅니다. `expiresAt`과 `isNewUser`는 받지 않습니다. 대기 만료는 서버가 판정합니다.
