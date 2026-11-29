@@ -63,7 +63,7 @@ final class AppServices {
     /// APNs 기기 토큰을 받아 FCM 등록 토큰을 냅니다. `GoogleService-Info.plist`가 없는 빌드는 토큰이 없습니다.
     let pushTokens: any PushTokenProviding
     /// 실행마다 회원 화면이 처음 나타날 때의 알림 권한 단계입니다. 끝나기 전에는 초대 안내를 띄우지 않습니다.
-    let notificationPermission = NotificationPermissionStep(authorizer: SystemNotificationAuthorization())
+    let notificationPermission = NotificationPermissionStep(authorizer: AppServices.launchPermissionAuthorizer)
     /// 회원 세션의 FCM 토큰 등록기입니다. 메인 셸이 열고 세션 종료가 시작되면 닫습니다.
     let pushRegistrar: PushTokenRegistrar
     /// 모든 세션 종료에서 기기 토큰과 알림 센터를 정리합니다. 지우지 못한 기기 토큰은 회원이 아닐 때 다시 지웁니다.
@@ -269,6 +269,16 @@ final class AppServices {
             }
         #endif
         return stores
+    }
+
+    /// 메인 셸의 권한 단계가 쓰는 권한 포트입니다. 알림 설정 화면에서 직접 켜는 요청은 늘 시스템 창을 띄웁니다.
+    private static var launchPermissionAuthorizer: any NotificationAuthorizing {
+        #if DEBUG
+            if DebugSilentNotificationAuthorization.isLaunched {
+                return DebugSilentNotificationAuthorization()
+            }
+        #endif
+        return SystemNotificationAuthorization()
     }
 
     private static func makeAnalytics(info: [String: Any], firebase: ManyakFirebase?) -> Analytics {
