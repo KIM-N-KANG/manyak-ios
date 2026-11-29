@@ -308,6 +308,28 @@
           }
         }
       }
+    },
+    "story_load_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리를 불러오지 못했어요"
+          }
+        }
+      }
+    },
+    "story_refresh_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새로고침하지 못했어요"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
