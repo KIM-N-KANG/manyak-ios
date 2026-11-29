@@ -37,6 +37,12 @@ CODE_SIGN_STYLE = Automatic
 // 웹 주소. Debug는 Local.xcconfig에서 덮어쓸 수 있습니다.
 MANYAK_WEB_URL = https:/$()/manyak.app
 
+// 제공자 로그인 뒤 앱으로 돌아오는 URL 스킴입니다. 키는 구성별 xcconfig가 비밀값에서 정합니다.
+// Google은 iOS 클라이언트 ID(<id>.apps.googleusercontent.com)를 뒤집은 값이고 Kakao는 kakao 뒤에 네이티브 앱 키를 붙입니다.
+// 키가 없으면 다른 앱과 겹치지 않는 자리 값을 두고 앱은 해당 로그인을 ProviderNotConfigured로 막습니다.
+MANYAK_GOOGLE_URL_SCHEME = com.googleusercontent.apps.$(MANYAK_GOOGLE_IOS_CLIENT_ID:base:base:base:default=unconfigured)
+MANYAK_KAKAO_URL_SCHEME = kakao$(MANYAK_KAKAO_NATIVE_APP_KEY:default=unconfigured)
+
 // 경고
 CLANG_ENABLE_MODULES = YES
 ENABLE_STRICT_OBJC_MSGSEND = YES
