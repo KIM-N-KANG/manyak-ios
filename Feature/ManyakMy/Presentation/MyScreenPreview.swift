@@ -65,6 +65,7 @@
     private final class PreviewProfiles: MemberProfileSource {
         private(set) var profile: MemberProfile?
         private(set) var isRefreshing = false
+        private(set) var lastRefreshFailed = false
         private let scenario: MyScenario
 
         init(scenario: MyScenario) {
@@ -80,6 +81,7 @@
                 return .failure(.network)
             case .failed:
                 try? await Task.sleep(for: .milliseconds(600))
+                lastRefreshFailed = true
                 return .failure(.network)
             default:
                 let profile = Self.profile(for: scenario)

@@ -20,8 +20,6 @@ public enum MyIntent: Sendable {
 
 public enum MyEvent: Sendable {
     case inputsChanged(MyInputs)
-    case profileLoadFailed
-    case profileLoadStarted
     case logoutStarted
 }
 
@@ -29,13 +27,12 @@ public enum MyEvent: Sendable {
 public struct MyInputs: Equatable, Sendable {
     var profile: MemberProfile?
     var isRefreshing: Bool
+    var lastRefreshFailed: Bool
     var inviteReward: Int?
 }
 
 public struct MyState: Equatable, Sendable {
     var inputs: MyInputs
-    /// 받아 둔 프로필 없이 이 화면이 시작한 조회가 실패했습니다. 다시 시도를 누르거나 프로필이 오면 내립니다.
-    var profileLoadFailed = false
     var isLoggingOut = false
     /// `CFBundleShortVersionString`입니다. 모르면 "알 수 없음"을 보입니다.
     let appVersion: String?
@@ -48,7 +45,8 @@ public struct MyState: Equatable, Sendable {
         if let profile = inputs.profile {
             return .loaded(profile)
         }
-        if profileLoadFailed, !inputs.isRefreshing {
+        // 앱 시작의 조회처럼 이 화면이 시작하지 않은 조회의 실패도 같은 자리에 보입니다.
+        if inputs.lastRefreshFailed, !inputs.isRefreshing {
             return .failed
         }
         return .loading
@@ -117,6 +115,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, Never> {
                 inputs: MyInputs(
                     profile: profiles.profile,
                     isRefreshing: profiles.isRefreshing,
+                    lastRefreshFailed: profiles.lastRefreshFailed,
                     inviteReward: policy.policy?.inviteReward
                 ),
                 appVersion: appVersion
@@ -159,13 +158,6 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, Never> {
         switch event {
         case .inputsChanged(let inputs):
             state.inputs = inputs
-            if inputs.profile != nil {
-                state.profileLoadFailed = false
-            }
-        case .profileLoadStarted:
-            state.profileLoadFailed = false
-        case .profileLoadFailed:
-            state.profileLoadFailed = state.inputs.profile == nil
         case .logoutStarted:
             state.isLoggingOut = true
         }
@@ -180,6 +172,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, Never> {
             MyInputs(
                 profile: profiles.profile,
                 isRefreshing: profiles.isRefreshing,
+                lastRefreshFailed: profiles.lastRefreshFailed,
                 inviteReward: policy.policy?.inviteReward
             )
         }
@@ -195,13 +188,14 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, Never> {
     }
 
     /// 화면 표시의 다시 읽기는 저장소가 간격을 봅니다. 다시 시도는 간격과 관계없이 읽습니다.
+    /// 실패는 저장소가 기록하므로 결과를 따로 보내지 않습니다.
     private func refresh(forDisplay: Bool) {
         let profiles = profiles
-        dispatch(.profileLoadStarted)
-        launch(Work.refresh, policy: .restart) { output throws(CancellationError) in
-            let result = forDisplay ? try await profiles.refreshForDisplay() : try await profiles.refresh()
-            if case .failure = result {
-                await output.send(.profileLoadFailed)
+        launch(Work.refresh, policy: .restart) { _ throws(CancellationError) in
+            if forDisplay {
+                try await profiles.refreshForDisplay()
+            } else {
+                try await profiles.refresh()
             }
         }
     }

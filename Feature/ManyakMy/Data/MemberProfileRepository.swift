@@ -15,6 +15,8 @@ public final class MemberProfileRepository: MemberCreditAccess, MemberProfileSou
     public private(set) var profile: MemberProfile?
     /// 다시 읽는 요청이 하나라도 진행 중입니다. 받아 둔 프로필이 없을 때 연동 칩 자리에 골격을 둡니다.
     public private(set) var isRefreshing = false
+    /// 마지막으로 시작한 다시 읽기가 실패했고 그 뒤 성공한 응답이 없습니다. 받아 둔 프로필이 없을 때 실패 자리를 둡니다.
+    public private(set) var lastRefreshFailed = false
 
     public var memberCredit: MemberCredit? {
         profile?.memberCredit
@@ -39,6 +41,8 @@ public final class MemberProfileRepository: MemberCreditAccess, MemberProfileSou
         didSet { isRefreshing = inFlight > 0 }
     }
     @ObservationIgnored private var lastSuccess: ContinuousClock.Instant?
+    /// 정리한 횟수입니다. 캐시를 읽고 돌아오는 사이에 정리가 끼어들었는지 확인합니다.
+    @ObservationIgnored private var clears: UInt64 = 0
 
     public init(client: AuthorizedHTTPClient, gate: SessionGate, suites: UserDefaultsSuites, clock: any AppClock) {
         self.client = client
@@ -57,19 +61,23 @@ public final class MemberProfileRepository: MemberCreditAccess, MemberProfileSou
     /// 지금 값을 돌려줍니다. 세션이 끝났으면 `unauthorized`입니다.
     @discardableResult
     public func refresh() async throws(CancellationError) -> DomainResult<MemberProfile> {
-        guard let work = await gate.begin() else { return .failure(.unauthorized) }
-        if profile == nil {
-            profile = cachedProfile()
-        }
+        // 세션 액터를 기다리기 전에 번호를 매겨야 먼저 부른 요청이 앞 번호를 받습니다.
         let request = nextRequest()
+        let clearsAtStart = clears
         inFlight += 1
         defer { inFlight -= 1 }
+        guard let work = await gate.begin() else { return .failure(.unauthorized) }
+        if profile == nil {
+            await restoreCache(work: work, clearsAtStart: clearsAtStart)
+        }
         let result = try await client.send(HTTPRequest(.get, "auth/me"), decoding: MemberProfileDTO.self)
         switch result {
         case .success(let dto):
-            lastSuccess = clock.continuousNow()
             return await adopt(dto, request: request, work: work)
         case .failure(let error):
+            if request > floor {
+                lastRefreshFailed = true
+            }
             return .failure(error)
         }
     }
@@ -90,10 +98,12 @@ public final class MemberProfileRepository: MemberCreditAccess, MemberProfileSou
     }
 
     public func clearUserData() async -> Bool {
+        clears &+= 1
         floor = issued
         written.raise(to: issued)
         profile = nil
         lastSuccess = nil
+        lastRefreshFailed = false
         return true
     }
 
@@ -121,14 +131,24 @@ public final class MemberProfileRepository: MemberCreditAccess, MemberProfileSou
             return profile.map { .success($0) } ?? .failure(.unauthorized)
         }
         floor = request
+        lastSuccess = clock.continuousNow()
+        lastRefreshFailed = false
         let entity = dto.entity
         profile = entity
         return .success(entity)
     }
 
-    private func cachedProfile() -> MemberProfile? {
-        guard let data = suites.member.data(forKey: Self.cacheKey) else { return nil }
-        return (try? JSONDecoder().decode(MemberProfileDTO.self, from: data))?.entity
+    /// 회원 suite의 마지막 응답을 꺼냅니다. 읽기는 세대 확인과 같은 격리 안에서 하고, 돌아오는 사이에 정리가
+    /// 끝났으면 쓰지 않습니다. 정리 항목 사이 순서가 정해져 있지 않아 회원 suite가 아직 남아 있을 수 있습니다.
+    private func restoreCache(work: SessionWork, clearsAtStart: UInt64) async {
+        let suites = suites
+        let cached = await gate.commit(work) { suites.member.data(forKey: Self.cacheKey) }
+        guard
+            clears == clearsAtStart, profile == nil,
+            let data = cached ?? nil,
+            let dto = try? JSONDecoder().decode(MemberProfileDTO.self, from: data)
+        else { return }
+        profile = dto.entity
     }
 }
 
@@ -155,6 +175,7 @@ private final class WrittenRequest: Sendable {
 protocol MemberProfileSource: AnyObject, Observable, Sendable {
     var profile: MemberProfile? { get }
     var isRefreshing: Bool { get }
+    var lastRefreshFailed: Bool { get }
     func refresh() async throws(CancellationError) -> DomainResult<MemberProfile>
     func refreshForDisplay() async throws(CancellationError) -> DomainResult<MemberProfile>?
 }

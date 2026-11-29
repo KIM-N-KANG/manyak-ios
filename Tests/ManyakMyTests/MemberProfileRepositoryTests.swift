@@ -146,6 +146,9 @@ struct MemberProfileRepositoryTests {
 
         #expect(repository.profile == nil)
         #expect(repository.storeName == "my-member-profile")
+        // 버린 늦은 응답은 직전 성공이 아니라서 다음 회원의 화면 표시 조회를 막지 않습니다.
+        gates.open(3)
+        #expect(try await repository.refreshForDisplay() != nil)
     }
 
     @Test("화면 표시의 다시 읽기는 직전 성공 뒤 5초 안이거나 다른 요청이 진행 중이면 보내지 않는다")

@@ -134,7 +134,27 @@ struct MyStoreTests {
 
         #expect(await waitUntil { store.state.profile != nil })
         #expect(stub.requests.count == 2)
-        #expect(!store.state.profileLoadFailed)
+        #expect(!store.state.inputs.lastRefreshFailed)
+    }
+
+    @Test("다른 곳의 조회가 진행 중일 때 마이를 열면 새로 요청하지 않고 그 조회가 실패하면 실패 자리를 둔다")
+    func failureOfOtherRefreshShowsRetry() async throws {
+        let gates = ResponseGates()
+        let fixture = makeStore { _ in
+            _ = try await gates.wait()
+            return .json(#"{"status":503}"#, status: 503)
+        }
+        let startup = Task { try await fixture.repository.refresh() }
+        #expect(await waitUntil { gates.arrivals == 1 })
+
+        fixture.store.send(.appeared)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(fixture.store.state.header == .loading)
+        gates.open(1)
+        _ = try await startup.value
+
+        #expect(await waitUntil { fixture.store.state.header == .failed })
+        #expect(fixture.stub.requests.count == 1)
     }
 
     @Test("받아 둔 프로필이 있으면 다시 읽기가 실패해도 프로필을 그대로 보인다")
