@@ -18,7 +18,8 @@ public enum ExploreIntent: Sendable {
 }
 
 public enum ExploreEvent: Sendable {
-    case firstPageStarted
+    /// `resetsList`가 참이면 보던 목록을 버리고 골격부터 다시 보입니다. 당겨서 새로고침은 목록을 둔 채 칸 안에서 바꿉니다.
+    case firstPageStarted(resetsList: Bool)
     case firstPageLoaded(StoryPage)
     case firstPageFailed
     case moreStarted
@@ -137,8 +138,13 @@ public final class ExploreStore: MviStore<ExploreIntent, ExploreEvent, ExploreSt
     public override nonisolated static func reduce(_ state: ExploreState, _ event: ExploreEvent) -> ExploreState {
         var state = state
         switch event {
-        case .firstPageStarted:
+        case .firstPageStarted(let resetsList):
             state.firstPage = .loading
+            if resetsList {
+                state.items = []
+                state.nextCursor = nil
+                state.hasLoaded = false
+            }
             // 받던 다음 페이지는 취소됐습니다. 새 순서의 첫 페이지 뒤에 다시 받습니다.
             state.more = .idle
         case .firstPageLoaded(let page):
@@ -174,7 +180,8 @@ public final class ExploreStore: MviStore<ExploreIntent, ExploreEvent, ExploreSt
 
     private func loadFirstPage(isPullToRefresh: Bool) {
         let pages = pages
-        dispatch(.firstPageStarted)
+        // 탭 진입은 Android처럼 보던 목록과 위치를 버리고 새 순서를 맨 위부터 보입니다.
+        dispatch(.firstPageStarted(resetsList: !isPullToRefresh))
         launch(Work.page, policy: .restart) { output throws(CancellationError) in
             let result = try await pages.explorePage(after: nil)
             switch result {

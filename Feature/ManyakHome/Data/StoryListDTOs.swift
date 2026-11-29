@@ -1,14 +1,15 @@
+import Foundation
 import ManyakCommon
 
 /// 홈, 탐색과 검색이 함께 받는 목록 카드입니다. 제작 상태, 공개 범위와 제작일은 목록 화면이 쓰지 않아 읽지 않습니다.
 struct StorySummaryDTO: Decodable, Sendable {
     struct Author: Decodable, Sendable {
-        let nickname: String
+        let nickname: String?
     }
 
     let id: String
     let thumbnailUrlSm: String?
-    let title: String
+    let title: String?
     let oneLineIntro: String?
     let genres: [String]?
     let author: Author?
@@ -19,14 +20,14 @@ struct StorySummaryDTO: Decodable, Sendable {
     var entity: StorySummary {
         StorySummary(
             id: id,
-            title: title,
+            title: title ?? "",
             oneLineIntro: oneLineIntro ?? "",
-            genres: genres ?? [],
-            thumbnailURL: thumbnailUrlSm.flatMap { $0.isEmpty ? nil : $0 },
+            genres: (genres ?? []).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty },
+            thumbnailURL: thumbnailUrlSm.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 },
             isOriginal: isOriginal ?? false,
             turnCount: turnCount ?? 0,
             likeCount: likeCount ?? 0,
-            authorNickname: author?.nickname
+            authorNickname: author?.nickname.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
         )
     }
 }

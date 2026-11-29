@@ -1,3 +1,4 @@
+import Foundation
 import ManyakTesting
 import Testing
 
@@ -32,7 +33,7 @@ struct ExploreStoreTests {
         #expect(pages.cursors == [nil])
     }
 
-    @Test("새 진입 번호는 보던 목록을 둔 채 새 순서를 받아 통째로 바꾸고 순서 번호를 올린다")
+    @Test("새 진입 번호는 보던 목록을 버리고 골격부터 새 순서를 받아 순서 번호를 올린다")
     func newEntryReshuffles() async {
         let pages = FakeExplorePages()
         let (store, _) = makeStore(pages)
@@ -42,8 +43,8 @@ struct ExploreStoreTests {
         #expect(await waitUntil { store.state.order == 1 })
 
         store.send(.entered(1))
-        #expect(await waitUntil { pages.calls.waitingCount == 1 })
-        #expect(store.state.items.map(\.id) == ["s1", "s2", "s3", "s4"])
+        #expect(await waitUntil { pages.calls.waitingCount == 1 && store.state.content == .loading })
+        #expect(store.state.items.isEmpty)
         pages.calls.resolve(.success(page(5...6, next: nil)))
         #expect(await waitUntil { store.state.order == 2 })
         #expect(store.state.items.map(\.id) == ["s5", "s6"])
@@ -128,6 +129,7 @@ struct ExploreStoreTests {
         store.send(.pullToRefresh)
         #expect(await waitUntil { pages.calls.callCount == 3 && pages.calls.waitingCount == 1 })
         #expect(store.state.more == .idle)
+        #expect(store.state.items.count == 4)
         pages.calls.resolve(.success(page(10...11, next: nil)))
         #expect(await waitUntil { store.state.order == 2 })
         #expect(store.state.items.map(\.id) == ["s10", "s11"])
@@ -189,5 +191,25 @@ struct ExploreStoreTests {
         store.send(.storyImpressed(index: 0))
         #expect(await waitUntil { analytics.names.count == 3 })
         #expect(analytics.names.suffix(2) == Array(repeating: "client_storyList_storyCard_impressed", count: 2))
+    }
+}
+
+@Suite("목록 카드 변환")
+struct StorySummaryDTOTests {
+    @Test("빈 작성자, 빈 표지와 빈 장르는 없는 값으로 바꾸고 빠진 필드는 기본값으로 읽는다")
+    func normalizesBlanks() throws {
+        let json = #"""
+            {"items":[{"id":"s1","title":"제목","thumbnailUrlSm":" ","genres":["판타지"," "],"author":{"nickname":" "}}],
+             "nextCursor":""}
+            """#
+        let page = try JSONDecoder().decode(StoryPageDTO.self, from: Data(json.utf8)).entity
+        let story = try #require(page.items.first)
+        #expect(story.thumbnailURL == nil)
+        #expect(story.genres == ["판타지"])
+        #expect(story.authorNickname == nil)
+        #expect(story.oneLineIntro == "")
+        #expect(story.turnCount == 0)
+        #expect(!story.isOriginal)
+        #expect(page.nextCursor == nil)
     }
 }
