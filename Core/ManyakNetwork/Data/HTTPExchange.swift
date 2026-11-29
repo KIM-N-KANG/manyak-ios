@@ -42,14 +42,20 @@ extension HTTPExchange where Payload == Data {
 }
 
 extension HTTPExchange where Payload == URLSession.AsyncBytes {
-    func stream(for request: HTTPRequest) async -> DomainResult<URLSession.AsyncBytes> {
-        guard isSuccess else { return .failure(error(for: request, body: await payload.errorBody())) }
+    func stream(for request: HTTPRequest) async throws(CancellationError) -> DomainResult<URLSession.AsyncBytes> {
+        guard isSuccess else {
+            let body = await payload.errorBody()
+            // 오류 본문을 읽는 동안 취소됐으면 읽은 만큼으로 실패를 만들지 않고 취소로 끝냅니다.
+            if Task.isCancelled { throw CancellationError() }
+            return .failure(error(for: request, body: body))
+        }
         return .success(payload)
     }
 }
 
 /// 응답 본문을 받는 방식입니다. 한 번에 받는 `Data`와 흘려 받는 `URLSession.AsyncBytes` 두 가지입니다.
 protocol HTTPPayload {
+    static var accept: String { get }
     static func load(_ request: URLRequest, from session: URLSession) async throws -> (Self, URLResponse)
     /// 오류 상태의 본문입니다. 오류 코드를 읽는 데만 씁니다.
     func errorBody() async -> Data
@@ -58,6 +64,8 @@ protocol HTTPPayload {
 }
 
 extension Data: HTTPPayload {
+    static var accept: String { "application/json" }
+
     static func load(_ request: URLRequest, from session: URLSession) async throws -> (Data, URLResponse) {
         try await session.data(for: request)
     }
@@ -70,6 +78,8 @@ extension Data: HTTPPayload {
 }
 
 extension URLSession.AsyncBytes: HTTPPayload {
+    static var accept: String { "text/event-stream" }
+
     static func load(
         _ request: URLRequest,
         from session: URLSession
@@ -94,16 +104,5 @@ extension URLSession.AsyncBytes: HTTPPayload {
 
     func discard() {
         task.cancel()
-    }
-}
-
-extension Result {
-    func asyncFlatMap<NewSuccess>(
-        _ transform: (Success) async -> Result<NewSuccess, Failure>
-    ) async -> Result<NewSuccess, Failure> {
-        switch self {
-        case .success(let value): await transform(value)
-        case .failure(let error): .failure(error)
-        }
     }
 }

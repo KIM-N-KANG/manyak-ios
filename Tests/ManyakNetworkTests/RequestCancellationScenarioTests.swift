@@ -4,7 +4,7 @@ import ManyakNetwork
 import ManyakTesting
 import Testing
 
-/// 시나리오 CLIENT-IOS-03 가운데 요청 취소와 single-flight를 Store와 요청 계층을 이어 확인합니다.
+/// 요청 취소와 single-flight를 Store와 요청 계층을 이어 확인합니다.
 @MainActor
 @Suite("요청 취소와 single-flight")
 struct RequestCancellationScenarioTests {

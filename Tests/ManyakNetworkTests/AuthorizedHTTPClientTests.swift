@@ -81,6 +81,19 @@ struct AuthorizedHTTPClientTests {
         #expect(stub.requests.count == 1)
     }
 
+    @Test("401 뒤 받은 토큰의 세대가 다르면 재전송하지 않고 unauthorized로 끝낸다")
+    func doesNotRetryAcrossGenerations() async throws {
+        let stub = HTTPStub { _ in .init(status: 401) }
+        let tokens = FakeAccessTokenProvider(
+            afterUnauthorized: .success(AccessToken(value: "other-member", generation: 2))
+        )
+
+        let result = try await authorized(stub, tokens: tokens).send(HTTPRequest(.post, "personas"))
+
+        #expect(result.failure == .unauthorized)
+        #expect(stub.requests.count == 1)
+    }
+
     @Test("401이 아닌 오류 상태는 토큰을 다시 받지 않는다")
     func otherErrorsDoNotRefresh() async throws {
         let stub = HTTPStub { _ in .init(status: 403) }
@@ -109,6 +122,7 @@ struct HTTPStreamTests {
         }
         #expect(String(bytes: received, encoding: .utf8) == "data: 1\n\n")
         #expect(stub.requests.first?.value(forHTTPHeaderField: "X-Manyak-Device-Id") == "device-1")
+        #expect(stub.requests.first?.value(forHTTPHeaderField: "Accept") == "text/event-stream")
     }
 
     @Test("오류 상태는 본문의 오류 코드를 읽어 변환한다")

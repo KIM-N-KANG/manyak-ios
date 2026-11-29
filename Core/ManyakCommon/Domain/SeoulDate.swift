@@ -8,7 +8,7 @@ public enum SeoulDate {
         let year = day.year ?? 0
         let month = day.month ?? 0
         let dayOfMonth = day.day ?? 0
-        return String(format: "%04d-%02d-%02d", year, month, dayOfMonth)
+        return String(format: "%04ld-%02ld-%02ld", year, month, dayOfMonth)
     }
 
     private static let calendar: Calendar = {

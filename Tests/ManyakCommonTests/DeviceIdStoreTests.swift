@@ -47,6 +47,18 @@ struct DeviceIdStoreTests {
         #expect(values.isExcludedFromBackup == true)
     }
 
+    @Test("백업 제외 표시가 없는 기존 파일은 읽을 때 표시를 붙인다")
+    func marksExistingFileOnRead() async throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data("existing-id".utf8).write(to: fileURL)
+
+        let value = await DeviceIdStore(fileURL: fileURL).deviceId()
+
+        #expect(value == "existing-id")
+        let values = try fileURL.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        #expect(values.isExcludedFromBackup == true)
+    }
+
     @Test("교체한 값을 바로 돌려주고 다음 실행에도 읽으며 백업 제외를 유지한다")
     func replacePersists() async throws {
         let store = DeviceIdStore(fileURL: fileURL)

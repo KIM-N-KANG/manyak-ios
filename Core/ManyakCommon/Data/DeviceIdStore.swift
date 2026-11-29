@@ -28,6 +28,8 @@ public actor DeviceIdStore: DeviceIdAccess {
         if let cached { return cached }
         switch read() {
         case .found(let value):
+            // 쓰기와 표시 사이에 프로세스가 끝났을 수 있어 읽을 때도 백업 제외 표시를 붙입니다.
+            excludeFromBackup()
             cached = value
             return value
         case .missing:
@@ -80,14 +82,19 @@ public actor DeviceIdStore: DeviceIdAccess {
                 to: fileURL,
                 options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
             )
-            // 원자적 쓰기는 파일을 새로 만들어 바꾸므로 백업 제외 표시를 쓸 때마다 다시 붙입니다.
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            var url = fileURL
-            try url.setResourceValues(values)
-            return true
         } catch {
             return false
         }
+        // 원자적 쓰기는 파일을 새로 만들어 바꾸므로 백업 제외 표시를 쓸 때마다 다시 붙입니다.
+        // 표시에 실패해도 파일은 이미 새 값이므로 쓰기는 성공으로 보고 다음 읽기에서 다시 붙입니다.
+        excludeFromBackup()
+        return true
+    }
+
+    private func excludeFromBackup() {
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var url = fileURL
+        try? url.setResourceValues(values)
     }
 }

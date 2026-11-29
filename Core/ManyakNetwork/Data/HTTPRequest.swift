@@ -16,7 +16,7 @@ public struct HTTPRequest: Sendable {
     /// 기준 주소(`.../api/v1/`) 뒤에 붙는 경로입니다. 앞에 `/`를 붙이지 않습니다. 예: `auth/me`
     public var path: String
     public var query: [URLQueryItem]
-    /// 요청별 헤더입니다. 공통 헤더와 `Authorization`은 클라이언트가 붙이며 여기서 덮어쓸 수 없습니다.
+    /// 요청별 헤더입니다. 공통 헤더, `Accept`와 `Authorization`은 클라이언트가 붙이며 여기서 덮어쓸 수 없습니다.
     public var headers: [String: String]
     /// JSON으로 보낼 본문입니다.
     public var body: (any Encodable & Sendable)?

@@ -36,10 +36,12 @@ public struct HTTPClient: Sendable {
         try await exchange(request, bearer: nil, as: Data.self).flatMap { $0.noContent(for: request) }
     }
 
-    /// 성공 응답의 본문을 바이트로 흘려 받습니다. SSE가 씁니다. 오류 상태는 본문을 읽어 변환합니다.
+    /// 성공 응답의 본문을 바이트로 흘려 받습니다. SSE가 쓰며 `Accept: text/event-stream`을 싣습니다.
+    /// 오류 상태는 본문을 읽어 변환합니다. 끝까지 읽지 않고 멈추면 호출자가 `task.cancel()`로 연결을 닫습니다.
     public func stream(_ request: HTTPRequest) async throws(CancellationError) -> DomainResult<URLSession.AsyncBytes> {
-        await (try await exchange(request, bearer: nil, as: URLSession.AsyncBytes.self)).asyncFlatMap {
-            await $0.stream(for: request)
+        switch try await exchange(request, bearer: nil, as: URLSession.AsyncBytes.self) {
+        case .success(let exchange): try await exchange.stream(for: request)
+        case .failure(let error): .failure(error)
         }
     }
 
@@ -49,10 +51,11 @@ public struct HTTPClient: Sendable {
         bearer: String?,
         as payload: Payload.Type
     ) async throws(CancellationError) -> DomainResult<HTTPExchange<Payload>> {
+        if Task.isCancelled { throw CancellationError() }
         // 기기 ID 없이 보내면 서버가 회원 체험 잔여를 소진 상태로 시드할 수 있어 빈 값을 싣지 않고 보내지 않습니다.
         guard let deviceId = await deviceIds.deviceId() else { return .failure(.network) }
         let urlRequest: URLRequest
-        switch makeURLRequest(request, deviceId: deviceId, bearer: bearer) {
+        switch makeURLRequest(request, accept: Payload.accept, deviceId: deviceId, bearer: bearer) {
         case .success(let made): urlRequest = made
         case .failure(let error): return .failure(error)
         }
@@ -72,7 +75,12 @@ public struct HTTPClient: Sendable {
         }
     }
 
-    private func makeURLRequest(_ request: HTTPRequest, deviceId: String, bearer: String?) -> DomainResult<URLRequest> {
+    private func makeURLRequest(
+        _ request: HTTPRequest,
+        accept: String,
+        deviceId: String,
+        bearer: String?
+    ) -> DomainResult<URLRequest> {
         assert(!request.path.hasPrefix("/"), "경로는 기준 주소 기준이라 /로 시작하지 않습니다.")
         guard
             var components = URLComponents(
@@ -98,7 +106,7 @@ public struct HTTPClient: Sendable {
             }
             urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        urlRequest.setValue("application/json", forHTTPHeaderField: "Accept")
+        urlRequest.setValue(accept, forHTTPHeaderField: "Accept")
         urlRequest.setValue(deviceId, forHTTPHeaderField: HTTPHeader.deviceId)
         if let sessionId = sessionIds.currentSessionId(), sessionId >= 0 {
             urlRequest.setValue(String(sessionId), forHTTPHeaderField: HTTPHeader.sessionId)

@@ -26,8 +26,9 @@ public struct AuthorizedHTTPClient: Sendable {
     }
 
     public func stream(_ request: HTTPRequest) async throws(CancellationError) -> DomainResult<URLSession.AsyncBytes> {
-        await (try await exchange(request, as: URLSession.AsyncBytes.self)).asyncFlatMap {
-            await $0.stream(for: request)
+        switch try await exchange(request, as: URLSession.AsyncBytes.self) {
+        case .success(let exchange): try await exchange.stream(for: request)
+        case .failure(let error): .failure(error)
         }
     }
 
@@ -44,6 +45,9 @@ public struct AuthorizedHTTPClient: Sendable {
         guard case .success(let rejected) = first, rejected.response.statusCode == 401 else { return first }
         rejected.payload.discard()
         switch try await tokens.accessToken(afterUnauthorized: token) {
+        case .success(let retry) where retry.generation != token.generation:
+            // 그 사이 로그아웃과 새 로그인이 끝났으면 이전 회원의 요청을 새 회원의 토큰으로 보내지 않습니다.
+            return .failure(.unauthorized)
         case .success(let retry):
             // 재전송의 401은 다시 재발급하지 않고 기본 변환으로 돌려줍니다.
             return try await client.exchange(request, bearer: retry.value, as: payload)

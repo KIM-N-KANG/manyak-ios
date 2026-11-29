@@ -22,6 +22,7 @@ struct HTTPClientHeaderTests {
         #expect(request.value(forHTTPHeaderField: "X-Manyak-App-Version") == "1.0.0")
         #expect(request.value(forHTTPHeaderField: "X-Manyak-Request-Id") == nil)
         #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
     }
 
     @Test("세션 ID가 없거나 음수이면 세션 헤더를 싣지 않는다", arguments: [nil, -1] as [Int64?])
