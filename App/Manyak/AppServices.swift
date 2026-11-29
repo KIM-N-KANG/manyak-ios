@@ -138,6 +138,15 @@ final class AppServices {
     }
 
     /// 앱 수명 동안 한 번 부릅니다. 세션을 판정한 뒤 종료 요청을 계속 받고 그와 함께 정책을 한 번 읽습니다.
+    /// 서버가 회원 탈퇴를 확인한 뒤 탈퇴 화면이 부릅니다. 정리는 화면보다 오래 살아야 하므로 앱 수명 작업에서 돌립니다.
+    func finishWithdrawal() {
+        Task {
+            // 그 회원의 제작 데이터베이스 행 삭제는 제작 저장소가 생기면 여기서 세션 종료 전에 한 번 시도합니다.
+            // 실패해도 종료는 막지 않습니다. 남은 행은 소유 회원 ID로 격리돼 다른 회원에게 보이지 않습니다.
+            await termination.signOut()
+        }
+    }
+
     func run() async {
         await termination.start(whenProtectedDataAvailable: { await ProtectedData.available() })
         await withDiscardingTaskGroup { group in
