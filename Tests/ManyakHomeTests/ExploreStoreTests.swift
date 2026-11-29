@@ -178,17 +178,17 @@ struct ExploreStoreTests {
         pages.calls.resolve(.success(page(1...2, next: nil)))
         #expect(await waitUntil { store.state.items.count == 2 })
 
-        store.send(.storyTapped(index: 1))
+        store.send(.storyTapped(storyId: "s2", position: 1))
         #expect(await waitUntil { effects.received == [.openStory(storyId: "s2")] })
         let clicked = try #require(analytics.events.last)
         #expect(clicked.name == "client_storyList_storyCard_clicked")
         #expect(clicked.properties == ["story_id": .string("s2"), "position": .int(1), "section": .string("explore")])
 
-        store.send(.storyImpressed(index: 0))
-        store.send(.storyImpressed(index: 0))
+        store.send(.storyImpressed(storyId: "s1", position: 0))
+        store.send(.storyImpressed(storyId: "s1", position: 0))
         #expect(await waitUntil { analytics.names.count == 2 })
         clock.advance(by: .seconds(31))
-        store.send(.storyImpressed(index: 0))
+        store.send(.storyImpressed(storyId: "s1", position: 0))
         #expect(await waitUntil { analytics.names.count == 3 })
         #expect(analytics.names.suffix(2) == Array(repeating: "client_storyList_storyCard_impressed", count: 2))
     }

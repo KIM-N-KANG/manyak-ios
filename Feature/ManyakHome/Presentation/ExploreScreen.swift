@@ -1,3 +1,4 @@
+import ManyakAnalytics
 import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
@@ -59,8 +60,8 @@ public struct ExploreScreen: View {
                     trailingSkeletonCount: state.trailingSkeletonCount,
                     loadMoreFailed: state.more == .failed,
                     onItemAppeared: { store.send(.itemAppeared(index: $0)) },
-                    onImpressed: { store.send(.storyImpressed(index: $0)) },
-                    onTap: { store.send(.storyTapped(index: $0)) },
+                    onImpressed: { store.send(.storyImpressed(storyId: $0.id, position: $1)) },
+                    onTap: { store.send(.storyTapped(storyId: $0.id, position: $1)) },
                     onRetryMore: { store.send(.retryMore) }
                 )
             }
@@ -79,3 +80,37 @@ private func pullToRefresh(_ store: ExploreStore) async {
         return
     }
 }
+
+#if DEBUG
+    private struct PreviewExplorePages: ExploreStoryPages {
+        func explorePage(after cursor: String?) async throws(CancellationError) -> DomainResult<StoryPage> {
+            let items = (1...8).map { index in
+                StorySummary(
+                    id: "preview-\(index)",
+                    title: "미리보기 스토리 \(index)",
+                    oneLineIntro: index.isMultiple(of: 3) ? "" : "한 줄 소개가 두 줄까지 이어지는 미리보기 스토리입니다",
+                    genres: index.isMultiple(of: 2) ? ["판타지", "로맨스", "미스터리", "학원"] : [],
+                    thumbnailURL: nil,
+                    isOriginal: index == 1,
+                    turnCount: index,
+                    likeCount: 0,
+                    authorNickname: nil
+                )
+            }
+            return .success(StoryPage(items: items, nextCursor: nil))
+        }
+    }
+
+    private struct PreviewAnalytics: AnalyticsTracking {
+        func track(_ event: AnalyticsEvent) {}
+    }
+
+    #Preview {
+        ExploreScreen(
+            store: ExploreStore(pages: PreviewExplorePages(), analytics: PreviewAnalytics(), clock: SystemClock()),
+            entry: 0,
+            onOpenStory: { _ in }
+        )
+        .manyakTheme()
+    }
+#endif

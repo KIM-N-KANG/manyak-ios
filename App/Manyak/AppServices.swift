@@ -34,7 +34,7 @@ final class AppServices {
     let entries = ExternalEntryInbox()
     /// 알림 센터는 위임 객체를 약하게 잡으므로 앱 수명 동안 여기서 잡아 둡니다.
     let notificationEntries: NotificationEntryReceiver
-    let clock = SystemClock()
+    let clock: SystemClock
     /// 홈, 탐색과 검색의 공개 스토리 목록 요청입니다.
     let storyLists: StoryListAPI
 
@@ -56,6 +56,7 @@ final class AppServices {
         )
 
         let clock = SystemClock()
+        self.clock = clock
         let deviceIds = DeviceIdStore(fileURL: DeviceIdStore.defaultFileURL)
         let client = HTTPClient(
             configuration: http,

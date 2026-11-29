@@ -8,23 +8,28 @@ import SwiftUI
 /// 새 타일을 겹쳐 바꿉니다. 새 타일은 표지 그림을 받은 뒤 나타나고 이전 타일은 새 타일이 다 나타난 뒤에 걷어 빈 칸이
 /// 보이지 않습니다. 처음 그리는 칸(첫 표시, 다음 페이지, 상세 복귀)은 바로 보입니다.
 struct StoryTile: View {
+    @Environment(\.manyakTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let story: StorySummary
     let position: Int
-    let onTap: () -> Void
+    /// 지금 칸에 다 보이는 스토리를 받습니다. 새 표지가 나타나는 동안 누르면 아직 보이는 이전 스토리를 엽니다.
+    let onTap: (StorySummary) -> Void
 
     @State private var settled: StorySummary?
 
     var body: some View {
-        let base = settled ?? story
-        let incoming = (reduceMotion || base.id == story.id) ? nil : story
-        Button(action: onTap) {
+        // 같은 스토리가 내용만 바뀌어 돌아오면 새 값을 그립니다.
+        let base = reduceMotion || settled == nil || settled?.id == story.id ? story : settled ?? story
+        let incoming = base.id == story.id ? nil : story
+        Button {
+            onTap(base)
+        } label: {
             ZStack {
-                StoryTileLayer(story: reduceMotion ? story : base, entering: false, delayMillis: 0) {}
-                    .id(reduceMotion ? story.id : base.id)
+                StoryTileLayer(story: base, entering: false, delayMillis: 0) {}
+                    .id(base.id)
                 if let incoming {
-                    StoryTileLayer(story: incoming, entering: true, delayMillis: Self.waveDelayMillis(position)) {
+                    StoryTileLayer(story: incoming, entering: true, delayMillis: waveDelayMillis) {
                         settled = incoming
                     }
                     .id(incoming.id)
@@ -33,10 +38,10 @@ struct StoryTile: View {
         }
         .buttonStyle(.manyakPressedOverlay(Rectangle()))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Self.accessibilityLabel(story))
+        .accessibilityLabel(Self.accessibilityLabel(base))
         .accessibilityAddTraits(.isButton)
         .onAppear { if settled == nil { settled = story } }
-        .onChange(of: reduceMotion) { _, reduced in if reduced { settled = story } }
+        .onChange(of: story) { _, new in if reduceMotion || settled?.id == new.id { settled = new } }
     }
 
     static func accessibilityLabel(_ story: StorySummary) -> String {
@@ -44,10 +49,16 @@ struct StoryTile: View {
     }
 
     /// 왼쪽 위 칸부터 대각선 한 칸마다 늦춰 오른쪽 아래로 퍼집니다. 상한이 있어 긴 목록에서도 금방 끝납니다.
-    static func waveDelayMillis(_ position: Int) -> Int {
-        let row = position / 2
-        let column = position % 2
-        return min((row + column) * 45, 450)
+    private var waveDelayMillis: Int {
+        Self.waveDelayMillis(
+            position,
+            step: theme.motion.tileSwapWaveStepMillis,
+            max: theme.motion.tileSwapWaveMaxMillis
+        )
+    }
+
+    static func waveDelayMillis(_ position: Int, step: Int, max limit: Int) -> Int {
+        min((position / 2 + position % 2) * step, limit)
     }
 }
 
@@ -72,17 +83,17 @@ private struct StoryTileLayer: View {
         }
         .background(theme.colors.imageCaption)
         .opacity(shown)
-        .scaleEffect(0.96 + 0.04 * shown)
+        .scaleEffect(theme.motion.tileSwapStartScale + (1 - theme.motion.tileSwapStartScale) * shown)
         .onAppear {
-            if story.thumbnailURL == nil { start() }
+            // 표지가 없으면 받을 그림이 없어 바로 나타납니다. 표지 칸과 같은 판정이어야 끝내 나타나지 않는 칸이 없습니다.
+            if story.coverURL == nil { start() }
         }
     }
 
     private func start() {
         guard entering, !hasStarted else { return }
         hasStarted = true
-        // 천천히 멈추는 감속 곡선입니다. 새 표지가 제자리에 내려앉는 느낌을 줍니다.
-        withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.42).delay(Double(delayMillis) / 1000)) {
+        withAnimation(theme.motion.settle(millis: theme.motion.tileSwapMillis).delay(Double(delayMillis) / 1000)) {
             progress = 1
         } completion: {
             onShown()
@@ -101,7 +112,7 @@ private struct StoryTileCover: View {
         Color.clear
             .aspectRatio(3 / 4, contentMode: .fit)
             .overlay {
-                if let url = story.thumbnailURL.flatMap(URL.init(string:)) {
+                if let url = story.coverURL {
                     ManyakRemoteImage(
                         url: url,
                         onLoad: { _ in onPictureReady() },
@@ -158,11 +169,16 @@ struct StoryTileCaption: View {
                 .manyakTextStyle(theme.typography.bodyMediumStrong)
                 .foregroundStyle(theme.colors.textOnImage)
                 .lineLimit(1)
-            Text(story.oneLineIntro)
-                .manyakTextStyle(theme.typography.bodySmall)
-                .foregroundStyle(theme.colors.textOnImageSubtle)
-                .lineLimit(2, reservesSpace: true)
-                .padding(.top, theme.spacing.hairline)
+            // 소개가 짧거나 비어도 두 줄 자리를 지킵니다. 큰 글자에서 `lineLimit(_:reservesSpace:)`가 고정 행간과 함께
+            // 한 줄로 줄어 숨긴 두 줄 글로 자리를 잡습니다.
+            ZStack(alignment: .topLeading) {
+                Text(verbatim: "\n").hidden()
+                Text(story.oneLineIntro)
+                    .lineLimit(2)
+            }
+            .manyakTextStyle(theme.typography.bodySmall)
+            .foregroundStyle(theme.colors.textOnImageSubtle)
+            .padding(.top, theme.spacing.hairline)
             ManyakGenreBadgeRow(story.genres, scale: .tiny, tone: .onImage)
                 .padding(.top, theme.spacing.dense)
         }
@@ -218,4 +234,11 @@ struct StoryTileSkeleton: View {
         likeCount: 0,
         authorNickname: nil
     )
+}
+
+extension StorySummary {
+    /// 표지 그림 주소입니다. 주소 문자열이 URL이 아니면 표지 없음으로 그립니다.
+    var coverURL: URL? {
+        thumbnailURL.flatMap(URL.init(string:))
+    }
 }

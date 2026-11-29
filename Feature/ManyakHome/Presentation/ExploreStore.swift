@@ -12,9 +12,10 @@ public enum ExploreIntent: Sendable {
     case retry
     /// 목록 끝 다시 시도입니다.
     case retryMore
-    case storyTapped(index: Int)
+    /// 칸에 다 보이는 스토리를 눌렀습니다. `position`은 이어 붙인 목록의 순번입니다.
+    case storyTapped(storyId: String, position: Int)
     /// 칸이 화면에 1초 넘게 절반 이상 보였습니다.
-    case storyImpressed(index: Int)
+    case storyImpressed(storyId: String, position: Int)
 }
 
 public enum ExploreEvent: Sendable {
@@ -46,7 +47,7 @@ public struct ExploreState: Equatable, Sendable {
     var hasLoaded = false
     var firstPage = ExploreLoad.idle
     var more = ExploreLoad.idle
-    /// 새로 섞은 순서를 받을 때마다 오릅니다. 화면은 이 값이 바뀌면 맨 위로 올라가고 칸의 표지를 겹쳐 바꿉니다.
+    /// 새로 섞은 첫 페이지를 받은 횟수입니다.
     public internal(set) var order = 0
     /// 첫 페이지 요청이 끝난 횟수입니다. 당겨서 새로고침 표시자는 이 값이 오를 때까지 둡니다.
     /// 새로고침을 다른 진입이 다시 시작해 취소해도 그 요청이 끝나면 오릅니다.
@@ -119,18 +120,12 @@ public final class ExploreStore: MviStore<ExploreIntent, ExploreEvent, ExploreSt
             await awaitDispatchedEvents()
             guard state.more == .failed else { return }
             loadMore(retrying: true)
-        case .storyTapped(let index):
-            await awaitDispatchedEvents()
-            guard state.items.indices.contains(index) else { return }
-            let story = state.items[index]
-            analytics.track(.storyCardClicked(storyId: story.id, position: index, section: .explore))
-            emit(.openStory(storyId: story.id))
-        case .storyImpressed(let index):
-            await awaitDispatchedEvents()
-            guard state.items.indices.contains(index) else { return }
-            let story = state.items[index]
-            if impressions.shouldRecord(story.id) {
-                analytics.track(.storyCardImpressed(storyId: story.id, position: index, section: .explore))
+        case .storyTapped(let storyId, let position):
+            analytics.track(.storyCardClicked(storyId: storyId, position: position, section: .explore))
+            emit(.openStory(storyId: storyId))
+        case .storyImpressed(let storyId, let position):
+            if impressions.shouldRecord(storyId) {
+                analytics.track(.storyCardImpressed(storyId: storyId, position: position, section: .explore))
             }
         }
     }

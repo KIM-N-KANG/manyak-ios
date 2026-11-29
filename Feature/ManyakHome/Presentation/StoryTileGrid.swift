@@ -13,17 +13,23 @@ struct StoryTileGrid: View {
     let trailingSkeletonCount: Int
     let loadMoreFailed: Bool
     let onItemAppeared: (Int) -> Void
-    let onImpressed: (Int) -> Void
-    let onTap: (Int) -> Void
+    let onImpressed: (StorySummary, Int) -> Void
+    let onTap: (StorySummary, Int) -> Void
     let onRetryMore: () -> Void
+
+    /// 지금까지 보인 가장 뒤 칸입니다. 다음 페이지가 붙거나 실패가 풀린 뒤 스크롤 없이도 끝 근처인지 다시 알립니다.
+    @State private var furthestAppeared = 0
 
     var body: some View {
         VStack(spacing: 0) {
             LazyVGrid(columns: Self.columns(theme), spacing: theme.spacing.hairline) {
                 ForEach(Array(stories.enumerated()), id: \.offset) { index, story in
-                    StoryTile(story: story, position: index) { onTap(index) }
-                        .onAppear { onItemAppeared(index) }
-                        .modifier(ImpressionTracker { onImpressed(index) })
+                    StoryTile(story: story, position: index) { onTap($0, index) }
+                        .onAppear {
+                            furthestAppeared = max(furthestAppeared, index)
+                            onItemAppeared(index)
+                        }
+                        .modifier(ImpressionTracker(storyId: story.id) { onImpressed(story, index) })
                 }
                 ForEach(0..<trailingSkeletonCount, id: \.self) { index in
                     StoryTileSkeleton()
@@ -35,6 +41,13 @@ struct StoryTileGrid: View {
                 ManyakLoadMoreRetry(onRetry: onRetryMore)
             }
         }
+        // 중복만 온 페이지처럼 칸이 늘지 않으면 새 칸의 onAppear가 없어 다음 페이지가 멈춥니다.
+        .onChange(of: LoadMoreTrigger(count: stories.count, skeletons: trailingSkeletonCount)) {
+            if trailingSkeletonCount == 0, !stories.isEmpty {
+                onItemAppeared(min(furthestAppeared, stories.count - 1))
+            }
+        }
+        .onChange(of: stories.first?.id) { furthestAppeared = 0 }
     }
 
     static func columns(_ theme: ManyakTheme) -> [GridItem] {
@@ -78,8 +91,14 @@ private struct LoadingAnnouncement: ViewModifier {
     }
 }
 
-/// 칸이 절반 넘게 1초 동안 보이면 노출로 셉니다. 중복은 Store가 거릅니다.
+private struct LoadMoreTrigger: Equatable {
+    let count: Int
+    let skeletons: Int
+}
+
+/// 칸이 절반 넘게 1초 동안 보이면 노출로 셉니다. 칸에 다른 스토리가 들어오면 다시 셉니다. 중복은 Store가 거릅니다.
 private struct ImpressionTracker: ViewModifier {
+    let storyId: String
     let onImpressed: () -> Void
 
     @State private var isVisible = false
@@ -87,11 +106,16 @@ private struct ImpressionTracker: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onScrollVisibilityChange(threshold: 0.5) { isVisible = $0 }
-            .task(id: isVisible) {
+            .task(id: VisibleStory(storyId: storyId, isVisible: isVisible)) {
                 guard isVisible else { return }
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
                 onImpressed()
             }
     }
+}
+
+private struct VisibleStory: Equatable {
+    let storyId: String
+    let isVisible: Bool
 }
