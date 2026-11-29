@@ -31,11 +31,14 @@ private struct StoryReportSheetPresenter: ViewModifier {
                     StoryReportSheet(form: form, canSubmit: state.canSubmit, send: send)
                 }
             }
-            .onChange(of: state.form, initial: true) { _, form in
+            // 끌어내린 뒤 닫기가 반영되기 전에 입력 변경이 늦게 와도 시트를 다시 띄우지 않도록 열림과 닫힘만 따릅니다.
+            .onChange(of: state.isPresented, initial: true) { _, presented in
+                isPresented = presented
+            }
+            .onChange(of: state.form) { _, form in
                 if let form {
                     shownForm = form
                 }
-                isPresented = form != nil
             }
             .onChange(of: isPresented) { _, isPresented in
                 if !isPresented, state.isPresented {

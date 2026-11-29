@@ -53,6 +53,16 @@ struct StoryReportDetailFieldTests {
         #expect(sent.values == ["가", "가나"])
     }
 
+    @Test("이미 확인한 값이 다시 그려져도 입력창의 앞선 글자를 되돌리지 않는다")
+    func ignoresRedrawOfAcknowledgedValue() {
+        type("가")
+        coordinator.receive("가", in: textView)
+        type("가나")
+        coordinator.receive("가", in: textView)
+
+        #expect(textView.text == "가나")
+    }
+
     @Test("입력창 밖에서 바뀐 상세는 입력창에 쓴다")
     func writesExternalChange() {
         type("가")

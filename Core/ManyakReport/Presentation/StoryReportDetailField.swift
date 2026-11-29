@@ -30,7 +30,7 @@ struct StoryReportDetailField: View {
                     if detail.isEmpty {
                         Text(String(localized: "story_report_detail_placeholder", bundle: .module))
                             .manyakTextStyle(theme.typography.bodyMedium)
-                            .foregroundStyle(theme.colors.textDisabled)
+                            .foregroundStyle(theme.colors.textSubtlest)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityHidden(true)
                     }
@@ -102,6 +102,7 @@ struct DetailTextView: UIViewRepresentable {
         textView.tintColor = UIColor(textColor)
         textView.text = text
         context.coordinator.lastSent = text
+        context.coordinator.acknowledged = text
         context.coordinator.parent = self
         context.coordinator.lastFocusRequest = focusRequest
         apply(to: textView, coordinator: context.coordinator)
@@ -134,7 +135,7 @@ struct DetailTextView: UIViewRepresentable {
         // 글자마다 속성을 다시 입히면 선택과 자동 수정이 흔들리므로 글자 크기가 바뀔 때만 입힙니다.
         guard metrics != coordinator.appliedMetrics else { return }
         coordinator.appliedMetrics = metrics
-        let font = UIFont(name: style.face.rawValue, size: metrics.size) ?? .preferredFont(forTextStyle: .footnote)
+        let font = UIFont(name: style.face.rawValue, size: metrics.size) ?? .systemFont(ofSize: metrics.size)
         let paragraph = NSMutableParagraphStyle()
         paragraph.minimumLineHeight = metrics.lineHeight
         paragraph.maximumLineHeight = metrics.lineHeight
@@ -166,20 +167,25 @@ struct DetailTextView: UIViewRepresentable {
         var attributes: [NSAttributedString.Key: Any] = [:]
         /// 보냈지만 상태에 아직 반영되지 않은 값입니다. 보낸 순서대로 둡니다.
         private var unacknowledged: [String] = []
+        /// 상태에서 마지막으로 확인한 상세입니다.
+        var acknowledged = ""
         /// 상태에 이미 있는 값은 다시 보내지 않습니다.
         var lastSent: String?
         private var isTrimScheduled = false
 
-        /// 상태의 상세를 받습니다. 입력창이 보낸 값이 늦게 돌아온 것이면 입력창을 그대로 두고,
-        /// 그 밖의 값(입력창 밖에서 바뀐 상세)은 조합 중이 아닐 때만 입력창에 씁니다.
+        /// 상태의 상세를 받습니다. 입력창이 보낸 값이 늦게 돌아온 것이거나 이미 확인한 값이 다시 그려진 것이면
+        /// 입력창을 그대로 두고, 그 밖의 값(입력창 밖에서 바뀐 상세)은 조합 중이 아닐 때만 입력창에 씁니다.
         func receive(_ detail: String, in textView: UITextView) {
             if let index = unacknowledged.firstIndex(where: { StoryReportDetail.limited($0) == detail }) {
                 unacknowledged.removeFirst(index + 1)
+                acknowledged = detail
                 return
             }
-            guard detail != textView.text, textView.markedTextRange == nil else { return }
+            guard detail != acknowledged, textView.markedTextRange == nil else { return }
+            acknowledged = detail
             unacknowledged.removeAll()
             lastSent = detail
+            guard detail != textView.text else { return }
             let cursor = min(textView.selectedRange.location, (detail as NSString).length)
             textView.attributedText = NSAttributedString(string: detail, attributes: attributes)
             textView.selectedRange = NSRange(location: cursor, length: 0)
@@ -226,7 +232,11 @@ struct DetailTextView: UIViewRepresentable {
         private func send(_ text: String) {
             guard text != lastSent else { return }
             lastSent = text
-            unacknowledged.append(text)
+            // 상한에서 넘친 값과 자른 값처럼 상태가 같아지는 값은 돌아오지 않으므로 기다리지 않습니다.
+            let expected = StoryReportDetail.limited(text)
+            if expected != StoryReportDetail.limited(unacknowledged.last ?? acknowledged) {
+                unacknowledged.append(text)
+            }
             parent?.onChange(text)
         }
     }
