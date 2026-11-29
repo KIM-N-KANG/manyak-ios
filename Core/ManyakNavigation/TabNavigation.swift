@@ -33,7 +33,8 @@ public struct TabNavigation: Equatable, Sendable {
         rootEntries[tab] ?? 0
     }
 
-    /// 흐름 종료나 외부 진입이 앱의 이동으로 `tab`의 루트를 연 횟수입니다. 탭 바 선택은 세지 않습니다.
+    /// 흐름 종료(`tab`의 루트로 돌아감)와 외부 진입의 탭 목적지(스택을 그대로 둔 채 그 탭을 고름)를 센 횟수입니다.
+    /// 탭 바 선택은 세지 않습니다.
     ///
     /// 제작 탭은 이 값이 바뀌면 보이는지와 관계없이 목록을 바로 다시 읽습니다.
     public func rootReturnCount(for tab: MainTab) -> Int {
