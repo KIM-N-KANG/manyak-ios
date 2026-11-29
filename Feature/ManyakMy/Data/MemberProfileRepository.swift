@@ -97,6 +97,34 @@ public final class MemberProfileRepository: MemberCreditAccess, MemberProfileSou
         try await refresh().map(\.memberCredit)
     }
 
+    /// 프로필을 저장합니다. 바뀐 필드만 보냅니다. 응답은 쓰기 뒤의 서버 값이라 그 전에 시작한 다시 읽기보다 앞섭니다.
+    ///
+    /// 409는 닉네임 중복, 400은 입력 거절로 서버 오류 그대로 돌려줍니다. 세션이 끝났으면 `unauthorized`입니다.
+    public func saveProfile(
+        nickname: String?,
+        presetKey: String?
+    ) async throws(CancellationError) -> DomainResult<MemberProfile> {
+        guard let work = await gate.begin() else { return .failure(.unauthorized) }
+        let request = HTTPRequest(
+            .patch,
+            "users/me",
+            body: ProfileUpdateBody(nickname: nickname, profileImagePreset: presetKey)
+        )
+        switch try await client.send(request, decoding: MemberProfileDTO.self) {
+        case .success(let dto):
+            // 응답을 받은 뒤 번호를 매겨, 저장 전에 시작해 늦게 오는 다시 읽기의 응답이 저장 결과를 덮지 않게 합니다.
+            return await adopt(dto, request: nextRequest(), work: work)
+        case .failure(let error):
+            return .failure(error)
+        }
+    }
+
+    /// 프로필 이미지 프리셋 목록입니다. 회원 데이터가 아니라 저장하지 않습니다.
+    public func presets() async throws(CancellationError) -> DomainResult<[ProfilePreset]> {
+        try await client.send(HTTPRequest(.get, "profile-presets"), decoding: [ProfilePresetDTO].self)
+            .map { $0.map(\.entity) }
+    }
+
     public func clearUserData() async -> Bool {
         clears &+= 1
         floor = issued
