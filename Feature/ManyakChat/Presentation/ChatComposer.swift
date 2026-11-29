@@ -8,6 +8,7 @@ import SwiftUI
 /// 그때만 Store의 글자를 받아 한글 조합 중인 글자를 덮어쓰지 않습니다. 키보드의 줄바꿈은 줄바꿈이고 전송은 버튼으로만 합니다.
 struct ChatComposer: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var blockTexts: [Int: String] = [:]
     @State private var plainText = ""
     @State private var plainSelection: TextSelection?
@@ -78,24 +79,31 @@ struct ChatComposer: View {
 
     private func blockRow(_ block: ChatInputBlock) -> some View {
         let tint = block.kind == .situation ? theme.colors.textNarration : theme.colors.text
+        let label = blockLabel(block).foregroundStyle(isLocked ? theme.colors.textDisabled : tint)
+        let field = ComposerTextField(
+            text: blockBinding(block.id),
+            prompt: block.kind == .situation ? ChatText.situationPlaceholder : ChatText.dialoguePlaceholder,
+            lineLimit: 4,
+            tint: tint,
+            isLocked: isLocked,
+            focus: $focus,
+            focusValue: .block(block.id)
+        )
+        .accessibilityLabel(blockName(block))
         return HStack(alignment: .center, spacing: theme.spacing.inline) {
-            HStack(alignment: .center, spacing: theme.spacing.controlHorizontal) {
-                blockLabel(block)
-                    .foregroundStyle(isLocked ? theme.colors.textDisabled : tint)
-                TextField(
-                    "",
-                    text: blockBinding(block.id),
-                    prompt: Text(
-                        block.kind == .situation ? ChatText.situationPlaceholder : ChatText.dialoguePlaceholder
-                    )
-                    .foregroundStyle(theme.colors.textDisabled),
-                    axis: .vertical
-                )
-                .lineLimit(1...4)
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(isLocked ? theme.colors.textDisabled : tint)
-                .focused($focus, equals: .block(block.id))
-                .disabled(isLocked)
+            Group {
+                // 접근성 크기에서는 라벨을 입력칸 위로 올려 안내 문구가 쓸 폭을 남깁니다.
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                        label
+                        field
+                    }
+                } else {
+                    HStack(alignment: .center, spacing: theme.spacing.controlHorizontal) {
+                        label
+                        field
+                    }
+                }
             }
             .composerField(isFocused: focus == .block(block.id))
             ManyakIconButton(
@@ -107,9 +115,15 @@ struct ChatComposer: View {
             ) {
                 remove(block)
             }
+            .accessibilityValue(blockName(block))
             .disabled(isLocked)
         }
         .lockedTapTarget(isLocked) { onIntent(.lockedInputTapped) }
+    }
+
+    private func blockName(_ block: ChatInputBlock) -> String {
+        let name = block.kind == .situation ? ChatText.situationLabel : ChatText.dialogueLabel
+        return "\(name) \(draft.ordinals[block.id] ?? 0)"
     }
 
     /// "상황 1"처럼 종류와 순번입니다. 순번은 두 자리 폭을 미리 잡아 열 번째 칸에서 입력 시작 위치가 밀리지 않게 합니다.
@@ -147,8 +161,7 @@ struct ChatComposer: View {
 
     private var plainComposer: some View {
         VStack(spacing: 0) {
-            TextField(
-                "",
+            ComposerTextField(
                 text: Binding(
                     get: { plainText },
                     set: { text in
@@ -157,14 +170,13 @@ struct ChatComposer: View {
                     }
                 ),
                 selection: $plainSelection,
-                prompt: Text(ChatText.plainPlaceholder).foregroundStyle(theme.colors.textDisabled),
-                axis: .vertical
+                prompt: ChatText.plainPlaceholder,
+                lineLimit: plainMaxLines,
+                tint: theme.colors.text,
+                isLocked: isLocked,
+                focus: $focus,
+                focusValue: .plain
             )
-            .manyakTextStyle(theme.typography.bodyMedium)
-            .foregroundStyle(isLocked ? theme.colors.textDisabled : theme.colors.text)
-            .lineLimit(1...plainMaxLines)
-            .focused($focus, equals: .plain)
-            .disabled(isLocked)
             .padding(.horizontal, theme.spacing.controlHorizontal)
             .padding(.top, theme.spacing.controlVertical)
             .lockedTapTarget(isLocked) { onIntent(.lockedInputTapped) }
@@ -203,26 +215,45 @@ struct ChatComposer: View {
 
     // MARK: 툴바
 
+    /// 칩과 전송 버튼입니다. 한 줄에 들어가지 않으면(큰 글자) 전송 버튼을 다음 줄 오른쪽으로 내립니다.
     private var toolbar: some View {
-        HStack(spacing: theme.spacing.inline) {
-            ChatComposerChip(ChatText.addSituation) {
-                switch draft.mode {
-                case .block: onIntent(.addBlock(.situation))
-                case .plain: insertSituation()
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: theme.spacing.inline) {
+                chips
+                Spacer(minLength: theme.spacing.inline)
+                sendButton
+            }
+            VStack(alignment: .trailing, spacing: theme.spacing.inline) {
+                HStack(spacing: theme.spacing.inline) {
+                    chips
+                    Spacer(minLength: 0)
                 }
+                sendButton
             }
-            .disabled(isLocked || (draft.mode == .block && !draft.canAddBlock))
-            if draft.mode == .block {
-                ChatComposerChip(ChatText.addDialogue) { onIntent(.addBlock(.dialogue)) }
-                    .disabled(isLocked || !draft.canAddBlock)
-            }
-            Spacer(minLength: 0)
-            ChatSendButton(
-                kind: sendKind,
-                isEnabled: !isLocked && (draft.hasInput || randomSendAvailability == true),
-                action: onSend
-            )
         }
+    }
+
+    @ViewBuilder
+    private var chips: some View {
+        ChatComposerChip(ChatText.addSituation) {
+            switch draft.mode {
+            case .block: onIntent(.addBlock(.situation))
+            case .plain: insertSituation()
+            }
+        }
+        .disabled(isLocked || (draft.mode == .block && !draft.canAddBlock))
+        if draft.mode == .block {
+            ChatComposerChip(ChatText.addDialogue) { onIntent(.addBlock(.dialogue)) }
+                .disabled(isLocked || !draft.canAddBlock)
+        }
+    }
+
+    private var sendButton: some View {
+        ChatSendButton(
+            kind: sendKind,
+            isEnabled: !isLocked && (draft.hasInput || randomSendAvailability == true),
+            action: onSend
+        )
     }
 
     private var sendKind: ChatSendButton.Kind {
@@ -251,6 +282,71 @@ enum ChatEmphasisInsertion {
     }
 }
 
+/// 입력칸입니다. 안내 문구는 큰 글자에서도 잘리지 않게 입력칸 뒤에 여러 줄로 따로 그립니다.
+private struct ComposerTextField: View {
+    @Environment(\.manyakTheme) private var theme
+
+    @Binding var text: String
+    var selection: Binding<TextSelection?>?
+    let prompt: String
+    let lineLimit: Int
+    let tint: Color
+    let isLocked: Bool
+    let focus: FocusState<ChatComposerFocus?>.Binding
+    let focusValue: ChatComposerFocus
+
+    init(
+        text: Binding<String>,
+        selection: Binding<TextSelection?>? = nil,
+        prompt: String,
+        lineLimit: Int,
+        tint: Color,
+        isLocked: Bool,
+        focus: FocusState<ChatComposerFocus?>.Binding,
+        focusValue: ChatComposerFocus
+    ) {
+        _text = text
+        self.selection = selection
+        self.prompt = prompt
+        self.lineLimit = lineLimit
+        self.tint = tint
+        self.isLocked = isLocked
+        self.focus = focus
+        self.focusValue = focusValue
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if text.isEmpty {
+                Text(prompt)
+                    .manyakTextStyle(theme.typography.bodyMedium)
+                    .foregroundStyle(theme.colors.textDisabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            field
+                .lineLimit(1...max(1, lineLimit))
+                .manyakTextStyle(theme.typography.bodyMedium)
+                .foregroundStyle(isLocked ? theme.colors.textDisabled : tint)
+                .focused(focus, equals: focusValue)
+                .disabled(isLocked)
+                .accessibilityHint(prompt)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { if !isLocked { focus.wrappedValue = focusValue } }
+    }
+
+    @ViewBuilder
+    private var field: some View {
+        if let selection {
+            TextField("", text: $text, selection: selection, axis: .vertical)
+        } else {
+            TextField("", text: $text, axis: .vertical)
+        }
+    }
+}
+
 /// 상황 추가와 대사 추가입니다. 누르는 동안 입력칸의 초점과 키보드를 그대로 둡니다.
 private struct ChatComposerChip: View {
     @Environment(\.manyakTheme) private var theme
@@ -268,6 +364,8 @@ private struct ChatComposerChip: View {
         Button(action: action) {
             Text(label)
                 .manyakTextStyle(theme.typography.labelSmall)
+                .lineLimit(1)
+                .fixedSize()
                 .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
                 .padding(.horizontal, theme.spacing.component)
                 .frame(minHeight: theme.sizes.controlSmall)
