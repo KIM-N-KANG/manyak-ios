@@ -4,6 +4,7 @@ import SwiftUI
 
 @main
 struct ManyakApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     /// 앱 수명 객체는 앱 위임 객체가 한 번 만듭니다. APNs 기기 토큰을 받는 곳이 앱 위임 객체라서입니다.
@@ -20,6 +21,9 @@ struct ManyakApp: App {
                 .manyakToastOverlay(services.toast)
                 .manyakTheme()
                 .manyakThemeMode(services.themeModes)
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { services.appBecameActive() }
+                }
                 .onOpenURL { url in
                     // 제공자 로그인의 복귀는 SDK에 넘기고 앱 진입으로 해석하지 않습니다.
                     guard !services.providers.handle(url) else { return }

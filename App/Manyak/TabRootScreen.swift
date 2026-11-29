@@ -47,7 +47,7 @@ struct TabRootScreen: View {
                     policy: services.creditPolicy,
                     analytics: services.analytics,
                     appVersion: services.appVersion,
-                    signOut: { [termination = services.termination] in await termination.signOut() }
+                    signOut: { [services] in await services.signOut() }
                 ),
                 // 공지 읽음 기록은 알림과 공지 작업이 붙입니다.
                 hasNewNotice: false,
