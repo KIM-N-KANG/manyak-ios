@@ -298,6 +298,457 @@
         }
       }
     },
+    "persona_add": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나 추가"
+          }
+        }
+      }
+    },
+    "persona_basic_info": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본 정보"
+          }
+        }
+      }
+    },
+    "persona_basic_info_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 속에서 불릴 이름과 성별이에요"
+          }
+        }
+      }
+    },
+    "persona_create_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "만든 페르소나는 어떤 스토리에서든 고를 수 있어요"
+          }
+        }
+      }
+    },
+    "persona_create_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나를 생성하지 못했어요"
+          }
+        }
+      }
+    },
+    "persona_create_header": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나 생성"
+          }
+        }
+      }
+    },
+    "persona_create_submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "생성하기"
+          }
+        }
+      }
+    },
+    "persona_create_submitting": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나 생성 중"
+          }
+        }
+      }
+    },
+    "persona_create_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어떤 사람으로 플레이할까요?"
+          }
+        }
+      }
+    },
+    "persona_created": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나를 생성했어요"
+          }
+        }
+      }
+    },
+    "persona_delete_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제하기"
+          }
+        }
+      }
+    },
+    "persona_delete_cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "남겨두기"
+          }
+        }
+      }
+    },
+    "persona_delete_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 페르소나로 진행 중인 채팅은 그대로 이어갈 수 있어요"
+          }
+        }
+      }
+    },
+    "persona_delete_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나를 삭제하지 못했어요"
+          }
+        }
+      }
+    },
+    "persona_delete_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나를 삭제할까요?"
+          }
+        }
+      }
+    },
+    "persona_deleted": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나를 삭제했어요"
+          }
+        }
+      }
+    },
+    "persona_edit_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수정하기"
+          }
+        }
+      }
+    },
+    "persona_edit_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수정한 내용은 새로 시작하는 채팅부터 적용돼요"
+          }
+        }
+      }
+    },
+    "persona_edit_header": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나 수정"
+          }
+        }
+      }
+    },
+    "persona_edit_submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장하기"
+          }
+        }
+      }
+    },
+    "persona_edit_submitting": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나 저장 중"
+          }
+        }
+      }
+    },
+    "persona_error_feature": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "특징을 입력해 주세요"
+          }
+        }
+      }
+    },
+    "persona_error_gender": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "성별을 선택해 주세요"
+          }
+        }
+      }
+    },
+    "persona_error_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이름을 입력해 주세요"
+          }
+        }
+      }
+    },
+    "persona_feature": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "특징"
+          }
+        }
+      }
+    },
+    "persona_feature_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어떤 사람인지에 따라 인물들의 반응이 달라져요"
+          }
+        }
+      }
+    },
+    "persona_feature_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예:\n## 성격\n겁이 많지만 한번 정한 일은 끝까지 해내는 편이다.\n\n## 말투\n평소엔 존댓말을 쓰지만 친해지면 장난을 자주 친다."
+          }
+        }
+      }
+    },
+    "persona_gender": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "성별"
+          }
+        }
+      }
+    },
+    "persona_gender_female": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "여성"
+          }
+        }
+      }
+    },
+    "persona_gender_male": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "남성"
+          }
+        }
+      }
+    },
+    "persona_limit_reached": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나는 10개까지 만들 수 있어요"
+          }
+        }
+      }
+    },
+    "persona_list_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 만든 페르소나가 없어요"
+          }
+        }
+      }
+    },
+    "persona_list_load_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나를 불러오지 못했어요"
+          }
+        }
+      }
+    },
+    "persona_list_loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나 불러오는 중"
+          }
+        }
+      }
+    },
+    "persona_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이름"
+          }
+        }
+      }
+    },
+    "persona_name_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 윤해솔"
+          }
+        }
+      }
+    },
+    "persona_not_found": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나를 찾을 수 없어요"
+          }
+        }
+      }
+    },
+    "persona_options": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 페르소나 옵션"
+          }
+        }
+      }
+    },
+    "persona_options_kind": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나"
+          }
+        }
+      }
+    },
+    "persona_update_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나를 수정하지 못했어요"
+          }
+        }
+      }
+    },
+    "persona_updated": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나를 수정했어요"
+          }
+        }
+      }
+    },
     "profile_edit_error_invalid_character": {
       "extractionState": "manual",
       "localizations": {

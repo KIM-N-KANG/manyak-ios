@@ -239,6 +239,7 @@ struct MyTextField: View {
         case error(String)
     }
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.manyakTheme) private var theme
     @State private var isFocused = false
     @State private var focusRequest = 0
@@ -254,13 +255,21 @@ struct MyTextField: View {
     let limited: (String) -> String
     let onChange: (String) -> Void
     var onSubmit: (() -> Void)?
+    /// 묶음 제목이 칸 이름을 대신하면 보이는 이름을 숨깁니다. 입력창은 여전히 `label`로 읽힙니다.
+    var hidesLabel = false
+    /// 칸 아래에 문구를 두지 않고 묶음이 오류를 알릴 때 테두리만 위험색으로 바꿉니다.
+    var hasError = false
+    /// 비어 있어도 확보하는 줄 수입니다. 긴 글을 받는 칸이 처음부터 넉넉해 보이게 합니다.
+    var minimumLines = 1
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.compact) {
-            Text(label)
-                .manyakTextStyle(theme.typography.labelLarge)
-                .foregroundStyle(theme.colors.text)
-                .accessibilityHidden(true)
+            if !hidesLabel {
+                Text(label)
+                    .manyakTextStyle(theme.typography.labelLarge)
+                    .foregroundStyle(theme.colors.text)
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .trailing, spacing: theme.spacing.inline) {
                 // 자리 표시 문구도 같은 칸에 두어 큰 글자에서 여러 줄이 되어도 잘리지 않게 합니다.
                 ZStack(alignment: .topLeading) {
@@ -283,6 +292,12 @@ struct MyTextField: View {
                         onSubmit: onSubmit
                     )
                 }
+                .frame(
+                    minHeight: minimumLines > 1
+                        ? theme.typography.bodyMedium.metrics(for: dynamicTypeSize).lineHeight * CGFloat(minimumLines)
+                        : nil,
+                    alignment: .topLeading
+                )
                 if let counter {
                     Text(counter)
                         .manyakTextStyle(theme.typography.bodySmall)
@@ -318,6 +333,7 @@ struct MyTextField: View {
     }
 
     private var borderColor: Color {
+        if hasError { return theme.colors.borderDanger }
         if case .error = message { return theme.colors.borderDanger }
         return isFocused ? theme.colors.borderInput : theme.colors.border
     }
