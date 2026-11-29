@@ -286,3 +286,20 @@ struct FooterFlowLayout: Layout {
         return placements
     }
 }
+
+/// 칩처럼 자식을 왼쪽부터 늘어놓고 남은 폭에 들어가지 않으면 다음 줄로 넘기는 배치입니다. 줄보다 넓은 자식은 줄 폭 안에서 접습니다.
+public struct ManyakFlowLayout: Layout {
+    private let base: FooterFlowLayout
+
+    public init(horizontalSpacing: CGFloat, verticalSpacing: CGFloat) {
+        base = FooterFlowLayout(horizontalSpacing: horizontalSpacing, verticalSpacing: verticalSpacing)
+    }
+
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        base.sizeThatFits(proposal: proposal, subviews: subviews, cache: &cache)
+    }
+
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        base.placeSubviews(in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
+    }
+}
