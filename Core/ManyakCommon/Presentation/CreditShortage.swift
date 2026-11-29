@@ -168,17 +168,16 @@ public struct CreditShortageController<Event: Sendable, Effect: Sendable> {
             store.dispatch(event(.closed))
         case .dismissForExternalEntry:
             // 떠나는 중이면 이동 Effect가 외부 진입 뒤에 나가지 않게 취소합니다. 출석 요청은 끝까지 보내고 결과를 안내합니다.
-            if state.sheet?.phase == .charging {
-                store.cancel(ActionTask())
-            }
+            // 충전 시작 Event가 아직 반영되지 않았을 수 있어 state가 아니라 충전 작업을 취소합니다.
+            store.cancel(ChargeTask())
             store.dispatch(event(.dismissedForExternalEntry))
         case .claimAttendance:
             guard let sheet = state.sheet, sheet.showsAttendance, !sheet.isBusy else { return }
             claimAttendance(store: store)
         case .charge:
-            guard let sheet = state.sheet, !sheet.isBusy else { return }
-            // 출석과 충전은 같은 작업 키를 써서 앞 Intent의 잠금이 아직 반영되지 않았어도 겹치지 않습니다.
-            let started = store.launch(ActionTask()) { [event] output throws(CancellationError) in
+            // 앞 Intent의 잠금이 아직 반영되지 않았을 수 있어 출석과 충전은 서로의 작업이 실행 중인지 확인해 겹치지 않게 합니다.
+            guard let sheet = state.sheet, !sheet.isBusy, !store.isRunning(AttendanceTask()) else { return }
+            let started = store.launch(ChargeTask()) { [event] output throws(CancellationError) in
                 let left = try await leave(output)
                 await output.send(event(.chargeFinished(left: left)))
             }
@@ -188,7 +187,8 @@ public struct CreditShortageController<Event: Sendable, Effect: Sendable> {
     }
 
     private func claimAttendance<Intent: Sendable, State>(store: MviStore<Intent, Event, State, Effect>) {
-        let started = store.launch(ActionTask()) {
+        guard !store.isRunning(ChargeTask()) else { return }
+        let started = store.launch(AttendanceTask()) {
             [attendance, members, event, effect] output throws(CancellationError) in
             let result = try await attendance.claimAttendance()
             let succeeded = (try? result.get()) != nil
@@ -205,5 +205,6 @@ public struct CreditShortageController<Event: Sendable, Effect: Sendable> {
     }
 
     private struct RefreshTask: Hashable, Sendable {}
-    private struct ActionTask: Hashable, Sendable {}
+    private struct AttendanceTask: Hashable, Sendable {}
+    private struct ChargeTask: Hashable, Sendable {}
 }
