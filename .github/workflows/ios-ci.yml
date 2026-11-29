@@ -111,7 +111,7 @@ jobs:
         env:
           MANYAK_SKIP_PACKAGE_UPDATES: ${{ steps.build-cache.outputs.cache-hit == 'true' && '1' || '' }}
 
-      # 서명과 비밀값 없이 시뮬레이터용 Debug 빌드를 만든다.
+      # 서명 팀과 비밀값 없이 ad-hoc 서명으로 시뮬레이터용 Debug 빌드를 만든다.
       - name: Build debug app
         run: scripts/build.sh
         env:
