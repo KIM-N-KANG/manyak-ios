@@ -2,12 +2,10 @@ import Foundation
 import ManyakCommon
 import ManyakNetwork
 
-/// 종료 정리가 지우는 제공자 SDK의 로컬 로그인 상태입니다. 테스트는 대역을 넘깁니다.
-protocol ProviderLocalState: Sendable {
+/// 종료 정리가 지우는 제공자 SDK의 로컬 로그인 상태입니다. 앱 타깃이 제공자 SDK로 구현하고 테스트는 대역을 넘깁니다.
+public protocol ProviderLocalState: Sendable {
     func clearLocalState() async -> Bool
 }
-
-extension ProviderSDK: ProviderLocalState {}
 
 /// 종료 정리가 새 값으로 바꾸는 기기 ID입니다. 테스트는 대역을 넘깁니다.
 protocol DeviceIdReplacing: DeviceIdAccess {
@@ -63,7 +61,7 @@ public actor SessionTerminationCoordinator {
         gate: SessionGate,
         vault: SessionTokenVault,
         client: HTTPClient,
-        providers: ProviderSDK,
+        providers: any ProviderLocalState,
         suites: UserDefaultsSuites,
         stores: [any UserScopedStore],
         deviceIds: DeviceIdStore,
@@ -75,7 +73,7 @@ public actor SessionTerminationCoordinator {
             gate: gate,
             vault: vault,
             client: client,
-            providers: providers as any ProviderLocalState,
+            providers: providers,
             suites: suites,
             stores: stores,
             deviceIds: deviceIds as any DeviceIdReplacing,

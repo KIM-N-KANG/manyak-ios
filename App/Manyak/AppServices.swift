@@ -54,7 +54,7 @@ final class AppServices {
         let tokens = SessionTokenProvider(gate: gate, vault: vault, client: client, clock: clock)
         let authorizedClient = AuthorizedHTTPClient(client: client, tokens: tokens)
         // 신규 가입 안내를 가진 기능은 `signupOnboarding`에 기록 구현을 넣습니다.
-        signIn = SocialSignIn(gate: gate, tokens: tokens, client: client, providers: providers, signupOnboarding: [])
+        signIn = SocialSignIn(gate: gate, tokens: tokens, client: client, identity: providers, signupOnboarding: [])
         consents = MemberConsentRepository(client: authorizedClient, gate: gate)
         creditPolicy = CreditPolicyRepository(client: client)
         trials = TrialsRepository(client: authorizedClient, gate: gate)
@@ -114,7 +114,12 @@ final class AppServices {
         #endif
         return Analytics(
             configuration: AnalyticsConfiguration(infoDictionary: info, isDebugBuild: isDebugBuild),
-            firebase: ManyakFirebase.configure()
+            makeAmplitude: { apiKey, deviceId, userId in
+                AmplitudeSDKClient(apiKey: apiKey, deviceId: deviceId, userId: userId)
+            },
+            crashlytics: ManyakFirebase.configure().map {
+                FirebaseCrashlyticsClient($0, collectsReports: !isDebugBuild)
+            }
         )
     }
 
