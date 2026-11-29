@@ -41,6 +41,22 @@ struct MviStoreContractTests {
         #expect(Set(store.state.recorded.map(\.worker)) == Set(0..<200))
     }
 
+    @Test("앞 Intent가 보낸 Event의 반영을 기다린 뒤에는 그 Event가 모두 반영된 state를 본다")
+    func awaitDispatchedEventsSeesEarlierEvents() async {
+        let store = RecordingStore()
+        let collector = EffectCollector(store.effects())
+
+        for round in 1...20 {
+            for value in 0..<100 {
+                store.send(.record(value))
+            }
+            store.send(.countAfterDispatched)
+            #expect(await waitUntil { collector.received.count == round })
+        }
+
+        #expect(collector.received == (1...20).map { "\($0 * 100)" })
+    }
+
     @Test("이미 받은 Effect는 다시 수집해도 오지 않는다")
     func doesNotReplayOnRecollection() async {
         let store = RecordingStore()
@@ -152,6 +168,8 @@ private enum RecordingIntent: Sendable {
     case record(Int)
     case notify(String)
     case fanOut(workers: Int, eventsEach: Int)
+    /// 앞서 보낸 Event의 반영을 기다린 뒤 기록 수를 Effect로 냅니다.
+    case countAfterDispatched
 }
 
 private enum RecordingEvent: Sendable {
@@ -173,6 +191,9 @@ private final class RecordingStore: MviStore<RecordingIntent, RecordingEvent, Re
             dispatch(.recorded(worker: 0, value: value))
         case .notify(let message):
             emit(message)
+        case .countAfterDispatched:
+            await awaitDispatchedEvents()
+            emit("\(state.recorded.count)")
         case .fanOut(let workers, let eventsEach):
             for worker in 0..<workers {
                 launch(worker) { output throws(CancellationError) in
