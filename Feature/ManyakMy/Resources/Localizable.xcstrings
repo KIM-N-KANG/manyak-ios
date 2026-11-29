@@ -969,6 +969,39 @@
         }
       }
     },
+    "open_source_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마냑은 다음 오픈소스 소프트웨어를 사용합니다."
+          }
+        }
+      }
+    },
+    "open_source_license_collapse": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전문 접기"
+          }
+        }
+      }
+    },
+    "open_source_license_expand": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전문 보기"
+          }
+        }
+      }
+    },
     "persona_add": {
       "extractionState": "manual",
       "localizations": {

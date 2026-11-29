@@ -276,4 +276,8 @@ enum MyText {
     static var feedbackSubmitted: String { String(localized: "feedback_submitted", bundle: .module) }
     static var feedbackSubmitting: String { String(localized: "feedback_submitting", bundle: .module) }
     static var feedbackTitle: String { String(localized: "feedback_title", bundle: .module) }
+
+    static var openSourceDescription: String { String(localized: "open_source_description", bundle: .module) }
+    static var openSourceCollapse: String { String(localized: "open_source_license_collapse", bundle: .module) }
+    static var openSourceExpand: String { String(localized: "open_source_license_expand", bundle: .module) }
 }
