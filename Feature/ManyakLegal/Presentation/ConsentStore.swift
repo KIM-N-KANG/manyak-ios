@@ -52,7 +52,9 @@ public enum ConsentEvent: Sendable {
     case loaded(required: [RequiredConsent])
     case loadFailed
     case forbidden
-    case checkedChanged(Set<ConsentItem>, marketingOptIn: Bool)
+    case toggled(ConsentItem)
+    case allToggled
+    case marketingToggled
     case submitStarted
     case submitFailed(ConsentNotice)
     case satisfied(marketingAnswer: Bool)
@@ -182,17 +184,13 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
         switch intent {
         case .started:
             observe()
+        // 체크는 앞 토글이 반영된 `state`에서 바꿔야 연속 탭이 서로를 덮어쓰지 않으므로 `reduce`가 정합니다.
         case .toggle(let item):
-            var checked = state.checked
-            if checked.remove(item) == nil {
-                checked.insert(item)
-            }
-            changeChecks(checked, marketingOptIn: state.marketingOptIn)
+            dispatch(.toggled(item))
         case .toggleAll:
-            let turnOn = !state.isAllChecked
-            changeChecks(turnOn ? Set(state.required.map(\.item)) : [], marketingOptIn: turnOn)
+            dispatch(.allToggled)
         case .toggleMarketing:
-            changeChecks(state.checked, marketingOptIn: !state.marketingOptIn)
+            dispatch(.marketingToggled)
         case .submit:
             submit()
         case .retry:
@@ -254,9 +252,8 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
     private nonisolated static func reduceInput(_ state: ConsentState, _ event: ConsentEvent) -> ConsentState {
         var state = state
         switch event {
-        case .checkedChanged(let checked, let marketingOptIn):
-            state.checked = checked
-            state.marketingOptIn = marketingOptIn
+        case .toggled, .allToggled, .marketingToggled:
+            return reduceChecks(state, event)
         case .submitStarted:
             state.isSubmitting = true
             state.notice = nil
@@ -273,6 +270,27 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
             state.isSigningOut = true
         case .documentChanged(let document):
             state.viewingDocument = document
+        default:
+            break
+        }
+        return state
+    }
+
+    /// 제출, 재확인과 로그아웃 중에는 체크를 바꾸지 않습니다.
+    private nonisolated static func reduceChecks(_ state: ConsentState, _ event: ConsentEvent) -> ConsentState {
+        guard !state.isLocked else { return state }
+        var state = state
+        switch event {
+        case .toggled(let item):
+            if state.checked.remove(item) == nil {
+                state.checked.insert(item)
+            }
+        case .allToggled:
+            let turnOn = !state.isAllChecked
+            state.checked = turnOn ? Set(state.required.map(\.item)) : []
+            state.marketingOptIn = turnOn
+        case .marketingToggled:
+            state.marketingOptIn.toggle()
         default:
             break
         }
@@ -339,11 +357,6 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
         case .failure(.accountSuspended): .forbidden
         case .failure: .loadFailed
         }
-    }
-
-    private func changeChecks(_ checked: Set<ConsentItem>, marketingOptIn: Bool) {
-        guard !state.isLocked else { return }
-        dispatch(.checkedChanged(checked, marketingOptIn: marketingOptIn))
     }
 
     private func submit() {

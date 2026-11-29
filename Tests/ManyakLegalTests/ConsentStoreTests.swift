@@ -5,6 +5,8 @@ import Testing
 
 @testable import ManyakLegal
 
+/// `send` 뒤의 Intent 처리, 시작한 작업의 대역 호출과 Event 반영은 따로 메인 액터에 도착합니다.
+/// 그래서 대역의 호출 수를 기다린 뒤 `state`를 확인할 때는 그 호출을 시작한 Intent의 Event가 반영된 것도 함께 기다립니다.
 @MainActor
 @Suite("필수 동의 Store")
 struct ConsentStoreTests {
@@ -85,15 +87,14 @@ struct ConsentStoreTests {
         #expect(await waitUntil { store.state.isAllChecked })
 
         store.send(.submit)
-        #expect(await waitUntil { signups.completions.waitingCount == 1 })
+        #expect(await waitUntil { signups.completions.waitingCount == 1 && store.state.isLocked })
         #expect(signups.completions.requests == [Self.required])
-        #expect(store.state.isLocked)
 
         // 가입 완료는 회원 공개 뒤에 대기를 지웁니다.
         session.send(.member)
         signups.publish(nil)
         signups.completions.finish(.success(()))
-        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        #expect(await waitUntil { records.fetches.waitingCount == 1 && store.state.target == .member(.signedIn) })
         #expect(!store.state.isSheetPresented)
         #expect(!store.state.isSatisfied)
 
@@ -219,8 +220,7 @@ struct ConsentStoreTests {
         #expect(!store.state.isSheetPresented)
 
         store.send(.retry)
-        #expect(await waitUntil { records.fetches.waitingCount == 1 })
-        #expect(store.state.isLocked)
+        #expect(await waitUntil { records.fetches.waitingCount == 1 && store.state.isLocked })
         records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .privacy, version: "v1.9")])))
 
         #expect(await waitUntil { store.state.isSheetPresented })
@@ -236,8 +236,7 @@ struct ConsentStoreTests {
         #expect(!store.state.showsStartFailure)
 
         store.send(.signOut)
-        #expect(await waitUntil { signOuts.value == 1 })
-        #expect(store.state.isLocked)
+        #expect(await waitUntil { signOuts.value == 1 && store.state.isLocked })
 
         session.send(.pending)
         #expect(await waitUntil { !store.state.isSheetPresented })
@@ -284,9 +283,8 @@ struct ConsentStoreTests {
         store.send(.submit)
         #expect(await waitUntil { records.records.waitingCount == 1 })
         records.records.finish(.failure(.server(status: 400, code: "CONSENT_VERSION_MISMATCH", requestId: nil)))
-        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        #expect(await waitUntil { records.fetches.waitingCount == 1 && store.state.isLocked })
         #expect(store.state.isSheetPresented)
-        #expect(store.state.isLocked)
         records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .terms, version: "v1.6")])))
 
         #expect(await waitUntil { store.state.required == [RequiredConsent(item: .terms, version: "v1.6")] })
@@ -312,8 +310,7 @@ struct ConsentStoreTests {
 
         session.send(.guest(notice: nil))
         session.send(.member)
-        #expect(await waitUntil { records.fetches.waitingCount == 1 })
-        #expect(store.state.target == .member(.signedIn))
+        #expect(await waitUntil { records.fetches.waitingCount == 1 && store.state.target == .member(.signedIn) })
     }
 
     @Test("문서를 열고 닫아도 체크가 그대로다")
@@ -328,5 +325,40 @@ struct ConsentStoreTests {
         #expect(await waitUntil { store.state.viewingDocument == nil })
         #expect(store.state.checked == [.terms])
         #expect(store.state.isSheetPresented)
+    }
+
+    @Test("연달아 온 토글은 앞 결과 위에 쌓인다")
+    func consecutiveTogglesAccumulate() {
+        var state = ConsentState(target: .signup, phase: .required, required: Self.required)
+
+        state = ConsentStore.reduce(state, .toggled(.age14))
+        state = ConsentStore.reduce(state, .toggled(.terms))
+        #expect(state.checked == [.age14, .terms])
+
+        state = ConsentStore.reduce(state, .allToggled)
+        #expect(state.isAllChecked)
+        state = ConsentStore.reduce(state, .allToggled)
+        #expect(state.checked.isEmpty)
+        #expect(!state.marketingOptIn)
+
+        state = ConsentStore.reduce(state, .marketingToggled)
+        state = ConsentStore.reduce(state, .marketingToggled)
+        #expect(!state.marketingOptIn)
+    }
+
+    @Test("제출, 재확인과 로그아웃 중에는 체크를 바꾸지 않는다")
+    func lockedStateIgnoresToggles() {
+        var base = ConsentState(target: .signup, phase: .required, required: Self.required)
+        base.checked = [.age14]
+        let locks: [WritableKeyPath<ConsentState, Bool>] = [\.isSubmitting, \.isRefreshing, \.isSigningOut]
+        let events: [ConsentEvent] = [.toggled(.terms), .allToggled, .marketingToggled]
+
+        for lock in locks {
+            var locked = base
+            locked[keyPath: lock] = true
+            for event in events {
+                #expect(ConsentStore.reduce(locked, event) == locked)
+            }
+        }
     }
 }
