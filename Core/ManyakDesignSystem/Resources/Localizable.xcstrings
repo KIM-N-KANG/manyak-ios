@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "ko",
   "strings": {
+    "character_image_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 인물 이미지 크게 보기"
+          }
+        }
+      }
+    },
     "common_close": {
       "extractionState": "manual",
       "localizations": {
@@ -19,6 +30,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "다시 시도"
+          }
+        }
+      }
+    },
+    "image_viewer_close": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "닫기"
+          }
+        }
+      }
+    },
+    "scene_image_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장면 이미지 크게 보기"
           }
         }
       }
