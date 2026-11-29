@@ -29,7 +29,8 @@ struct ManyakApp: App {
     @ViewBuilder
     private var root: some View {
         #if DEBUG
-            // 저장 세션과 동의를 건드리지 않고 메인 셸만 그립니다. 기기에 남은 로그인 상태를 지키며 셸을 확인할 때 씁니다.
+            // 세션과 동의 상태로 루트를 고르지 않고 메인 셸만 그립니다. 기기에 남은 로그인 상태를 지키며 셸을 확인할 때 씁니다.
+            // 세션 판정과 토큰 재발급은 평소처럼 돌고, 마이의 로그아웃은 실제 세션을 지우지만 화면은 셸에 남습니다.
             if UserDefaults.standard.bool(forKey: "debugShell") {
                 MainShell(services: services)
             } else {

@@ -10,7 +10,8 @@ struct MainShell: View {
     let services: AppServices
     @State private var router: AppRouter
     @State private var windowBottomInset: CGFloat = 0
-    @State private var tabRootBottomInset: CGFloat = 0
+    /// 탭마다 잽니다. 앱이 루트 상태인 다른 탭을 고르면 그 탭의 값이 바뀌지 않아 콜백이 오지 않기 때문입니다.
+    @State private var tabRootBottomInsets: [MainTab: CGFloat] = [:]
     @State private var isKeyboardVisible = false
 
     init(services: AppServices, selectedTab: MainTab = .home) {
@@ -23,15 +24,17 @@ struct MainShell: View {
             ForEach(MainTab.allCases, id: \.self) { tab in
                 Tab(value: tab) {
                     TabStack(tab: tab, router: router, services: services)
+                        // 탭 바의 선택 색이 탭 내용으로 내려가지 않게 시스템 강조색을 다시 textBrand로 둡니다.
+                        .tint(theme.colors.textBrand)
                         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { inset in
-                            if tab == router.selectedTab { tabRootBottomInset = inset }
+                            tabRootBottomInsets[tab] = inset
                         }
                 } label: {
                     TabLabel(tab: tab, isSelected: router.selectedTab == tab)
                 }
             }
         }
-        // 탭 바 선택만 글자 색이고 나머지 시스템 강조색은 앱 루트의 textBrand를 따릅니다.
+        // 탭 바 선택은 글자 색입니다. 탭 내용은 위에서 textBrand로 되돌립니다.
         .tint(theme.colors.text)
         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { windowBottomInset = $0 }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
@@ -49,7 +52,7 @@ struct MainShell: View {
     /// 탭 바가 보이는 동안 토스트를 탭 바 위로 올립니다. 키보드가 열리면 토스트 창이 키보드를 피하지 않으므로 올리지 않습니다.
     private var toastObstruction: CGFloat {
         guard router.showsTabBar, !isKeyboardVisible else { return 0 }
-        return max(0, tabRootBottomInset - windowBottomInset)
+        return max(0, (tabRootBottomInsets[router.selectedTab] ?? 0) - windowBottomInset)
     }
 }
 

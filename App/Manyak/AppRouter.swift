@@ -31,8 +31,8 @@ final class AppRouter {
         navigation.selectedTab = tab
     }
 
-    /// 시스템 뒤로 버튼과 밀어 뒤로가기가 줄인 스택입니다.
-    func systemPopped(to stack: [Route], in tab: MainTab) {
+    /// `NavigationStack`이 바꾼 스택입니다. 시스템 뒤로 버튼과 밀어 뒤로가기가 줄인 스택이 여기로 들어옵니다.
+    func setStack(_ stack: [Route], for tab: MainTab) {
         navigation.setStack(stack, for: tab)
     }
 
@@ -48,6 +48,6 @@ final class AppRouter {
     }
 
     func stackBinding(for tab: MainTab) -> Binding<[Route]> {
-        Binding(get: { self.stack(for: tab) }, set: { self.systemPopped(to: $0, in: tab) })
+        Binding(get: { self.stack(for: tab) }, set: { self.setStack($0, for: tab) })
     }
 }
