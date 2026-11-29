@@ -1,0 +1,192 @@
+import ManyakDesignSystem
+import SwiftUI
+
+/// 간편 제작 세 단계의 진행 표시입니다. 지난 단계, 지금 단계, 남은 단계를 막대 색으로 구분하고 한 요소로 읽힙니다.
+struct FunnelStepIndicator: View {
+    static let stepCount = 3
+    @Environment(\.manyakTheme) private var theme
+
+    let current: Int
+    let stepName: String
+
+    var body: some View {
+        HStack(spacing: theme.spacing.component) {
+            ForEach(0..<Self.stepCount, id: \.self) { index in
+                Capsule()
+                    .fill(color(index))
+                    .frame(height: theme.sizes.stepIndicatorHeight)
+            }
+        }
+        .padding(.horizontal, theme.spacing.gutter)
+        .padding(.bottom, theme.spacing.gutter)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(CreateText.format("create_step_progress", stepName, current + 1, Self.stepCount))
+    }
+
+    private func color(_ index: Int) -> Color {
+        if index < current { return theme.colors.textDisabled }
+        if index == current { return theme.colors.stepIndicatorActive }
+        return theme.colors.border
+    }
+}
+
+extension View {
+    /// 간편 제작 화면의 헤더입니다. 뒤로 버튼 없이 가운데 제목과 오른쪽 닫기를 둡니다.
+    func funnelHeader(title: String, onClose: @escaping () -> Void) -> some View {
+        modifier(FunnelHeader(title: title, onClose: onClose))
+    }
+}
+
+private struct FunnelHeader: ViewModifier {
+    @Environment(\.manyakTheme) private var theme
+    let title: String
+    let onClose: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .navigationBarBackButtonHidden(true)
+            .toolbarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(title)
+                        .manyakTextStyle(theme.typography.bodyLargeStrong)
+                        .foregroundStyle(theme.colors.text)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: onClose) {
+                        Image(ManyakIcon.close)
+                            .resizable()
+                            .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                            .foregroundStyle(theme.colors.text)
+                    }
+                    .accessibilityLabel(CreateText.text("create_close_funnel"))
+                }
+            }
+    }
+}
+
+/// 하단 버튼 하나입니다.
+struct FunnelAction {
+    let label: String
+    var isLoading = false
+    let action: () -> Void
+}
+
+/// 간편 제작 하단의 같은 폭 두 버튼입니다. 왼쪽 보조 버튼은 없을 수 있습니다.
+struct FunnelFooter: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let error: String?
+    let secondary: FunnelAction?
+    let primary: FunnelAction
+    let isEnabled: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.compact) {
+            if let error {
+                Text(error)
+                    .manyakTextStyle(theme.typography.bodyMedium)
+                    .foregroundStyle(theme.colors.textDanger)
+            }
+            HStack(spacing: theme.spacing.compact) {
+                if let secondary {
+                    ManyakButton(secondary.label, role: .neutral, fillsWidth: true, action: secondary.action)
+                        .disabled(!isEnabled)
+                }
+                ManyakButton(primary.label, isInProgress: primary.isLoading, fillsWidth: true, action: primary.action)
+                    .disabled(!isEnabled)
+            }
+        }
+        .padding(.horizontal, theme.spacing.gutter)
+        .padding(.top, error == nil ? 0 : theme.spacing.compact)
+        .padding(.bottom, theme.spacing.gutter)
+        .background(theme.colors.surface)
+    }
+}
+
+/// 키워드 칩입니다. 선택 변화가 반응이라 눌림 덮개가 없습니다. 상한에 닿으면 고르지 않은 칩을 흐리게 막습니다.
+struct KeywordChip: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let label: String
+    let isSelected: Bool
+    let isEnabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .manyakTextStyle(theme.typography.bodyMedium)
+                .lineLimit(1)
+                .foregroundStyle(
+                    isSelected ? theme.colors.textBrand : isEnabled ? theme.colors.text : theme.colors.textDisabled
+                )
+                .padding(.horizontal, theme.spacing.controlHorizontal)
+                .padding(.vertical, theme.spacing.controlVertical)
+                .frame(minHeight: theme.sizes.input)
+                .background(
+                    isSelected ? theme.colors.backgroundBrandSubtle : theme.colors.surfaceRaised,
+                    in: theme.shapes.control
+                )
+                .overlay {
+                    theme.shapes.control.strokeBorder(
+                        isSelected ? theme.colors.borderBrand : theme.colors.border,
+                        lineWidth: theme.sizes.borderWidth
+                    )
+                }
+                .contentShape(theme.shapes.control)
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// "키워드 추가", "인물 추가" 버튼입니다. 키워드 칩 모양에 채움과 `+` 아이콘을 둡니다.
+struct KeywordAddButton: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let label: String
+    let isEnabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: theme.spacing.inline) {
+                Image(ManyakIcon.add)
+                    .resizable()
+                    .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                Text(label)
+                    .manyakTextStyle(theme.typography.bodyMedium)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
+            .padding(.horizontal, theme.spacing.controlHorizontal)
+            .padding(.vertical, theme.spacing.controlVertical)
+            .frame(minHeight: theme.sizes.input)
+            .background(theme.colors.backgroundNeutral, in: theme.shapes.control)
+            .overlay {
+                theme.shapes.control.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth)
+            }
+            .contentShape(theme.shapes.control)
+        }
+        .buttonStyle(.manyakPressedOverlay(theme.shapes.control))
+        .disabled(!isEnabled)
+    }
+}
+
+/// 입력 묶음 제목입니다. 필수면 뒤에 위험색 `*`를 붙입니다.
+struct KeywordSectionLabel: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let text: String
+    var isRequired = false
+
+    var body: some View {
+        (Text(text) + Text(isRequired ? " *" : "").foregroundStyle(theme.colors.textDanger))
+            .manyakTextStyle(theme.typography.labelLarge)
+            .foregroundStyle(theme.colors.text)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
