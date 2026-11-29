@@ -1,5 +1,7 @@
 import ManyakDesignSystem
+import ManyakNavigation
 import SwiftUI
+import UserNotifications
 
 @main
 struct ManyakApp: App {
@@ -9,6 +11,8 @@ struct ManyakApp: App {
     init() {
         let services = AppServices()
         self.services = services
+        // 알림을 눌러 앱이 처음 시작될 때도 응답을 받도록 첫 화면 전에 위임 객체를 둡니다.
+        UNUserNotificationCenter.current().delegate = services.notificationEntries
         // 세션 판정과 종료 요청은 화면 수명과 관계없이 앱 수명 동안 돕니다.
         Task { await services.run() }
     }
@@ -23,8 +27,12 @@ struct ManyakApp: App {
                 .manyakTheme()
                 .manyakThemeMode(services.themeModes)
                 .onOpenURL { url in
-                    // 제공자 로그인의 복귀를 먼저 SDK에 넘깁니다. 앱 열기 진입은 `false`인 URL만 해석합니다.
-                    _ = services.providers.handle(url)
+                    // 제공자 로그인의 복귀는 SDK에 넘기고 앱 진입으로 해석하지 않습니다.
+                    guard !services.providers.handle(url) else { return }
+                    // 전용 스킴과 호스트가 아닌 URL은 진입이 아니라 화면을 바꾸지 않습니다.
+                    if let entry = ExternalEntry(appLink: url) {
+                        services.entries.receive(entry)
+                    }
                 }
         }
     }
