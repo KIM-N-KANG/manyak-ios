@@ -212,4 +212,18 @@ struct TabNavigationTests {
         #expect(navigation.rootEntryCount(for: .explore) == 2)
         #expect(navigation.rootEntryCount(for: .home) == 1)
     }
+
+    @Test("흐름 종료와 외부 진입의 탭 목적지는 그 탭의 루트 복귀를 세고 탭 바 선택은 세지 않는다")
+    func rootReturns() {
+        var navigation = TabNavigation(selectedTab: .home)
+        navigation.select(.studio)
+        #expect(navigation.rootReturnCount(for: .studio) == 0)
+        navigation.push([.createMethod], in: .studio)
+        navigation.returnToRoot(of: .studio, removingFrom: .createMethod, in: .studio)
+        #expect(navigation.rootReturnCount(for: .studio) == 1)
+        navigation.switchTab(to: .home)
+        navigation.open(.tab(.studio))
+        #expect(navigation.rootReturnCount(for: .studio) == 2)
+        #expect(navigation.rootReturnCount(for: .home) == 0)
+    }
 }

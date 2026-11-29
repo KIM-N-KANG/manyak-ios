@@ -14,6 +14,7 @@ import ManyakNotice
 import ManyakNotification
 import ManyakOnboarding
 import ManyakReport
+import ManyakStudio
 import Observation
 
 /// 앱 수명 객체를 한 번만 만들어 생성자로 넘기는 조립 객체입니다.
@@ -101,7 +102,10 @@ final class AppServices {
     /// 기능 화면의 요청 객체는 화면마다 만들고 이 요청 계층을 함께 씁니다.
     let authorizedClient: AuthorizedHTTPClient
     /// 제작 데이터베이스입니다. 로그아웃에서 지우지 않고 회원 ID로 격리하므로 정리 배열에 넣지 않습니다.
-    let creationRecords = CreationRecordStore()
+    let creationRecords: CreationRecordStore
+    /// 제작 탭의 기기 진행 카드와 완성 요청입니다. 서버 초안 목록을 회원 ID와 함께 메모리에 두고 로그아웃 정리에서 비웁니다.
+    let creationProgress: CreationProgressRepository
+    private(set) lazy var studioLists = StudioAPI(client: authorizedClient)
     /// 초대 공유 문구 끝의 웹 주소입니다. 없으면 주소 줄을 빼고 공유합니다.
     let webURL: URL?
     /// `CFBundleShortVersionString`입니다. 마이 하단과 피드백 요청에 싣습니다.
@@ -157,7 +161,8 @@ final class AppServices {
         trials = TrialsRepository(client: authorizedClient, gate: gate)
         storyLists = StoryListAPI(client: client, authorizedClient: authorizedClient)
         creditRefreshLimiter = MemberCreditRefreshLimiter(clock: clock)
-        memberProfiles = MemberProfileRepository(client: authorizedClient, gate: gate, suites: suites, clock: clock)
+        let (memberProfiles, creation) = Self.makeMember(authorizedClient, gate, suites, clock)
+        (self.memberProfiles, creationRecords, creationProgress) = (memberProfiles, creation.0, creation.1)
         personas = PersonaRepository(client: authorizedClient, gate: gate)
         reportSubmitter = Self.makeReportSubmitter(client: authorizedClient, analytics: analytics, toast: toast)
         (notificationResponder, foregroundNotifications) = Self.makeNotificationResponder(
@@ -167,23 +172,21 @@ final class AppServices {
         )
         let push = Self.makePush(tokens: pushTokens, client: authorizedClient, gate: gate, clock: clock, suites: suites)
         (pushRegistrar, pushCleanup) = (push.registrar, push.cleanup)
-        let termination = SessionTerminationCoordinator(
+        let termination = Self.makeTermination(
             gate: gate,
             vault: vault,
             client: client,
             providers: providers,
             suites: suites,
-            stores: Self.memberStores(
-                [consents, trials, memberProfiles, personas, inviteOnboarding, storyOnboarding, pushCleanup],
-                suites: suites,
-                imageLoader: imageLoader
-            ),
+            stores: [
+                consents, trials, memberProfiles, personas, inviteOnboarding, storyOnboarding, pushCleanup,
+                creationProgress,
+            ],
+            imageLoader: imageLoader,
             deviceIds: deviceIds,
-            beginDeviceIdChange: { analytics.beginDeviceIdChange() },
-            setDeviceId: { analytics.setDeviceId($0) },
+            analytics: analytics,
             clock: clock,
-            // 세션의 쓰기 차단 전에 이 기기의 FCM 토큰을 서버에서 지웁니다. 장벽 뒤에는 삭제 요청이 쓸 토큰을 다시 받을 수 없습니다.
-            prepareUserSignOut: { [pushRegistrar = push.registrar] in await pushRegistrar.closeAndDeleteServerToken() }
+            pushRegistrar: push.registrar
         )
         self.termination = termination
         consentStore = ConsentStore(
@@ -193,6 +196,54 @@ final class AppServices {
             signOut: { await termination.signOut() }
         )
         foregroundNotifications.onForegroundArrival = { [weak self] in self?.notificationUnread.refresh() }
+    }
+
+    /// 회원 프로필과 제작 기록입니다. 제작 탭 진행 카드는 프로필의 회원 ID로 기록을 거릅니다.
+    private static func makeMember(
+        _ client: AuthorizedHTTPClient,
+        _ gate: SessionGate,
+        _ suites: UserDefaultsSuites,
+        _ clock: SystemClock
+    ) -> (MemberProfileRepository, (CreationRecordStore, CreationProgressRepository)) {
+        let profiles = MemberProfileRepository(client: client, gate: gate, suites: suites, clock: clock)
+        let records = CreationRecordStore()
+        let progress = CreationProgressRepository(
+            records: records,
+            client: client,
+            currentOwnerId: { profiles.profile?.id }
+        )
+        return (profiles, (records, progress))
+    }
+
+    // 조립 인자를 그대로 넘기는 함수라 매개변수가 많습니다.
+    // swiftlint:disable:next function_parameter_count
+    private static func makeTermination(
+        gate: SessionGate,
+        vault: SessionTokenVault,
+        client: HTTPClient,
+        providers: ProviderSDK,
+        suites: UserDefaultsSuites,
+        stores: [any UserScopedStore],
+        imageLoader: ManyakImageLoader,
+        deviceIds: DeviceIdStore,
+        analytics: Analytics,
+        clock: SystemClock,
+        pushRegistrar: PushTokenRegistrar
+    ) -> SessionTerminationCoordinator {
+        SessionTerminationCoordinator(
+            gate: gate,
+            vault: vault,
+            client: client,
+            providers: providers,
+            suites: suites,
+            stores: memberStores(stores, suites: suites, imageLoader: imageLoader),
+            deviceIds: deviceIds,
+            beginDeviceIdChange: { analytics.beginDeviceIdChange() },
+            setDeviceId: { analytics.setDeviceId($0) },
+            clock: clock,
+            // 세션의 쓰기 차단 전에 이 기기의 FCM 토큰을 서버에서 지웁니다. 장벽 뒤에는 삭제 요청이 쓸 토큰을 다시 받을 수 없습니다.
+            prepareUserSignOut: { await pushRegistrar.closeAndDeleteServerToken() }
+        )
     }
 
     /// 로그아웃에도 남는 기기 저장소입니다. 초기화 본문 길이 제한 때문에 묶었습니다.
@@ -373,6 +424,7 @@ final class AppServices {
         let profiles = memberProfiles
         for await memberId in Observations({ profiles.profile?.id }) where memberId != nil {
             pruneDeliveredNotifications()
+            creationProgress.memberChanged()
         }
     }
 
