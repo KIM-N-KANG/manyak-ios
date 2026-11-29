@@ -86,6 +86,8 @@ scripts/format.sh                    # swift-format 자동 수정
 scripts/test.sh                      # 시뮬레이터 단위 테스트 전체
 scripts/test.sh ManyakCommonTests    # 한 테스트 타깃만
 scripts/build.sh                     # 시뮬레이터용 Debug 빌드(ad-hoc 서명)
+scripts/verify.sh                    # PR 전 전체 검증. 린트, 전체 단위 테스트, 앱 빌드
+scripts/compile.sh                   # 패키지 전체 컴파일만. CI가 돌림
 scripts/import-android-icons.py      # Android 아이콘 리소스를 Asset Catalog로 변환(사용법은 파일 머리말)
 ```
 
@@ -99,8 +101,8 @@ scripts/import-android-icons.py      # Android 아이콘 리소스를 Asset Cata
 
 ## 검증
 
-- CI(`.github/workflows/ios-ci.yml`)는 PR에서 전체 `scripts/test.sh`만 돌립니다. 문서와 에이전트 스킬만 바꾼 PR에서는 돌지 않습니다. **전체 테스트를 로컬에서 자동으로 반복하지 않습니다.**
-- 린트와 앱 타깃 빌드는 CI가 보지 않으므로 로컬 검증이 유일한 확인입니다. 코드를 바꿨으면 `scripts/lint.sh`와 바꾼 타깃의 `scripts/test.sh <타깃>Tests`를 돌리고, 앱 타깃(`App/Manyak/`)이나 앱 빌드에 영향을 주는 구성을 바꿨거나, Core나 Feature 타깃에서 앱 타깃이 쓰는 public 선언을 바꿨으면 `scripts/build.sh`로 빌드를 확인합니다. CI의 테스트 빌드는 앱 타깃을 컴파일하지 않습니다. 인자 없는 전체 `scripts/test.sh`는 사용자가 요청했을 때만 돌립니다.
+- CI(`.github/workflows/ios-ci.yml`)는 PR에서 깨끗한 체크아웃의 린트(`scripts/lint.sh`)와 패키지 전체 컴파일(`scripts/compile.sh`)만 확인합니다. 테스트를 실행하지 않고 앱 타깃을 빌드하지 않습니다. 문서와 에이전트 스킬만 바꾼 PR에서는 돌지 않습니다.
+- 테스트 통과와 앱 타깃 빌드는 로컬 검증이 유일한 확인입니다. 커밋 전에는 `scripts/lint.sh`와 바꾼 타깃의 `scripts/test.sh <타깃>Tests`를 돌립니다. **PR을 올리기 전에는 `scripts/verify.sh`(린트, 전체 단위 테스트, 앱 빌드)를 돌려 통과시키고 결과를 PR 본문 검증 절에 남깁니다.** 빌드 결과물이 남아 있으면 1분 안에 끝납니다.
 - 단위 테스트는 Swift Testing, UI 테스트는 XCUITest로 씁니다. XCUITest는 로컬에서만 돌립니다.
 - PR 전 리뷰: `create-pr` 스킬이 PR을 만들기 전에 pr-review 스킬(Claude Code는 `pr-reviewer` 서브에이전트)로 diff를 리뷰하고, UI를 바꿨으면 ui-review 스킬(`ui-reviewer`)로 시뮬레이터 화면을 검사합니다. 남은 지적은 PR 본문 "리뷰 참고"에, 화면 검사 결과는 화면 절에 남깁니다.
 - UI 동작에 대한 주장은 ui-review 스킬 절차로 시뮬레이터에서 확인합니다. 확인하지 못했으면 코드로만 판단했다고 밝힙니다. 시뮬레이터 결과를 실기기 통과로 표시하지 않습니다.

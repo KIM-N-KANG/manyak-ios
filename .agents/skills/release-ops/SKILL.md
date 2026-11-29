@@ -18,9 +18,9 @@ description: iOS 환경 분리, CI, 서명, 버전, TestFlight와 App Store 출�
 
 ## CI
 
-- PR CI는 전체 `scripts/test.sh` 하나입니다. 비밀값 없이 돌며 문서와 에이전트 스킬만 바꾼 PR에서는 돌지 않습니다. 린트와 앱 빌드는 CI가 보지 않으므로 릴리스 전에 `scripts/lint.sh`와 `scripts/build.sh`를 로컬에서 확인합니다. `main` push에서는 CI가 돌지 않습니다.
+- PR CI는 깨끗한 체크아웃의 린트와 패키지 전체 컴파일입니다. 비밀값 없이 돌며 문서와 에이전트 스킬만 바꾼 PR에서는 돌지 않습니다. 테스트 실행과 앱 빌드는 CI가 보지 않으므로 릴리스 전에 `scripts/verify.sh`를 로컬에서 통과시킵니다. `main` push에서는 CI가 돌지 않습니다.
 - XCUITest, Release Archive, 서명과 업로드는 CI에 두지 않습니다. CI에 인증서, 프로비저닝 프로파일, App Store Connect 키를 넣는 변경은 하네스 결정 없이 하지 않습니다.
-- 같은 전체 작업을 로컬과 PR CI에서 기본으로 중복 실행하지 않습니다.
+- 테스트 실행은 로컬, 깨끗한 체크아웃의 린트와 컴파일은 CI가 맡습니다. CI에 테스트 실행이나 앱 빌드를 다시 넣는 변경은 하네스 결정 없이 하지 않습니다.
 
 ## 버전과 서명
 

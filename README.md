@@ -87,8 +87,10 @@ open App/Manyak.xcodeproj
 | `scripts/test.sh` | 시뮬레이터 단위 테스트 전체 |
 | `scripts/test.sh <타깃>Tests` | 한 테스트 타깃만 |
 | `scripts/build.sh` | 시뮬레이터용 Debug 빌드 |
+| `scripts/verify.sh` | PR 전 전체 검증(린트, 전체 단위 테스트, 앱 빌드) |
+| `scripts/compile.sh` | 패키지 전체 컴파일만. CI가 실행 |
 
-PR에서는 CI(`.github/workflows/ios-ci.yml`)가 전체 `scripts/test.sh`만 실행합니다. 린트와 앱 빌드는 커밋 전에 로컬에서 확인합니다. Archive, 서명과 App Store Connect 업로드는 CI에서 하지 않습니다.
+PR에서는 CI(`.github/workflows/ios-ci.yml`)가 깨끗한 체크아웃의 린트와 패키지 전체 컴파일만 확인합니다. 테스트 실행과 앱 빌드는 PR 전에 `scripts/verify.sh`로 로컬에서 확인합니다. Archive, 서명과 App Store Connect 업로드는 CI에서 하지 않습니다.
 
 ## 문서
 

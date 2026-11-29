@@ -5,7 +5,7 @@ description: manyak-ios의 변경을 PR 전에 코드 리뷰해 달라는 요청
 
 # PR 전 코드 리뷰 (manyak-ios)
 
-diff를 읽는 리뷰입니다. 시뮬레이터에서 화면을 띄워 보는 검사는 ui-review 스킬이 맡고, 머지를 막는 관문은 PR CI의 전체 `scripts/test.sh`입니다. CI는 린트와 앱 타깃 빌드를 돌리지 않으며 이 둘은 커밋 전 로컬 검증(`scripts/lint.sh`, `scripts/build.sh`)이 맡습니다. swift-format, SwiftLint와 컴파일러(선언하지 않은 타깃의 import, 엄격한 동시성 검사)가 잡는 문제는 다시 지적하지 않습니다. 다만 Core나 Feature 타깃의 public 선언을 바꿨는데 `App/Manyak/`의 사용처가 그대로면 앱 빌드를 확인했는지 묻습니다.
+diff를 읽는 리뷰입니다. 시뮬레이터에서 화면을 띄워 보는 검사는 ui-review 스킬이 맡고, 머지를 막는 관문은 PR CI의 린트와 패키지 전체 컴파일, 그리고 PR 전 로컬 `scripts/verify.sh`(전체 단위 테스트와 앱 빌드)입니다. swift-format, SwiftLint와 컴파일러(선언하지 않은 타깃의 import, 엄격한 동시성 검사)가 잡는 문제는 다시 지적하지 않습니다. 다만 Core나 Feature 타깃의 public 선언을 바꿨는데 `App/Manyak/`의 사용처가 그대로면 앱 빌드를 확인했는지 묻습니다.
 
 ## 원칙
 

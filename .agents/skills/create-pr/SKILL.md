@@ -5,9 +5,13 @@ description: 현재 브랜치의 변경으로 Draft PR을 만들거나 기존 PR
 
 # Draft PR 생성 (리뷰 후 하네스 공통 스킬 연결)
 
-이 저장소는 PR을 만들기 전에 리뷰를 거칩니다. 리뷰 단계만 여기서 정하고, PR 생성 절차는 하네스 공통 스킬 `../knk-harness/.agents/skills/create-pr/SKILL.md`를 읽고 그대로 따릅니다. 원본 안의 상대 경로(`../technical-writing/SKILL.md`, `../../../docs/templates/` 등)는 이 파일이 아니라 `../knk-harness/.agents/skills/create-pr/` 기준으로 해석합니다.
+이 저장소는 PR을 만들기 전에 로컬 전체 검증과 리뷰를 거칩니다. 그 단계만 여기서 정하고, PR 생성 절차는 하네스 공통 스킬 `../knk-harness/.agents/skills/create-pr/SKILL.md`를 읽고 그대로 따릅니다. 원본 안의 상대 경로(`../technical-writing/SKILL.md`, `../../../docs/templates/` 등)는 이 파일이 아니라 `../knk-harness/.agents/skills/create-pr/` 기준으로 해석합니다.
 
-## 1. PR 전 리뷰
+## 1. PR 전 검증과 리뷰
+
+- 새 PR이든 기존 PR에 push하는 요청이든, 코드나 빌드 구성을 바꿨으면 push 전에 `scripts/verify.sh`를 돌립니다. 린트, 전체 단위 테스트, 앱 빌드를 차례로 돌리고 단계별 결과와 걸린 시간을 출력합니다. 실패하면 PR을 만들거나 push하지 않고 원인을 고칩니다. CI는 테스트를 실행하지 않으므로 이 단계가 테스트 통과의 유일한 확인입니다.
+- 통과한 출력(단계별 시간과 마지막 줄의 커밋 해시)을 PR 본문 검증 절에 그대로 넣습니다. 마지막 줄에 "커밋하지 않은 변경"이 붙어 있으면 커밋한 뒤 다시 돌립니다. 문서와 스킬만 바꿨으면 돌리지 않고 그렇게 적습니다.
+- 리뷰어와 동시에 돌릴 수 있습니다. pr-reviewer는 시뮬레이터와 `build/`를 쓰지 않습니다. ui-reviewer와는 같은 시뮬레이터를 쓰므로 차례로 돌립니다.
 
 - 먼저 `gh pr list --state open --head <브랜치>`로 열린 PR이 있는지 봅니다. 새 PR을 만들 때만 리뷰합니다. 기존 PR에 커밋을 push만 하는 요청은 사용자가 요청했거나 변경이 클 때만 리뷰합니다.
 - PR이 향할 base(기본 `dev`, 사용자 지정이나 쌓인 PR이면 그 브랜치)를 fetch한 뒤, `<base>...HEAD`와 커밋하지 않은 변경(`git status --short`, `git diff`)을 함께 리뷰 범위로 잡습니다. 리뷰어에게도 같은 base를 넘깁니다.
