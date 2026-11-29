@@ -133,6 +133,10 @@ public struct ManyakSizes: Sendable {
     public let inputBorderWidth: CGFloat
     /// 4pt. 같은 밝기의 바탕과 겹치는 떠 있는 판의 그림자
     public let selectMenuElevation: CGFloat
+    /// 3pt. 로그인 가입 혜택 배지가 떠오르는 높이
+    public let floatingBadgeLift: CGFloat
+    /// 6pt. 그림 위 제목이 읽히도록 글자 둘레를 화면 바탕색으로 흐리게 감싸는 반경
+    public let headlineShadowRadius: CGFloat
 
     static let standard = ManyakSizes(
         minimumTouchTarget: 44,
@@ -161,7 +165,9 @@ public struct ManyakSizes: Sendable {
         choiceListMaxHeight: 284,
         borderWidth: 1,
         inputBorderWidth: 1,
-        selectMenuElevation: 4
+        selectMenuElevation: 4,
+        floatingBadgeLift: 3,
+        headlineShadowRadius: 6
     )
 }
 
@@ -185,6 +191,12 @@ public struct ManyakMotion: Sendable {
     public let skeletonPulseMillis: Int
     /// 당겨서 새로고침 표시자를 응답이 빨라도 유지하는 최소 시간
     public let refreshMinimumMillis: Int
+    /// 로그인 배경 그림 한 장을 보여 주는 시간
+    public let loginBackdropHoldMillis: Int
+    /// 로그인 배경 그림이 다음 장으로 겹쳐 바뀌는 시간
+    public let loginBackdropCrossfadeMillis: Int
+    /// 로그인 가입 혜택 배지가 한 방향으로 떠오르거나 내려앉는 시간
+    public let floatingBadgeMillis: Int
 
     static let standard = ManyakMotion(
         elementEnterMillis: 200,
@@ -197,6 +209,9 @@ public struct ManyakMotion: Sendable {
         nudgeExitMillis: 300,
         progressAppearDelayMillis: 300,
         skeletonPulseMillis: 700,
-        refreshMinimumMillis: 300
+        refreshMinimumMillis: 300,
+        loginBackdropHoldMillis: 4000,
+        loginBackdropCrossfadeMillis: 1200,
+        floatingBadgeMillis: 1200
     )
 }
