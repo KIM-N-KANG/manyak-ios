@@ -87,6 +87,25 @@ struct MviStoreContractTests {
         #expect(cancelled.received.isEmpty)
     }
 
+    @Test("넘겨받은 Effect를 이전 수집이 받기 전에 새 수집이 시작돼도 다음 수집은 낸 순서대로 받는다")
+    func keepsOrderWhenNewCollectionStartsBeforeHandedEffectArrives() async {
+        // 취소된 이전 수집이 깨어나는 시점과 새 수집이 처음 꺼내는 시점의 순서는 실행마다 달라 여러 번 반복합니다.
+        for _ in 0..<200 {
+            let store = RecordingStore()
+            let cancelled = EffectCollector(store.effects())
+            #expect(await waitUntil { store.isWaitingForEffect })
+
+            cancelled.stop()
+            store.emit("a")
+            store.emit("b")
+            let next = EffectCollector(store.effects())
+
+            #expect(await waitUntil { next.received.count == 2 })
+            #expect(next.received == ["a", "b"])
+            #expect(cancelled.received.isEmpty)
+        }
+    }
+
     @Test("수집이 없는 동안 낸 Effect는 보관했다가 다음 수집에서 순서대로 한 번 받는다")
     func keepsEffectsWhileNotCollecting() async {
         let store = RecordingStore()
