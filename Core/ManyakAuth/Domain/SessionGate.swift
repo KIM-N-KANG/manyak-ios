@@ -98,6 +98,11 @@ public actor SessionGate {
         !isClosed && request.generation == generation
     }
 
+    /// 종료 저널에 남기는 지금 세대입니다.
+    var currentGeneration: UInt64 {
+        generation
+    }
+
     /// 지금 상태부터 바뀔 때마다 받는 흐름입니다. 세션 전환을 놓치지 않도록 중간 상태도 버리지 않습니다.
     public func states() -> AsyncStream<SessionState> {
         let (stream, continuation) = AsyncStream.makeStream(of: SessionState.self)
