@@ -7,7 +7,7 @@ public protocol PushTokenProviding: Sendable {
     func setAPNsToken(_ token: Data) async
     /// 지금의 FCM 등록 토큰입니다. APNs 기기 토큰이 오기 전이거나 받지 못하면 `nil`입니다.
     func currentToken() async -> String?
-    /// 토큰이 생기거나 바뀔 때마다 새 값을 냅니다.
+    /// 토큰이 생기거나 바뀔 때마다 새 값을 냅니다. 구독하기 전에 받은 토큰이 있으면 그 마지막 값을 먼저 냅니다.
     func tokenUpdates() -> AsyncStream<String>
     /// 기기의 FCM 등록 토큰을 지웁니다. 성공하면 `true`입니다.
     func deleteToken() async -> Bool

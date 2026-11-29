@@ -8,7 +8,9 @@ public struct SystemNotificationAuthorization: NotificationAuthorizing {
         switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
         case .notDetermined: .notDetermined
         case .denied: .denied
-        default: .authorized
+        case .authorized, .provisional, .ephemeral: .authorized
+        // 모르는 상태를 허용으로 보면 꺼짐 안내와 광고 재질문 판정이 틀어집니다.
+        @unknown default: .denied
         }
     }
 

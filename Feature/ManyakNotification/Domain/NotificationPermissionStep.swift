@@ -21,7 +21,13 @@ public final class NotificationPermissionStep {
     public func run() async {
         guard !hasStarted else { return }
         hasStarted = true
-        if await authorizer.authorization() == .notDetermined {
+        let authorization = await authorizer.authorization()
+        // 회원 화면이 그사이 사라졌으면(세션 종료) 로그인 화면 위에 요청 창을 띄우지 않고 다음 표시에서 다시 판정합니다.
+        if Task.isCancelled {
+            hasStarted = false
+            return
+        }
+        if authorization == .notDetermined {
             _ = await authorizer.requestAuthorization()
         }
         isSettled = true

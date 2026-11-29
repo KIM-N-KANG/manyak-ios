@@ -41,6 +41,24 @@ struct NotificationPermissionStepTests {
         await running.value
         #expect(step.isSettled)
     }
+
+    @Test("권한을 읽는 동안 회원 화면이 사라지면 요청하지 않고 다음 표시에서 다시 판정한다")
+    func retriesAfterCancelledRun() async {
+        let authorizer = FakeAuthorizer(.notDetermined)
+        let step = NotificationPermissionStep(authorizer: authorizer)
+
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            await step.run()
+        }
+        await cancelled.value
+        #expect(authorizer.requests == 0)
+        #expect(!step.isSettled)
+
+        await step.run()
+        #expect(authorizer.requests == 1)
+        #expect(step.isSettled)
+    }
 }
 
 @MainActor

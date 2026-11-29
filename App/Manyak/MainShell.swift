@@ -33,6 +33,8 @@ struct MainShell: View {
     }
 
     var body: some View {
+        // 시트 조건을 본문에서 읽어야 권한 응답이나 대기 표시가 바뀔 때 본문이 다시 그려져 시트가 뜹니다.
+        let presentsInviteOnboarding = presentsInviteOnboarding
         TabView(selection: router.selection) {
             ForEach(MainTab.allCases, id: \.self) { tab in
                 Tab(value: tab) {
@@ -50,7 +52,7 @@ struct MainShell: View {
         // 탭 바 선택은 글자 색입니다. 탭 내용은 위에서 textBrand로 되돌립니다.
         .tint(theme.colors.text)
         .environment(\.manyakExternalEntryArrivals, entryArrivals)
-        .sheet(isPresented: invitesOnboarding) {
+        .sheet(isPresented: Binding(get: { presentsInviteOnboarding }, set: { _ in })) {
             if let store = inviteOnboardingStore {
                 // 닫기와 등록은 대기 표시를 지우므로 시트가 따라 닫힙니다.
                 InviteOnboardingSheet(store: store, onClose: {})
@@ -120,15 +122,9 @@ struct MainShell: View {
 
     /// 가입 뒤 초대 코드 안내는 홈 탭 루트에서만 띄웁니다. 다른 탭이나 하위 화면에서는 홈 루트로 돌아올 때까지 미룹니다.
     /// 알림 권한 단계가 끝난 뒤에만 띄웁니다. 홈 루트가 자기 시트를 갖게 되면 그 동안에도 띄우지 않도록 조건을 더합니다.
-    private var invitesOnboarding: Binding<Bool> {
-        Binding(
-            get: {
-                services.notificationPermission.isSettled && services.inviteOnboarding.isPending
-                    && router.selectedTab == .home
-                    && router.stack(for: .home).isEmpty
-            },
-            set: { _ in }
-        )
+    private var presentsInviteOnboarding: Bool {
+        services.notificationPermission.isSettled && services.inviteOnboarding.isPending
+            && router.selectedTab == .home && router.stack(for: .home).isEmpty
     }
 
     /// 탭 바가 보이는 동안 토스트를 탭 바 위로 올립니다. 키보드가 열리면 토스트 창이 키보드를 피하지 않으므로 올리지 않습니다.
