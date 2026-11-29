@@ -9,14 +9,11 @@ public struct ChatRoomScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
     @State private var store: ChatRoomStore
-    /// 채팅방 전체 높이입니다. 입력 영역의 최대 높이를 이 비율로 잡습니다. 키보드가 올라와도 줄지 않습니다.
-    @State private var roomHeight: CGFloat = 0
+    /// 키보드 위에 남은 채팅방 높이입니다. 입력 영역은 내용만큼 자라고 이 높이를 넘으면 그 안에서 스크롤합니다.
+    @State private var visibleHeight: CGFloat = 0
     /// 겹침 헤더의 실제 높이입니다. 글자 크기가 바뀌면 다시 잽니다.
     @State private var headerHeight: CGFloat = 0
     private let onBack: () -> Void
-
-    /// 입력 영역의 블럭 목록과 일반 입력칸이 차지하는 최대 높이의 비율입니다. 넘으면 그 안에서 스크롤합니다.
-    static let inputHeightRatio: CGFloat = 0.2
 
     /// - Parameter onBack: 헤더의 뒤로 버튼입니다. 방을 연 화면으로 돌아갑니다.
     public init(store: ChatRoomStore, onBack: @escaping () -> Void) {
@@ -28,13 +25,12 @@ public struct ChatRoomScreen: View {
         let state = store.state
         content(state)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // 키보드가 열리면 이 높이가 줄어듭니다.
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { visibleHeight = $0 }
             .background(theme.colors.surface)
             .overlay(alignment: .top) {
                 ChatRoomHeader(title: state.title, onBack: onBack)
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { headerHeight = $0 }
-            }
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
-                roomHeight = max(roomHeight, height)
             }
             .toolbar(.hidden, for: .navigationBar)
             .onAppear { store.send(.appeared) }
@@ -55,7 +51,7 @@ public struct ChatRoomScreen: View {
                 confirmLabel: ChatText.removeBlockConfirm,
                 isDestructive: true
             ) {
-                store.send(.composer(.confirmBlockRemoval))
+                if let id = store.state.pendingBlockRemoval { store.send(.composer(.confirmBlockRemoval(id: id))) }
             }
             .manyakImageViewer(url: state.imageViewerURL) { store.send(.closeImageViewer) }
     }
@@ -79,7 +75,10 @@ public struct ChatRoomScreen: View {
                     draft: state.composer,
                     isLocked: state.isGenerating,
                     randomSendAvailability: nil,
-                    maxInputHeight: roomHeight * Self.inputHeightRatio,
+                    maxInputHeight: max(
+                        theme.sizes.input,
+                        visibleHeight - headerHeight - theme.sizes.minimumTouchTarget * 2
+                    ),
                     onIntent: { store.send(.composer($0)) },
                     onSend: {}
                 )

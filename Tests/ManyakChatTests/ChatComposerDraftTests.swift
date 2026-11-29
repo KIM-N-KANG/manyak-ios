@@ -73,7 +73,7 @@ struct ChatComposerDraftTests {
         #expect(draft.revision == revision + 1)
         draft.updatePlain("")
         draft.convert(to: .block)
-        #expect(draft.blocks == ChatComposerDraft.defaultBlocks)
+        #expect(blocks(draft) == ["상황:", "대사:"])
     }
 
     @Test("추천 채우기는 블럭을 통째로 바꾸고 보낸 뒤 비우면 모드를 유지한다")
@@ -83,7 +83,7 @@ struct ChatComposerDraftTests {
         draft.fill(with: "*주변을 살핀다* 여기 누구 있어요?")
         #expect(blocks(draft) == ["상황:주변을 살핀다", "대사:여기 누구 있어요?"])
         draft.clear()
-        #expect(draft.blocks == ChatComposerDraft.defaultBlocks)
+        #expect(blocks(draft) == ["상황:", "대사:"])
         var plain = ChatComposerDraft(mode: .plain)
         plain.fill(with: "추천")
         #expect(plain.plainText == "추천")
@@ -107,5 +107,19 @@ struct ChatComposerDraftTests {
         #expect(empty.text == "**")
         #expect(empty.text.distance(from: empty.text.startIndex, to: empty.selection.lowerBound) == 1)
         #expect(empty.selection.isEmpty)
+    }
+
+    @Test("지운 칸의 ID는 다시 쓰지 않고 통째로 바꾼 칸도 쓴 적 없는 ID를 받는다")
+    func neverReusesBlockIds() {
+        var draft = ChatComposerDraft()
+        draft.addBlock(.dialogue)
+        draft.removeBlock(id: 3)
+        draft.addBlock(.situation)
+        #expect(draft.blocks.map(\.id) == [1, 2, 4])
+        draft.fill(with: "*상황* 대사")
+        let filled = draft.blocks.map(\.id)
+        #expect(Set(filled).isDisjoint(with: [1, 2, 3, 4]))
+        draft.clear()
+        #expect(Set(draft.blocks.map(\.id)).isDisjoint(with: filled))
     }
 }

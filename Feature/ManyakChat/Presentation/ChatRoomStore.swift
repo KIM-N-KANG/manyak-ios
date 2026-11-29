@@ -25,7 +25,8 @@ public enum ChatComposerIntent: Sendable {
     case situationInserted
     /// 칸의 삭제 버튼입니다. 비어 있으면 바로 지우고 쓴 내용이 있으면 확인합니다.
     case removeBlock(id: Int)
-    case confirmBlockRemoval
+    /// 삭제 확인입니다. 확인창이 닫히며 보내는 취소와 순서가 바뀌어도 되도록 대상을 싣습니다.
+    case confirmBlockRemoval(id: Int)
     case cancelBlockRemoval
     /// 생성 중에 잠긴 입력을 눌렀습니다.
     case lockedInputTapped
@@ -190,11 +191,12 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             } else {
                 dispatch(.composer(.blockRemovalRequested(id: id)))
             }
-        case .confirmBlockRemoval:
+        case .confirmBlockRemoval(let id):
             await awaitDispatchedEvents()
-            let block = state.composer.blocks.first { $0.id == state.pendingBlockRemoval }
             dispatch(.composer(.blockRemovalRequested(id: nil)))
-            if let block, !state.isGenerating { removeBlock(block) }
+            if let block = state.composer.blocks.first(where: { $0.id == id }), !state.isGenerating {
+                removeBlock(block)
+            }
         case .cancelBlockRemoval:
             dispatch(.composer(.blockRemovalRequested(id: nil)))
         case .lockedInputTapped:

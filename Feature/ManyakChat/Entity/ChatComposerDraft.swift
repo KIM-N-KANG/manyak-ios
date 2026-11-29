@@ -39,6 +39,8 @@ public struct ChatComposerDraft: Equatable, Sendable {
     /// 사용자 입력이 아닌 이유로 내용을 통째로 바꿀 때마다 오릅니다(모드 전환, 추천 채우기, 보낸 뒤 비우기, 입력 복구).
     /// 입력칸은 이 값이 바뀔 때만 내용을 다시 받아 한글 조합 중인 글자를 덮어쓰지 않습니다.
     public private(set) var revision = 0
+    /// 다음에 추가할 칸의 ID입니다. 지운 칸의 ID를 다시 쓰지 않아 입력칸이 지운 칸의 글자를 이어받지 않습니다.
+    private var nextBlockId = 3
 
     public init(mode: ChatInputMode = .block) {
         self.mode = mode
@@ -83,8 +85,9 @@ public struct ChatComposerDraft: Equatable, Sendable {
 
     public mutating func addBlock(_ kind: ChatInputBlock.Kind) {
         guard mode == .block, canAddBlock else { return }
-        let id = (blocks.map(\.id).max() ?? 0) + 1
-        blocks.append(ChatInputBlock(id: id, kind: kind))
+        nextBlockId = max(nextBlockId, (blocks.map(\.id).max() ?? 0) + 1)
+        blocks.append(ChatInputBlock(id: nextBlockId, kind: kind))
+        nextBlockId += 1
     }
 
     public mutating func removeBlock(id: Int) {
@@ -107,7 +110,7 @@ public struct ChatComposerDraft: Equatable, Sendable {
         switch next {
         case .block:
             let parsed = Self.parse(plainText)
-            blocks = parsed.isEmpty ? Self.defaultBlocks : parsed
+            replaceBlocks(parsed.isEmpty ? Self.defaultBlocks : parsed)
             plainText = ""
         case .plain:
             plainText = Self.serialize(blocks, separator: " ")
@@ -122,7 +125,7 @@ public struct ChatComposerDraft: Equatable, Sendable {
         switch mode {
         case .block:
             let parsed = Self.parse(text)
-            blocks = parsed.isEmpty ? Self.defaultBlocks : parsed
+            replaceBlocks(parsed.isEmpty ? Self.defaultBlocks : parsed)
         case .plain:
             plainText = text
         }
@@ -132,8 +135,16 @@ public struct ChatComposerDraft: Equatable, Sendable {
     /// 보낸 뒤 비웁니다. 모드는 그대로입니다.
     public mutating func clear() {
         plainText = ""
-        blocks = mode == .block ? Self.defaultBlocks : []
+        replaceBlocks(mode == .block ? Self.defaultBlocks : [])
         revision += 1
+    }
+
+    /// 칸을 통째로 바꿉니다. 새 칸은 지금까지 쓴 적 없는 ID로 다시 매깁니다.
+    private mutating func replaceBlocks(_ next: [ChatInputBlock]) {
+        blocks = next.map { block in
+            defer { nextBlockId += 1 }
+            return ChatInputBlock(id: nextBlockId, kind: block.kind, text: block.text)
+        }
     }
 
     static func serialize(_ blocks: [ChatInputBlock], separator: String) -> String {

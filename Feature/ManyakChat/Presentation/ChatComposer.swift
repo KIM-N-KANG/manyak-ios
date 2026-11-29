@@ -36,6 +36,12 @@ struct ChatComposer: View {
             appliedRevision = revision
             blockTexts = Dictionary(uniqueKeysWithValues: draft.blocks.map { ($0.id, $0.text) })
             plainText = draft.plainText
+            // 선택 범위는 바꾸기 전 글자 기준이라 버립니다.
+            plainSelection = nil
+        }
+        .onChange(of: draft.blocks.map(\.id)) { _, ids in
+            // 지운 칸의 글자를 남기지 않습니다.
+            blockTexts = blockTexts.filter { ids.contains($0.key) }
         }
         .onChange(of: isLocked) { _, locked in
             // 전송으로 잠기면 편집을 끝냅니다.
@@ -54,8 +60,15 @@ struct ChatComposer: View {
                             ForEach(draft.blocks) { block in
                                 blockRow(block)
                                     .id(block.id)
+                                    .transition(.asymmetric(insertion: .move(edge: .bottom), removal: .opacity))
                             }
                         }
+                        // 칸 추가와 삭제만 움직이고 내용을 통째로 바꿀 때(`revision`)는 칸별 모션 없이 바꿉니다.
+                        .animation(
+                            appliedRevision == draft.revision
+                                ? .easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000) : nil,
+                            value: draft.blocks.map(\.id)
+                        )
                         .padding(.horizontal, theme.spacing.gutter)
                     }
                     .scrollBounceBehavior(.basedOnSize)
@@ -130,8 +143,8 @@ struct ChatComposer: View {
     private func blockLabel(_ block: ChatInputBlock) -> some View {
         let name = block.kind == .situation ? ChatText.situationLabel : ChatText.dialogueLabel
         return ZStack(alignment: .leading) {
-            Text("\(name) 00").hidden()
-            Text("\(name) \(draft.ordinals[block.id] ?? 0)")
+            Text(verbatim: "\(name) 00").hidden()
+            Text(verbatim: blockName(block))
         }
         .manyakTextStyle(theme.typography.labelSmall)
         .accessibilityHidden(true)
@@ -201,11 +214,13 @@ struct ChatComposer: View {
 
     /// 선택한 글자를 `*...*`로 감쌉니다. 선택이 없으면 커서 자리에 빈 표기를 넣고 그 사이에 커서를 둡니다.
     private func insertSituation() {
-        let range: Range<String.Index> =
-            switch plainSelection?.indices {
-            case .selection(let range): range
-            default: plainText.endIndex..<plainText.endIndex
-            }
+        var range = plainText.endIndex..<plainText.endIndex
+        // 선택 범위가 지금 글자 밖이면(바꾸기 전 글자 기준) 끝에 넣습니다.
+        if case .selection(let selected) = plainSelection?.indices,
+            selected.lowerBound >= plainText.startIndex, selected.upperBound <= plainText.endIndex
+        {
+            range = selected
+        }
         let inserted = ChatEmphasisInsertion.wrap(plainText, range: range)
         plainText = inserted.text
         plainSelection = TextSelection(range: inserted.selection)

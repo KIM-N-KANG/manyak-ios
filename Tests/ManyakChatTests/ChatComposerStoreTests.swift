@@ -54,7 +54,9 @@ struct ChatComposerStoreTests {
         #expect(store.state.composer.blocks.map(\.id) == [2])
         store.send(.composer(.removeBlock(id: 2)))
         #expect(await waitUntil { store.state.pendingBlockRemoval == 2 })
-        store.send(.composer(.confirmBlockRemoval))
+        // 확인창이 닫히며 보내는 취소가 확인보다 먼저 와도 지웁니다.
+        store.send(.composer(.cancelBlockRemoval))
+        store.send(.composer(.confirmBlockRemoval(id: 2)))
         #expect(await waitUntil { store.state.composer.blocks.isEmpty && store.state.pendingBlockRemoval == nil })
         #expect(analytics.names == ["client_chat_removeBlockButton_clicked", "client_chat_removeBlockButton_clicked"])
     }
