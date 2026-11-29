@@ -42,7 +42,7 @@ final class AppServices {
     let personas: PersonaRepository
     /// 가입한 인증 작업이 대기를 기록하고 셸이 홈에서 안내 시트를 띄웁니다.
     let inviteOnboarding: InviteOnboardingRepository
-    /// 신고한 화면이 사라져도 제출과 결과 안내를 끝까지 이어 갑니다. 스토리 상세, 채팅, 제작이 이 인스턴스를 받습니다.
+    /// 신고한 화면이 사라져도 제출과 결과 안내를 끝까지 이어 갑니다. 신고를 여는 화면은 이 인스턴스를 받아야 합니다.
     let reportSubmitter: StoryReportSubmitter
     /// 기능 화면의 요청 객체는 화면마다 만들고 이 요청 계층을 함께 씁니다.
     let authorizedClient: AuthorizedHTTPClient
@@ -114,7 +114,7 @@ final class AppServices {
             providers: providers,
             suites: suites,
             stores: Self.memberStores(
-                [consents, trials, memberProfiles, personas, inviteOnboarding, ReportCancellation(reportSubmitter)],
+                [consents, trials, memberProfiles, personas, inviteOnboarding],
                 suites: suites,
                 imageLoader: imageLoader
             ),
@@ -176,6 +176,14 @@ final class AppServices {
         return configuration
     }
 
+    /// 종료 정리는 장벽을 닫기 전에 세션을 `pending`으로 공개합니다. 그때 진행 중인 신고를 취소해야
+    /// 장벽 뒤 토큰 정리 때문에 돌아온 실패가 로그아웃 화면 위에 안내와 실패 이벤트로 나가지 않습니다.
+    private func cancelReportsWhenSessionEnds() async {
+        for await state in await gate.states() where state == .pending {
+            reportSubmitter.cancelAll()
+        }
+    }
+
     /// 서버가 회원 탈퇴를 확인한 뒤 탈퇴 화면이 부릅니다. 정리는 화면보다 오래 살아야 하므로 앱 수명 작업에서 돌립니다.
     func finishWithdrawal() {
         Task {
@@ -190,6 +198,7 @@ final class AppServices {
         await termination.start(whenProtectedDataAvailable: { await ProtectedData.available() })
         await withDiscardingTaskGroup { group in
             group.addTask { await self.termination.observeTerminationRequests() }
+            group.addTask { await self.cancelReportsWhenSessionEnds() }
             // 정책은 인증 없는 공개 조회라 세션과 관계없이 읽습니다. 실패하면 로그인 화면이 자리표시 수치를 둡니다.
             // 기기 ID를 읽은 뒤에 보내야 요청이 기기 ID 없이 막히지 않습니다.
             group.addTask { _ = try? await self.creditPolicy.refresh() }
@@ -197,25 +206,6 @@ final class AppServices {
                 group.addTask { await DebugAutopilot.run(self) }
             #endif
         }
-    }
-}
-
-/// 세션 종료는 진행 중인 신고 제출을 취소합니다. 취소한 제출은 토스트와 분석 이벤트를 내지 않습니다.
-/// 제출기는 회원 데이터를 저장하지 않지만 종료 순서에 끼울 곳이 정리 배열이라 여기에 등록합니다.
-private struct ReportCancellation: UserScopedStore {
-    let submitter: StoryReportSubmitter
-
-    init(_ submitter: StoryReportSubmitter) {
-        self.submitter = submitter
-    }
-
-    var storeName: String {
-        "story_report_submissions"
-    }
-
-    func clearUserData() async -> Bool {
-        await submitter.cancelAll()
-        return true
     }
 }
 
