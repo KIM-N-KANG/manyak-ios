@@ -132,6 +132,18 @@ public struct ChatComposerDraft: Equatable, Sendable {
         revision += 1
     }
 
+    /// 보냈다가 실패한 입력을 되살립니다. 그사이 바뀐 모드는 지금 모드를 따릅니다.
+    public mutating func restore(_ sent: ChatComposerDraft) {
+        let revision = max(revision, sent.revision) + 1
+        var restored = sent
+        restored.nextBlockId = max(nextBlockId, sent.nextBlockId)
+        restored.convert(to: mode)
+        // 되살린 칸도 지금까지 쓴 적 없는 ID를 받아 화면이 지운 칸의 글자를 잇지 않게 합니다.
+        restored.replaceBlocks(restored.blocks)
+        self = restored
+        self.revision = revision
+    }
+
     /// 보낸 뒤 비웁니다. 모드는 그대로입니다.
     public mutating func clear() {
         plainText = ""

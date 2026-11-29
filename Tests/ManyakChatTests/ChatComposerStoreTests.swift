@@ -13,8 +13,12 @@ struct ChatComposerStoreTests {
         ChatRoomStore(
             chatId: "chat-1",
             details: FakeChatDetails(),
+            streams: FakeStreams(),
+            choices: FakeChoices(),
             preferences: FakeChatPreferences(inputMode: mode),
-            analytics: analytics
+            trials: nil,
+            analytics: analytics,
+            clock: ManualClock()
         )
     }
 
@@ -74,7 +78,7 @@ struct ChatComposerStoreTests {
     @Test("생성 중에는 입력과 칸 변경을 반영하지 않는다")
     func ignoresEditsWhileGenerating() {
         var state = ChatRoomState(inputMode: .block)
-        state.isGenerating = true
+        state.generation = ChatGenerationView(kind: .continue, userInput: "보낸 입력", realtimeImage: false)
         let edited = ChatRoomStore.reduce(state, .composer(.blockEdited(id: 1, text: "늦은 입력")))
         let added = ChatRoomStore.reduce(edited, .composer(.blockAdded(.dialogue)))
         #expect(added.composer == state.composer)

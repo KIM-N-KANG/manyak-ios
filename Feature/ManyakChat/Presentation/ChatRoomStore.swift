@@ -13,6 +13,26 @@ public enum ChatRoomIntent: Sendable {
     case openImage(URL, isCharacter: Bool)
     case closeImageViewer
     case composer(ChatComposerIntent)
+    /// 전송 버튼입니다. 입력이 비었으면 보이는 추천 가운데 하나를 무작위로 보냅니다.
+    case send
+    case suggestion(ChatSuggestionIntent)
+    #if DEBUG
+        /// 서버에 보내지 않고 진행 블록을 그립니다. 화면을 누를 도구 없이 대기 모양을 캡처할 때만 씁니다.
+        case debugPreviewGeneration(ChatGenerationView)
+    #endif
+}
+
+/// 추천 입력의 조작입니다. 위치는 서버가 준 목록의 순번(0부터)입니다.
+public enum ChatSuggestionIntent: Sendable {
+    /// 추천 본문을 눌러 바로 보냅니다.
+    case send(position: Int)
+    /// 연필 버튼입니다. 입력에 채워 고쳐 보낼 수 있게 합니다. 쓰던 입력이 있으면 바꿀지 묻습니다.
+    case fill(position: Int)
+    /// 바꾸기 확인입니다. 확인창이 닫히며 보내는 취소와 순서가 바뀌어도 되도록 대상을 싣습니다.
+    case confirmFill(position: Int)
+    case cancelFill
+    /// 추천을 만들지 못한 자리의 다시 시도입니다.
+    case retry
 }
 
 /// 입력 영역의 조작입니다. 글자 입력과 칸 변경은 `reduce`에서 반영하고 생성 중에는 바꾸지 않습니다.
@@ -38,6 +58,27 @@ public enum ChatRoomEvent: Sendable {
     case loadFailed
     case imageViewerChanged(URL?)
     case composer(ChatComposerEvent)
+    case generation(ChatGenerationEvent)
+    case choicesProgressChanged(ChatChoicesProgress?)
+    /// 추천을 만든 뒤 다시 읽은 상세입니다. 생성 중이면 반영하지 않습니다.
+    case choicesLoaded(ChatDetail)
+    case suggestionFilled(String)
+    case fillConfirmationChanged(position: Int?)
+}
+
+public enum ChatGenerationEvent: Sendable {
+    /// 진행 블록을 엽니다. 이어쓰기면 보낸 입력을 비웁니다.
+    case started(ChatGenerationView)
+    /// 스트림이 처음부터 다시 왔습니다. 받은 조각을 비우고 다시 쌓습니다.
+    case restarted
+    case tokenAppended(String)
+    case imageAppended(name: String, url: String)
+    /// 확정 턴으로 한 번에 바꿉니다. 진행 조각은 상세를 받은 이 순간에만 지웁니다.
+    case confirmed(ChatDetail)
+    /// 진행 블록을 걷고 받은 상세가 있으면 보입니다. 되살릴 입력이 있으면 그사이 새로 쓴 입력이 없을 때만 되돌립니다.
+    case cleared(ChatDetail?, restoring: ChatComposerDraft?)
+    /// 확정용 상세를 끝내 읽지 못했습니다. 방 오류 상태와 다시 시도를 보입니다.
+    case roomFailed
 }
 
 public enum ChatComposerEvent: Sendable {
@@ -51,6 +92,10 @@ public enum ChatComposerEvent: Sendable {
 public enum ChatRoomEffect: Equatable, Sendable {
     /// 생성 중이라 입력을 받지 않는다고 짧게 알립니다. 반복해 누르면 직전 안내를 바꿉니다.
     case inputLocked
+    /// 응답 생성에 실패했다고 알립니다.
+    case streamFailed
+    /// 이프가 모자라 생성을 시작하지 못했습니다. 입력은 되살렸습니다.
+    case creditShortage
 }
 
 public struct ChatRoomState: Equatable, Sendable {
@@ -61,13 +106,50 @@ public struct ChatRoomState: Equatable, Sendable {
     var imageViewerURL: URL?
     /// 작성 중인 입력입니다. 방을 떠나면 사라집니다.
     public internal(set) var composer: ChatComposerDraft
-    /// 생성과 이어받기 중입니다. 입력, 전송과 턴 조작을 잠그고 설정은 그대로 둡니다.
-    public internal(set) var isGenerating = false
+    /// 진행 중이거나 결과를 확인 중인 생성의 표시입니다.
+    public internal(set) var generation: ChatGenerationView?
     /// 삭제를 확인 중인 칸입니다.
     var pendingBlockRemoval: Int?
+    /// 기기 설정의 AI 추천 입력입니다.
+    var choicesEnabled: Bool
+    /// 기기 설정의 실시간 이미지입니다. 요청을 시작할 때 이 값을 진행 블록과 요청에 함께 고정합니다.
+    var realtimeImageEnabled: Bool
+    /// 마지막 턴의 추천을 만드는 중이거나 만들지 못했습니다. 대상 턴이 마지막 턴일 때만 보입니다.
+    var choicesProgress: ChatChoicesProgress?
+    /// 바꿀지 확인 중인 추천의 위치입니다.
+    var pendingFill: Int?
 
-    init(inputMode: ChatInputMode = .block) {
+    init(inputMode: ChatInputMode = .block, choicesEnabled: Bool = true, realtimeImageEnabled: Bool = false) {
         composer = ChatComposerDraft(mode: inputMode)
+        self.choicesEnabled = choicesEnabled
+        self.realtimeImageEnabled = realtimeImageEnabled
+    }
+
+    /// 생성과 이어받기 중입니다. 입력, 전송과 턴 조작을 잠그고 설정은 그대로 둡니다.
+    public var isGenerating: Bool {
+        generation != nil
+    }
+
+    /// 지금 보일 추천입니다. 턴이 없으면 처음 추천을 설정과 관계없이 쓰고, 턴이 있으면 추천이 켜져 있을 때 마지막 턴의 추천입니다.
+    var suggestions: ChatSuggestions {
+        guard let detail else { return ChatSuggestions(items: [], sourceTurnId: nil) }
+        guard let last = detail.turns.last else {
+            return ChatSuggestions(items: detail.suggestedInputs, sourceTurnId: nil)
+        }
+        return ChatSuggestions(items: choicesEnabled ? last.choices : [], sourceTurnId: last.id)
+    }
+
+    /// 마지막 턴의 추천 진행 상태입니다. 추천이 꺼져 있거나 대상이 마지막 턴이 아니면 보이지 않습니다.
+    var visibleChoicesProgress: ChatChoicesProgress? {
+        guard choicesEnabled, let progress = choicesProgress, progress.turnId == detail?.turns.last?.id else {
+            return nil
+        }
+        return progress
+    }
+
+    /// 입력이 비었을 때 무작위로 보낼 추천이 있는지입니다. 추천이 꺼져 있으면 `nil`이라 전송 버튼은 무작위 전송이 아닙니다.
+    var randomSendAvailability: Bool? {
+        choicesEnabled ? suggestions.hasCandidate : nil
     }
 
     var content: ChatRoomContent {
@@ -87,7 +169,71 @@ public struct ChatRoomState: Equatable, Sendable {
         var items: [ChatTranscriptItem] = [.aiNotice]
         if !detail.prologue.isBlank { items.append(.prologue(detail.prologue)) }
         items += detail.turns.map(ChatTranscriptItem.turn)
+        if let generation {
+            items.append(.generation(generation))
+        } else if suggestions.hasCandidate || visibleChoicesProgress != nil {
+            items.append(.suggestions(suggestions, progress: visibleChoicesProgress))
+        }
         return items
+    }
+}
+
+/// 진행 블록의 표시입니다. 받은 조각을 도착 순서대로 쌓습니다.
+public struct ChatGenerationView: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case `continue`
+        case regenerate(turnId: Int64)
+        case edit(turnId: Int64)
+    }
+
+    public let kind: Kind
+    /// 이어쓰기와 입력 수정에서 보일 사용자 입력입니다.
+    public let userInput: String?
+    /// 요청을 시작할 때 고정한 실시간 이미지 설정입니다. 대기 모양을 고릅니다.
+    public let realtimeImage: Bool
+    public internal(set) var pieces: [ChatStreamPiece] = []
+
+    public init(kind: Kind, userInput: String?, realtimeImage: Bool) {
+        self.kind = kind
+        self.userInput = userInput
+        self.realtimeImage = realtimeImage
+    }
+
+    mutating func append(token: String) {
+        guard !token.isEmpty else { return }
+        if case .text(let text) = pieces.last {
+            pieces[pieces.count - 1] = .text(text + token)
+        } else {
+            pieces.append(.text(token))
+        }
+    }
+}
+
+/// 진행 응답의 조각입니다. 이미지 다음의 글자는 새 글자 조각으로 시작합니다.
+public enum ChatStreamPiece: Equatable, Sendable {
+    case text(String)
+    case image(name: String, url: String)
+}
+
+/// 추천 묶음입니다. 처음 추천은 원본 턴이 없습니다.
+struct ChatSuggestions: Equatable, Sendable {
+    let items: [String]
+    let sourceTurnId: Int64?
+
+    var hasCandidate: Bool {
+        items.contains { !$0.isBlank }
+    }
+}
+
+/// 추천 생성의 진행입니다. 늦게 끝난 요청이 다른 턴의 상태를 덮지 않게 대상 턴에 묶습니다.
+public enum ChatChoicesProgress: Equatable, Sendable {
+    case loading(turnId: Int64)
+    case failed(turnId: Int64)
+
+    var turnId: Int64 {
+        switch self {
+        case .loading(let id), .failed(let id): id
+        }
     }
 }
 
@@ -102,12 +248,16 @@ enum ChatTranscriptItem: Equatable, Identifiable {
     case aiNotice
     case prologue(String)
     case turn(ChatTurn)
+    case generation(ChatGenerationView)
+    case suggestions(ChatSuggestions, progress: ChatChoicesProgress?)
 
     var id: String {
         switch self {
         case .aiNotice: "notice"
         case .prologue: "prologue"
         case .turn(let turn): "turn-\(turn.id)"
+        case .generation: "generation"
+        case .suggestions: "suggestions"
         }
     }
 }
@@ -117,28 +267,51 @@ enum ChatTranscriptItem: Equatable, Identifiable {
 /// 진입마다 새 Store가 상세를 새로 읽습니다. 프로세스가 끝나면 방을 다시 열지 않으므로 저장하지 않습니다.
 @MainActor
 public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRoomState, ChatRoomEffect> {
-    private enum Work: Hashable {
+    enum Work: Hashable {
         case load
+        case generation
+        case choices
     }
 
     public let chatId: String
-    private let details: any ChatDetailSource
-    private let preferences: any ChatDevicePreferences
-    private let analytics: any AnalyticsTracking
+    let details: any ChatDetailSource
+    let streams: any ChatGenerationStreaming
+    let choices: any ChatChoicesGenerating
+    let preferences: any ChatDevicePreferences
+    let trials: (any TrialsAccess)?
+    let analytics: any AnalyticsTracking
+    let clock: any AppClock
     private var hasAppeared = false
+    /// 채워 넣은 추천입니다. 보낼 때 추천을 그대로 보냈는지 고쳐 보냈는지 가립니다.
+    var filled: ChatFilledSuggestion?
 
+    /// - Parameter trials: 턴을 마친 뒤 체험 사용량을 다시 읽습니다.
     public init(
         chatId: String,
         details: any ChatDetailSource,
+        streams: any ChatGenerationStreaming,
+        choices: any ChatChoicesGenerating,
         preferences: any ChatDevicePreferences,
-        analytics: any AnalyticsTracking
+        trials: (any TrialsAccess)?,
+        analytics: any AnalyticsTracking,
+        clock: any AppClock
     ) {
         self.chatId = chatId
         self.details = details
+        self.streams = streams
+        self.choices = choices
         self.preferences = preferences
+        self.trials = trials
         self.analytics = analytics
+        self.clock = clock
         // 기기 설정은 진입할 때 한 번 읽고 그 뒤로는 화면 상태가 기준입니다.
-        super.init(initialState: ChatRoomState(inputMode: preferences.inputMode))
+        super.init(
+            initialState: ChatRoomState(
+                inputMode: preferences.inputMode,
+                choicesEnabled: preferences.choicesEnabled,
+                realtimeImageEnabled: preferences.realtimeImageEnabled
+            )
+        )
     }
 
     public override func handle(_ intent: ChatRoomIntent) async {
@@ -165,6 +338,22 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             dispatch(.imageViewerChanged(nil))
         case .composer(let intent):
             await handleComposer(intent)
+        case .send:
+            await send()
+        case .suggestion(let intent):
+            await handleSuggestion(intent)
+        #if DEBUG
+            case .debugPreviewGeneration(let view):
+                var empty = view
+                empty.pieces = []
+                dispatch(.generation(.started(empty)))
+                for piece in view.pieces {
+                    switch piece {
+                    case .text(let text): dispatch(.generation(.tokenAppended(text)))
+                    case .image(let name, let url): dispatch(.generation(.imageAppended(name: name, url: url)))
+                    }
+                }
+        #endif
         }
     }
 
@@ -213,10 +402,11 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         let details = details
         let analytics = analytics
         let chatId = chatId
-        let started = launch(Work.load) { output throws(CancellationError) in
+        let started = launch(Work.load) { [weak self] output throws(CancellationError) in
             switch try await details.chatDetail(id: chatId) {
             case .success(let detail):
                 await output.send(.loaded(detail))
+                await self?.loaded()
             case .failure:
                 analytics.track(.chatLoadErrorShown(chatId: chatId))
                 await output.send(.loadFailed)
@@ -243,8 +433,52 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             // 생성 중에는 화면이 입력을 잠그지만 잠금 전에 출발한 입력도 여기서 버립니다.
             guard !state.isGenerating else { return state }
             reduceComposer(&state, event)
+        case .generation(let event):
+            reduceGeneration(&state, event)
+        case .choicesProgressChanged(let progress):
+            state.choicesProgress = progress
+        case .choicesLoaded(let detail):
+            guard !state.isGenerating else { return state }
+            state.detail = detail
+            state.choicesProgress = nil
+        case .suggestionFilled(let text):
+            guard !state.isGenerating else { return state }
+            state.composer.fill(with: text)
+            state.pendingFill = nil
+        case .fillConfirmationChanged(let position):
+            state.pendingFill = position
         }
         return state
+    }
+
+    private nonisolated static func reduceGeneration(_ state: inout ChatRoomState, _ event: ChatGenerationEvent) {
+        switch event {
+        case .started(let view):
+            state.generation = view
+            state.choicesProgress = nil
+            state.pendingFill = nil
+            state.pendingBlockRemoval = nil
+            if view.kind == .continue { state.composer.clear() }
+        case .restarted:
+            state.generation?.pieces = []
+        case .tokenAppended(let token):
+            state.generation?.append(token: token)
+        case .imageAppended(let name, let url):
+            // 허용하지 않은 주소와 이름 없는 이미지는 요청하지 않고 버립니다.
+            guard !name.isBlank, ManyakImageURL.characterImage(url) != nil else { return }
+            state.generation?.pieces.append(.image(name: name, url: url))
+        case .confirmed(let detail):
+            state.detail = detail
+            state.generation = nil
+        case .cleared(let detail, let restoring):
+            state.generation = nil
+            if let detail { state.detail = detail }
+            if let restoring, !state.composer.hasInput { state.composer.restore(restoring) }
+        case .roomFailed:
+            state.generation = nil
+            state.detail = nil
+            state.loadFailed = true
+        }
     }
 
     private nonisolated static func reduceComposer(_ state: inout ChatRoomState, _ event: ChatComposerEvent) {
