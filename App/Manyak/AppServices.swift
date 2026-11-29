@@ -24,6 +24,8 @@ final class AppServices {
     let trials: TrialsRepository
     let termination: SessionTerminationCoordinator
     let links: LegalDocumentLinks
+    /// 기기 귀속 값이라 로그아웃 정리에 넣지 않습니다. 마이의 테마 변경도 이 인스턴스를 받습니다.
+    let themeModes: ThemeModeStore
 
     init() {
         let info = Bundle.main.infoDictionary ?? [:]
@@ -33,6 +35,7 @@ final class AppServices {
             let suites = UserDefaultsSuites()
         else { preconditionFailure("Info.plist의 서버 주소나 법적 문서 주소, 또는 UserDefaults suite 이름이 잘못됐습니다.") }
         self.links = links
+        themeModes = ThemeModeStore(defaults: suites.device)
         let analytics = Self.makeAnalytics(info: info)
         self.analytics = analytics
         // 카카오 SDK는 첫 화면과 URL 처리보다 먼저 초기화해야 해서 앱 시작에서 만듭니다.
