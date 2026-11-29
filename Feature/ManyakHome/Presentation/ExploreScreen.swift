@@ -14,19 +14,38 @@ public struct ExploreScreen: View {
     @State private var position = ScrollPosition(edge: .top)
     private let entry: Int
     private let onOpenStory: (String) -> Void
+    private let onOpenSearch: () -> Void
 
     /// - Parameters:
     ///   - entry: 탐색 진입 번호입니다. 앱이 다른 탭에서 루트인 탐색 탭으로 들어올 때만 올립니다.
-    public init(store: ExploreStore, entry: Int, onOpenStory: @escaping (String) -> Void) {
+    public init(
+        store: ExploreStore,
+        entry: Int,
+        onOpenStory: @escaping (String) -> Void,
+        onOpenSearch: @escaping () -> Void
+    ) {
         _store = State(wrappedValue: store)
         self.entry = entry
         self.onOpenStory = onOpenStory
+        self.onOpenSearch = onOpenSearch
     }
 
     public var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(theme.colors.surface)
+            .toolbar {
+                // 알림 버튼이 생기면 그 바로 왼쪽에 둡니다.
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: onOpenSearch) {
+                        Image(ManyakIcon.search)
+                            .resizable()
+                            .frame(width: theme.sizes.tabIcon, height: theme.sizes.tabIcon)
+                            .foregroundStyle(theme.colors.text)
+                    }
+                    .accessibilityLabel(HomeText.searchLabel)
+                }
+            }
             .onChange(of: entry, initial: true) { old, new in
                 if old != new { position.scrollTo(edge: .top) }
                 store.send(.entered(new))
@@ -109,7 +128,8 @@ private func pullToRefresh(_ store: ExploreStore) async {
         ExploreScreen(
             store: ExploreStore(pages: PreviewExplorePages(), analytics: PreviewAnalytics(), clock: SystemClock()),
             entry: 0,
-            onOpenStory: { _ in }
+            onOpenStory: { _ in },
+            onOpenSearch: {}
         )
         .manyakTheme()
     }

@@ -220,7 +220,7 @@ struct StoryTileSkeleton: View {
     }
 
     private var bar: some View {
-        Capsule().fill(theme.colors.borderStrong)
+        theme.shapes.pill.fill(theme.colors.borderStrong)
     }
 
     private static let placeholder = StorySummary(

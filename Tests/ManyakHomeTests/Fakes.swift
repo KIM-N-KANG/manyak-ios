@@ -1,3 +1,4 @@
+import Foundation
 import ManyakAnalytics
 import ManyakCommon
 import ManyakTesting
@@ -66,4 +67,50 @@ func story(_ index: Int, isOriginal: Bool = false) -> StorySummary {
 
 func page(_ range: ClosedRange<Int>, next: String?) -> StoryPage {
     StoryPage(items: range.map { story($0) }, nextCursor: next)
+}
+
+/// 검색 페이지 대역입니다. 호출마다 받은 검색어와 커서를 남기고 결과는 `calls.resolve(_:)`로 줍니다.
+final class FakeSearchPages: StorySearchPages {
+    let calls = PendingCalls<StoryPage>()
+    private let received = Mutex<[SearchCall]>([])
+
+    struct SearchCall: Equatable {
+        let query: String
+        let cursor: String?
+    }
+
+    var requests: [SearchCall] {
+        received.withLock { $0 }
+    }
+
+    func searchPage(query: String, after cursor: String?) async throws(CancellationError) -> DomainResult<StoryPage> {
+        received.withLock { $0.append(SearchCall(query: query, cursor: cursor)) }
+        return try await calls.call()
+    }
+}
+
+final class FakeGenres: FeaturedGenreList {
+    let result: DomainResult<[String]>
+    private let calls = Mutex(0)
+
+    init(result: DomainResult<[String]>) {
+        self.result = result
+    }
+
+    var callCount: Int {
+        calls.withLock { $0 }
+    }
+
+    func featuredGenres() async throws(CancellationError) -> DomainResult<[String]> {
+        calls.withLock { $0 += 1 }
+        return result
+    }
+}
+
+/// 테스트마다 비어 있는 UserDefaults suite입니다.
+func makeDefaults() -> UserDefaults {
+    let name = "test.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: name) ?? UserDefaults()
+    defaults.removePersistentDomain(forName: name)
+    return defaults
 }
