@@ -169,6 +169,10 @@ public struct ManyakSizes: Sendable {
     public let storyBadgeLarge: CGFloat
     /// 탐색 타일 왼쪽 위 ORIGINAL 태그의 폭입니다.
     public let exploreOriginalTagWidth: CGFloat
+    /// 홈 카드 표지 왼쪽 위 ORIGINAL 태그의 폭입니다. 태그 도안의 왼쪽 위 곡률이 카드 표지 곡률과 맞는 폭입니다.
+    public let homeOriginalTagWidth: CGFloat
+    /// 홈 골격의 섹션 이름 막대 폭입니다.
+    public let homeSectionTitleSkeletonWidth: CGFloat
     /// 목록 골격의 글 자리 막대입니다. 제목 줄, 본문 줄 높이와 장르 막대 폭입니다.
     public let skeletonTitleBar: CGFloat
     public let skeletonLineBar: CGFloat
@@ -228,6 +232,8 @@ public struct ManyakSizes: Sendable {
         storyBadgeCompact: 20,
         storyBadgeLarge: 28,
         exploreOriginalTagWidth: 72,
+        homeOriginalTagWidth: 78,
+        homeSectionTitleSkeletonWidth: 128,
         skeletonTitleBar: 16,
         skeletonLineBar: 12,
         skeletonGenreBarWidth: 48,

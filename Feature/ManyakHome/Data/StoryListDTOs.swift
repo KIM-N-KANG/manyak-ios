@@ -50,3 +50,25 @@ struct GenreCatalogDTO: Decodable, Sendable {
 
     let featuredGenres: [Genre]?
 }
+
+/// `GET stories/home` 응답입니다.
+struct StoryHomeDTO: Decodable, Sendable {
+    struct Section: Decodable, Sendable {
+        let id: String?
+        let name: String?
+        let items: [StorySummaryDTO]?
+    }
+
+    let sections: [Section]?
+
+    var entity: [HomeSection] {
+        (sections ?? []).enumerated().map { position, section in
+            HomeSection(
+                serverId: section.id,
+                name: section.name ?? "",
+                stories: (section.items ?? []).map(\.entity),
+                position: position
+            )
+        }
+    }
+}

@@ -214,17 +214,32 @@ struct FooterFlowLayout: Layout {
         let height = used.map(\.frame.maxY).max() ?? 0
         let usedWidth = used.map(\.frame.maxX).max() ?? 0
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? usedWidth
-        return CGSize(width: width, height: height)
+        // 폭을 모르는 크기 묻기에서 줄보다 넓게 늘어나는 자식이 있으면 무한이 나와 바깥 배치가 깨집니다.
+        return Self.placeable(CGSize(width: width, height: height))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let placements = arrange(subviews.map { subview in { subview.sizeThatFits($0) } }, width: bounds.width)
+        let width = bounds.width.isFinite ? bounds.width : nil
+        let placements = arrange(subviews.map { subview in { Self.placeable(subview.sizeThatFits($0)) } }, width: width)
+        let originX = bounds.minX.isFinite ? bounds.minX : 0
+        let originY = bounds.minY.isFinite ? bounds.minY : 0
         for (index, placement) in placements.enumerated() {
+            // 폭이 아직 정해지지 않은 첫 배치에서는 접은 크기가 음수나 무한이 될 수 있어 SwiftUI가 배치를 거절합니다.
+            let size = placement.isHidden ? .zero : Self.placeable(placement.frame.size)
+            let origin = Self.placeable(CGSize(width: placement.frame.minX, height: placement.frame.minY))
             subviews[index].place(
-                at: CGPoint(x: bounds.minX + placement.frame.minX, y: bounds.minY + placement.frame.minY),
-                proposal: ProposedViewSize(placement.isHidden ? .zero : placement.frame.size)
+                at: CGPoint(x: originX + origin.width, y: originY + origin.height),
+                proposal: ProposedViewSize(size)
             )
         }
+    }
+
+    /// 배치에 넘길 수 있는 유한한 0 이상의 크기입니다.
+    static func placeable(_ size: CGSize) -> CGSize {
+        CGSize(
+            width: size.width.isFinite ? max(0, size.width) : 0,
+            height: size.height.isFinite ? max(0, size.height) : 0
+        )
     }
 
     /// 자식마다 제안 크기에 대한 크기를 받아 자리를 정합니다. 폭을 모르면 한 줄로 늘어놓습니다.

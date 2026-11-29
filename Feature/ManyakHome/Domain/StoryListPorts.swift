@@ -24,3 +24,8 @@ public protocol RecentStorySearchAccess: AnyObject, Observable {
     func remove(_ term: String)
     func clear()
 }
+
+/// 홈 섹션 조회입니다. 서버 순서 그대로이며 카드가 없는 섹션도 담아 옵니다.
+public protocol HomeSectionsSource: Sendable {
+    func homeSections() async throws(CancellationError) -> DomainResult<[HomeSection]>
+}
