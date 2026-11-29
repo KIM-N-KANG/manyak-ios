@@ -13,9 +13,15 @@ public enum CreditChargeIntent: Sendable {
     /// 장면이 다시 활성이 됐습니다.
     case becameActive
     case selectTab(CreditChargeTab)
-    /// 무료 충전 탭의 당겨서 새로고침입니다. 회원 정보만 다시 읽습니다.
-    case pullToRefresh
+    /// 당겨서 새로고침입니다. 무료 충전 탭은 회원 정보만, 내역 탭은 회원 정보와 내역 첫 페이지를 다시 읽습니다.
+    case pullToRefresh(CreditChargeTab)
     case claimAttendance
+    /// 내역 첫 조회 실패 자리의 다시 시도입니다.
+    case retryHistory
+    /// 내역 목록 끝에 닿았습니다.
+    case reachHistoryEnd
+    /// 내역 다음 페이지 실패 뒤 목록 아래의 다시 시도입니다.
+    case retryHistoryMore
 }
 
 public enum CreditChargeEvent: Sendable {
@@ -27,11 +33,12 @@ public enum CreditChargeEvent: Sendable {
     /// 지급과 이미 출석은 성공입니다.
     case attendanceFinished(succeeded: Bool)
     case pullToRefreshFinished
+    case history(CreditHistoryEvent)
 }
 
 public enum CreditChargeEffect: Equatable, Sendable {
     case attendance(AttendanceOutcome)
-    /// 당겨서 새로고침 실패입니다. 받아 둔 잔액은 그대로 둡니다.
+    /// 당겨서 새로고침 실패입니다. 받아 둔 잔액과 내역은 그대로 둡니다.
     case refreshFailed
 }
 
@@ -51,6 +58,8 @@ public struct CreditChargeState: Equatable, Sendable {
     var hasUnconfirmedAttendance = false
     /// 끝난 당겨서 새로고침 수입니다. 화면이 새로고침 표시자를 언제 거둘지 이 값이 늘어난 것으로 압니다.
     var finishedPullToRefreshes = 0
+    /// 화면을 떠나면 Store와 함께 사라지고 다시 들어오면 첫 페이지부터 읽습니다.
+    var history = CreditHistoryState()
 
     /// 받지 못했으면 `nil`이고 화면은 0 대신 자리표시를 둡니다.
     var balance: Int? {
@@ -67,6 +76,13 @@ public struct CreditChargeState: Equatable, Sendable {
             attendedToday: hasUnconfirmedAttendance ? true : inputs.memberCredit?.attendedToday,
             isClaiming: isClaimingAttendance
         )
+    }
+
+    /// `tab`에서 당긴 `count`번째 뒤의 새로고침이 끝났는지입니다. 내역 탭은 첫 페이지 응답까지 기다립니다.
+    func hasFinishedPullToRefresh(after count: Int, on tab: CreditChargeTab) -> Bool {
+        guard finishedPullToRefreshes > count else { return false }
+        guard tab == .history, case .loaded(let list) = history.content else { return true }
+        return !list.isRefreshing
     }
 }
 
@@ -89,6 +105,7 @@ public final class CreditChargeStore: MviStore<
     private let members: any MemberCreditAccess
     private let policy: any CreditPolicyAccess
     private let attendance: any AttendanceClaimer
+    private let historyController: CreditHistoryController
     private let refreshLimiter: MemberCreditRefreshLimiter
     private let analytics: any AnalyticsTracking
     private var hasAppeared = false
@@ -101,12 +118,14 @@ public final class CreditChargeStore: MviStore<
         members: any MemberCreditAccess,
         policy: any CreditPolicyAccess,
         attendance: any AttendanceClaimer,
+        transactions: any CreditTransactionReader,
         refreshLimiter: MemberCreditRefreshLimiter,
         analytics: any AnalyticsTracking
     ) {
         self.members = members
         self.policy = policy
         self.attendance = attendance
+        historyController = CreditHistoryController(reader: transactions)
         self.refreshLimiter = refreshLimiter
         self.analytics = analytics
         super.init(
@@ -129,6 +148,8 @@ public final class CreditChargeStore: MviStore<
             analytics.track(.creditChargeViewed)
             observeInputs()
             refreshAutomatically(.firstLoad)
+            // 처음 탭이 무료 충전이어도 미리 읽어 두어 내역 탭으로 옮기면 바로 목록이 보입니다.
+            handleHistory(.load)
         case .disappeared:
             isVisible = false
         case .enteredBackground:
@@ -143,10 +164,16 @@ public final class CreditChargeStore: MviStore<
             guard tab != state.selectedTab else { return }
             analytics.track(.creditChargeTabSelected(tab))
             dispatch(.tabSelected(tab))
-        case .pullToRefresh:
-            pullToRefresh()
+        case .pullToRefresh(let tab):
+            pullToRefresh(tab)
         case .claimAttendance:
             claimAttendance()
+        case .retryHistory:
+            handleHistory(.load)
+        case .reachHistoryEnd:
+            handleHistory(.reachEnd)
+        case .retryHistoryMore:
+            handleHistory(.retryMore)
         }
     }
 
@@ -177,6 +204,8 @@ public final class CreditChargeStore: MviStore<
             }
         case .pullToRefreshFinished:
             state.finishedPullToRefreshes += 1
+        case .history(let event):
+            state.history = state.history.reduced(event)
         }
         return state
     }
@@ -209,20 +238,39 @@ public final class CreditChargeStore: MviStore<
     }
 
     /// 사용자가 직접 요청한 갱신이라 간격을 보지 않습니다.
-    private func pullToRefresh() {
+    ///
+    /// 내역 탭에서는 안내를 내역 첫 페이지 실패에만 냅니다. 한 번 당긴 데 안내가 두 번 겹치지 않고,
+    /// 잔액은 실패해도 받아 둔 값이 남습니다.
+    private func pullToRefresh(_ tab: CreditChargeTab) {
         let members = members
         let refreshLimiter = refreshLimiter
         let epoch = attendanceEpoch
+        let announcesFailure = tab == .freeCharge
         launch(Work.pullToRefresh) { output throws(CancellationError) in
             switch try await members.refreshMemberCredit() {
             case .success(let credit):
                 await refreshLimiter.recordSuccess()
                 await output.send(.memberCreditRefreshed(credit, epoch: epoch))
             case .failure:
-                await output.emit(.refreshFailed)
+                if announcesFailure {
+                    await output.emit(.refreshFailed)
+                }
             }
             await output.send(.pullToRefreshFinished)
         }
+        if tab == .history {
+            handleHistory(.refresh)
+        }
+    }
+
+    private func handleHistory(_ intent: CreditHistoryIntent) {
+        historyController.handle(
+            intent,
+            state: state.history,
+            store: self,
+            event: { .history($0) },
+            refreshFailed: .refreshFailed
+        )
     }
 
     private func claimAttendance() {

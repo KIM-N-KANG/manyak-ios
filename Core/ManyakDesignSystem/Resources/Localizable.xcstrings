@@ -45,6 +45,28 @@
         }
       }
     },
+    "credit_history_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 이프 내역이 없어요"
+          }
+        }
+      }
+    },
+    "credit_history_load_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이프 내역을 불러오지 못했어요"
+          }
+        }
+      }
+    },
     "credit_shortage_attendance": {
       "extractionState": "manual",
       "localizations": {

@@ -139,6 +139,12 @@ public struct ManyakSizes: Sendable {
     public let floatingBadgeLift: CGFloat
     /// 6pt. 그림 위 제목이 읽히도록 글자 둘레를 화면 바탕색으로 흐리게 감싸는 반경
     public let headlineShadowRadius: CGFloat
+    /// 0.45. 이프 내역 골격의 사유 조각이 행 왼쪽 칸에서 차지하는 폭의 비율
+    public let creditHistoryReasonSkeletonWidthRatio: CGFloat
+    /// 96pt. 이프 내역 골격의 날짜 조각 폭
+    public let creditHistoryDateSkeletonWidth: CGFloat
+    /// 48pt. 이프 내역 골격의 증감량 조각 폭
+    public let creditHistoryAmountSkeletonWidth: CGFloat
 
     static let standard = ManyakSizes(
         minimumTouchTarget: 44,
@@ -170,7 +176,10 @@ public struct ManyakSizes: Sendable {
         underlineTabIndicator: 1.5,
         selectMenuElevation: 4,
         floatingBadgeLift: 3,
-        headlineShadowRadius: 6
+        headlineShadowRadius: 6,
+        creditHistoryReasonSkeletonWidthRatio: 0.45,
+        creditHistoryDateSkeletonWidth: 96,
+        creditHistoryAmountSkeletonWidth: 48
     )
 }
 
