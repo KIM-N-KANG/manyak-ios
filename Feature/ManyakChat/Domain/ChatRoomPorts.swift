@@ -4,3 +4,8 @@ import ManyakCommon
 public protocol ChatDetailSource: Sendable {
     func chatDetail(id: String) async throws(CancellationError) -> DomainResult<ChatDetail>
 }
+
+/// 마지막 턴의 추천 입력 생성입니다. 성공은 저장 신호이고 화면은 상세를 다시 읽어 저장된 추천을 씁니다. 이프를 쓰지 않습니다.
+public protocol ChatChoicesGenerating: Sendable {
+    func generateChoices(chatId: String, turnId: Int64) async throws(CancellationError) -> DomainResult<Void>
+}

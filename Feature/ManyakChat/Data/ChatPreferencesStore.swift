@@ -7,6 +7,8 @@ import Foundation
 /// 회원 정리 대상이 아닙니다.
 public struct ChatPreferencesStore: ChatDevicePreferences, @unchecked Sendable {
     static let inputModeKey = "chat_input_mode"
+    static let choicesKey = "chat_choices_enabled"
+    static let realtimeImageKey = "chat_realtime_image_enabled"
 
     private let defaults: UserDefaults
 
@@ -22,5 +24,21 @@ public struct ChatPreferencesStore: ChatDevicePreferences, @unchecked Sendable {
 
     public func setInputMode(_ mode: ChatInputMode) {
         defaults.set(mode.rawValue, forKey: Self.inputModeKey)
+    }
+
+    public var choicesEnabled: Bool {
+        defaults.object(forKey: Self.choicesKey) as? Bool ?? true
+    }
+
+    public func setChoicesEnabled(_ enabled: Bool) {
+        defaults.set(enabled, forKey: Self.choicesKey)
+    }
+
+    public var realtimeImageEnabled: Bool {
+        defaults.object(forKey: Self.realtimeImageKey) as? Bool ?? false
+    }
+
+    public func setRealtimeImageEnabled(_ enabled: Bool) {
+        defaults.set(enabled, forKey: Self.realtimeImageKey)
     }
 }

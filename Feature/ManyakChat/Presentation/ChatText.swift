@@ -33,4 +33,27 @@ enum ChatText {
     static var send: String { String(localized: "chat_composer_send", bundle: .module) }
     static var sendRandom: String { String(localized: "chat_composer_send_random", bundle: .module) }
     static var receiving: String { String(localized: "chat_composer_streaming", bundle: .module) }
+
+    static var writing: String { String(localized: "chat_room_writing", bundle: .module) }
+    static var writingStatus: String { String(localized: "chat_room_writing_status", bundle: .module) }
+    static var sceneStatus: String { String(localized: "chat_room_scene_status", bundle: .module) }
+    /// 실시간 이미지 대기 중 4초마다 바뀌는 문구입니다. Android `chat_room_scene_phrases` 배열과 같은 순서입니다.
+    static var scenePhrases: [String] {
+        [
+            String(localized: "chat_room_scene_phrase_1", bundle: .module),
+            String(localized: "chat_room_scene_phrase_2", bundle: .module),
+            String(localized: "chat_room_scene_phrase_3", bundle: .module),
+            String(localized: "chat_room_scene_phrase_4", bundle: .module),
+        ]
+    }
+    static var streamError: String { String(localized: "chat_room_stream_error", bundle: .module) }
+    static var choicesError: String { String(localized: "chat_room_choices_error", bundle: .module) }
+    static var choicesLoading: String { String(localized: "chat_room_choices_loading", bundle: .module) }
+    static var suggestionFill: String { String(localized: "chat_room_suggestion_fill", bundle: .module) }
+    static var fillConfirmTitle: String { String(localized: "chat_room_fill_confirm_title", bundle: .module) }
+    static var fillConfirmDescription: String {
+        String(localized: "chat_room_fill_confirm_description", bundle: .module)
+    }
+    static var fillConfirm: String { String(localized: "chat_room_fill_confirm_confirm", bundle: .module) }
+    static var retry: String { String(localized: "common_retry", bundle: .module) }
 }

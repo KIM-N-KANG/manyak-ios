@@ -16,6 +16,10 @@ public struct ChatRoomScreen: View {
     private let onBack: () -> Void
 
     /// - Parameter onBack: 헤더의 뒤로 버튼입니다. 방을 연 화면으로 돌아갑니다.
+    #if DEBUG
+        @MainActor private static var debugChatSendUsed = false
+    #endif
+
     public init(store: ChatRoomStore, onBack: @escaping () -> Void) {
         _store = State(wrappedValue: store)
         self.onBack = onBack
@@ -38,6 +42,9 @@ public struct ChatRoomScreen: View {
                 for await effect in store.effects() {
                     switch effect {
                     case .inputLocked: toast?.show(ChatText.inputLocked, length: .short)
+                    case .streamFailed: toast?.show(ChatText.streamError, length: .short)
+                    // 이프 부족 시트는 채팅 메뉴 작업에서 붙입니다. 보낸 입력은 이미 되살렸습니다.
+                    case .creditShortage: break
                     }
                 }
             }
@@ -53,7 +60,46 @@ public struct ChatRoomScreen: View {
             ) {
                 if let id = store.state.pendingBlockRemoval { store.send(.composer(.confirmBlockRemoval(id: id))) }
             }
+            .manyakConfirmationAlert(
+                ChatText.fillConfirmTitle,
+                isPresented: Binding(
+                    get: { store.state.pendingFill != nil },
+                    set: { if !$0 { store.send(.suggestion(.cancelFill)) } }
+                ),
+                message: ChatText.fillConfirmDescription,
+                confirmLabel: ChatText.fillConfirm
+            ) {
+                if let position = store.state.pendingFill { store.send(.suggestion(.confirmFill(position: position))) }
+            }
             .manyakImageViewer(url: state.imageViewerURL) { store.send(.closeImageViewer) }
+            .onChange(of: state.detail != nil) { _, hasDetail in
+                #if DEBUG
+                    // 화면 누르기 도구 없이 실제 전송을 확인하도록 `-debugChatSend "<입력>"`이 방을 연 뒤 한 번 보냅니다.
+                    // `-debugChatGeneration <writing|scene|streaming>`은 서버에 보내지 않고 진행 블록만 그립니다.
+                    if hasDetail, let preview = UserDefaults.standard.string(forKey: "debugChatGeneration") {
+                        var view = ChatGenerationView(
+                            kind: .continue,
+                            userInput: "조심스럽게 주변을 둘러본다",
+                            realtimeImage: preview == "scene"
+                        )
+                        if preview == "streaming" { view.pieces = [.text("검사장은 한순간 숨소리조차 사라진 듯 *조용해졌다.*")] }
+                        store.send(.debugPreviewGeneration(view))
+                    }
+                    if hasDetail, !Self.debugChatSendUsed,
+                        let text = UserDefaults.standard.string(forKey: "debugChatSend"),
+                        let id = store.state.composer.blocks.last?.id ?? (store.state.composer.mode == .plain ? 0 : nil)
+                    {
+                        // 실행 인자는 지울 수 없어 실행마다 한 번만 보냅니다.
+                        Self.debugChatSendUsed = true
+                        if store.state.composer.mode == .plain {
+                            store.send(.composer(.editPlain(text)))
+                        } else {
+                            store.send(.composer(.editBlock(id: id, text: text)))
+                        }
+                        store.send(.send)
+                    }
+                #endif
+            }
     }
 
     @ViewBuilder
@@ -67,20 +113,24 @@ public struct ChatRoomScreen: View {
             ManyakLoadFailedView(message: ChatText.loadError) { store.send(.retry) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .room:
-            ChatTranscript(items: state.transcript, topInset: headerHeight) { url, isCharacter in
-                store.send(.openImage(url, isCharacter: isCharacter))
-            }
+            ChatTranscript(
+                items: state.transcript,
+                topInset: headerHeight,
+                isLocked: state.isGenerating,
+                onOpenImage: { url, isCharacter in store.send(.openImage(url, isCharacter: isCharacter)) },
+                onSuggestion: { store.send(.suggestion($0)) }
+            )
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 ChatComposer(
                     draft: state.composer,
                     isLocked: state.isGenerating,
-                    randomSendAvailability: nil,
+                    randomSendAvailability: state.randomSendAvailability,
                     maxInputHeight: max(
                         theme.sizes.input,
                         visibleHeight - headerHeight - theme.sizes.minimumTouchTarget * 2
                     ),
                     onIntent: { store.send(.composer($0)) },
-                    onSend: {}
+                    onSend: { store.send(.send) }
                 )
                 .background(theme.colors.surface)
             }

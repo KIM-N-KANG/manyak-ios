@@ -11,22 +11,33 @@ struct ChatTranscript: View {
     let items: [ChatTranscriptItem]
     /// 겹침 헤더 높이입니다. 첫 본문이 헤더 아래에서 시작하도록 그만큼 비웁니다.
     let topInset: CGFloat
+    /// 생성 중입니다. 추천을 누르지 못하게 합니다.
+    var isLocked = false
     /// 본문 이미지를 눌렀습니다. 인물 이미지인지 함께 넘깁니다.
     let onOpenImage: (URL, _ isCharacter: Bool) -> Void
+    var onSuggestion: (ChatSuggestionIntent) -> Void = { _ in }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(spacing: 0) {
-                ForEach(items) { item in
-                    row(item)
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(items) { item in
+                        row(item)
+                    }
                 }
+                .padding(.top, topInset)
+                .padding(.bottom, theme.spacing.screenBottom)
             }
-            .padding(.top, topInset)
-            .padding(.bottom, theme.spacing.screenBottom)
+            .scrollDismissesKeyboard(.never)
+            .task {
+                // 처음 한 번만 맞춥니다. 지연 목록은 큰 글자에서 높이를 짐작으로 잡아 한 번에 끝에 닿지 못할 수 있어
+                // 그려진 뒤 한 번 더 맞춥니다. 그 뒤로는 사용자가 옮긴 위치를 끌어당기지 않습니다.
+                guard hasTurns, let last = items.last?.id else { return }
+                proxy.scrollTo(last, anchor: .bottom)
+                await Task.yield()
+                proxy.scrollTo(last, anchor: .bottom)
+            }
         }
-        // 처음 위치만 정합니다. 그 뒤 내용이 바뀌어도 사용자가 옮긴 위치를 끌어당기지 않습니다.
-        .defaultScrollAnchor(hasTurns ? .bottom : .top, for: .initialOffset)
-        .scrollDismissesKeyboard(.never)
     }
 
     private var hasTurns: Bool {
@@ -54,6 +65,10 @@ struct ChatTranscript: View {
                     ChatAIOutput(content: turn.aiOutput, endingName: turn.reachedEnding, onOpenImage: onOpenImage)
                 }
             }
+        case .generation(let generation):
+            ChatGenerationBlock(generation: generation, onOpenImage: onOpenImage)
+        case .suggestions(let suggestions, let progress):
+            ChatSuggestionArea(suggestions: suggestions, progress: progress, isLocked: isLocked, onIntent: onSuggestion)
         }
     }
 }
