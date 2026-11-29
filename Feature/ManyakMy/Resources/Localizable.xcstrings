@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "ko",
   "strings": {
+    "input_counter": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld/%2$lld"
+          }
+        }
+      }
+    },
     "my_app_version": {
       "extractionState": "manual",
       "localizations": {
@@ -19,6 +30,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "알 수 없음"
+          }
+        }
+      }
+    },
+    "my_back": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "뒤로"
           }
         }
       }
@@ -272,6 +294,193 @@
           "stringUnit": {
             "state": "translated",
             "value": "회원 탈퇴"
+          }
+        }
+      }
+    },
+    "profile_edit_error_invalid_character": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한글, 영문, 숫자만 쓸 수 있어요"
+          }
+        }
+      }
+    },
+    "profile_edit_error_rejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "쓸 수 없는 닉네임이에요"
+          }
+        }
+      }
+    },
+    "profile_edit_error_taken": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 사용 중인 닉네임이에요"
+          }
+        }
+      }
+    },
+    "profile_edit_error_too_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "닉네임은 2자 이상 입력해 주세요"
+          }
+        }
+      }
+    },
+    "profile_edit_exit_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 나가면 수정한 내용이 사라져요"
+          }
+        }
+      }
+    },
+    "profile_edit_exit_leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나가기"
+          }
+        }
+      }
+    },
+    "profile_edit_exit_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장하지 않은 내용이 있어요"
+          }
+        }
+      }
+    },
+    "profile_edit_header": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필 수정"
+          }
+        }
+      }
+    },
+    "profile_edit_image_button": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필 이미지 바꾸기"
+          }
+        }
+      }
+    },
+    "profile_edit_nickname": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "닉네임"
+          }
+        }
+      }
+    },
+    "profile_edit_nickname_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한글, 영문, 숫자로 2~20자까지 쓸 수 있어요"
+          }
+        }
+      }
+    },
+    "profile_edit_save_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필을 저장하지 못했어요"
+          }
+        }
+      }
+    },
+    "profile_edit_saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필을 저장했어요"
+          }
+        }
+      }
+    },
+    "profile_edit_submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장하기"
+          }
+        }
+      }
+    },
+    "profile_edit_submitting": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필 저장 중"
+          }
+        }
+      }
+    },
+    "profile_preset_load_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지를 불러오지 못했어요"
+          }
+        }
+      }
+    },
+    "profile_preset_sheet_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필 이미지"
           }
         }
       }
