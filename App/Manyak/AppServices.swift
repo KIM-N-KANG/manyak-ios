@@ -55,6 +55,12 @@ final class AppServices {
     let pushTokens: any PushTokenProviding
     /// 실행마다 회원 화면이 처음 나타날 때의 알림 권한 단계입니다. 끝나기 전에는 초대 안내를 띄우지 않습니다.
     let notificationPermission = NotificationPermissionStep(authorizer: SystemNotificationAuthorization())
+    /// 회원 세션의 FCM 토큰 등록기입니다. 메인 셸이 열고 세션 종료가 시작되면 닫습니다.
+    let pushRegistrar: PushTokenRegistrar
+    /// 모든 세션 종료에서 기기 토큰과 알림 센터를 정리합니다. 지우지 못한 기기 토큰은 회원이 아닐 때 다시 지웁니다.
+    let pushCleanup: PushNotificationCleanup
+    /// 포그라운드 복귀 때 회원 세션이 아닌지 보려고 마지막 세션 상태를 둡니다.
+    private var sessionState = SessionState.pending
     /// 기능 화면의 요청 객체는 화면마다 만들고 이 요청 계층을 함께 씁니다.
     let authorizedClient: AuthorizedHTTPClient
     /// 초대 공유 문구 끝의 웹 주소입니다. 없으면 주소 줄을 빼고 공유합니다.
@@ -88,12 +94,7 @@ final class AppServices {
         let clock = SystemClock()
         self.clock = clock
         let deviceIds = DeviceIdStore(fileURL: DeviceIdStore.defaultFileURL)
-        let client = HTTPClient(
-            configuration: http,
-            session: URLSession(configuration: Self.makeSessionConfiguration(providers: providers)),
-            deviceIds: deviceIds,
-            sessionIds: analytics
-        )
+        let client = Self.makeClient(http: http, providers: providers, deviceIds: deviceIds, analytics: analytics)
         gate = SessionGate(clock: clock)
         let vault = SessionTokenVault()
         let tokens = SessionTokenProvider(gate: gate, vault: vault, client: client, clock: clock)
@@ -116,14 +117,18 @@ final class AppServices {
         creditRefreshLimiter = MemberCreditRefreshLimiter(clock: clock)
         memberProfiles = MemberProfileRepository(client: authorizedClient, gate: gate, suites: suites, clock: clock)
         personas = PersonaRepository(client: authorizedClient, gate: gate)
-        let toast = toast
-        reportSubmitter = StoryReportSubmitter(
-            reports: StoryReportAPI(client: authorizedClient),
-            analytics: analytics,
-            crashes: analytics,
-            showToast: { toast.show($0, length: .short) }
-        )
+        reportSubmitter = Self.makeReportSubmitter(client: authorizedClient, analytics: analytics, toast: toast)
         notificationEntries = NotificationEntryReceiver(inbox: entries)
+        let pushDeletion = DeviceTokenDeletionRecord(defaults: suites.device)
+        let pushRegistrar = PushTokenRegistrar(
+            tokens: pushTokens,
+            api: PushTokenAPI(client: authorizedClient),
+            gate: gate,
+            clock: clock,
+            pendingDeletion: pushDeletion
+        )
+        self.pushRegistrar = pushRegistrar
+        pushCleanup = PushNotificationCleanup(tokens: pushTokens, clock: clock, pendingDeletion: pushDeletion)
         let termination = SessionTerminationCoordinator(
             gate: gate,
             vault: vault,
@@ -131,14 +136,16 @@ final class AppServices {
             providers: providers,
             suites: suites,
             stores: Self.memberStores(
-                [consents, trials, memberProfiles, personas, inviteOnboarding],
+                [consents, trials, memberProfiles, personas, inviteOnboarding, pushCleanup],
                 suites: suites,
                 imageLoader: imageLoader
             ),
             deviceIds: deviceIds,
             beginDeviceIdChange: { analytics.beginDeviceIdChange() },
             setDeviceId: { analytics.setDeviceId($0) },
-            clock: clock
+            clock: clock,
+            // 세션의 쓰기 차단 전에 이 기기의 FCM 토큰을 서버에서 지웁니다. 장벽 뒤에는 삭제 요청이 쓸 토큰을 다시 받을 수 없습니다.
+            prepareUserSignOut: { await pushRegistrar.closeAndDeleteServerToken() }
         )
         self.termination = termination
         consentStore = ConsentStore(
@@ -146,6 +153,33 @@ final class AppServices {
             signIn: signIn,
             gate: gate,
             signOut: { await termination.signOut() }
+        )
+    }
+
+    private static func makeClient(
+        http: HTTPConfiguration,
+        providers: ProviderSDK,
+        deviceIds: DeviceIdStore,
+        analytics: Analytics
+    ) -> HTTPClient {
+        HTTPClient(
+            configuration: http,
+            session: URLSession(configuration: makeSessionConfiguration(providers: providers)),
+            deviceIds: deviceIds,
+            sessionIds: analytics
+        )
+    }
+
+    private static func makeReportSubmitter(
+        client: AuthorizedHTTPClient,
+        analytics: Analytics,
+        toast: ManyakToastCenter
+    ) -> StoryReportSubmitter {
+        StoryReportSubmitter(
+            reports: StoryReportAPI(client: client),
+            analytics: analytics,
+            crashes: analytics,
+            showToast: { toast.show($0, length: .short) }
         )
     }
 
@@ -192,20 +226,40 @@ final class AppServices {
         return configuration
     }
 
-    /// 종료 정리는 장벽을 닫기 전에 세션을 `pending`으로 공개합니다. 그때 진행 중인 신고를 취소해야
-    /// 장벽 뒤 토큰 정리 때문에 돌아온 실패가 로그아웃 화면 위에 안내와 실패 이벤트로 나가지 않습니다.
-    private func cancelReportsWhenSessionEnds() async {
-        for await state in await gate.states() where state == .pending {
-            reportSubmitter.cancelAll()
+    /// 종료 정리는 장벽을 닫기 전에 세션을 `pending`으로 공개합니다. 그때 진행 중인 신고와 토큰 등록을 멈춰야
+    /// 장벽 뒤 토큰 정리 때문에 돌아온 실패가 로그아웃 화면 위에 안내와 실패 이벤트로 나가지 않고 다음 회원으로 넘어가지 않습니다.
+    private func observeSession() async {
+        for await state in await gate.states() {
+            sessionState = state
+            switch state {
+            case .pending:
+                reportSubmitter.cancelAll()
+                pushRegistrar.close()
+            case .guest:
+                // 기다리면 그사이 로그인한 회원의 상태 변화를 처리하지 못하므로 따로 돌립니다.
+                Task { await pushCleanup.retryPendingDeletion() }
+            case .member, .cleanupFailed:
+                break
+            }
+        }
+    }
+
+    /// 앱이 다시 앞으로 왔습니다. 실패한 토큰 등록과 지우지 못한 기기 토큰을 다시 시도합니다.
+    func appBecameActive() {
+        pushRegistrar.retry()
+        // 시작 판정 전(pending)에는 복원 중인 회원의 토큰일 수 있어 판정된 게스트일 때만 지웁니다.
+        if case .guest = sessionState {
+            Task { await pushCleanup.retryPendingDeletion() }
         }
     }
 
     /// 서버가 회원 탈퇴를 확인한 뒤 탈퇴 화면이 부릅니다. 정리는 화면보다 오래 살아야 하므로 앱 수명 작업에서 돌립니다.
+    /// 서버가 탈퇴 처리에서 회원의 토큰을 모두 지우므로 로그아웃과 달리 서버 토큰 삭제를 시도하지 않습니다.
     func finishWithdrawal() {
         Task {
             // 그 회원의 제작 데이터베이스 행 삭제는 제작 저장소가 생기면 여기서 세션 종료 전에 한 번 시도합니다.
             // 실패해도 종료는 막지 않습니다. 남은 행은 소유 회원 ID로 격리돼 다른 회원에게 보이지 않습니다.
-            await termination.signOut()
+            await termination.signOutAfterWithdrawal()
         }
     }
 
@@ -214,7 +268,8 @@ final class AppServices {
         await termination.start(whenProtectedDataAvailable: { await ProtectedData.available() })
         await withDiscardingTaskGroup { group in
             group.addTask { await self.termination.observeTerminationRequests() }
-            group.addTask { await self.cancelReportsWhenSessionEnds() }
+            group.addTask { await self.observeSession() }
+            group.addTask { await self.pushRegistrar.observeTokenUpdates() }
             // 정책은 인증 없는 공개 조회라 세션과 관계없이 읽습니다. 실패하면 로그인 화면이 자리표시 수치를 둡니다.
             // 기기 ID를 읽은 뒤에 보내야 요청이 기기 ID 없이 막히지 않습니다.
             group.addTask { _ = try? await self.creditPolicy.refresh() }

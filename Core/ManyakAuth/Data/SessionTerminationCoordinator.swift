@@ -42,6 +42,8 @@ public actor SessionTerminationCoordinator {
     private let clock: any AppClock
 
     private var running: Task<Void, Never>?
+    /// 사용자 로그아웃만 Pending 공개 전에 부릅니다. 장벽 뒤에는 인증 요청을 보낼 수 없어 서버 정리를 여기서 합니다.
+    private let prepareUserSignOut: @Sendable () async -> Void
     /// 재시도를 다 쓰고 멈춘 종료입니다. 정리 실패 화면의 재시도가 이어 갑니다.
     private var failed: Termination?
     private var hasStarted = false
@@ -57,6 +59,7 @@ public actor SessionTerminationCoordinator {
 
     /// `stores`는 앱 타깃의 등록 배열입니다. 회원 suite 정리도 여기에 넣습니다.
     /// `beginDeviceIdChange`는 분석 이벤트 발행을 막고 사용자 식별을 해제하며, `setDeviceId`는 새 기기 ID를 넣고 발행을 엽니다.
+    /// `prepareUserSignOut`은 사용자 로그아웃에서만 정리 전에 부릅니다(푸시 토큰 서버 삭제). 스스로 시간 상한을 지켜야 합니다.
     public init(
         gate: SessionGate,
         vault: SessionTokenVault,
@@ -67,7 +70,8 @@ public actor SessionTerminationCoordinator {
         deviceIds: DeviceIdStore,
         beginDeviceIdChange: @escaping @Sendable () -> Void,
         setDeviceId: @escaping @Sendable (String) -> Void,
-        clock: any AppClock
+        clock: any AppClock,
+        prepareUserSignOut: @escaping @Sendable () async -> Void = {}
     ) {
         self.init(
             gate: gate,
@@ -80,7 +84,8 @@ public actor SessionTerminationCoordinator {
             beginDeviceIdChange: beginDeviceIdChange,
             setDeviceId: setDeviceId,
             journal: TerminationJournalFile(fileURL: TerminationJournalFile.defaultFileURL),
-            clock: clock
+            clock: clock,
+            prepareUserSignOut: prepareUserSignOut
         )
     }
 
@@ -95,7 +100,8 @@ public actor SessionTerminationCoordinator {
         beginDeviceIdChange: @escaping @Sendable () -> Void,
         setDeviceId: @escaping @Sendable (String) -> Void,
         journal: any TerminationJournalStorage,
-        clock: any AppClock
+        clock: any AppClock,
+        prepareUserSignOut: @escaping @Sendable () async -> Void = {}
     ) {
         self.gate = gate
         self.vault = vault
@@ -108,6 +114,7 @@ public actor SessionTerminationCoordinator {
         self.setDeviceId = setDeviceId
         self.journal = journal
         self.clock = clock
+        self.prepareUserSignOut = prepareUserSignOut
     }
 
     // MARK: 시작
@@ -181,7 +188,17 @@ public actor SessionTerminationCoordinator {
     // MARK: 종료
 
     /// 회원의 로그아웃입니다. 정리가 끝나면 안내 없이 로그인 화면이 열립니다. 이미 정리 중이면 그 정리를 기다립니다.
+    /// 정리를 시작하기 전에 `prepareUserSignOut`을 부릅니다.
     public func signOut() async {
+        if running == nil {
+            await prepareUserSignOut()
+        }
+        await terminate(Termination())
+    }
+
+    /// 서버가 회원 탈퇴를 확인한 뒤의 종료입니다. 서버가 탈퇴 처리에서 회원의 푸시 토큰을 모두 지우므로
+    /// 사용자 로그아웃과 달리 `prepareUserSignOut`을 부르지 않습니다.
+    public func signOutAfterWithdrawal() async {
         await terminate(Termination())
     }
 

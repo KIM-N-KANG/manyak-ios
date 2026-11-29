@@ -73,6 +73,10 @@ struct MainShell: View {
         }
         // 실행에서 회원 화면이 처음 나타날 때만 묻습니다. 답할 때까지 초대 안내를 띄우지 않습니다.
         .task { await services.notificationPermission.run() }
+        // 셸은 회원 세션과 필수 동의가 준비된 뒤에만 나타납니다.
+        .task { services.pushRegistrar.open() }
+        // 동의가 철회돼 루트가 바뀌어도 세션은 회원으로 남으므로 셸이 사라질 때 닫습니다. 서버는 동의 전 등록을 거절합니다.
+        .onDisappear { services.pushRegistrar.close() }
         .task {
             // 셸은 회원 확인과 필수 동의 뒤에만 나타나므로 이전 회원의 표시가 이미 지워진 뒤입니다.
             services.inviteOnboarding.reload()
