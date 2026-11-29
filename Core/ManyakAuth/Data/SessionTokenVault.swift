@@ -73,6 +73,7 @@ public final class SessionTokenVault: Sendable {
     }
 
     /// 서버 로그아웃에 쓸 refresh 토큰입니다. 저장하지 못한 새 토큰이 있으면 그 값, 없으면 저장된 값입니다.
+    /// 토큰 값을 `ManyakAuth` 밖에 넘기지 않으므로 서버 로그아웃 요청도 이 타깃 안에서 보냅니다.
     func refreshTokenForServerLogout() -> String? {
         if case .abandoned(let refreshToken) = memory.withLock({ $0 }) { return refreshToken }
         if case .available(let tokens) = read() { return tokens.stored.refreshToken }

@@ -6,6 +6,12 @@ public struct SessionWork: Sendable, Equatable {
     public let generation: UInt64
 }
 
+/// 세션을 끝내야 한다는 판정입니다. `generation`은 판정한 세션의 세대입니다.
+public struct SessionTerminationRequest: Sendable, Equatable {
+    public let notice: SessionEndNotice
+    public let generation: UInt64
+}
+
 /// 세션 세대, 종료 장벽과 공개 세션 상태를 한 액터 격리 안에서 다룹니다.
 ///
 /// 인증 작업과 회원 데이터 쓰기는 `begin()`으로 세대를 받고 결과를 `commit(_:_:)` 안에서 씁니다.
@@ -16,12 +22,15 @@ public actor SessionGate {
     ///
     /// 보내는 쪽은 종료를 기다리지 않습니다. 종료는 장벽을 닫고 인증 작업이 끝나기를 기다리므로
     /// 인증 작업 안에서 종료를 기다리면 서로를 기다리게 됩니다.
-    public nonisolated let terminationRequests: AsyncStream<SessionEndNotice>
+    /// 세대마다 한 번만 보냅니다. 읽는 쪽은 `isPending(_:)`으로 이미 끝난 세션의 요청을 거릅니다.
+    public nonisolated let terminationRequests: AsyncStream<SessionTerminationRequest>
 
-    private let terminationContinuation: AsyncStream<SessionEndNotice>.Continuation
+    private let terminationContinuation: AsyncStream<SessionTerminationRequest>.Continuation
     private let clock: any AppClock
     private var generation: UInt64 = 0
     private var isClosed = false
+    /// 종료를 요청한 세대입니다. 그 세대에서는 새 작업을 시작하거나 결과를 반영하지 않습니다.
+    private var endingGeneration: UInt64?
     private var works: [UInt64: RegisteredWork] = [:]
     private var observers: [UInt64: AsyncStream<SessionState>.Continuation] = [:]
     private var lastID: UInt64 = 0
@@ -31,7 +40,7 @@ public actor SessionGate {
 
     public init(clock: any AppClock) {
         self.clock = clock
-        (terminationRequests, terminationContinuation) = AsyncStream.makeStream(of: SessionEndNotice.self)
+        (terminationRequests, terminationContinuation) = AsyncStream.makeStream(of: SessionTerminationRequest.self)
     }
 
     deinit {
@@ -41,9 +50,10 @@ public actor SessionGate {
         }
     }
 
-    /// 지금 세대로 인증 작업을 시작합니다. 장벽이 닫혀 있으면 `nil`이며 작업을 시작하지 않습니다.
+    /// 지금 세대로 인증 작업을 시작합니다. 장벽이 닫혀 있거나 종료를 요청한 세대이면 `nil`이며 작업을 시작하지 않습니다.
     public func begin() -> SessionWork? {
-        isClosed ? nil : SessionWork(generation: generation)
+        let work = SessionWork(generation: generation)
+        return isCurrent(work) ? work : nil
     }
 
     /// `work`의 세대가 아직 현재이면 `body`를 이 액터 격리 안에서 실행합니다. 아니면 실행하지 않고 `nil`입니다.
@@ -75,10 +85,17 @@ public actor SessionGate {
         return task
     }
 
-    /// 세션을 끝내야 한다고 알립니다. `work`의 세대가 이미 끝났으면 알리지 않습니다.
+    /// 세션을 끝내야 한다고 알립니다. `work`의 세대가 이미 끝났거나 이미 요청했으면 알리지 않습니다.
+    /// 요청한 뒤로 그 세대의 작업은 시작하지도 반영하지도 않습니다. 거절된 refresh 토큰으로 다시 재발급하지 않게 합니다.
     public func requestTermination(_ notice: SessionEndNotice, for work: SessionWork) {
         guard isCurrent(work) else { return }
-        terminationContinuation.yield(notice)
+        endingGeneration = work.generation
+        terminationContinuation.yield(SessionTerminationRequest(notice: notice, generation: work.generation))
+    }
+
+    /// 요청한 세션이 아직 끝나지 않았는지입니다. 장벽을 닫은 뒤 늦게 읽은 요청이 다음 회원을 끝내지 않게 합니다.
+    public func isPending(_ request: SessionTerminationRequest) -> Bool {
+        !isClosed && request.generation == generation
     }
 
     /// 지금 상태부터 바뀔 때마다 받는 흐름입니다. 세션 전환을 놓치지 않도록 중간 상태도 버리지 않습니다.
@@ -111,6 +128,11 @@ public actor SessionGate {
         publish(.guest(notice: notice))
     }
 
+    /// 종료 정리가 재시도를 다 쓰고도 끝나지 않았습니다. 루트는 로그인 화면 대신 재시도 화면을 보입니다. 장벽 상태는 바꾸지 않습니다.
+    public func failCleanup() {
+        publish(.cleanupFailed)
+    }
+
     func publish(_ newState: SessionState) {
         guard newState != state else { return }
         state = newState
@@ -120,7 +142,7 @@ public actor SessionGate {
     }
 
     private func isCurrent(_ work: SessionWork) -> Bool {
-        !isClosed && work.generation == generation
+        !isClosed && work.generation == generation && endingGeneration != generation
     }
 
     private func nextID() -> UInt64 {

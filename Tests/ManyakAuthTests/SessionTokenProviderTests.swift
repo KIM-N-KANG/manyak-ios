@@ -40,16 +40,12 @@ struct SessionTokenProviderTests {
         SessionTokenProvider(gate: gate, vault: vault, client: makeClient(stub), clock: clock)
     }
 
-    /// 이 시점까지 보낸 종료 요청 가운데 첫 요청이고 없으면 `nil`입니다.
-    /// 표지 요청을 넣고 처음 받은 것이 표지이면 그 전에 보낸 요청이 없습니다. 표지는 기대하는 요청과 달라야 합니다.
-    private func firstTerminationRequest(
-        sentinel: SessionEndNotice = .tokenPersistenceFailed
-    ) async throws -> SessionEndNotice? {
-        let work = try #require(await gate.begin())
-        await gate.requestTermination(sentinel, for: work)
+    /// 지금 세대에서 보낸 종료 요청이고 없으면 `nil`입니다.
+    /// 종료를 요청한 세대는 새 작업을 받지 않으므로 작업을 시작할 수 있으면 요청이 없습니다.
+    private func terminationRequest() async -> SessionEndNotice? {
+        guard await gate.begin() == nil else { return nil }
         var requests = gate.terminationRequests.makeAsyncIterator()
-        let first = await requests.next()
-        return first == sentinel ? nil : first
+        return await requests.next()?.notice
     }
 
     @Test("만료까지 여유가 있으면 요청 없이 저장된 토큰을 현재 세대로 돌려준다")
@@ -89,7 +85,9 @@ struct SessionTokenProviderTests {
         let client = AuthorizedHTTPClient(client: makeClient(stub), tokens: provider(stub))
 
         let sends = (0..<3).map { _ in Task { try await client.send(HTTPRequest(.post, "chats/a/messages")) } }
-        #expect(await waitUntil { stub.requests.contains(where: isRefresh) })
+        #expect(await waitUntil { stub.requests.contains(where: isRefresh) && stub.requests.count == 4 })
+        // 401을 받은 나머지 요청이 진행 중 재발급을 기다리기 시작할 시간을 줍니다.
+        try await Task.sleep(for: .milliseconds(100))
         latch.open()
         for send in sends {
             #expect(try await send.value.failure == nil)
@@ -97,6 +95,27 @@ struct SessionTokenProviderTests {
 
         #expect(stub.requests.filter(isRefresh).count == 1)
         #expect(stub.requests.filter { !isRefresh($0) }.count == 6)
+    }
+
+    @Test("만료가 임박한 토큰으로 동시에 요청해도 재발급은 하나다")
+    func singleRefreshForConcurrentExpiry() async throws {
+        let latch = Latch()
+        let stub = HTTPStub { _ in
+            await latch.wait()
+            return tokenJSON(access: "access-2", refresh: "refresh-2")
+        }
+        let provider = provider(stub)
+        clock.advance(by: .seconds(1741))
+
+        let requests = (0..<3).map { _ in Task { try await provider.accessToken() } }
+        #expect(await waitUntil { stub.requests.count == 1 })
+        try await Task.sleep(for: .milliseconds(100))
+        latch.open()
+        for request in requests {
+            #expect(try await request.value.get().value == "access-2")
+        }
+
+        #expect(stub.requests.count == 1)
     }
 
     @Test("401을 받은 토큰이 이미 교체됐으면 재발급 없이 현재 토큰을 돌려준다")
@@ -142,7 +161,7 @@ struct SessionTokenProviderTests {
         }
 
         #expect(storage.item == .available(original))
-        #expect(try await firstTerminationRequest() == nil)
+        #expect(await terminationRequest() == nil)
     }
 
     @Test(
@@ -155,10 +174,15 @@ struct SessionTokenProviderTests {
         let stub = HTTPStub { _ in .json(#"{"code":"X"}"#, status: status) }
         let rejected = AccessToken(value: "access-1", generation: 0)
 
-        let result = try await provider(stub).accessToken(afterUnauthorized: rejected)
+        let provider = provider(stub)
+
+        let result = try await provider.accessToken(afterUnauthorized: rejected)
+        let next = try await provider.accessToken(afterUnauthorized: rejected)
 
         #expect(result.failure == .unauthorized)
-        #expect(try await firstTerminationRequest() == notice)
+        #expect(next.failure == .unauthorized)
+        #expect(stub.requests.count == 1)
+        #expect(await terminationRequest() == notice)
     }
 
     @Test("회전한 토큰을 저장하지 못하면 종료를 요청하고 이전 refresh 토큰을 다시 쓰지 않는다")
@@ -175,7 +199,7 @@ struct SessionTokenProviderTests {
         #expect(second.failure == .unauthorized)
         #expect(stub.requests.count == 1)
         #expect(vault.refreshTokenForServerLogout() == "refresh-2")
-        #expect(try await firstTerminationRequest(sentinel: .accountSuspended) == .tokenPersistenceFailed)
+        #expect(await terminationRequest() == .tokenPersistenceFailed)
     }
 
     @Test("재발급 중 장벽이 닫히면 재발급을 취소하고 새 토큰을 저장하지 않는다")
@@ -202,11 +226,11 @@ struct SessionTokenProviderTests {
         let stub = HTTPStub { _ in .init(status: 500) }
         storage.setItem(.unreadable)
         #expect(try await provider(stub).accessToken().failure == .unknown)
-        #expect(try await firstTerminationRequest() == nil)
+        #expect(await terminationRequest() == nil)
 
         storage.setItem(.corrupt)
         #expect(try await provider(stub).accessToken().failure == .unauthorized)
-        #expect(try await firstTerminationRequest() == .reauthenticationRequired)
+        #expect(await terminationRequest() == .reauthenticationRequired)
         #expect(stub.requests.isEmpty)
     }
 
@@ -231,7 +255,7 @@ struct SessionTokenProviderTests {
         #expect(await gate.state == .pending)
 
         storage.setWriteSucceeds(true)
-        #expect(await provider.adopt(issued, for: try #require(await gate.begin())) == .adopted)
+        #expect(await provider.adopt(issued, for: try #require(await gate.begin())) == .stored)
         #expect(await gate.state == .member)
         #expect(try await provider.accessToken().get().value == "access-9")
 

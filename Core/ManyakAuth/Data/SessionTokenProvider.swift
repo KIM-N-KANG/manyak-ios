@@ -5,7 +5,7 @@ import ManyakNetwork
 /// 인증 요청 계층에 토큰을 주는 재발급 액터입니다. 앱 전체에서 하나만 만듭니다.
 ///
 /// 만료가 임박했거나 401을 받은 토큰이 현재 토큰이면 재발급합니다. 진행 중인 재발급은 세대마다 하나이고
-/// 동시에 들어온 요청은 같은 결과를 기다립니다. 서버는 이미 회전한 refresh 토큰을 다시 받으면 세션을 폐기하므로
+/// 동시에 들어온 요청은 같은 결과를 기다립니다. 서버는 유예 시간이 지나 이미 회전한 refresh 토큰을 다시 받으면 세션을 폐기하므로
 /// 재발급이 둘 동시에 나가면 회원이 예고 없이 로그아웃됩니다.
 public actor SessionTokenProvider: AccessTokenProvider {
     private let session: SessionTokens
@@ -31,22 +31,9 @@ public actor SessionTokenProvider: AccessTokenProvider {
     }
 
     /// 로그인과 가입 완료가 받은 토큰을 저장하고 회원을 공개합니다. 저장과 공개는 같은 격리 안에서 합니다.
-    func adopt(_ issued: IssuedTokens, for work: SessionWork) async -> TokenAdoption {
-        let vault = session.vault
-        let receivedAt = session.clock.now()
-        let receivedAtContinuous = session.clock.continuousNow()
-        let stored = await session.gate.commitIsolated(work) { gate in
-            let stored = vault.store(issued, receivedAt: receivedAt, receivedAtContinuous: receivedAtContinuous)
-            if stored {
-                gate.publish(.member)
-            }
-            return stored
-        }
-        switch stored {
-        case .none: return .sessionEnded
-        case .some(true): return .adopted
-        case .some(false): return .writeFailed
-        }
+    /// `writeFailed`이면 서버 세션은 이미 생겼으므로 호출자가 저장하지 못한 refresh 토큰으로 서버 로그아웃을 시도합니다.
+    func adopt(_ issued: IssuedTokens, for work: SessionWork) async -> TokenPersistence {
+        await session.persist(issued, for: work, publishingMember: true)
     }
 
     private func token(
@@ -130,12 +117,20 @@ private struct SessionTokens: Sendable {
                 decoding: IssuedTokens.self
             )
         } catch {
-            // 장벽이 닫혀 취소됐습니다. 세션은 이미 끝나는 중입니다.
-            return .failure(.unauthorized)
+            // 장벽이 닫혀 취소됐으면 세션이 끝나는 중이고, 그 밖의 취소는 세션을 두고 이 요청만 실패시킵니다.
+            return await gate.commit(work) { true } == nil ? .failure(.unauthorized) : .failure(.unknown)
         }
         switch response {
         case .success(let issued):
-            return await keep(issued, for: work)
+            switch await persist(issued, for: work, publishingMember: false) {
+            case .stored:
+                return .success(issued.accessToken)
+            case .writeFailed:
+                await gate.requestTermination(.tokenPersistenceFailed, for: work)
+                return .failure(.unauthorized)
+            case .sessionEnded:
+                return .failure(.unauthorized)
+            }
         case .failure(.unauthorized):
             await gate.requestTermination(.reauthenticationRequired, for: work)
             return .failure(.unauthorized)
@@ -148,28 +143,29 @@ private struct SessionTokens: Sendable {
         }
     }
 
-    private func keep(_ issued: IssuedTokens, for work: SessionWork) async -> DomainResult<String> {
+    /// 받은 토큰을 `work`의 세대가 아직 현재일 때만 저장합니다. 장벽이 닫힌 뒤 도착한 결과는 버립니다.
+    func persist(_ issued: IssuedTokens, for work: SessionWork, publishingMember: Bool) async -> TokenPersistence {
         let vault = vault
         let receivedAt = clock.now()
         let receivedAtContinuous = clock.continuousNow()
-        let stored = await gate.commit(work) {
-            vault.store(issued, receivedAt: receivedAt, receivedAtContinuous: receivedAtContinuous)
+        let stored = await gate.commitIsolated(work) { gate in
+            let stored = vault.store(issued, receivedAt: receivedAt, receivedAtContinuous: receivedAtContinuous)
+            if stored, publishingMember {
+                gate.publish(.member)
+            }
+            return stored
         }
         switch stored {
-        case .some(true):
-            return .success(issued.accessToken)
-        case .some(false):
-            await gate.requestTermination(.tokenPersistenceFailed, for: work)
-            return .failure(.unauthorized)
-        case .none:
-            return .failure(.unauthorized)
+        case .none: return .sessionEnded
+        case .some(true): return .stored
+        case .some(false): return .writeFailed
         }
     }
 }
 
 /// 받은 토큰을 반영한 결과입니다.
-enum TokenAdoption: Sendable, Equatable {
-    case adopted
+enum TokenPersistence: Sendable, Equatable {
+    case stored
     /// 저장하지 못했습니다. 호출자는 회원으로 공개하지 않습니다.
     case writeFailed
     /// 그 사이 종료가 시작돼 결과를 버렸습니다.

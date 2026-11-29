@@ -29,11 +29,13 @@ struct SessionGateTests {
 
         _ = await gate.commitIsolated(work) { gate in gate.publish(.member) }
         await gate.closeBarrier()
+        await gate.failCleanup()
         await gate.reopen(notice: .accountSuspended)
 
         #expect(await states.next() == .pending)
         #expect(await states.next() == .member)
         #expect(await states.next() == .pending)
+        #expect(await states.next() == .cleanupFailed)
         #expect(await states.next() == .guest(notice: .accountSuspended))
     }
 
@@ -80,8 +82,8 @@ struct SessionGateTests {
         latch.open()
     }
 
-    @Test("끝난 세대의 종료 요청은 보내지 않는다")
-    func ignoresStaleTerminationRequest() async throws {
+    @Test("종료 요청은 세대마다 한 번이고 끝난 세대에서는 보내지 않는다")
+    func sendsOneTerminationRequestPerGeneration() async throws {
         let gate = SessionGate(clock: ManualClock())
         let old = try #require(await gate.begin())
         await gate.closeBarrier()
@@ -90,8 +92,32 @@ struct SessionGateTests {
 
         await gate.requestTermination(.reauthenticationRequired, for: old)
         await gate.requestTermination(.accountSuspended, for: current)
+        await gate.requestTermination(.reauthenticationRequired, for: current)
 
         var requests = gate.terminationRequests.makeAsyncIterator()
-        #expect(await requests.next() == .accountSuspended)
+        let request = try #require(await requests.next())
+        #expect(request.notice == .accountSuspended)
+        #expect(await gate.isPending(request))
+        #expect(await gate.begin() == nil)
+        #expect(await gate.commit(current) { true } == nil)
+
+        await gate.closeBarrier()
+        await gate.reopen(notice: nil)
+        await gate.requestTermination(.tokenPersistenceFailed, for: try #require(await gate.begin()))
+        #expect(await requests.next()?.notice == .tokenPersistenceFailed)
+    }
+
+    @Test("장벽을 닫은 뒤 읽은 종료 요청은 다시 로그인한 세션을 끝내지 않는다")
+    func staleRequestIsNotPending() async throws {
+        let gate = SessionGate(clock: ManualClock())
+        await gate.requestTermination(.reauthenticationRequired, for: try #require(await gate.begin()))
+        await gate.closeBarrier()
+        await gate.reopen(notice: .reauthenticationRequired)
+
+        var requests = gate.terminationRequests.makeAsyncIterator()
+        let request = try #require(await requests.next())
+
+        #expect(!(await gate.isPending(request)))
+        #expect(await gate.begin() != nil)
     }
 }
