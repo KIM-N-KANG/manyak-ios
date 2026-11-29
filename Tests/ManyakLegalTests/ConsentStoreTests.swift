@@ -328,7 +328,8 @@ struct ConsentStoreTests {
     }
 
     // 아래 세 테스트는 둘째 Intent를 첫 Intent의 Event가 반영되기 전에 보냅니다. 같은 메인 액터 차례에 연달아 보내면
-    // Intent 처리가 Event 반영보다 먼저 돌 수 있어, 경쟁을 놓치지 않도록 한 테스트 안에서 여러 번 반복합니다.
+    // Intent 처리가 Event 반영보다 먼저 돌 수 있어 한 테스트 안에서 여러 번 반복합니다. 경쟁은 확률적이라
+    // 수정 전 코드에서도 200회 중 1~2회만 실패했습니다. 기다림 자체는 `MviStoreContractTests`가 결정적으로 검증합니다.
     private static let raceRounds = 50
 
     /// 반복마다 새 대역으로 만든 가입 대기 Store입니다. 대역의 흐름은 소비자 하나만 받습니다.

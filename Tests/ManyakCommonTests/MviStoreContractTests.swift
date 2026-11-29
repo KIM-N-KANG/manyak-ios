@@ -41,6 +41,17 @@ struct MviStoreContractTests {
         #expect(Set(store.state.recorded.map(\.worker)) == Set(0..<200))
     }
 
+    @Test("보낸 Event의 반영을 기다리면 같은 처리 안에서 보낸 Event도 반영된 state를 본다")
+    func awaitDispatchedEventsSeesOwnEvents() async {
+        let store = RecordingStore()
+        let collector = EffectCollector(store.effects())
+
+        // 처리 안에서 보낸 Event는 그 처리가 중단되기 전까지 반영되지 않으므로 기다리지 않으면 결정적으로 0을 봅니다.
+        store.send(.recordThenCount(3))
+
+        #expect(await waitUntil { collector.received == ["3"] })
+    }
+
     @Test("앞 Intent가 보낸 Event의 반영을 기다린 뒤에는 그 Event가 모두 반영된 state를 본다")
     func awaitDispatchedEventsSeesEarlierEvents() async {
         let store = RecordingStore()
@@ -170,6 +181,8 @@ private enum RecordingIntent: Sendable {
     case fanOut(workers: Int, eventsEach: Int)
     /// 앞서 보낸 Event의 반영을 기다린 뒤 기록 수를 Effect로 냅니다.
     case countAfterDispatched
+    /// 같은 처리 안에서 Event를 보내고 반영을 기다린 뒤 기록 수를 냅니다. 기다리지 않으면 늘 0입니다.
+    case recordThenCount(Int)
 }
 
 private enum RecordingEvent: Sendable {
@@ -192,6 +205,12 @@ private final class RecordingStore: MviStore<RecordingIntent, RecordingEvent, Re
         case .notify(let message):
             emit(message)
         case .countAfterDispatched:
+            await awaitDispatchedEvents()
+            emit("\(state.recorded.count)")
+        case .recordThenCount(let count):
+            for value in 0..<count {
+                dispatch(.recorded(worker: 0, value: value))
+            }
             await awaitDispatchedEvents()
             emit("\(state.recorded.count)")
         case .fanOut(let workers, let eventsEach):
