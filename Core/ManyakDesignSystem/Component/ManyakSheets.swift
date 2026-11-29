@@ -21,12 +21,14 @@ extension View {
         _ title: String,
         isPresented: Binding<Bool>,
         message: String? = nil,
+        cancelLabel: String? = nil,
         confirmLabel: String,
         isDestructive: Bool = false,
         onConfirm: @escaping () -> Void
     ) -> some View {
         alert(title, isPresented: isPresented) {
-            Button(String(localized: "common_close", bundle: .module), role: .cancel) {}
+            // 취소 문구는 기본 "닫기"이고 화면이 "남겨두기"처럼 따로 정할 수 있습니다.
+            Button(cancelLabel ?? String(localized: "common_close", bundle: .module), role: .cancel) {}
             Button(confirmLabel, role: isDestructive ? .destructive : nil, action: onConfirm)
         } message: {
             if let message {
