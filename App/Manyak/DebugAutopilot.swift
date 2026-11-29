@@ -21,6 +21,9 @@
                 case "consentRetry": services.consentStore.send(.retry)
                 case "signOut": await services.termination.signOut()
                 case "retry": await services.termination.retryCleanup()
+                case "themeSystem": services.themeModes.setThemeMode(.system)
+                case "themeLight": services.themeModes.setThemeMode(.light)
+                case "themeDark": services.themeModes.setThemeMode(.dark)
                 default: break
                 }
             }

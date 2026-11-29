@@ -19,6 +19,7 @@ struct ManyakApp: App {
                 .manyakImageLoader(services.imageLoader)
                 .manyakToastOverlay(toast)
                 .manyakTheme()
+                .manyakThemeMode(services.themeModes)
                 .onOpenURL { url in
                     // 제공자 로그인의 복귀를 먼저 SDK에 넘깁니다. 앱 열기 진입은 `false`인 URL만 해석합니다.
                     _ = services.providers.handle(url)
