@@ -35,7 +35,7 @@ struct StoryStartSheet: View {
                 send(.startChat)
             }
         }
-        .animation(.spring(duration: 0.3, bounce: 0), value: state.expandedSheetRow)
+        .animation(theme.motion.expand, value: state.expandedSheetRow)
         .allowsHitTesting(!state.isStartingChat)
         .manyakSheetContent(isLocked: state.isStartingChat)
     }
@@ -98,7 +98,7 @@ struct StoryStartSheet: View {
                     choices: settings.map { ($0.id, $0.name) },
                     selected: setting.id,
                     onSelect: { id in
-                        send(.toggleSheetRow(.startSetting))
+                        // 고르면 Store가 펼친 행을 접습니다.
                         if let id { send(.selectStartSetting(id: id)) }
                     }
                 )
@@ -131,40 +131,46 @@ private struct SheetRowHeader: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            HStack(alignment: .center, spacing: theme.spacing.compact) {
-                VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                    Text(label)
-                        .manyakTextStyle(theme.typography.bodyMedium)
-                        .foregroundStyle(theme.colors.textSubtle)
-                    if !isExpanded {
-                        Text(value)
-                            .manyakTextStyle(theme.typography.bodyLargeStrong)
-                            .foregroundStyle(theme.colors.text)
-                        if let detail, !detail.isEmpty {
-                            Text(detail)
-                                .manyakTextStyle(theme.typography.bodyMedium)
-                                .foregroundStyle(theme.colors.textSubtle)
-                                .lineLimit(2)
-                        }
+        // 펼칠 것이 없는 행은 버튼이 아니라 글로 둡니다. 비활성 버튼이면 VoiceOver가 흐리게로 읽습니다.
+        if isExpandable {
+            Button(action: action) { content }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+        } else {
+            content
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var content: some View {
+        HStack(alignment: .center, spacing: theme.spacing.compact) {
+            VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                Text(label)
+                    .manyakTextStyle(theme.typography.bodyMedium)
+                    .foregroundStyle(theme.colors.textSubtle)
+                if !isExpanded {
+                    Text(value)
+                        .manyakTextStyle(theme.typography.bodyLargeStrong)
+                        .foregroundStyle(theme.colors.text)
+                    if let detail, !detail.isEmpty {
+                        Text(detail)
+                            .manyakTextStyle(theme.typography.bodyMedium)
+                            .foregroundStyle(theme.colors.textSubtle)
+                            .lineLimit(2)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if isExpandable {
-                    Image(ManyakIcon.angleDown)
-                        .resizable()
-                        .frame(width: theme.sizes.icon, height: theme.sizes.icon)
-                        .foregroundStyle(theme.colors.textSubtle)
-                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
-                }
             }
-            .padding(theme.spacing.gutter)
-            .contentShape(.rect)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if isExpandable {
+                Image(ManyakIcon.angleDown)
+                    .resizable()
+                    .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                    .foregroundStyle(theme.colors.textSubtle)
+                    .rotationEffect(.degrees(isExpanded ? 180 : 0))
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(!isExpandable)
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(isExpanded ? "" : value)
+        .padding(theme.spacing.gutter)
+        .contentShape(.rect)
     }
 }
 
@@ -181,7 +187,7 @@ private struct ChoiceList: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: theme.spacing.inline) {
-                    ForEach(Array(choices.enumerated()), id: \.offset) { index, choice in
+                    ForEach(choices, id: \.id) { choice in
                         Button {
                             onSelect(choice.id)
                         } label: {
@@ -208,7 +214,7 @@ private struct ChoiceList: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(choice.id == selected ? [.isSelected, .isButton] : .isButton)
-                        .id(index)
+                        .id(choice.id)
                     }
                 }
                 .padding(.horizontal, theme.spacing.compact)
@@ -219,7 +225,7 @@ private struct ChoiceList: View {
             .onAppear {
                 // 고른 항목보다 두 칸 위부터 보입니다.
                 let index = choices.firstIndex { $0.id == selected } ?? 0
-                proxy.scrollTo(max(0, index - 2), anchor: .top)
+                proxy.scrollTo(choices[max(0, index - 2)].id, anchor: .top)
             }
         }
     }

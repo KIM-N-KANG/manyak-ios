@@ -122,6 +122,35 @@ struct StoryDetailStoreTests {
         #expect(store.state.selectedPersona?.id == "p2")
     }
 
+    @Test("시트는 한 번에 한 행만 펼치고 고르면 접는다")
+    func expandsOneRow() async {
+        let (store, _) = await loaded()
+        store.send(.openStartSheet)
+        store.send(.toggleSheetRow(.persona))
+        #expect(await waitUntil { store.state.expandedSheetRow == .persona })
+        store.send(.toggleSheetRow(.startSetting))
+        #expect(await waitUntil { store.state.expandedSheetRow == .startSetting })
+        store.send(.selectStartSetting(id: "set-2"))
+        #expect(
+            await waitUntil { store.state.expandedSheetRow == nil && store.state.selectedStartSettingId == "set-2" }
+        )
+        store.send(.toggleSheetRow(.persona))
+        store.send(.selectPersona("p1"))
+        #expect(await waitUntil { store.state.expandedSheetRow == nil && store.state.selectedPersona?.id == "p1" })
+    }
+
+    @Test("생성 중 외부 진입은 결과를 기다리지 않고 시트를 닫는다")
+    func externalEntryCancelsStart() async {
+        let (store, effects) = await loaded()
+        store.send(.openStartSheet)
+        store.send(.startChat)
+        #expect(await waitUntil { chats.calls.waitingCount == 1 })
+        store.send(.dismissForExternalEntry)
+        #expect(await waitUntil { !store.state.isStartSheetPresented && !store.state.isStartingChat })
+        #expect(await waitUntil { chats.calls.waitingCount == 0 })
+        #expect(effects.received.isEmpty)
+    }
+
     @Test("채팅 생성이 실패하면 시트와 선택을 두고 알린다")
     func chatStartFailureKeepsSheet() async {
         let (store, effects) = await loaded()

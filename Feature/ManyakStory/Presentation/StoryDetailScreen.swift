@@ -106,6 +106,8 @@ public struct StoryDetailScreen: View {
                         }
                         // 이 버튼은 바로 만들지 않고 시트를 엽니다. 진행 표시는 시트 안 버튼에 둡니다.
                         ManyakButton(StoryDetailText.startChat, fillsWidth: true) { store.send(.openStartSheet) }
+                            // 채팅방으로 넘어가는 동안에는 시트를 다시 열지 않습니다.
+                            .disabled(state.isStartingChat)
                     }
                 }
             }

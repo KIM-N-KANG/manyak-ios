@@ -241,6 +241,8 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
             await awaitDispatchedEvents()
             report.handle(intent, state: state.report, store: self) { .report($0) }
         case .dismissForExternalEntry:
+            // 생성 중이면 결과를 기다리지 않습니다. 외부 진입이 연 화면 위에 채팅방이 쌓이지 않게 합니다.
+            cancel(Work.startChat)
             dispatch(.dismissedForExternalEntry)
             report.handle(.dismissForExternalEntry, state: state.report, store: self) { .report($0) }
         default:
@@ -272,6 +274,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
             else { return }
             analytics.track(.storyDetailStartSettingSelected(storyId: storyId, startSettingId: id))
             dispatch(.startSettingSelected(id: id))
+            dispatch(.sheetRowToggled(nil))
         case .openThumbnail:
             await awaitDispatchedEvents()
             guard let url = state.detail?.coverURL else { return }
@@ -341,8 +344,8 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
             guard state.selectedPersona?.id != id else { return }
             analytics.track(.storyDetailPersonaSelected(storyId: storyId, personaId: id))
             dispatch(.personaPicked(id))
-            // 직접 고르면 방금 만든 페르소나의 미리 고르기를 버립니다.
-            personas.consumeCreatedPersona()
+            // 직접 고르면 이 상세에서 만든 페르소나의 미리 고르기를 버립니다. 다른 상세의 것은 둡니다.
+            consumeOwnCreatedPersona()
         case .createPersona:
             analytics.track(.storyDetailPersonaCreateButtonClicked(storyId: storyId))
             guard state.personas.count < Persona.maxCount else {
@@ -362,12 +365,16 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         }
     }
 
+    private func consumeOwnCreatedPersona() {
+        if personas.createdPersona?.storyId == storyId { personas.consumeCreatedPersona() }
+    }
+
     private func startChat() {
         guard !isRunning(Work.startChat), let detail = state.detail else { return }
         let personaId = state.selectedPersona?.id
         // 고른 값을 직접 고른 것으로 굳혀 채팅방에서 돌아와도 같은 주인공이 보이게 합니다.
         dispatch(.personaPicked(personaId))
-        personas.consumeCreatedPersona()
+        consumeOwnCreatedPersona()
         analytics.track(.storyDetailChatStartButtonClicked(storyId: storyId, personaId: personaId))
         let chats = chats
         let storyId = detail.id
@@ -526,7 +533,9 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
             state.isDeleting = false
         case .dismissedForExternalEntry:
             state.isOptionsPresented = false
-            if !state.isStartingChat { state.isStartSheetPresented = false }
+            state.isStartSheetPresented = false
+            state.expandedSheetRow = nil
+            state.isStartingChat = false
             state.pendingOption = nil
             state.imageViewerURL = nil
             // 보낸 삭제는 끝까지 기다립니다. 확인만 띄운 상태면 닫습니다.
