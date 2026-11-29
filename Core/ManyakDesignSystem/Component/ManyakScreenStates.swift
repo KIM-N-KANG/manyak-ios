@@ -69,10 +69,6 @@ private struct MinimumRefresh: ViewModifier {
 ///
 /// 동작 줄이기에서는 불투명도 1로 멈춥니다. 골격은 VoiceOver 탐색 대상이 아닙니다.
 public struct ManyakSkeleton<Content: View>: View {
-    @Environment(\.manyakTheme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isDimmed = false
-
     private let content: Content
 
     public init(@ViewBuilder content: () -> Content) {
@@ -81,6 +77,26 @@ public struct ManyakSkeleton<Content: View>: View {
 
     public var body: some View {
         content
+            .manyakSkeletonPulse()
+            .accessibilityHidden(true)
+            .manyakAppearsAfterDelay()
+    }
+}
+
+extension View {
+    /// 골격과 같은 맥박으로 불투명도 1과 0.5 사이를 오갑니다. 동작 줄이기에서는 불투명도 1로 멈춥니다.
+    func manyakSkeletonPulse() -> some View {
+        modifier(SkeletonPulse())
+    }
+}
+
+private struct SkeletonPulse: ViewModifier {
+    @Environment(\.manyakTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isDimmed = false
+
+    func body(content: Content) -> some View {
+        content
             .opacity(isDimmed && !reduceMotion ? 0.5 : 1)
             .onAppear {
                 let pulse = Double(theme.motion.skeletonPulseMillis) / 1000
@@ -88,8 +104,6 @@ public struct ManyakSkeleton<Content: View>: View {
                     isDimmed = true
                 }
             }
-            .accessibilityHidden(true)
-            .manyakAppearsAfterDelay()
     }
 }
 
