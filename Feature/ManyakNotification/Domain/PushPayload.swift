@@ -30,9 +30,16 @@ struct PushPayload: Equatable, Sendable {
         return true
     }
 
-    /// 알림을 누른 순간의 `client_notification_opened`입니다. 링크에 UTM 네 값이 모두 있고 종류가 있을 때만 만듭니다.
-    /// 로그인 전이거나 다른 회원의 알림이라 홈으로 가도 보냅니다.
+    /// 알림을 누른 순간의 `client_notification_opened`입니다. 로그인 전이거나 다른 회원의 알림이라 홈으로 가도 보냅니다.
     var openedEvent: AnalyticsEvent? {
+        AnalyticsEvent.notificationOpened(deepLink: deepLink, type: type)
+    }
+}
+
+extension AnalyticsEvent {
+    /// 푸시와 알림함 카드를 누른 순간의 이벤트입니다. 링크에 UTM 네 값이 모두 있고 종류가 있을 때만 만듭니다.
+    /// UTM은 링크 쿼리의 값을 디코딩해 그대로 싣고 `notification_type`은 서버 종류 원문입니다.
+    static func notificationOpened(deepLink: String?, type: String?) -> AnalyticsEvent? {
         guard let type, let deepLink, let items = URLComponents(string: deepLink)?.queryItems else { return nil }
         func value(_ name: String) -> String? {
             items.first { $0.name == name }?.value.flatMap { $0.isEmpty ? nil : $0 }

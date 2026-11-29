@@ -5,6 +5,7 @@ import ManyakLegal
 import ManyakMy
 import ManyakNavigation
 import ManyakNotice
+import ManyakNotification
 import ManyakStory
 import ManyakStudio
 import SwiftUI
@@ -38,6 +39,24 @@ struct RouteScreen: View {
                     navigator.push(.invite)
                 }
             }
+        case .notificationInbox:
+            InboxScreen(
+                store: InboxStore(
+                    api: services.inboxAPI,
+                    counter: services.notificationUnread,
+                    analytics: services.analytics,
+                    clock: services.clock
+                ),
+                now: services.clock.now,
+                onNavigate: { destination in
+                    switch destination {
+                    case .push(let routes): routes.forEach(navigator.push)
+                    // 알림함을 연 탭을 루트로 되돌린 뒤 제작 탭 루트를 엽니다.
+                    case .studio: navigator.returnToRoot(.studio, .notificationInbox)
+                    }
+                },
+                onOpenSettings: { navigator.push(.notificationSettings) }
+            )
         case .noticeList:
             NoticeListScreen(
                 store: NoticeListStore(api: NoticeAPI(client: services.httpClient)),
