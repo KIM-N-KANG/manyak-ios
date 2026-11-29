@@ -106,7 +106,12 @@ let package = Package(
         .target(name: "ManyakNotice", dependencies: base, path: "Feature/ManyakNotice"),
         .target(name: "ManyakNotification", dependencies: base, path: "Feature/ManyakNotification"),
         .target(name: "ManyakOnboarding", dependencies: base, path: "Feature/ManyakOnboarding"),
-        .target(name: "ManyakStory", dependencies: base + ["ManyakReport"], path: "Feature/ManyakStory"),
+        .target(
+            name: "ManyakStory",
+            dependencies: base + ["ManyakReport"],
+            path: "Feature/ManyakStory",
+            resources: [.process("Resources")]
+        ),
         .target(name: "ManyakStudio", dependencies: base + ["ManyakReport"], path: "Feature/ManyakStudio"),
         // 테스트 타깃만 의존하는 공용 테스트 도구
         .target(name: "ManyakTesting", dependencies: ["ManyakCommon"], path: "Core/ManyakTesting"),

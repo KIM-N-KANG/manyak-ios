@@ -206,3 +206,52 @@ public struct ManyakStoryCoverPlaceholder: View {
             .accessibilityLabel(String(localized: "story_thumbnail_placeholder", bundle: .module))
     }
 }
+
+/// 표지 오른쪽 아래의 수 뱃지(턴 수, 좋아요 수)입니다. 뒤 표지를 흐리는 재질 위에 어두운 바탕을 덮어 어떤 표지에서도 읽힙니다.
+public struct ManyakCoverCountBadge: View {
+    public enum Kind: Sendable {
+        case turns
+        case likes
+    }
+
+    @Environment(\.manyakTheme) private var theme
+
+    private let kind: Kind
+    private let count: Int
+    private let scale: ManyakStoryBadgeScale
+
+    public init(_ kind: Kind, count: Int, scale: ManyakStoryBadgeScale) {
+        self.kind = kind
+        self.count = count
+        self.scale = scale
+    }
+
+    public var body: some View {
+        HStack(spacing: theme.spacing.hairline) {
+            Image(kind == .turns ? ManyakIcon.dialog : ManyakIcon.heartOutline)
+                .resizable()
+                .frame(width: iconSize, height: iconSize)
+            Text(ManyakCompactCount.format(count))
+                .manyakTextStyle(scale.textStyle(theme))
+                .lineLimit(1)
+        }
+        .foregroundStyle(theme.colors.textOnImage)
+        .padding(.horizontal, scale.horizontalPadding(theme))
+        .padding(.vertical, scale.verticalPadding(theme))
+        .frame(minHeight: scale.minHeight(theme))
+        .background(theme.colors.backgroundOnImage, in: theme.shapes.pill)
+        .background(.ultraThinMaterial, in: theme.shapes.pill)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+    }
+
+    private var iconSize: CGFloat {
+        scale == .large ? theme.sizes.iconSmall : theme.sizes.coverBadgeIconCompact
+    }
+
+    private var label: String {
+        let key: String.LocalizationValue =
+            kind == .turns ? "story_turn_count_description" : "story_like_count_description"
+        return String(format: String(localized: key, bundle: .module), ManyakCompactCount.format(count))
+    }
+}
