@@ -21,7 +21,7 @@ struct StoryReportSubmissionTests {
         store.send(.report(.open(storyId: "story-1")))
         store.send(.report(.selectReason(.spam)))
         store.send(.report(.changeDetail(detail)))
-        #expect(await waitUntil { store.state.report.form?.canSubmit == true })
+        #expect(await waitUntil { store.state.report.canSubmit })
         store.send(.report(.submit))
         #expect(await waitUntil { harness.stub.requests.count == expectedRequests })
     }
@@ -33,8 +33,10 @@ struct StoryReportSubmissionTests {
 
         store.send(.report(.open(storyId: nil)))
         store.send(.report(.open(storyId: "story-1")))
-
         #expect(await waitUntil { store.state.report.isPresented })
+        store.send(.report(.sheetAppeared))
+
+        #expect(await waitUntil { !harness.analytics.events.isEmpty })
         #expect(
             harness.analytics.events == [
                 AnalyticsEvent(
@@ -44,6 +46,54 @@ struct StoryReportSubmissionTests {
             ]
         )
         #expect(harness.analytics.events.first?.screenName == "report")
+    }
+
+    @Test("같은 차례에 열기를 두 번 받아도 시트가 한 번 나타나면 열림 이벤트는 한 번이다")
+    func opensOnceForRepeatedOpen() async throws {
+        let harness = ReportHarness { _ in .init(status: 201) }
+        let store = harness.makeStore()
+
+        store.send(.report(.open(storyId: "story-1")))
+        store.send(.report(.open(storyId: "story-2")))
+        #expect(await waitUntil { store.state.report.isPresented })
+        store.send(.report(.sheetAppeared))
+        try await Task.sleep(for: .milliseconds(50))
+
+        #expect(store.state.report.form?.storyId == "story-1")
+        #expect(harness.analytics.named("client_report_sheet_opened").count == 1)
+        #expect(harness.analytics.events.first?.properties["target_id"] == "story-1")
+    }
+
+    @Test("외부 진입으로 닫힌 뒤 다시 열면 앞선 제출이 끝날 때까지 신고하기를 막고 끝나면 보낼 수 있다")
+    func reopenedSheetWaitsForPendingSubmission() async throws {
+        let gate = Gate()
+        let attempts = AttemptCounter()
+        let harness = ReportHarness { _ in
+            if attempts.next() == 1 { try await gate.wait() }
+            return .init(status: 201)
+        }
+        let store = harness.makeStore()
+        await submit(store, harness)
+        store.send(.report(.dismissForExternalEntry))
+        #expect(await waitUntil { !store.state.report.isPresented })
+
+        store.send(.report(.open(storyId: "story-1")))
+        store.send(.report(.selectReason(.etc)))
+        #expect(await waitUntil { store.state.report.form?.reason == .etc })
+        #expect(!store.state.report.canSubmit)
+        store.send(.report(.submit))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(harness.stub.requests.count == 1)
+        #expect(store.state.report.form?.isSending == false)
+
+        gate.open()
+        #expect(await waitUntil { store.state.report.canSubmit })
+        #expect(store.state.report.form?.reason == .etc)
+        store.send(.report(.submit))
+
+        #expect(await waitUntil { !store.state.report.isPresented })
+        #expect(harness.stub.requests.count == 2)
+        #expect(harness.toasts.messages == [submittedToast, submittedToast])
     }
 
     @Test("느린 요청 중 연타해도 요청과 제출 이벤트는 한 번이고 접수되면 닫고 토스트를 띄운다")
@@ -89,7 +139,7 @@ struct StoryReportSubmissionTests {
         let store = harness.makeStore()
         store.send(.report(.open(storyId: "story-1")))
         store.send(.report(.selectReason(.spam)))
-        #expect(await waitUntil { store.state.report.form?.canSubmit == true })
+        #expect(await waitUntil { store.state.report.canSubmit })
 
         store.send(.report(.submit))
         store.send(.report(.submit))

@@ -14,10 +14,6 @@ public struct StoryReportState: Equatable, Sendable {
             StoryReportDetail.length(of: detail)
         }
 
-        public var canSubmit: Bool {
-            reason != nil && !isSending
-        }
-
         var submission: StoryReportSubmission? {
             guard let reason else { return nil }
             return StoryReportSubmission(storyId: storyId, reason: reason, detail: StoryReportDetail.payload(detail))
@@ -26,11 +22,18 @@ public struct StoryReportState: Equatable, Sendable {
 
     /// `nil`이면 닫혀 있습니다.
     public private(set) var form: Form?
+    /// 시작한 제출이 아직 끝나지 않았습니다. 외부 진입이 전송 중 시트를 닫아도 결과가 올 때까지 남습니다.
+    public private(set) var isSubmissionPending = false
 
     public init() {}
 
     public var isPresented: Bool {
         form != nil
+    }
+
+    /// 사유를 골랐고 앞선 제출이 끝났을 때만 신고하기를 누를 수 있습니다.
+    public var canSubmit: Bool {
+        form?.reason != nil && !isSubmissionPending
     }
 
     /// 순수 함수입니다. 소비 화면 Store의 `reduce`에서 부릅니다.
@@ -55,8 +58,10 @@ public struct StoryReportState: Equatable, Sendable {
         case .submitStarted:
             if form?.submission != nil {
                 next.form?.isSending = true
+                next.isSubmissionPending = true
             }
         case .submitFinished(let outcome):
+            next.isSubmissionPending = false
             // 전송 중인 폼만 결과를 받습니다. 외부 진입으로 닫힌 뒤 다시 연 폼은 이전 제출의 결과로 닫지 않습니다.
             guard form?.isSending == true else { break }
             switch outcome {

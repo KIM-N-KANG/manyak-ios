@@ -7,6 +7,8 @@ public enum StoryReportIntent: Equatable, Sendable {
     case open(storyId: String?)
     case selectReason(StoryReportReason)
     case changeDetail(String)
+    /// 신고 시트가 화면에 나타났습니다. 시트가 보냅니다.
+    case sheetAppeared
     case close
     case submit
     /// 외부 진입이 화면 위 시트를 닫을 때 소비 화면 Store가 보냅니다.
@@ -39,8 +41,11 @@ public struct StoryReportController {
         switch intent {
         case .open(let storyId):
             guard let storyId, !state.isPresented else { return }
-            analytics.track(.reportSheetOpened(storyId: storyId, source: source))
             store.dispatch(event(.opened(storyId: storyId)))
+        case .sheetAppeared:
+            // 같은 차례에 열기를 두 번 받으면 둘 다 닫힌 state를 보지만 시트는 한 번만 나타나므로 여기서 셉니다.
+            guard let form = state.form else { return }
+            analytics.track(.reportSheetOpened(storyId: form.storyId, source: source))
         case .selectReason(let reason):
             store.dispatch(event(.reasonSelected(reason)))
         case .changeDetail(let detail):
@@ -50,7 +55,7 @@ public struct StoryReportController {
         case .dismissForExternalEntry:
             store.dispatch(event(.dismissedForExternalEntry))
         case .submit:
-            guard let form = state.form, !form.isSending, let submission = form.submission else { return }
+            guard state.canSubmit, let submission = state.form?.submission else { return }
             submit(submission, store: store, event: event)
         }
     }

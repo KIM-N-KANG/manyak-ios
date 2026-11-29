@@ -39,8 +39,9 @@ struct StoryReportStateTests {
     func requiresReason() {
         let state = reduce([.opened(storyId: "story-1"), .submitStarted])
 
-        #expect(state.form?.canSubmit == false)
+        #expect(!state.canSubmit)
         #expect(state.form?.isSending == false)
+        #expect(!state.isSubmissionPending)
     }
 
     @Test("상세 입력에 UTF-16 500 상한을 적용하고 글자 수를 같은 단위로 보인다")
@@ -58,7 +59,7 @@ struct StoryReportStateTests {
         #expect(state.form?.isSending == true)
         #expect(state.form?.reason == .spam)
         #expect(state.form?.detail == "상세")
-        #expect(state.form?.canSubmit == false)
+        #expect(!state.canSubmit)
     }
 
     @Test("접수되면 닫는다")
@@ -71,6 +72,7 @@ struct StoryReportStateTests {
         let state = reduce(sending + [.submitFinished(outcome)])
 
         #expect(state.form?.isSending == false)
+        #expect(state.canSubmit)
         #expect(state.form?.reason == .spam)
         #expect(state.form?.detail == "상세")
     }
@@ -85,6 +87,21 @@ struct StoryReportStateTests {
 
         #expect(!dismissed.isPresented)
         #expect(reopened.form?.reason == .etc)
+    }
+
+    @Test("외부 진입으로 닫힌 뒤 다시 연 폼은 앞선 제출의 결과가 올 때까지 제출할 수 없다")
+    func reopenedFormWaitsForPendingSubmission() {
+        let reopened = reduce(
+            sending + [.dismissedForExternalEntry, .opened(storyId: "story-1"), .reasonSelected(.etc)]
+        )
+        let finished = reopened.reduced(.submitFinished(.failed(.network)))
+
+        #expect(reopened.isSubmissionPending)
+        #expect(!reopened.canSubmit)
+        #expect(reopened.form?.isSending == false)
+        #expect(!finished.isSubmissionPending)
+        #expect(finished.canSubmit)
+        #expect(finished.form?.reason == .etc)
     }
 
     @Test("전송 변환 뒤 상세가 없으면 null로 보낸다")
