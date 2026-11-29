@@ -11,8 +11,11 @@ struct ChatTranscript: View {
     let items: [ChatTranscriptItem]
     /// 겹침 헤더 높이입니다. 첫 본문이 헤더 아래에서 시작하도록 그만큼 비웁니다.
     let topInset: CGFloat
+    /// 생성 중입니다. 추천을 누르지 못하게 합니다.
+    var isLocked = false
     /// 본문 이미지를 눌렀습니다. 인물 이미지인지 함께 넘깁니다.
     let onOpenImage: (URL, _ isCharacter: Bool) -> Void
+    var onSuggestion: (ChatSuggestionIntent) -> Void = { _ in }
 
     var body: some View {
         ScrollView {
@@ -54,6 +57,10 @@ struct ChatTranscript: View {
                     ChatAIOutput(content: turn.aiOutput, endingName: turn.reachedEnding, onOpenImage: onOpenImage)
                 }
             }
+        case .generation(let generation):
+            ChatGenerationBlock(generation: generation, onOpenImage: onOpenImage)
+        case .suggestions(let suggestions, let progress):
+            ChatSuggestionArea(suggestions: suggestions, progress: progress, isLocked: isLocked, onIntent: onSuggestion)
         }
     }
 }

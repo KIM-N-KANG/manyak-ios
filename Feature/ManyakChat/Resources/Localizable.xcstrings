@@ -199,6 +199,28 @@
         }
       }
     },
+    "chat_room_choices_error": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택지를 만들지 못했어요"
+          }
+        }
+      }
+    },
+    "chat_room_choices_loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택지를 만드는 중"
+          }
+        }
+      }
+    },
     "chat_room_ending_badge": {
       "extractionState": "manual",
       "localizations": {
@@ -210,6 +232,39 @@
         }
       }
     },
+    "chat_room_fill_confirm_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "바꾸기"
+          }
+        }
+      }
+    },
+    "chat_room_fill_confirm_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 작성 중인 내용은 사라져요"
+          }
+        }
+      }
+    },
+    "chat_room_fill_confirm_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작성 중인 내용을 바꿀까요?"
+          }
+        }
+      }
+    },
     "chat_room_load_error": {
       "extractionState": "manual",
       "localizations": {
@@ -217,6 +272,116 @@
           "stringUnit": {
             "state": "translated",
             "value": "채팅을 불러오지 못했어요"
+          }
+        }
+      }
+    },
+    "chat_room_scene_phrase_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어울리는 표정 찾는 중"
+          }
+        }
+      }
+    },
+    "chat_room_scene_phrase_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 내용 준비 중"
+          }
+        }
+      }
+    },
+    "chat_room_scene_phrase_3": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장면 완성 중"
+          }
+        }
+      }
+    },
+    "chat_room_scene_phrase_4": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 대사 고민 중"
+          }
+        }
+      }
+    },
+    "chat_room_scene_status": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 장면을 만들고 있어요"
+          }
+        }
+      }
+    },
+    "chat_room_stream_error": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "응답 생성에 실패했어요"
+          }
+        }
+      }
+    },
+    "chat_room_suggestion_fill": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력창에 넣어 수정"
+          }
+        }
+      }
+    },
+    "chat_room_writing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 내용 준비 중"
+          }
+        }
+      }
+    },
+    "chat_room_writing_status": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "답변을 작성하고 있어요"
+          }
+        }
+      }
+    },
+    "common_retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 시도"
           }
         }
       }
