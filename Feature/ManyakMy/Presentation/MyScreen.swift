@@ -36,6 +36,7 @@ public struct MyScreen: View {
                 onNavigate(.creditCharge(initialTab: .freeCharge))
             },
             onLogout: { store.send(.logout) },
+            onCycleTheme: { store.send(.cycleTheme) },
             onLink: { store.send(.requestLink($0)) }
         )
         .manyakConfirmationAlert(
@@ -100,6 +101,15 @@ struct MyContent: View {
     let onRetryProfile: () -> Void
     let onCharge: () -> Void
     let onLogout: () -> Void
+    var onCycleTheme: () -> Void = {}
+
+    private var themeIcon: ManyakIcon {
+        switch state.themeMode {
+        case .system: .display
+        case .light: .sun
+        case .dark: .moon
+        }
+    }
     var onLink: (AuthProvider) -> Void = { _ in }
 
     var body: some View {
@@ -119,6 +129,15 @@ struct MyContent: View {
                     }
                     MySection(MyText.sectionEvent) {
                         MyInviteMenuRow(inviteReward: state.inputs.inviteReward) { onNavigate(.invite) }
+                    }
+                    MySection(MyText.sectionDisplay) {
+                        MyMenuRow(
+                            MyText.theme,
+                            icon: themeIcon,
+                            trailingText: MyText.themeMode(state.themeMode),
+                            trailingChevron: false,
+                            action: onCycleTheme
+                        )
                     }
                     MySection(MyText.sectionNotification) {
                         MyMenuRow(MyText.notificationSettings, icon: .bell) { onNavigate(.notificationSettings) }

@@ -716,6 +716,17 @@
         }
       }
     },
+    "my_section_display": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면"
+          }
+        }
+      }
+    },
     "my_section_etc": {
       "extractionState": "manual",
       "localizations": {
@@ -756,6 +767,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "페르소나"
+          }
+        }
+      }
+    },
+    "my_theme": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "테마 변경"
+          }
+        }
+      }
+    },
+    "my_theme_dark": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다크 모드"
+          }
+        }
+      }
+    },
+    "my_theme_light": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라이트 모드"
+          }
+        }
+      }
+    },
+    "my_theme_system": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 설정"
           }
         }
       }

@@ -29,6 +29,7 @@
                 store = MyStore(
                     source: PreviewProfiles(scenario: scenario),
                     linker: PreviewLinker(),
+                    themes: PreviewThemes(),
                     policy: PreviewPolicy(inviteReward: scenario == .unknownPolicy ? nil : 2_000),
                     analytics: PreviewAnalytics(),
                     appVersion: "1.0.0",
@@ -129,6 +130,29 @@
 
     private struct PreviewAnalytics: AnalyticsTracking {
         func track(_ event: AnalyticsEvent) {}
+    }
+
+    /// 확인 화면에서는 저장하지 않고 메모리에서만 돕니다.
+    private final class PreviewThemes: ThemeModeAccess, @unchecked Sendable {
+        // 메인 액터에서만 부르는 확인 화면 전용이라 잠그지 않습니다.
+        private var mode = ThemeMode.system
+        private var continuations: [AsyncStream<ThemeMode>.Continuation] = []
+
+        var themeMode: ThemeMode { mode }
+
+        func setThemeMode(_ mode: ThemeMode) {
+            self.mode = mode
+            for continuation in continuations {
+                continuation.yield(mode)
+            }
+        }
+
+        func themeModes() -> AsyncStream<ThemeMode> {
+            let (stream, continuation) = AsyncStream.makeStream(of: ThemeMode.self)
+            continuations.append(continuation)
+            continuation.yield(mode)
+            return stream
+        }
     }
 
     private struct PreviewLinker: AccountLinking {

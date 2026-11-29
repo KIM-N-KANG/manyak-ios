@@ -16,6 +16,8 @@ public enum MyIntent: Sendable {
     /// 이프 카드의 충전입니다. 이동은 화면이 콜백으로 합니다.
     case chargeTapped
     case logout
+    /// 화면 섹션의 테마 변경입니다. 누를 때마다 시스템 설정, 라이트, 다크 순서로 돕니다.
+    case cycleTheme
     /// 연동 계정 줄의 점선 버튼입니다. 연동 확인창을 엽니다.
     case requestLink(AuthProvider)
     /// 확인창의 연동하기입니다. 확인창이 닫히며 보내는 취소와 순서가 바뀌어도 되도록 대상을 싣습니다.
@@ -27,6 +29,7 @@ public enum MyIntent: Sendable {
 
 public enum MyEvent: Sendable {
     case inputsChanged(MyInputs)
+    case themeModeChanged(ThemeMode)
     case logoutStarted
     case linkTargetChanged(AuthProvider?)
     case linkStarted
@@ -50,6 +53,7 @@ public struct MyInputs: Equatable, Sendable {
 
 public struct MyState: Equatable, Sendable {
     var inputs: MyInputs
+    var themeMode = ThemeMode.system
     var isLoggingOut = false
     /// 확인창을 연 연동 대상입니다.
     var linkTarget: AuthProvider?
@@ -93,10 +97,12 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
         case refresh
         case logout
         case link
+        case theme
     }
 
     private let profiles: any MemberProfileSource
     private let linker: any AccountLinking
+    private let themes: any ThemeModeAccess
     private let policy: any CreditPolicyAccess
     private let analytics: any AnalyticsTracking
     private let signOut: @Sendable () async -> Void
@@ -110,6 +116,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
     public convenience init(
         profiles: MemberProfileRepository,
         linker: AccountLinker,
+        themes: any ThemeModeAccess,
         policy: any CreditPolicyAccess,
         analytics: any AnalyticsTracking,
         appVersion: String?,
@@ -118,6 +125,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
         self.init(
             source: profiles,
             linker: linker,
+            themes: themes,
             policy: policy,
             analytics: analytics,
             appVersion: appVersion,
@@ -128,6 +136,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
     init(
         source profiles: any MemberProfileSource,
         linker: any AccountLinking,
+        themes: any ThemeModeAccess,
         policy: any CreditPolicyAccess,
         analytics: any AnalyticsTracking,
         appVersion: String?,
@@ -135,6 +144,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
     ) {
         self.profiles = profiles
         self.linker = linker
+        self.themes = themes
         self.policy = policy
         self.analytics = analytics
         self.signOut = signOut
@@ -146,6 +156,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
                     lastRefreshFailed: profiles.lastRefreshFailed,
                     inviteReward: policy.policy?.inviteReward
                 ),
+                themeMode: themes.themeMode,
                 appVersion: appVersion
             )
         )
@@ -160,6 +171,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
                 hasAppeared = true
                 analytics.track(.accountViewed)
                 observeInputs()
+                observeTheme()
             }
             refreshForDisplay()
         case .disappeared:
@@ -178,6 +190,9 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
             analytics.track(.accountCreditChargeButtonClicked)
         case .logout:
             logout()
+        case .cycleTheme:
+            // 저장소의 지금 값에서 다음 값을 정합니다. 화면 반영을 기다리지 않아 연달아 눌러도 한 칸씩 돕니다.
+            themes.setThemeMode(themes.themeMode.next)
         case .requestLink, .confirmLink, .dismissLink, .dismissLinkedToOtherUser:
             await handleLink(intent)
         }
@@ -209,6 +224,8 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
         switch event {
         case .inputsChanged(let inputs):
             state.inputs = inputs
+        case .themeModeChanged(let mode):
+            state.themeMode = mode
         case .logoutStarted:
             state.isLoggingOut = true
         case .linkTargetChanged(let target):
@@ -241,6 +258,15 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
         launch(Work.inputs) { output throws(CancellationError) in
             for await value in inputs {
                 await output.send(.inputsChanged(value))
+            }
+        }
+    }
+
+    private func observeTheme() {
+        let themes = themes
+        launch(Work.theme) { output throws(CancellationError) in
+            for await mode in themes.themeModes() {
+                await output.send(.themeModeChanged(mode))
             }
         }
     }

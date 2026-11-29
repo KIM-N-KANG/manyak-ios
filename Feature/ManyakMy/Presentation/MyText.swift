@@ -251,4 +251,15 @@ enum MyText {
             )
         }
     }
+
+    static var sectionDisplay: String { String(localized: "my_section_display", bundle: .module) }
+    static var theme: String { String(localized: "my_theme", bundle: .module) }
+
+    static func themeMode(_ mode: ThemeMode) -> String {
+        switch mode {
+        case .system: String(localized: "my_theme_system", bundle: .module)
+        case .light: String(localized: "my_theme_light", bundle: .module)
+        case .dark: String(localized: "my_theme_dark", bundle: .module)
+        }
+    }
 }

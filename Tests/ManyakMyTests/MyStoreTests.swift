@@ -23,6 +23,7 @@ struct MyStoreTests {
         _ handler: @escaping HTTPStub.Handler = { _ in .json(meBody()) },
         policy: CreditPolicy? = .sample,
         linker: FakeLinker = FakeLinker(),
+        themes: FakeThemes = FakeThemes(),
         signOut: @escaping @Sendable () async -> Void = {}
     ) -> Fixture {
         let stub = HTTPStub(handler: handler)
@@ -37,6 +38,7 @@ struct MyStoreTests {
         let store = MyStore(
             source: repository,
             linker: linker,
+            themes: themes,
             policy: StubPolicy(policy),
             analytics: analytics,
             appVersion: "1.0.0",
@@ -222,6 +224,7 @@ struct MyStoreTests {
                 clock: clock
             ),
             linker: FakeLinker(),
+            themes: FakeThemes(),
             policy: StubPolicy(.sample),
             analytics: analytics,
             appVersion: nil,
@@ -313,6 +316,20 @@ struct MyStoreTests {
         #expect(await waitUntil { fixture.stub.requests.count == requestsBefore + 1 })
     }
 
+    @Test("테마 변경은 누를 때마다 저장소의 지금 값에서 시스템 설정, 라이트, 다크 순서로 돌고 바뀐 값을 보인다")
+    func cyclesTheme() async throws {
+        let themes = FakeThemes()
+        let fixture = makeStore(themes: themes)
+        fixture.store.send(.appeared)
+
+        fixture.store.send(.cycleTheme)
+        fixture.store.send(.cycleTheme)
+        #expect(await waitUntil { fixture.store.state.themeMode == .dark })
+        #expect(themes.saved == [.light, .dark])
+
+        fixture.store.send(.cycleTheme)
+        #expect(await waitUntil { fixture.store.state.themeMode == .system })
+    }
 }
 
 /// 연동 대역입니다. 결과는 테스트가 끝낼 때까지 붙잡습니다.
@@ -330,5 +347,40 @@ final class FakeLinker: AccountLinking {
     func link(current: AuthProvider, target: AuthProvider) async throws(CancellationError) -> DomainResult<Void> {
         recorded.withLock { $0.append(Call(current: current, target: target)) }
         return await results.wait()
+    }
+}
+
+/// 테마 저장소 대역입니다. 바뀐 값을 흐름으로 냅니다.
+final class FakeThemes: ThemeModeAccess {
+    private struct Box {
+        var mode = ThemeMode.system
+        var saved: [ThemeMode] = []
+        var continuations: [AsyncStream<ThemeMode>.Continuation] = []
+    }
+
+    private let state = Mutex(Box())
+
+    var themeMode: ThemeMode { state.withLock { $0.mode } }
+    var saved: [ThemeMode] { state.withLock { $0.saved } }
+
+    func setThemeMode(_ mode: ThemeMode) {
+        let continuations = state.withLock {
+            $0.mode = mode
+            $0.saved.append(mode)
+            return $0.continuations
+        }
+        for continuation in continuations {
+            continuation.yield(mode)
+        }
+    }
+
+    func themeModes() -> AsyncStream<ThemeMode> {
+        let (stream, continuation) = AsyncStream.makeStream(of: ThemeMode.self)
+        let mode = state.withLock {
+            $0.continuations.append(continuation)
+            return $0.mode
+        }
+        continuation.yield(mode)
+        return stream
     }
 }
