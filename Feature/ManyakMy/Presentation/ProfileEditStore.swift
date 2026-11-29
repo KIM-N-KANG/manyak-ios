@@ -143,20 +143,25 @@ public final class ProfileEditStore: MviStore<
             load()
         case .retry:
             load()
+        // 저장 중의 입력 잠금은 `reduce`가 합니다. 저장 시작이 반영되기 전 `state`로 판단하면 입력이 새어 듭니다.
         case .nicknameChanged(let nickname):
-            // 저장 중에는 입력을 잠급니다.
-            if !state.isSubmitting { dispatch(.nicknameChanged(nickname)) }
+            dispatch(.nicknameChanged(nickname))
+        // 아래 셋은 `state`로 보낼 값이나 이탈 확인을 정하므로 앞서 보낸 입력이 반영된 뒤에 판단합니다.
+        // 반영 전 `state`를 보면 방금 고친 닉네임 대신 이전 값을 검사하거나 확인 없이 화면을 닫습니다.
         case .openPresetSheet:
+            await awaitDispatchedEvents()
             openPresetSheet()
         case .dismissPresetSheet:
             dispatch(.presetSheetChanged(false))
         case .retryPresets:
             loadPresets()
         case .selectPreset(let preset):
-            if !state.isSubmitting { dispatch(.presetSelected(preset)) }
+            dispatch(.presetSelected(preset))
         case .submit:
+            await awaitDispatchedEvents()
             submit()
         case .back:
+            await awaitDispatchedEvents()
             back()
         case .dismissExitAlert:
             dispatch(.exitAlertChanged(false))
@@ -181,6 +186,7 @@ public final class ProfileEditStore: MviStore<
             state.nickname = profile.nickname
             state.load = .ready
         case .nicknameChanged(let nickname):
+            guard !state.isSubmitting else { break }
             state.nickname = NicknameRule.limited(nickname)
             state.nicknameError = nil
         case .nicknameRejected(let error):
@@ -193,6 +199,7 @@ public final class ProfileEditStore: MviStore<
             state.presets = presets
             state.presetLoad = .ready
         case .presetSelected(let preset):
+            guard !state.isSubmitting else { break }
             state.selectedPreset = preset
             state.isPresetSheetPresented = false
         case .submittingChanged(let isSubmitting):
