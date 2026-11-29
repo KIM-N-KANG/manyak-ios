@@ -1,0 +1,295 @@
+import ManyakCommon
+import ManyakDesignSystem
+import SwiftUI
+
+/// 마이 맨 위의 프로필 행입니다. 행 전체가 프로필 수정으로 가는 버튼이고 안쪽 연동 버튼은 자기 동작을 합니다.
+///
+/// 사방 16pt 여백까지 눌림 영역이라 눌리면 화면 폭 전체에 덮개가 깔립니다. SwiftUI는 버튼 안의 버튼을 따로 받지
+/// 못하므로 같은 배치를 두 번 그립니다. 아래 층은 행 전체 버튼이고 연동 칩 자리를 비워 둡니다. 위 층은 같은 자리에
+/// 연동 칩만 그립니다.
+struct MyProfileHeader: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let model: MyProfileHeaderModel
+    let onEdit: () -> Void
+    let onRetry: () -> Void
+    let onLink: (AuthProvider) -> Void
+
+    var body: some View {
+        switch model {
+        case .loaded(let profile):
+            Button(action: onEdit) {
+                MyProfileHeaderLayout(profile: profile, layer: .row, onLink: onLink)
+            }
+            .buttonStyle(.manyakPressedOverlay(Rectangle()))
+            .accessibilityLabel(profile.nickname)
+            .accessibilityHint(MyText.profileEditAction)
+            .overlay(alignment: .topLeading) {
+                MyProfileHeaderLayout(profile: profile, layer: .chips, onLink: onLink)
+            }
+        case .loading:
+            MyProfileHeaderLoading()
+        case .failed:
+            MyProfileHeaderFailed(onRetry: onRetry)
+        }
+    }
+}
+
+/// 두 층이 같은 크기와 위치를 갖도록 한 배치로 그립니다. 각 층은 자기 몫이 아닌 부분을 숨깁니다.
+private struct MyProfileHeaderLayout: View {
+    enum Layer {
+        /// 행 전체 버튼의 모양입니다. 연동 칩은 자리만 차지합니다.
+        case row
+        /// 연동 칩만 보이고 누를 수 있습니다.
+        case chips
+    }
+
+    @Environment(\.manyakTheme) private var theme
+
+    let profile: MemberProfile
+    let layer: Layer
+    let onLink: (AuthProvider) -> Void
+
+    var body: some View {
+        HStack(spacing: theme.spacing.gutter) {
+            MyProfileAvatar(profile: profile)
+                .shown(layer == .row)
+            VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                MyNicknameRow(nickname: profile.nickname)
+                    .shown(layer == .row)
+                if !profile.linkedProviders.isEmpty {
+                    MyLinkedAccountRow(linked: profile.linkedProviders, onLink: onLink)
+                        .shown(layer == .chips)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(theme.spacing.gutter)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension View {
+    /// 자리는 그대로 두고 숨깁니다. 숨긴 부분은 그리지 않고 터치와 VoiceOver도 받지 않습니다.
+    @ViewBuilder fileprivate func shown(_ isShown: Bool) -> some View {
+        if isShown {
+            self
+        } else {
+            hidden()
+        }
+    }
+}
+
+/// 닉네임 바로 뒤 4pt에 꺾쇠를 붙입니다. 긴 닉네임은 말줄임하고 꺾쇠는 남깁니다.
+private struct MyNicknameRow: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let nickname: String
+
+    var body: some View {
+        HStack(spacing: theme.spacing.inline) {
+            Text(nickname)
+                .manyakTextStyle(theme.typography.titleMediumStrong)
+                .foregroundStyle(theme.colors.text)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Image(ManyakIcon.chevronRight)
+                .resizable()
+                .renderingMode(.template)
+                .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                .foregroundStyle(theme.colors.textSubtlest)
+                .layoutPriority(1)
+        }
+    }
+}
+
+/// 인라인 썸네일을 먼저 깔고 원본을 받으면 덮습니다. 둘 다 없으면 빈 원입니다.
+struct MyProfileAvatar: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let profile: MemberProfile?
+    var side: CGFloat?
+
+    var body: some View {
+        let side = side ?? theme.sizes.profileAvatar
+        ZStack {
+            theme.colors.backgroundNeutral
+            if let data = profile?.profileThumbnail, let image = UIImage(data: data) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            }
+            if let url = profile?.profileImageURL {
+                ManyakRemoteImage(url: url)
+            }
+        }
+        .frame(width: side, height: side)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
+    }
+}
+
+/// 연동된 제공자는 실선 칩, 아직 아닌 제공자는 같은 모양의 점선 버튼입니다. 둘 다 연동하면 버튼이 사라집니다.
+/// 큰 글자에서 한 줄에 들어가지 않으면 다음 줄로 넘깁니다.
+private struct MyLinkedAccountRow: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let linked: [AuthProvider]
+    let onLink: (AuthProvider) -> Void
+
+    var body: some View {
+        MyChipFlow(spacing: theme.spacing.inline) {
+            ForEach(linked, id: \.self) { provider in
+                MyProviderChip(provider: provider, label: MyText.providerName(provider))
+                    .overlay {
+                        Capsule().strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(MyText.providerName(provider))
+            }
+            ForEach(AuthProvider.allCases.filter { !linked.contains($0) }, id: \.self) { provider in
+                Button {
+                    onLink(provider)
+                } label: {
+                    MyProviderChip(provider: provider, label: MyText.linkButton(provider))
+                        .overlay {
+                            // 점선은 잉크가 절반만 닿아 실선 칩 옆에서 같은 색으로는 연하게 읽혀 한 단계 진한 색을 씁니다.
+                            Capsule()
+                                .inset(by: theme.sizes.borderWidth / 2)
+                                .stroke(
+                                    theme.colors.borderStrong,
+                                    style: StrokeStyle(
+                                        lineWidth: theme.sizes.borderWidth,
+                                        dash: [theme.sizes.accountChipDash, theme.sizes.accountChipDash]
+                                    )
+                                )
+                        }
+                }
+                .buttonStyle(.manyakPressedOverlay(Capsule()))
+                .accessibilityLabel(MyText.linkButton(provider))
+            }
+        }
+    }
+}
+
+private struct MyProviderChip: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let provider: AuthProvider
+    let label: String
+
+    var body: some View {
+        HStack(spacing: theme.spacing.dense) {
+            logo
+                .frame(width: theme.sizes.iconTiny, height: theme.sizes.iconTiny)
+            Text(label)
+                .manyakTextStyle(theme.typography.labelSmall)
+                .foregroundStyle(theme.colors.textSubtle)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, theme.spacing.compact)
+        .frame(minHeight: theme.sizes.accountChip)
+    }
+
+    /// Google은 공식 색을 그대로 두고 카카오는 이 칩 안에서만 컨테이너 없이 글자색 한 가지로 칠합니다.
+    @ViewBuilder private var logo: some View {
+        switch provider {
+        case .google:
+            Image(ManyakIcon.logoGoogle)
+                .resizable()
+        case .kakao:
+            Image(ManyakIcon.logoKakao)
+                .resizable()
+                .renderingMode(.template)
+                .foregroundStyle(theme.colors.text)
+        }
+    }
+}
+
+/// 받아 둔 프로필이 없는 첫 조회 중입니다. 연동 목록을 추정하지 않고 칩 골격 두 개를 둡니다.
+private struct MyProfileHeaderLoading: View {
+    @Environment(\.manyakTheme) private var theme
+
+    var body: some View {
+        HStack(spacing: theme.spacing.gutter) {
+            MyProfileAvatar(profile: nil)
+            ManyakSkeleton {
+                VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                    ManyakSkeletonBlock()
+                        .frame(width: theme.sizes.control * 2, height: theme.sizes.iconSmall)
+                    HStack(spacing: theme.spacing.inline) {
+                        ForEach(0..<2, id: \.self) { _ in
+                            ManyakSkeletonBlock()
+                                .frame(width: theme.sizes.control * 2, height: theme.sizes.accountChip)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(theme.spacing.gutter)
+    }
+}
+
+/// 받아 둔 프로필 없이 조회가 실패했습니다. 프로필 영역 안에서 안내와 다시 시도를 둡니다.
+private struct MyProfileHeaderFailed: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let onRetry: () -> Void
+
+    var body: some View {
+        HStack(spacing: theme.spacing.gutter) {
+            MyProfileAvatar(profile: nil)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(MyText.profileLoadFailed)
+                    .manyakTextStyle(theme.typography.bodyMedium)
+                    .foregroundStyle(theme.colors.textSubtle)
+                ManyakTextButton(MyText.retry, tone: .brand, action: onRetry)
+                    .padding(.horizontal, -theme.spacing.component)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(theme.spacing.gutter)
+    }
+}
+
+/// 칩을 왼쪽부터 늘어놓고 줄에 들어가지 않으면 다음 줄로 넘깁니다.
+private struct MyChipFlow: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = arrange(subviews, width: proposal.width ?? .infinity)
+        return CGSize(
+            width: frames.map(\.maxX).max() ?? 0,
+            height: frames.map(\.maxY).max() ?? 0
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, arrange(subviews, width: bounds.width)) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                proposal: ProposedViewSize(frame.size)
+            )
+        }
+    }
+
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
+        var frames: [CGRect] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var lineHeight: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            if x > 0, x + size.width > width {
+                x = 0
+                y += lineHeight + spacing
+                lineHeight = 0
+            }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+        }
+        return frames
+    }
+}

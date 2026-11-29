@@ -85,7 +85,7 @@ public struct ManyakSkeleton<Content: View>: View {
 
 extension View {
     /// 골격과 같은 맥박으로 불투명도 1과 0.5 사이를 오갑니다. 동작 줄이기에서는 불투명도 1로 멈춥니다.
-    func manyakSkeletonPulse() -> some View {
+    public func manyakSkeletonPulse() -> some View {
         modifier(SkeletonPulse())
     }
 }
