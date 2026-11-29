@@ -92,6 +92,24 @@ struct CreditHistoryTests {
         #expect(store.state.history.list?.nextCursor == CreditHistoryCursor("c1"))
     }
 
+    @Test("다음 페이지 실패 뒤 다시 읽기도 실패하면 끝에 닿아도 실패한 커서를 다시 읽지 않는다")
+    func refreshFailureKeepsTailFailure() async {
+        let store = await loadedStore(first: page([1], next: "c1"))
+        store.send(.history(.reachEnd))
+        #expect(await waitUntil { reader.calls.waitingCount == 1 })
+        reader.calls.resolve(.failure(.network))
+        #expect(await waitUntil { store.state.history.list?.tail == .failed })
+
+        store.send(.history(.refresh))
+        #expect(await waitUntil { reader.calls.waitingCount == 1 })
+        reader.calls.resolve(.failure(.network))
+        #expect(await waitUntil { store.state.history.list?.isRefreshing == false })
+        store.send(.history(.reachEnd))
+
+        #expect(await waitUntil(timeout: .milliseconds(200)) { reader.calls.callCount == 4 } == false)
+        #expect(store.state.history.list?.tail == .failed)
+    }
+
     @Test("다시 읽기는 읽던 다음 페이지를 취소하고 커서 없는 첫 페이지 하나로 교체한다")
     func refreshReplacesWithFirstPage() async {
         let store = await loadedStore(first: page([1], next: "c1"))

@@ -13,9 +13,11 @@ public final class TrialsRepository: TrialsAccess, UserScopedStore {
 
     @ObservationIgnored private let client: AuthorizedHTTPClient
     @ObservationIgnored private let gate: SessionGate
-    /// 요청을 시작하거나 값을 비울 때마다 오릅니다. 응답은 자기 번호가 아직 마지막일 때만 씁니다.
-    /// 세대 확인 뒤 메인 액터로 돌아오는 사이에 정리가 끼어들 수 있고, 나중 요청보다 늦게 온 앞 요청의 응답도 버려야 합니다.
-    @ObservationIgnored private var latestRequest: UInt64 = 0
+    /// 요청마다 오르는 번호입니다.
+    @ObservationIgnored private var issued: UInt64 = 0
+    /// 이 번호 이하의 응답은 쓰지 않습니다. 더 나중에 보낸 요청의 응답을 썼거나 그 뒤 값을 비웠습니다.
+    /// 세대 확인 뒤 메인 액터로 돌아오는 사이에 정리가 끼어들 수 있어 세대 확인만으로는 부족합니다.
+    @ObservationIgnored private var floor: UInt64 = 0
 
     public init(client: AuthorizedHTTPClient, gate: SessionGate) {
         self.client = client
@@ -30,16 +32,16 @@ public final class TrialsRepository: TrialsAccess, UserScopedStore {
     /// 실패해도 받아 둔 값을 지우지 않습니다.
     public func refresh() async throws(CancellationError) {
         guard let work = await gate.begin() else { return }
-        latestRequest &+= 1
-        let request = latestRequest
+        issued &+= 1
+        let request = issued
         let result = try await client.send(HTTPRequest(.get, "users/me/trials"), decoding: TrialsDTO.self)
-        guard case .success(let dto) = result, await gate.commit(work, { true }) != nil, request == latestRequest
-        else { return }
+        guard case .success(let dto) = result, await gate.commit(work, { true }) != nil, request > floor else { return }
+        floor = request
         trials = dto.entity
     }
 
     public func clearUserData() async -> Bool {
-        latestRequest &+= 1
+        floor = issued
         trials = nil
         return true
     }

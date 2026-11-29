@@ -71,7 +71,7 @@ struct CreditTransactionPageDTO: Decodable, Sendable {
         var entity: CreditTransaction {
             CreditTransaction(
                 // 계약에 없는 분류가 오면 한 줄 때문에 목록 전체를 버리지 않고 금액 부호로 표시합니다.
-                type: CreditTransactionType(rawValue: type) ?? (amount > 0 ? .earn : .spend),
+                type: CreditTransactionType(rawValue: type) ?? (amount < 0 ? .spend : .earn),
                 reason: CreditTransactionReason(serverValue: reason),
                 amount: amount,
                 title: title,

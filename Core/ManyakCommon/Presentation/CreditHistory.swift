@@ -51,8 +51,10 @@ public struct CreditHistoryState: Equatable, Sendable {
             next.content = .failed
         case .moreStarted:
             next.updateList { $0.tail = .loading }
-        case .moreLoaded(let page):
+        case .moreLoaded(let cursor, let page):
+            // 결과가 반영되기 전에 같은 커서로 다시 읽었으면 같은 페이지를 두 번 붙이지 않습니다.
             next.updateList { list in
+                guard list.nextCursor == cursor else { return }
                 list.items += page.items
                 list.nextCursor = page.nextCursor
                 list.tail = .idle
@@ -63,7 +65,9 @@ public struct CreditHistoryState: Equatable, Sendable {
             // 읽던 다음 페이지는 새 첫 페이지와 이어지지 않아 버립니다.
             next.updateList { list in
                 list.isRefreshing = true
-                list.tail = .idle
+                if list.tail == .loading {
+                    list.tail = .idle
+                }
             }
         case .refreshFailed:
             next.updateList { $0.isRefreshing = false }
@@ -105,7 +109,7 @@ public enum CreditHistoryEvent: Equatable, Sendable {
     case loaded(CreditTransactionPage)
     case loadFailed
     case moreStarted
-    case moreLoaded(CreditTransactionPage)
+    case moreLoaded(after: CreditHistoryCursor, CreditTransactionPage)
     case moreFailed
     case refreshStarted
     case refreshFailed
@@ -151,7 +155,7 @@ public struct CreditHistoryController {
             else { return }
             read(cursor, policy: .singleFlight, store: store) { result in
                 switch result {
-                case .success(let page): event(.moreLoaded(page))
+                case .success(let page): event(.moreLoaded(after: cursor, page))
                 case .failure: event(.moreFailed)
                 }
             } started: {

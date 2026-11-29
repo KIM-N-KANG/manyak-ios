@@ -75,6 +75,46 @@ struct CreditShortageTests {
         #expect(await waitUntil { members.refreshes.waitingCount == 1 })
     }
 
+    @Test("출석 성공 뒤 회원 정보 재조회가 끝나지 않아도 다시 연 시트의 충전은 바로 시작한다")
+    func chargeAfterAttendanceIsNotBlocked() async {
+        let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: false))
+        let leaves = Mutex(0)
+        let store = makeStore(members) { _ throws(CancellationError) -> Bool in
+            leaves.withLock { $0 += 1 }
+            return true
+        }
+        store.send(.shortage(.open))
+        #expect(await waitUntil { members.refreshes.waitingCount == 1 })
+        members.refreshes.resolve(.success(MemberCredit(balance: 10, attendedToday: false)))
+        store.send(.shortage(.claimAttendance))
+        #expect(await waitUntil { attendance.calls.waitingCount == 1 })
+        attendance.calls.resolve(.success(.rewarded(amount: 250)))
+        #expect(await waitUntil { store.state.shortage.sheet == nil && members.refreshes.waitingCount == 1 })
+
+        store.send(.shortage(.open))
+        store.send(.shortage(.charge))
+
+        #expect(await waitUntil { leaves.withLock { $0 } == 1 && store.state.shortage.sheet == nil })
+    }
+
+    @Test("출석 요청 중에 회원 정보가 출석 완료로 와도 요청 중인 출석 버튼을 숨기지 않는다")
+    func refreshDuringClaimKeepsButton() async {
+        let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: false))
+        let store = makeStore(members)
+        store.send(.shortage(.open))
+        store.send(.shortage(.claimAttendance))
+        #expect(await waitUntil { attendance.calls.waitingCount == 1 && members.refreshes.waitingCount == 1 })
+
+        members.refreshes.resolve(.success(MemberCredit(balance: 10, attendedToday: true)))
+
+        #expect(await waitUntil { members.refreshes.waitingCount == 0 })
+        #expect(
+            await waitUntil(timeout: .milliseconds(200)) { store.state.shortage.sheet?.showsAttendance == false }
+                == false
+        )
+        #expect(store.state.shortage.sheet?.phase == .claimingAttendance)
+    }
+
     @Test("출석이 실패하면 시트를 유지하고 실패를 안내하며 다시 누르면 새로 요청한다")
     func attendanceFailureKeepsSheet() async {
         let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: false))
@@ -175,7 +215,7 @@ struct CreditShortageTests {
 
     @Test("출석 결과 안내 문구는 공통 표현을 따른다")
     func outcomeMessages() {
-        #expect(AttendanceOutcome.rewarded(amount: 1250).message == "출석 체크 보상으로 1,250 이프를 받았어요")
+        #expect(AttendanceOutcome.rewarded(amount: 1250).message == "출석 체크 보상으로 1250 이프를 받았어요")
         #expect(AttendanceOutcome.alreadyAttended.message == "오늘은 이미 출석 체크했어요")
         #expect(AttendanceOutcome.failed.message == "출석 체크에 실패했어요")
     }

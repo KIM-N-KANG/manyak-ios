@@ -1,6 +1,6 @@
 /// 서버가 정한 이프 적립과 소모 수치입니다. 받지 못했으면 값 전체가 `nil`이고 앱은 대신 쓸 금액을 두지 않습니다.
 ///
-/// `chatTurnCost`는 모델별 가격으로 대체된 호환 필드라 받지 않습니다. 채팅 가격은 CHAT의 모델 목록이 정합니다.
+/// `chatTurnCost`는 모델별 가격으로 대체된 호환 필드라 받지 않습니다. 채팅 가격은 채팅 모델 목록이 정합니다.
 public struct CreditPolicy: Equatable, Sendable {
     public let signupReward: Int
     /// 초대자와 제출자가 각각 받습니다.
@@ -55,7 +55,7 @@ public struct TrialUsage: Equatable, Sendable {
 
 /// 회원의 체험 사용량입니다. 조회 전이거나 로그아웃 정리 뒤에는 값 전체가 `nil`이라 적용가를 확정하지 않습니다.
 public struct Trials: Equatable, Sendable {
-    /// 회원은 `LITE` 턴에만 적용합니다. 모델별 계산은 CHAT이 합니다.
+    /// 회원은 `LITE` 턴에만 적용합니다. 모델별 계산은 채팅이 합니다.
     public let chatTurn: TrialUsage
     public let chatImage: TrialUsage
     public let storyCreation: TrialUsage

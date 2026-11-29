@@ -43,7 +43,10 @@ public struct CreditShortageState: Equatable, Sendable {
                 next.sheet = Sheet(attendedToday: attendedToday)
             }
         case .memberCreditRefreshed(let attendedToday):
-            next.sheet?.attendedToday = attendedToday
+            // 요청 중인 출석 버튼이 응답 전에 사라지지 않게 출석 요청 중에는 바꾸지 않습니다.
+            if sheet?.phase != .claimingAttendance {
+                next.sheet?.attendedToday = attendedToday
+            }
         case .closed:
             if sheet?.isBusy == false {
                 next.sheet = nil
@@ -104,10 +107,7 @@ public enum AttendanceOutcome: Equatable, Sendable {
     public var message: String {
         switch self {
         case .rewarded(let amount):
-            String(
-                format: String(localized: "credit_attendance_rewarded", bundle: .module),
-                CreditText.amount(amount)
-            )
+            String(format: String(localized: "credit_attendance_rewarded", bundle: .module), amount)
         case .alreadyAttended:
             String(localized: "credit_attendance_already", bundle: .module)
         case .failed:
@@ -195,7 +195,8 @@ public struct CreditShortageController<Event: Sendable, Effect: Sendable> {
             await output.send(event(.attendanceFinished(succeeded: succeeded)))
             await output.emit(effect(AttendanceOutcome(result)))
             if succeeded {
-                _ = try await members.refreshMemberCredit()
+                // 회원 정보는 앱 수명 저장소가 갖습니다. 이 작업 키를 잡고 기다리면 다시 연 시트의 충전이 막힙니다.
+                Task { _ = try? await members.refreshMemberCredit() }
             }
         }
         guard started else { return }

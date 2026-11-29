@@ -124,6 +124,11 @@ private struct CreditShortageSheetPresenter: ViewModifier {
                 if model.isPresented {
                     shownModel = model
                 }
+                // 잠금이 반영되기 직전에 끌어내리면 상태는 닫기를 무시해 처리 중인 채로 남으므로 시트를 다시 띄웁니다.
+                // 처리 중이 아닐 때 늦게 온 변경으로는 다시 띄우지 않습니다. 끌어내린 뒤의 닫기가 곧 반영됩니다.
+                if model.isPresented, model.isBusy {
+                    isShown = true
+                }
             }
             .onChange(of: isShown) { _, isShown in
                 if !isShown, model.isPresented {

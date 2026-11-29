@@ -29,7 +29,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "출석 체크 보상으로 %@ 이프를 받았어요"
+            "value": "출석 체크 보상으로 %ld 이프를 받았어요"
           }
         }
       }

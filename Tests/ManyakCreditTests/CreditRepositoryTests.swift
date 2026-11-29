@@ -158,4 +158,25 @@ struct TrialsRepositoryTests {
 
         #expect(repository.trials?.chatTurn.used == 2)
     }
+
+    @Test("나중 요청이 실패하면 먼저 성공한 앞 요청의 응답을 쓴다")
+    func keepsEarlierSuccessWhenLaterFails() async throws {
+        let gates = ResponseGates()
+        let stub = HTTPStub { _ in
+            let index = try await gates.wait()
+            return index == 1 ? .json(trialsBody(chatTurnUsed: 1)) : .json(#"{"status":500}"#, status: 500)
+        }
+        let repository = TrialsRepository(client: makeAuthorizedClient(stub), gate: SessionGate(clock: ManualClock()))
+
+        let first = Task { try await repository.refresh() }
+        #expect(await waitUntil { gates.arrivals == 1 })
+        let second = Task { try await repository.refresh() }
+        #expect(await waitUntil { gates.arrivals == 2 })
+        gates.open(1)
+        try await first.value
+        gates.open(2)
+        try await second.value
+
+        #expect(repository.trials?.chatTurn.used == 1)
+    }
 }
