@@ -77,11 +77,6 @@ struct MainShell: View {
         .task { services.pushRegistrar.open() }
         // 동의가 철회돼 루트가 바뀌어도 세션은 회원으로 남으므로 셸이 사라질 때 닫습니다. 서버는 동의 전 등록을 거절합니다.
         .onDisappear { services.pushRegistrar.close() }
-        // 배경과 종료 상태에서 시스템이 대조 없이 표시한 다른 회원의 알림을 프로필이 확인되면 지웁니다.
-        .task(id: PruneTrigger(memberId: services.memberProfiles.profile?.id, phase: scenePhase)) {
-            guard scenePhase == .active, let memberId = services.memberProfiles.profile?.id else { return }
-            await services.deliveredNotifications.prune(keepingRecipient: memberId)
-        }
         .task {
             // 셸은 회원 확인과 필수 동의 뒤에만 나타나므로 이전 회원의 표시가 이미 지워진 뒤입니다.
             services.inviteOnboarding.reload()
@@ -221,10 +216,4 @@ extension MainTab {
 private struct EntryReadiness: Equatable {
     let entry: ExternalEntry?
     let memberId: String?
-}
-
-/// 남은 알림을 다시 정리할 때입니다. 회원 프로필이 도착하거나 앱이 다시 앞으로 오면 바뀝니다.
-private struct PruneTrigger: Equatable {
-    let memberId: String?
-    let phase: ScenePhase
 }

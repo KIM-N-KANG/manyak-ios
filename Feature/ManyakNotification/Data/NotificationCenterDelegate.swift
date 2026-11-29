@@ -37,17 +37,22 @@ public final class NotificationCenterDelegate: NSObject, UNUserNotificationCente
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         let payload = PushPayload(userInfo: notification.request.content.userInfo)
-        return await MainActor.run {
-            let memberId = currentMemberId()
-            guard memberId != nil, payload.recipientId == memberId else { return [] }
-            // 안 읽은 수는 결과를 기다리지 않고 다시 읽습니다. 억제한 검수 결과도 알림함에는 기록돼 있습니다.
-            onForegroundArrival()
-            let watch = moderation()
-            let shows = payload.showsInForeground(currentMemberId: memberId) {
-                watch.suppressesNotification(submissionId: $0, status: $1)
-            }
-            return shows ? [.banner, .list, .sound] : []
+        return await MainActor.run { foregroundOptions(for: payload) }
+    }
+
+    /// 표시 직전 판단입니다. 현재 회원이 확인되고 수신 회원과 같을 때만 안 읽은 수를 다시 읽기 시작하고, 억제 대상 검수 결과가
+    /// 아니면 배너와 알림 목록으로 표시합니다. 소리는 서버가 실은 시스템 기본 소리를 그대로 씁니다.
+    @MainActor
+    func foregroundOptions(for payload: PushPayload) -> UNNotificationPresentationOptions {
+        let memberId = currentMemberId()
+        guard memberId != nil, payload.recipientId == memberId else { return [] }
+        // 안 읽은 수는 결과를 기다리지 않고 다시 읽습니다. 억제한 검수 결과도 알림함에는 기록돼 있습니다.
+        onForegroundArrival()
+        let watch = moderation()
+        let shows = payload.showsInForeground(currentMemberId: memberId) {
+            watch.suppressesNotification(submissionId: $0, status: $1)
         }
+        return shows ? [.banner, .list, .sound] : []
     }
 
     public func userNotificationCenter(
@@ -56,10 +61,15 @@ public final class NotificationCenterDelegate: NSObject, UNUserNotificationCente
     ) async {
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
         let payload = PushPayload(userInfo: response.notification.request.content.userInfo)
+        await MainActor.run { open(payload) }
+    }
+
+    /// 누른 알림을 외부 진입으로 넘깁니다. 로그인 전이거나 다른 회원의 알림이라 홈으로 가도 열기 이벤트를 보냅니다.
+    @MainActor
+    func open(_ payload: PushPayload) {
         if let event = payload.openedEvent {
             analytics.track(event)
         }
-        let entry = ExternalEntry(pushDeepLink: payload.deepLink, recipientId: payload.recipientId)
-        await MainActor.run { onOpen(entry) }
+        onOpen(ExternalEntry(pushDeepLink: payload.deepLink, recipientId: payload.recipientId))
     }
 }

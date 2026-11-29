@@ -2,14 +2,14 @@ import Foundation
 import ManyakAnalytics
 
 /// 알림 데이터 최상위의 문자열 값입니다. 서버는 모든 값을 문자열로 싣습니다.
-public struct PushPayload: Equatable, Sendable {
-    public let type: String?
-    public let recipientId: String?
-    public let deepLink: String?
+struct PushPayload: Equatable, Sendable {
+    let type: String?
+    let recipientId: String?
+    let deepLink: String?
     let submissionId: String?
     let status: String?
 
-    public init(userInfo: [AnyHashable: Any]) {
+    init(userInfo: [AnyHashable: Any]) {
         type = userInfo["type"] as? String
         recipientId = userInfo["recipientId"] as? String
         deepLink = userInfo["deepLink"] as? String

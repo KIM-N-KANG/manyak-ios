@@ -10,6 +10,7 @@ import ManyakMy
 import ManyakNetwork
 import ManyakNotification
 import ManyakReport
+import Observation
 
 /// 앱 수명 객체를 한 번만 만들어 생성자로 넘기는 조립 객체입니다.
 ///
@@ -276,9 +277,11 @@ final class AppServices {
             case .guest:
                 // 기다리면 그사이 로그인한 회원의 상태 변화를 처리하지 못하므로 따로 돌립니다.
                 Task { await pushCleanup.retryPendingDeletion() }
-                Task { await deliveredNotifications.prune(keepingRecipient: nil) }
-            case .member, .cleanupFailed:
-                break
+                pruneDeliveredNotifications()
+            case .cleanupFailed:
+                pruneDeliveredNotifications()
+            case .member:
+                pruneDeliveredNotifications()
             }
         }
     }
@@ -289,7 +292,29 @@ final class AppServices {
         // 시작 판정 전(pending)에는 복원 중인 회원의 토큰일 수 있어 판정된 게스트일 때만 지웁니다.
         if case .guest = sessionState {
             Task { await pushCleanup.retryPendingDeletion() }
-            Task { await deliveredNotifications.prune(keepingRecipient: nil) }
+        }
+        pruneDeliveredNotifications()
+    }
+
+    /// 알림 센터에 남은 다른 회원의 알림을 지웁니다. 회원 세션이 아니면 모두 지우고, 회원이지만 프로필이 아직 없으면
+    /// 프로필이 도착할 때(`observeMemberId`) 지웁니다. 시작 판정 전에는 지우지 않습니다.
+    private func pruneDeliveredNotifications() {
+        let keeping: String?
+        switch sessionState {
+        case .pending: return
+        case .guest, .cleanupFailed: keeping = nil
+        case .member:
+            guard let memberId = memberProfiles.profile?.id else { return }
+            keeping = memberId
+        }
+        Task { await deliveredNotifications.prune(keepingRecipient: keeping) }
+    }
+
+    /// 회원 프로필이 도착하거나 바뀌면 남은 알림을 다시 정리합니다. 셸 밖(동의 시트)에 있는 회원도 포함합니다.
+    private func observeMemberId() async {
+        let profiles = memberProfiles
+        for await memberId in Observations({ profiles.profile?.id }) where memberId != nil {
+            pruneDeliveredNotifications()
         }
     }
 
@@ -310,6 +335,7 @@ final class AppServices {
             group.addTask { await self.termination.observeTerminationRequests() }
             group.addTask { await self.observeSession() }
             group.addTask { await self.pushRegistrar.observeTokenUpdates() }
+            group.addTask { await self.observeMemberId() }
             // 정책은 인증 없는 공개 조회라 세션과 관계없이 읽습니다. 실패하면 로그인 화면이 자리표시 수치를 둡니다.
             // 기기 ID를 읽은 뒤에 보내야 요청이 기기 ID 없이 막히지 않습니다.
             group.addTask { _ = try? await self.creditPolicy.refresh() }
