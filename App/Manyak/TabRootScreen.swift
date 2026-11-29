@@ -2,6 +2,7 @@ import ManyakDesignSystem
 import ManyakHome
 import ManyakMy
 import ManyakNavigation
+import ManyakNotification
 import SwiftUI
 
 /// 다섯 탭의 루트 화면을 고르는 조립 지점입니다.
@@ -24,10 +25,13 @@ struct TabRootScreen: View {
                     onOpenPrivacy: { navigator.push(.legal(.privacy)) }
                 )
             }
+            .notificationBell(services: services, navigator: navigator)
         case .chat:
             TabRootPlaceholder(tab: .chat) { EmptyView() }
+                .notificationBell(services: services, navigator: navigator)
         case .studio:
             TabRootPlaceholder(tab: .studio) { EmptyView() }
+                .notificationBell(services: services, navigator: navigator)
         case .explore:
             ExploreScreen(
                 store: ExploreStore(pages: services.storyLists, analytics: services.analytics, clock: services.clock),
@@ -77,5 +81,18 @@ private struct TabRootPlaceholder<Footer: View>: View {
         .defaultScrollAnchor(.bottom)
         .background(theme.colors.surface)
         .tabRootHeader(tab)
+    }
+}
+
+extension View {
+    /// 홈, 채팅과 제작 탭 루트 헤더 오른쪽의 종 버튼입니다. 누르면 이 탭 스택에 알림함을 쌓습니다.
+    fileprivate func notificationBell(services: AppServices, navigator: TabNavigator) -> some View {
+        toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NotificationBellButton(hasUnread: services.notificationUnread.hasUnread) {
+                    navigator.push(.notificationInbox)
+                }
+            }
+        }
     }
 }

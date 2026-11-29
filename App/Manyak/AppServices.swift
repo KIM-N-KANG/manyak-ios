@@ -74,6 +74,10 @@ final class AppServices {
     let noticeReads: NoticeReadRecord
     /// 마이 공지사항 메뉴의 "새 공지" 배지입니다. 메인 셸이 갱신 계기를 줍니다.
     let noticeUnread: NoticeUnreadChecker
+    /// 알림함 요청은 앱 전체에서 한 줄로 차례대로 보내야 하므로 하나만 둡니다.
+    private(set) lazy var inboxAPI = InboxAPI(client: authorizedClient)
+    /// 헤더 종의 점과 알림함이 함께 보는 안 읽은 알림 수입니다.
+    private(set) lazy var notificationUnread = NotificationUnreadCounter(api: inboxAPI)
     /// 기능 화면의 요청 객체는 화면마다 만들고 이 요청 계층을 함께 씁니다.
     let authorizedClient: AuthorizedHTTPClient
     /// 초대 공유 문구 끝의 웹 주소입니다. 없으면 주소 줄을 빼고 공유합니다.
@@ -166,6 +170,7 @@ final class AppServices {
             gate: gate,
             signOut: { await termination.signOut() }
         )
+        foregroundNotifications.onForegroundArrival = { [weak self] in self?.notificationUnread.refresh() }
     }
 
     private static func makeClient(
@@ -194,7 +199,7 @@ final class AppServices {
             moderation: { context.moderation },
             analytics: analytics,
             // 알림함 작업이 안 읽은 수 다시 읽기를 여기에 연결합니다.
-            onForegroundArrival: {},
+            onForegroundArrival: { context.onForegroundArrival() },
             onOpen: { entries.receive($0) }
         )
         return (responder, context)
@@ -283,6 +288,7 @@ final class AppServices {
             switch state {
             case .pending:
                 reportSubmitter.cancelAll()
+                notificationUnread.reset()
                 pushRegistrar.close()
             case .guest:
                 // 기다리면 그사이 로그인한 회원의 상태 변화를 처리하지 못하므로 따로 돌립니다.
@@ -377,4 +383,6 @@ final class ForegroundNotificationContext {
     /// 마지막으로 공개된 세션이 회원인지입니다.
     var isMember = false
     var moderation: any ModerationResultWatching = NoModerationResultWatch()
+    /// 현재 회원의 알림이 앞에서 도착했습니다. 안 읽은 알림 수를 다시 읽습니다.
+    var onForegroundArrival: () -> Void = {}
 }

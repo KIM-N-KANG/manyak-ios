@@ -148,6 +148,12 @@
                 + #""publishedAt":"2026-10-01T01:00:00Z"}],"nextCursor":null}"#,
             "/notices/n1": #"{"noticeId":"n1","title":"서비스 점검 안내","tag":"MAINTENANCE","body":"점검 시간\n오전 2시부터 4시까지","#
                 + #""publishedAt":"2026-11-29T01:00:00Z","updatedAt":"2026-11-30T01:00:00Z"}"#,
+            "/users/me/notifications/unread-count": #"{"total":2,"news":1,"activity":1}"#,
+            "/users/me/notifications": #"{"items":[{"notificationId":"a1","category":"NEWS","type":"NOTICE","#
+                + #""title":"서비스 점검 안내","body":"오전 2시부터 4시까지 점검해요","deepLink":"https://manyak.app/notices/n1","#
+                + #""noticeId":"n1","noticeTag":"MAINTENANCE","createdAt":"2026-11-29T19:00:00Z","readAt":null},"#
+                + #"{"notificationId":"a2","category":"NEWS","type":"PROMOTION","title":"이벤트 소식","body":"","#
+                + #""createdAt":"2026-11-20T01:00:00Z","readAt":"2026-11-21T01:00:00Z"}],"nextCursor":null}"#,
             "/users/me/personas": #"[{"id":"p1","name":"나그네","description":"여행을 좋아하는 대학생"}]"#,
             "/users/me/invite": #"{"inviteCode":"DEBUG123","monthlyRewardCount":1,"monthlyRewardLimit":10}"#,
             "/users/me/trials": #"{"chatTurn":{"used":0,"limit":5},"chatImage":{"used":0,"limit":3},"#

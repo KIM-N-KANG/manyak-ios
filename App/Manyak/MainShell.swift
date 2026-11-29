@@ -79,15 +79,16 @@ struct MainShell: View {
         .onDisappear {
             services.pushRegistrar.close()
             services.noticeUnread.reset()
+            services.notificationUnread.reset()
         }
         // 새 공지 배지는 셸이 처음 나타날 때, 하위 화면에서 탭 루트로 돌아올 때와 포그라운드 복귀 때 다시 읽습니다.
         // 탭 루트 사이 전환은 계기가 아닙니다.
-        .task { services.noticeUnread.refresh() }
+        .task { refreshBadges() }
         .onChange(of: router.stack(for: router.selectedTab).isEmpty) { wasRoot, isRoot in
-            if isRoot, !wasRoot { services.noticeUnread.refresh() }
+            if isRoot, !wasRoot { refreshBadges() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { services.noticeUnread.refresh() }
+            if phase == .active { refreshBadges() }
         }
         .task {
             // 셸은 회원 확인과 필수 동의 뒤에만 나타나므로 이전 회원의 표시가 이미 지워진 뒤입니다.
@@ -137,6 +138,12 @@ struct MainShell: View {
         else { return }
         entryArrivals += 1
         router.open(entry.destination(currentMemberId: memberId))
+    }
+
+    /// 새 공지 배지와 헤더 종의 안 읽은 알림 수를 다시 읽습니다.
+    private func refreshBadges() {
+        services.noticeUnread.refresh()
+        services.notificationUnread.refresh()
     }
 
     /// 가입 뒤 초대 코드 안내는 홈 탭 루트에서만 띄웁니다. 다른 탭이나 하위 화면에서는 홈 루트로 돌아올 때까지 미룹니다.
