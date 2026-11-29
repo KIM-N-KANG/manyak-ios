@@ -1,7 +1,7 @@
 import ManyakCommon
 
 /// 계정 연동 실패의 사유입니다. 어느 실패도 세션을 끝내지 않습니다.
-public enum AccountLinkFailure: Equatable, Sendable {
+enum AccountLinkFailure: Equatable, Sendable {
     /// 사용자가 제공자 화면을 닫았습니다. 안내하지 않습니다.
     case cancelled
     /// 이 계정에 이미 연동된 제공자입니다. 회원 정보를 다시 읽어 칩을 맞춥니다.

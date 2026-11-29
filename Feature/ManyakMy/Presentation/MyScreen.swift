@@ -10,6 +10,8 @@ public struct MyScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.manyakToast) private var toast
     @State private var store: MyStore
+    /// 확인창이 닫히는 동안 대상이 비어도 제목과 내용을 유지하려고 마지막 대상을 둡니다.
+    @State private var shownLinkTarget: AuthProvider?
     private let hasNewNotice: Bool
     private let onNavigate: (Route) -> Void
 
@@ -37,15 +39,18 @@ public struct MyScreen: View {
             onLink: { store.send(.requestLink($0)) }
         )
         .manyakConfirmationAlert(
-            store.state.linkTarget.map(MyText.linkConfirmTitle) ?? "",
+            shownLinkTarget.map(MyText.linkConfirmTitle) ?? "",
             isPresented: Binding(
                 get: { store.state.linkTarget != nil && !store.state.isLinking },
                 set: { if !$0 { store.send(.dismissLink) } }
             ),
             message: linkConfirmMessage,
             confirmLabel: MyText.linkConfirmAction,
-            onConfirm: { store.send(.confirmLink) }
+            onConfirm: { store.state.linkTarget.map { store.send(.confirmLink($0)) } }
         )
+        .onChange(of: store.state.linkTarget) { _, target in
+            if let target { shownLinkTarget = target }
+        }
         .alert(
             MyText.linkOtherUserTitle,
             isPresented: Binding(
@@ -78,7 +83,7 @@ public struct MyScreen: View {
     }
 
     private var linkConfirmMessage: String? {
-        guard let target = store.state.linkTarget, let current = store.state.profile?.linkedProviders.first else {
+        guard let target = shownLinkTarget, let current = store.state.profile?.linkedProviders.first else {
             return nil
         }
         return MyText.linkConfirmMessage(current: current, target: target)

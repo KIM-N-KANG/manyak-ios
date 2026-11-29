@@ -18,7 +18,8 @@ public enum MyIntent: Sendable {
     case logout
     /// 연동 계정 줄의 점선 버튼입니다. 연동 확인창을 엽니다.
     case requestLink(AuthProvider)
-    case confirmLink
+    /// 확인창의 연동하기입니다. 확인창이 닫히며 보내는 취소와 순서가 바뀌어도 되도록 대상을 싣습니다.
+    case confirmLink(AuthProvider)
     case dismissLink
     /// 다른 회원에 연동된 계정 안내의 확인입니다.
     case dismissLinkedToOtherUser
@@ -177,17 +178,29 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
             analytics.track(.accountCreditChargeButtonClicked)
         case .logout:
             logout()
+        case .requestLink, .confirmLink, .dismissLink, .dismissLinkedToOtherUser:
+            await handleLink(intent)
+        }
+    }
+
+    private func handleLink(_ intent: MyIntent) async {
+        switch intent {
         case .requestLink(let target):
+            // 진행 중에는 확인창을 다시 열지 않으므로 시도로 기록하지 않습니다.
+            guard !isRunning(Work.link) else { return }
             analytics.track(.accountLinkAccountButtonClicked(target))
             dispatch(.linkTargetChanged(target))
-        case .confirmLink:
-            // 연동 대상과 현재 제공자는 앞서 보낸 대상 지정이 반영된 `state`에서 읽습니다.
+        case .confirmLink(let target):
+            // 현재 제공자는 앞서 받은 프로필이 반영된 `state`에서 읽습니다.
             await awaitDispatchedEvents()
-            link()
+            link(target)
         case .dismissLink:
+            guard !isRunning(Work.link) else { return }
             dispatch(.linkTargetChanged(nil))
         case .dismissLinkedToOtherUser:
             dispatch(.linkedToOtherUserDismissed)
+        default:
+            break
         }
     }
 
@@ -251,8 +264,8 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
 
     /// 재인증은 이미 연동된 첫 제공자로 합니다. 프로필을 아직 받지 못했으면 시작하지 않습니다.
     /// 연동 결과의 정본은 프로필이라 칩을 미리 더하지 않고 다시 읽습니다.
-    private func link() {
-        guard let target = state.linkTarget, let current = state.profile?.linkedProviders.first else { return }
+    private func link(_ target: AuthProvider) {
+        guard let current = state.profile?.linkedProviders.first else { return }
         let linker = linker
         let profiles = profiles
         let started = launch(Work.link) { output throws(CancellationError) in

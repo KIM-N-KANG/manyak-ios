@@ -251,7 +251,7 @@ struct MyStoreTests {
         let requestsBefore = fixture.stub.requests.count
 
         fixture.store.send(.requestLink(.kakao))
-        fixture.store.send(.confirmLink)
+        fixture.store.send(.confirmLink(.kakao))
 
         #expect(await waitUntil { linker.calls.count == 1 && fixture.store.state.isLinking })
         #expect(linker.calls.first == FakeLinker.Call(current: .google, target: .kakao))
@@ -271,14 +271,14 @@ struct MyStoreTests {
         #expect(await waitUntil { fixture.store.state.profile != nil })
 
         fixture.store.send(.requestLink(.kakao))
-        fixture.store.send(.confirmLink)
+        fixture.store.send(.confirmLink(.kakao))
         #expect(await waitUntil { linker.calls.count == 1 })
         linker.results.finish(.failure(.providerCancelled))
         #expect(await waitUntil { !fixture.store.state.isLinking && fixture.store.state.linkTarget == nil })
         #expect(effects.received.isEmpty)
 
         fixture.store.send(.requestLink(.kakao))
-        fixture.store.send(.confirmLink)
+        fixture.store.send(.confirmLink(.kakao))
         #expect(await waitUntil { linker.calls.count == 2 })
         linker.results.finish(
             .failure(.server(status: 409, code: "SOCIAL_ACCOUNT_LINKED_TO_OTHER_USER", requestId: nil))
@@ -288,11 +288,31 @@ struct MyStoreTests {
         #expect(await waitUntil { !fixture.store.state.showsLinkedToOtherUser })
 
         fixture.store.send(.requestLink(.kakao))
-        fixture.store.send(.confirmLink)
+        fixture.store.send(.confirmLink(.kakao))
         #expect(await waitUntil { linker.calls.count == 3 })
         linker.results.finish(.failure(.server(status: 403, code: "REAUTH_FAILED", requestId: nil)))
         #expect(await waitUntil { effects.received == [.linkFailed] })
     }
+
+    @Test("이미 연동된 계정이면 알리고 회원 정보를 다시 읽는다")
+    func alreadyLinkedRefreshes() async throws {
+        let linker = FakeLinker()
+        let fixture = makeStore(linker: linker)
+        let effects = CollectedEffects(fixture.store.effects())
+        fixture.store.send(.appeared)
+        #expect(await waitUntil { fixture.store.state.profile != nil })
+        let requestsBefore = fixture.stub.requests.count
+
+        fixture.store.send(.requestLink(.kakao))
+        fixture.store.send(.dismissLink)
+        fixture.store.send(.confirmLink(.kakao))
+        #expect(await waitUntil { linker.calls.count == 1 })
+        linker.results.finish(.failure(.server(status: 409, code: "PROVIDER_ALREADY_LINKED", requestId: nil)))
+
+        #expect(await waitUntil { effects.received == [.alreadyLinked] })
+        #expect(await waitUntil { fixture.stub.requests.count == requestsBefore + 1 })
+    }
+
 }
 
 /// 연동 대역입니다. 결과는 테스트가 끝낼 때까지 붙잡습니다.

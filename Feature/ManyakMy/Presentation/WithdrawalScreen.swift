@@ -57,8 +57,9 @@ public struct WithdrawalScreen: View {
         .background(theme.colors.surface)
         .navigationTitle(MyText.withdrawal)
         .navigationBarTitleDisplayMode(.inline)
-        // 요청이 끝나기 전에 나가면 Store와 함께 요청이 취소돼 탈퇴 여부를 알 수 없습니다.
+        // 요청이 끝나기 전에 나가면 Store와 함께 요청이 취소돼 탈퇴 여부를 알 수 없어 뒤로 동작을 모두 막습니다.
         .navigationBarBackButtonHidden(state.isSubmitting)
+        .background(InteractivePopGuard(isBlocked: state.isSubmitting))
         .onAppear { store.send(.appeared) }
         .task {
             for await effect in store.effects() {
