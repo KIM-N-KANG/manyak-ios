@@ -100,9 +100,14 @@ struct MviStoreContractTests {
             store.emit("b")
             let next = EffectCollector(store.effects())
 
-            #expect(await waitUntil { next.received.count == 2 })
+            let receivedBoth = await waitUntil { next.received.count == 2 }
+            #expect(receivedBoth)
             #expect(next.received == ["a", "b"])
+            // 늦게 깨어난 이전 수집이 넘겨받았던 Effect를 받지 않고 끝나는지까지 봅니다.
+            #expect(await waitUntil { cancelled.isFinished })
             #expect(cancelled.received.isEmpty)
+            // 유실이 생기면 반복마다 대기 제한을 다 쓰므로 첫 실패에서 멈춥니다.
+            guard receivedBoth, next.received == ["a", "b"], cancelled.received.isEmpty else { break }
         }
     }
 
