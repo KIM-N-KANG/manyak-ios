@@ -88,7 +88,7 @@ open App/Manyak.xcodeproj
 | `scripts/test.sh <타깃>Tests` | 한 테스트 타깃만 |
 | `scripts/build.sh` | 시뮬레이터용 Debug 빌드 |
 
-PR에서는 CI(`.github/workflows/ios-ci.yml`)가 `scripts/lint.sh`, `scripts/test.sh`, `scripts/build.sh`를 실행합니다. Archive, 서명과 App Store Connect 업로드는 CI에서 하지 않습니다.
+PR에서는 CI(`.github/workflows/ios-ci.yml`)가 전체 `scripts/test.sh`만 실행합니다. 린트와 앱 빌드는 커밋 전에 로컬에서 확인합니다. Archive, 서명과 App Store Connect 업로드는 CI에서 하지 않습니다.
 
 ## 문서
 

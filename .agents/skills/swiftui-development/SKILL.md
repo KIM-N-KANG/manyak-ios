@@ -32,6 +32,6 @@ description: SwiftUI 화면이나 컴포넌트를 실제로 구현, 수정할 �
 
 ## 완료
 
-완료 조건은 바꾼 타깃이 빌드되고 직접 관련된 테스트가 있으면 통과하는 것입니다. `scripts/lint.sh`, `scripts/test.sh <타깃>Tests`, 앱 타깃을 바꿨으면 `scripts/build.sh`를 실행합니다.
+완료 조건은 바꾼 타깃이 빌드되고 직접 관련된 테스트가 있으면 통과하는 것입니다. `scripts/lint.sh`, `scripts/test.sh <타깃>Tests`, 앱 타깃을 바꿨거나 Core나 Feature 타깃에서 앱 타깃이 쓰는 public 선언을 바꿨으면 `scripts/build.sh`를 실행합니다. CI는 앱 타깃을 빌드하지 않습니다.
 
 바뀐 화면을 시뮬레이터에서 확인할 때는 `ui-review`를 따릅니다. 로그아웃 정리에 걸리는 상태를 더했으면 `session-data-cleanup`을 함께 봅니다.

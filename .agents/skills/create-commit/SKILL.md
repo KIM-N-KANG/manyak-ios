@@ -17,8 +17,8 @@ description: 로컬 변경사항을 팀 규칙에 맞춰 커밋해 달라는 요
 
 원본 5번이 말하는 프로젝트 필수 검증은 아래입니다.
 
-- 코드를 바꿨으면 `scripts/lint.sh`를 실행합니다. swift-format 위반은 `scripts/format.sh`로 고친 뒤 diff를 다시 읽습니다.
-- 코드를 바꾼 타깃마다 `scripts/test.sh <타깃>Tests`를 실행합니다(예: `scripts/test.sh ManyakCommonTests`). 앱 타깃(`App/Manyak/`)만 바꿨으면 `scripts/build.sh`로 빌드를 확인합니다.
+- 코드를 바꿨으면 `scripts/lint.sh`를 실행합니다. CI는 린트와 앱 빌드를 돌리지 않으므로 이 검증을 건너뛰지 않습니다. swift-format 위반은 `scripts/format.sh`로 고친 뒤 diff를 다시 읽습니다.
+- 코드를 바꾼 타깃마다 `scripts/test.sh <타깃>Tests`를 실행합니다(예: `scripts/test.sh ManyakCommonTests`). 앱 타깃(`App/Manyak/`)을 바꿨거나 Core나 Feature 타깃에서 앱 타깃이 쓰는 public 선언(이니셜라이저, 함수 시그니처, 타입 이름)을 바꿨으면 `scripts/build.sh`로 빌드를 확인합니다. CI의 테스트 빌드는 앱 타깃을 컴파일하지 않습니다.
 - `Package.swift`, `App/Manyak.xcodeproj`의 빌드 설정, `Config/*.xcconfig`처럼 공통 빌드 구성을 바꿨어도 위 기준대로 바꾼 타깃의 테스트만 돌리고, 앱 빌드에 영향이 있으면 `scripts/build.sh`로 확인합니다. 인자 없는 전체 `scripts/test.sh`는 사용자가 요청했을 때만 돌리고, 전체 테스트는 PR CI가 맡습니다.
 - 타깃을 추가, 삭제, 이름 변경했으면 `Package.swift`의 타깃과 의존 선언, `Core/` 또는 `Feature/`의 소스 폴더, `Tests/<타깃>Tests`가 같은 커밋에 있는지 봅니다. 앱이 새 제품에 의존하게 됐으면 `App/Manyak.xcodeproj`의 변경도 같은 커밋에 넣습니다. `App/Manyak/`은 Xcode의 폴더 동기화 그룹이라 파일을 더해도 프로젝트 파일은 바뀌지 않습니다.
 - 문서와 스킬만 바꿨으면 스크립트를 돌리지 않고 경로와 링크를 확인합니다.
