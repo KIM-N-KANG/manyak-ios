@@ -100,6 +100,28 @@ public struct StoryDetail: Equatable, Sendable {
         thumbnailURL.flatMap(URL.init(string:))
     }
 
+    /// 좋아요 상태와 수만 바꾼 사본입니다.
+    func withLike(isLiked: Bool, likeCount: Int) -> StoryDetail {
+        StoryDetail(
+            id: id,
+            title: title,
+            oneLineIntro: oneLineIntro,
+            authorNickname: authorNickname,
+            description: description,
+            genres: genres,
+            thumbnailURL: thumbnailURL,
+            likeCount: likeCount,
+            isLiked: isLiked,
+            turnCount: turnCount,
+            createdDate: createdDate,
+            startSettings: startSettings,
+            reachedEndings: reachedEndings,
+            characters: characters,
+            isOwner: isOwner,
+            visibility: visibility
+        )
+    }
+
     /// 주변 인물 그림 가운데 허용 주소를 통과한 것입니다.
     var characterImageURLs: [URL] {
         characters.compactMap { $0.imageURL.flatMap(ManyakImageURL.characterImage) }

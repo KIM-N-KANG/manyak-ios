@@ -25,6 +25,20 @@ enum StoryDetailText {
     static var visibilityPublic: String { String(localized: "story_detail_visibility_public", bundle: .module) }
     static var visibilityPrivate: String { String(localized: "story_detail_visibility_private", bundle: .module) }
 
+    static var like: String { String(localized: "story_detail_like", bundle: .module) }
+    static var unlike: String { String(localized: "story_detail_unlike", bundle: .module) }
+    static var likeFailed: String { String(localized: "story_detail_like_failed", bundle: .module) }
+    static var kindMine: String { String(localized: "story_detail_kind_mine", bundle: .module) }
+    static var kindStory: String { String(localized: "story_detail_kind_story", bundle: .module) }
+    static var options: String { String(localized: "story_detail_options", bundle: .module) }
+    static var edit: String { String(localized: "story_edit_action", bundle: .module) }
+    static var delete: String { String(localized: "studio_story_delete", bundle: .module) }
+    static var deleteTitle: String { String(localized: "studio_delete_dialog_title", bundle: .module) }
+    static var deleteDescription: String { String(localized: "studio_delete_dialog_description", bundle: .module) }
+    static var deleteCancel: String { String(localized: "studio_delete_dialog_cancel", bundle: .module) }
+    static var deleted: String { String(localized: "studio_story_deleted", bundle: .module) }
+    static var deleteFailed: String { String(localized: "studio_story_delete_failed", bundle: .module) }
+
     static func characterImageMissing(_ name: String) -> String {
         String(format: String(localized: "story_detail_character_image_missing", bundle: .module), name)
     }
