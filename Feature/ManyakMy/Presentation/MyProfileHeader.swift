@@ -18,15 +18,18 @@ struct MyProfileHeader: View {
     var body: some View {
         switch model {
         case .loaded(let profile):
-            Button(action: onEdit) {
-                MyProfileHeaderLayout(profile: profile, layer: .row, onLink: onLink)
-            }
-            .buttonStyle(.manyakPressedOverlay(Rectangle()))
-            .accessibilityLabel(profile.nickname)
-            .accessibilityHint(MyText.profileEditAction)
-            .overlay(alignment: .topLeading) {
+            ZStack(alignment: .topLeading) {
+                Button(action: onEdit) {
+                    MyProfileHeaderLayout(profile: profile, layer: .row, onLink: onLink)
+                }
+                .buttonStyle(.manyakPressedOverlay(Rectangle()))
+                .accessibilityLabel(profile.nickname)
+                .accessibilityHint(MyText.profileEditAction)
+                // 칩 층이 위에 그려져도 VoiceOver는 닉네임을 먼저 읽습니다.
+                .accessibilitySortPriority(1)
                 MyProfileHeaderLayout(profile: profile, layer: .chips, onLink: onLink)
             }
+            .accessibilityElement(children: .contain)
         case .loading:
             MyProfileHeaderLoading()
         case .failed:
@@ -144,6 +147,8 @@ private struct MyLinkedAccountRow: View {
                     .overlay {
                         Capsule().strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth)
                     }
+                    // 연동된 칩은 누를 수 없는 표시라 아래 층의 프로필 행 버튼이 그 자리의 탭을 받게 합니다.
+                    .allowsHitTesting(false)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(MyText.providerName(provider))
             }

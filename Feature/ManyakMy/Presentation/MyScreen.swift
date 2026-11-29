@@ -100,12 +100,7 @@ struct MyContent: View {
                             isInProgress: state.isLoggingOut,
                             action: onLogout
                         )
-                        MyMenuRow(
-                            MyText.withdrawal,
-                            icon: .userX,
-                            tone: .danger,
-                            isEnabled: !state.isLoggingOut
-                        ) { onNavigate(.withdrawal) }
+                        MyMenuRow(MyText.withdrawal, icon: .userX, tone: .danger) { onNavigate(.withdrawal) }
                     }
                 }
                 .padding(.top, theme.spacing.block)
@@ -114,6 +109,8 @@ struct MyContent: View {
                     onOpenPrivacy: { onNavigate(.legal(.privacy)) }
                 )
             }
+            // 로그아웃은 되돌리지 않으므로 정리가 끝나 루트가 바뀔 때까지 다른 이동도 받지 않습니다.
+            .disabled(state.isLoggingOut)
         }
         .background(theme.colors.surface)
     }
@@ -163,7 +160,6 @@ struct MyMenuRow: View {
     private let trailingChevron: Bool
     private let tone: Tone
     private let isInProgress: Bool
-    private let isEnabled: Bool
     private let action: (() -> Void)?
 
     init(
@@ -175,7 +171,6 @@ struct MyMenuRow: View {
         trailingChevron: Bool = true,
         tone: Tone = .standard,
         isInProgress: Bool = false,
-        isEnabled: Bool = true,
         action: (() -> Void)? = nil
     ) {
         self.label = label
@@ -186,7 +181,6 @@ struct MyMenuRow: View {
         self.trailingChevron = trailingChevron && action != nil
         self.tone = tone
         self.isInProgress = isInProgress
-        self.isEnabled = isEnabled
         self.action = action
     }
 
@@ -196,7 +190,7 @@ struct MyMenuRow: View {
                 content
             }
             .buttonStyle(.manyakPressedOverlay(Rectangle()))
-            .disabled(isInProgress || !isEnabled)
+            .disabled(isInProgress)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityName)
             .accessibilityAddTraits(.isButton)
@@ -325,7 +319,8 @@ public struct MyInviteMenuRow: View {
 
 /// 마이 이프 카드입니다. 왼쪽 위 "내 이프", 그 아래 잔액이고 오른쪽에 강조색 "충전"을 둡니다.
 ///
-/// 잔액을 모르면 라벨만 남기고 0이나 임의 수치를 보이지 않습니다.
+/// 잔액을 모르면 라벨만 남기고 0이나 임의 수치를 보이지 않습니다. 글자가 커져 한 줄에 들어가지 않으면
+/// 숫자가 중간에서 끊기지 않도록 "충전"을 잔액 아래로 내립니다.
 struct MyCreditCard: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -333,29 +328,45 @@ struct MyCreditCard: View {
     let onCharge: () -> Void
 
     var body: some View {
-        HStack(spacing: theme.spacing.compact) {
-            VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                Text(MyText.creditBalanceLabel)
-                    .manyakTextStyle(theme.typography.bodyMedium)
-                    .foregroundStyle(theme.colors.textSubtle)
-                if let balance {
-                    ManyakCreditAmount(balance, style: \.titleMediumStrong)
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: theme.spacing.compact) {
+                summary
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                chargeButton
+            }
+            VStack(alignment: .leading, spacing: theme.spacing.component) {
+                summary
+                chargeButton
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            Button(action: onCharge) {
-                Text(MyText.creditCharge)
-                    .manyakTextStyle(theme.typography.labelLarge)
-                    .foregroundStyle(theme.colors.textInverse)
-                    .padding(.horizontal, theme.spacing.controlHorizontal)
-                    .padding(.vertical, theme.spacing.controlVertical)
-                    .frame(minHeight: theme.sizes.input)
-                    .background(theme.colors.brand, in: theme.shapes.control)
-            }
-            .buttonStyle(.manyakPressedOverlay(theme.shapes.control))
         }
         .padding(theme.spacing.gutter)
         .background(theme.colors.backgroundNeutral, in: theme.shapes.card)
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.inline) {
+            Text(MyText.creditBalanceLabel)
+                .manyakTextStyle(theme.typography.bodyMedium)
+                .foregroundStyle(theme.colors.textSubtle)
+            if let balance {
+                ManyakCreditAmount(balance, style: \.titleMediumStrong)
+                    .fixedSize()
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var chargeButton: some View {
+        Button(action: onCharge) {
+            Text(MyText.creditCharge)
+                .manyakTextStyle(theme.typography.labelLarge)
+                .foregroundStyle(theme.colors.textInverse)
+                .padding(.horizontal, theme.spacing.controlHorizontal)
+                .padding(.vertical, theme.spacing.controlVertical)
+                .frame(minHeight: theme.sizes.input)
+                .background(theme.colors.brand, in: theme.shapes.control)
+        }
+        .buttonStyle(.manyakPressedOverlay(theme.shapes.control))
     }
 }

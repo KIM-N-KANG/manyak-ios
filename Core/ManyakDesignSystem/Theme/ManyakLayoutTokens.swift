@@ -151,6 +151,10 @@ public struct ManyakSizes: Sendable {
     public let accountChip: CGFloat
     /// 3pt. 미연동 버튼 점선의 대시와 간격
     public let accountChipDash: CGFloat
+    /// 48pt. 홈과 마이 하단 사업자 정보 푸터가 위 내용 끝에서 구분선까지 두는 거리
+    public let businessInfoFooterTopGap: CGFloat
+    /// 12pt. 푸터 문서 링크 사이 세로선 높이
+    public let businessInfoLinkSeparatorHeight: CGFloat
 
     static let standard = ManyakSizes(
         minimumTouchTarget: 44,
@@ -188,7 +192,9 @@ public struct ManyakSizes: Sendable {
         creditHistoryAmountSkeletonWidth: 48,
         profileAvatar: 56,
         accountChip: 24,
-        accountChipDash: 3
+        accountChipDash: 3,
+        businessInfoFooterTopGap: 48,
+        businessInfoLinkSeparatorHeight: 12
     )
 }
 

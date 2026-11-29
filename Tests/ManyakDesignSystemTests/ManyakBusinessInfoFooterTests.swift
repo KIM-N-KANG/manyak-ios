@@ -32,14 +32,18 @@ struct ManyakBusinessInfoFooterTests {
         { _ in CGSize(width: width, height: height) }
     }
 
-    private let links = FooterFlowLayout(horizontalSpacing: 8, verticalSpacing: 8, separatorsBetweenItems: true)
+    private let links = FooterFlowLayout(
+        horizontalSpacing: 8,
+        verticalSpacing: 8,
+        separator: CGSize(width: 1, height: 12)
+    )
 
     @Test("한 줄에 들어가면 세 링크 사이에 세로선 두 개를 그린다")
     func linksOnOneLine() {
         let placements = links.arrange([fixed(80), fixed(0), fixed(80), fixed(0), fixed(80)], width: 400)
         #expect(placements.allSatisfy { !$0.isHidden })
         #expect(placements.map(\.frame.minX) == [0, 88, 97, 185, 194])
-        #expect(placements[1].frame.size == FooterFlowLayout.separatorSize)
+        #expect(placements[1].frame.size == CGSize(width: 1, height: 12))
         // 세로선은 링크 줄의 가운데에 둡니다.
         #expect(placements[1].frame.minY == 4)
     }

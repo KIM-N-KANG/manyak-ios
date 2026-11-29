@@ -24,7 +24,7 @@ public struct ManyakBusinessInfoFooter: View {
             Rectangle()
                 .fill(theme.colors.border)
                 .frame(height: theme.sizes.borderWidth)
-                .padding(.top, Self.topGap)
+                .padding(.top, theme.sizes.businessInfoFooterTopGap)
             BusinessInfoPairs()
                 .padding(.top, theme.spacing.gutter)
             BusinessInfoLinks(
@@ -45,9 +45,6 @@ public struct ManyakBusinessInfoFooter: View {
         let inherent = max(0, (theme.sizes.minimumTouchTarget - lineHeight) / 2)
         return max(0, theme.spacing.gutter - inherent)
     }
-
-    /// 위 내용의 끝에서 구분선까지입니다. 토큰 두 개를 더한 값이 아니라 푸터 배치가 정한 거리입니다.
-    private static let topGap: CGFloat = 48
 
     private func openBusinessInfo() {
         guard let url = BusinessInfo.ftcURL else {
@@ -133,10 +130,18 @@ private struct BusinessInfoPairs: View {
     var body: some View {
         FooterFlowLayout(horizontalSpacing: theme.spacing.component, verticalSpacing: theme.spacing.inline) {
             ForEach(BusinessInfo.pairs) { pair in
-                HStack(alignment: .firstTextBaseline, spacing: theme.spacing.inline) {
-                    Text(pair.label)
-                    Text(pair.value)
-                        .fixedSize(horizontal: false, vertical: true)
+                // 한 줄에 들어가지 않으면 라벨과 값이 글자 중간에서 끊기지 않도록 값을 라벨 아래로 내립니다.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: theme.spacing.inline) {
+                        Text(pair.label)
+                        Text(pair.value)
+                    }
+                    .fixedSize()
+                    VStack(alignment: .leading, spacing: theme.spacing.hairline) {
+                        Text(pair.label)
+                        Text(pair.value)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -157,7 +162,11 @@ private struct BusinessInfoLinks: View {
 
     var body: some View {
         // 줄마다 44pt 높이를 가지므로 넘긴 줄 사이에 간격을 더하지 않습니다. 터치 영역이 서로 겹치지 않습니다.
-        FooterFlowLayout(horizontalSpacing: theme.spacing.compact, verticalSpacing: 0, separatorsBetweenItems: true) {
+        FooterFlowLayout(
+            horizontalSpacing: theme.spacing.compact,
+            verticalSpacing: 0,
+            separator: CGSize(width: theme.sizes.borderWidth, height: theme.sizes.businessInfoLinkSeparatorHeight)
+        ) {
             link("business_info_terms", action: onOpenTerms)
             separator
             link("business_info_privacy", action: onOpenPrivacy)
@@ -187,14 +196,12 @@ private struct BusinessInfoLinks: View {
 
 /// 자식을 왼쪽부터 늘어놓고 남은 폭에 들어가지 않으면 다음 줄로 넘깁니다. 줄보다 넓은 자식은 줄 폭 안에서 접습니다.
 ///
-/// `separatorsBetweenItems`이면 홀수 번째 자식을 앞뒤 항목 사이의 세로선으로 보고, 같은 줄의 두 항목 사이에서만
-/// 1pt 폭과 12pt 높이로 그립니다. 줄 끝에 걸린 세로선은 크기 없이 둡니다.
+/// `separator`가 있으면 홀수 번째 자식을 앞뒤 항목 사이의 세로선으로 보고, 같은 줄의 두 항목 사이에서만
+/// 그 크기로 그립니다. 줄 끝에 걸린 세로선은 크기 없이 둡니다.
 struct FooterFlowLayout: Layout {
     let horizontalSpacing: CGFloat
     let verticalSpacing: CGFloat
-    var separatorsBetweenItems = false
-
-    static let separatorSize = CGSize(width: 1, height: 12)
+    var separator: CGSize?
 
     struct Placement: Equatable {
         var frame: CGRect
@@ -206,7 +213,8 @@ struct FooterFlowLayout: Layout {
         let used = placements.filter { !$0.isHidden }
         let height = used.map(\.frame.maxY).max() ?? 0
         let usedWidth = used.map(\.frame.maxX).max() ?? 0
-        return CGSize(width: proposal.width ?? usedWidth, height: height)
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? usedWidth
+        return CGSize(width: width, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -241,24 +249,25 @@ struct FooterFlowLayout: Layout {
         }
 
         for (index, measure) in measures.enumerated() {
-            if separatorsBetweenItems, !index.isMultiple(of: 2) {
+            if separator != nil, !index.isMultiple(of: 2) {
                 pendingSeparator = index
                 continue
             }
             let ideal = measure(.unspecified)
-            let separatorWidth = pendingSeparator == nil ? 0 : Self.separatorSize.width + horizontalSpacing
+            let separatorSize = separator ?? .zero
+            let separatorWidth = pendingSeparator == nil ? 0 : separatorSize.width + horizontalSpacing
             if !line.isEmpty, x + horizontalSpacing + separatorWidth + ideal.width > width {
                 finishLine()
             }
             if let separator = pendingSeparator, !line.isEmpty {
                 x += horizontalSpacing
                 placements[separator] = Placement(
-                    frame: CGRect(origin: CGPoint(x: x, y: 0), size: Self.separatorSize),
+                    frame: CGRect(origin: CGPoint(x: x, y: 0), size: separatorSize),
                     isHidden: false
                 )
                 line.append(separator)
-                x += Self.separatorSize.width
-                lineHeight = max(lineHeight, Self.separatorSize.height)
+                x += separatorSize.width
+                lineHeight = max(lineHeight, separatorSize.height)
             }
             pendingSeparator = nil
             if !line.isEmpty {
