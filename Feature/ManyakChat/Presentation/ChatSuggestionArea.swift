@@ -49,6 +49,8 @@ struct ChatSuggestionArea: View {
             ) {
                 onIntent(.fill(position: position))
             }
+            // 버튼이 여럿이라 어느 추천을 채우는지 함께 읽습니다.
+            .accessibilityValue(text)
             Button {
                 onIntent(.send(position: position))
             } label: {

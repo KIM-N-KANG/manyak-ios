@@ -122,4 +122,22 @@ struct ChatComposerDraftTests {
         draft.clear()
         #expect(Set(draft.blocks.map(\.id)).isDisjoint(with: filled))
     }
+
+    @Test("되살리면 보낸 내용을 지금 모드로 옮기고 revision을 올리며 칸에 쓴 적 없는 ID를 준다")
+    func restore() {
+        var sent = ChatComposerDraft()
+        sent.updateBlock(id: 1, text: "문이 열린다")
+        sent.updateBlock(id: 2, text: "누구세요?")
+        var block = sent
+        block.clear()
+        let cleared = Set(block.blocks.map(\.id))
+        block.restore(sent)
+        #expect(blocks(block) == ["상황:문이 열린다", "대사:누구세요?"])
+        #expect(block.revision > sent.revision)
+        #expect(Set(block.blocks.map(\.id)).isDisjoint(with: cleared.union([1, 2])))
+        var plain = ChatComposerDraft(mode: .plain)
+        plain.restore(sent)
+        #expect(plain.mode == .plain)
+        #expect(plain.plainText == "*문이 열린다* 누구세요?")
+    }
 }

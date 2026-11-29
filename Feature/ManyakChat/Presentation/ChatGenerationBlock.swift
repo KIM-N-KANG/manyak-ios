@@ -68,10 +68,8 @@ struct ChatWaitingPlaceholder: View {
             if realtimeImage {
                 VStack(alignment: .leading, spacing: theme.spacing.passage) {
                     ChatCyclingPhrases()
-                    theme.colors.backgroundNeutral
-                        .opacity(0.6)
+                    ManyakSkeletonBlock(shape: theme.shapes.overlay)
                         .aspectRatio(4 / 3, contentMode: .fit)
-                        .clipShape(theme.shapes.overlay)
                         .manyakSkeletonPulse()
                 }
                 .accessibilityElement(children: .ignore)
@@ -89,8 +87,6 @@ struct ChatWaitingPlaceholder: View {
 
 /// 4초마다 다음 문구로 넘어가는 대기 문구입니다. 동작 줄이기에서는 첫 문구에 멈춥니다.
 struct ChatCyclingPhrases: View {
-    static let interval = Duration.seconds(4)
-
     @Environment(\.manyakTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var index = 0
@@ -101,13 +97,14 @@ struct ChatCyclingPhrases: View {
         ZStack(alignment: .leading) {
             ChatShimmerText(phrases[index % phrases.count], style: theme.typography.bodyMedium)
                 .id(index)
-                .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
+                // 나가는 문구는 바로 지워 두 문구가 겹쳐 보이지 않게 합니다.
+                .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .identity))
         }
         .clipped()
         .task(id: reduceMotion) {
             guard !reduceMotion else { return }
             while !Task.isCancelled {
-                try? await Task.sleep(for: Self.interval)
+                try? await Task.sleep(for: .milliseconds(theme.motion.cyclingPhraseMillis))
                 guard !Task.isCancelled else { return }
                 withAnimation(.easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000)) { index += 1 }
             }

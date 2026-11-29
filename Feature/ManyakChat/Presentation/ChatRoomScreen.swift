@@ -16,6 +16,10 @@ public struct ChatRoomScreen: View {
     private let onBack: () -> Void
 
     /// - Parameter onBack: 헤더의 뒤로 버튼입니다. 방을 연 화면으로 돌아갑니다.
+    #if DEBUG
+        @MainActor private static var debugChatSendUsed = false
+    #endif
+
     public init(store: ChatRoomStore, onBack: @escaping () -> Void) {
         _store = State(wrappedValue: store)
         self.onBack = onBack
@@ -81,10 +85,12 @@ public struct ChatRoomScreen: View {
                         if preview == "streaming" { view.pieces = [.text("검사장은 한순간 숨소리조차 사라진 듯 *조용해졌다.*")] }
                         store.send(.debugPreviewGeneration(view))
                     }
-                    if hasDetail, let text = UserDefaults.standard.string(forKey: "debugChatSend"),
+                    if hasDetail, !Self.debugChatSendUsed,
+                        let text = UserDefaults.standard.string(forKey: "debugChatSend"),
                         let id = store.state.composer.blocks.last?.id ?? (store.state.composer.mode == .plain ? 0 : nil)
                     {
-                        UserDefaults.standard.removeObject(forKey: "debugChatSend")
+                        // 실행 인자는 지울 수 없어 실행마다 한 번만 보냅니다.
+                        Self.debugChatSendUsed = true
                         if store.state.composer.mode == .plain {
                             store.send(.composer(.editPlain(text)))
                         } else {

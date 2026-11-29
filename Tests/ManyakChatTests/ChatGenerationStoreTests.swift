@@ -111,6 +111,7 @@ struct ChatGenerationStoreTests {
         #expect(await waitUntil { details.calls.waitingCount == 1 })
         details.calls.resolve(.success(chatDetail(turns: [turn(1)])))
         #expect(await waitUntil { !store.state.isGenerating && store.state.composer.userInput == "문을 연다" })
+        #expect(await waitUntil { !store.isRunning(ChatRoomStore.Work.generation) })
         store.send(.send)
         #expect(await waitUntil { streams.calls.waitingCount == 1 })
         streams.calls.resolve(.success(.rejected(status: 503, error: .server(status: 503, code: nil, requestId: nil))))
@@ -142,6 +143,7 @@ struct ChatGenerationStoreTests {
         details.calls.resolve(.success(chatDetail(turns: [turn(1), turn(2)])))
         #expect(await waitUntil { !store.state.isGenerating && store.state.detail?.turns.count == 2 })
         #expect(!store.state.composer.hasInput)
+        #expect(await waitUntil { !store.isRunning(ChatRoomStore.Work.generation) })
         await type(store, "둘째")
         store.send(.send)
         #expect(await waitUntil { streams.calls.waitingCount == 1 })
@@ -261,7 +263,7 @@ struct ChatGenerationStoreTests {
         streams.calls.resolve(.success(.failed))
         #expect(await waitUntil { details.calls.waitingCount == 1 })
         details.calls.resolve(.success(detail))
-        #expect(await waitUntil { !store.state.isGenerating })
+        #expect(await waitUntil { !store.state.isGenerating && !store.isRunning(ChatRoomStore.Work.generation) })
         let revision = store.state.composer.revision
         store.send(.suggestion(.fill(position: 0)))
         store.send(.suggestion(.confirmFill(position: 0)))
@@ -280,5 +282,50 @@ struct ChatGenerationStoreTests {
                     realtimeImage: false
                 )
         )
+    }
+
+    @Test("채운 추천을 보냈다가 실패해 되살리면 다시 보내도 추천 출처를 싣는다")
+    func restoredFillKeepsSource() async {
+        let detail = chatDetail(turns: [
+            ChatTurn(id: 4, userInput: "입력", aiOutput: "응답", choices: ["문을 연다"], reachedEnding: nil)
+        ])
+        let (store, _) = await opened(detail)
+        store.send(.suggestion(.fill(position: 0)))
+        #expect(await waitUntil { store.state.composer.userInput == "문을 연다" })
+        store.send(.send)
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        streams.calls.resolve(.success(.rejected(status: 503, error: .server(status: 503, code: nil, requestId: nil))))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(detail))
+        #expect(await waitUntil { !store.state.isGenerating && !store.isRunning(ChatRoomStore.Work.generation) })
+        store.send(.send)
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        #expect(
+            streams.requests.last
+                == .continue(
+                    userInput: "문을 연다",
+                    source: .choice(sourceTurnId: 4, order: 1),
+                    lastTurnId: 4,
+                    realtimeImage: false
+                )
+        )
+    }
+
+    @Test("결과를 확인하는 동안 방을 떠나면 재조회를 멈추고 실패를 알리거나 기록하지 않는다")
+    func leavingDuringSettle() async {
+        var store: ChatRoomStore? = makeStore()
+        store?.send(.appeared)
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)])))
+        #expect(await waitUntil { store?.state.content == .room })
+        if let id = store?.state.composer.blocks.last?.id { store?.send(.composer(.editBlock(id: id, text: "문"))) }
+        #expect(await waitUntil { store?.state.composer.hasInput == true })
+        store?.send(.send)
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        streams.calls.resolve(.success(.failed))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        store = nil
+        #expect(await waitUntil { details.calls.waitingCount == 0 })
+        #expect(!analytics.names.contains("client_chat_streamError_shown"))
     }
 }
