@@ -5,6 +5,7 @@ import SwiftUI
 /// 친구 초대 화면의 본문입니다. 상태만으로 그립니다.
 /// 보상 안내, 내 코드와 이번 달 보상 횟수, 복사와 공유, 받은 코드 등록, 이용 안내 순서입니다.
 struct InviteContent: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.manyakTheme) private var theme
 
     let state: InviteState
@@ -31,7 +32,7 @@ struct InviteContent: View {
     }
 
     private var rewardText: String {
-        state.inviteReward.map { $0.formatted() } ?? MyText.amountPlaceholder
+        state.inviteReward.map(CreditText.amount) ?? MyText.amountPlaceholder
     }
 
     private var headline: some View {
@@ -121,7 +122,11 @@ struct InviteContent: View {
                     isInProgress: state.redeem.isSubmitting,
                     action: onSubmit
                 )
-                .padding(.top, theme.typography.labelLarge.metrics(for: .large).lineHeight + theme.spacing.compact)
+                // 입력 칸 이름 줄만큼 내려 버튼을 입력 상자 옆에 둡니다.
+                .padding(
+                    .top,
+                    theme.typography.labelLarge.metrics(for: dynamicTypeSize).lineHeight + theme.spacing.compact
+                )
             }
         }
     }

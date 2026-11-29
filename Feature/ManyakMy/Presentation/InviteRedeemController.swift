@@ -7,10 +7,6 @@ public struct InviteRedeemState: Equatable, Sendable {
     var code = ""
     var failure: InviteRedeemFailure?
     var isSubmitting = false
-
-    var canSubmit: Bool {
-        !isSubmitting
-    }
 }
 
 public enum InviteRedeemEvent: Sendable {
@@ -62,8 +58,10 @@ struct InviteRedeemController: Sendable {
         switch try await api.redeem(code) {
         case .success(let redemption):
             analytics.track(.inviteCodeInputSucceeded(source: source))
-            // 잔액을 바로 보이도록 다시 읽습니다. 실패해도 등록은 성공입니다.
-            _ = try await profiles.refresh()
+            // 지급은 끝났으므로 결과를 바로 돌려줍니다. 잔액 다시 읽기는 화면이 떠나 작업이 취소돼도 이어지게
+            // 따로 돌리고, 실패해도 등록은 성공입니다.
+            let profiles = profiles
+            Task { _ = try? await profiles.refresh() }
             return .success(redemption)
         case .failure(let error):
             let failure = InviteRedeemFailure(error)
@@ -72,14 +70,6 @@ struct InviteRedeemController: Sendable {
         }
     }
 }
-
-/// 초대 화면이 보내는 요청입니다. 앱은 `InviteAPI`를 넘기고 테스트는 대역을 넘깁니다.
-protocol InviteRequests: Sendable {
-    func invite() async throws(CancellationError) -> DomainResult<InviteInfo>
-    func redeem(_ code: String) async throws(CancellationError) -> DomainResult<InviteRedemption>
-}
-
-extension InviteAPI: InviteRequests {}
 
 /// 등록 성공 뒤 잔액을 다시 읽는 통로입니다.
 protocol InviteProfileRefreshing: Sendable {

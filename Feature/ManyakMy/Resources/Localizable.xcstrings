@@ -23,17 +23,6 @@
         }
       }
     },
-    "invite_code_copy_failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "초대 코드 복사에 실패했어요"
-          }
-        }
-      }
-    },
     "invite_code_error_already_redeemed": {
       "extractionState": "manual",
       "localizations": {

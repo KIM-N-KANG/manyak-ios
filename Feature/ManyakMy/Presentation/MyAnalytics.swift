@@ -50,3 +50,17 @@ extension AnalyticsEvent {
         return AnalyticsEvent("client_invite_codeInput_failed", properties)
     }
 }
+
+extension InviteRedeemFailure {
+    /// 분석 기준의 `error_type`입니다. 빈 입력은 요청하지 않으므로 보내지 않습니다.
+    var analyticsErrorType: String? {
+        switch self {
+        case .empty: nil
+        case .notFound: "not_found"
+        case .selfCode: "self_code"
+        case .alreadyRedeemed: "already_redeemed"
+        case .failed(.network): "network"
+        case .failed: "server"
+        }
+    }
+}

@@ -39,7 +39,7 @@ public struct InviteOnboardingState: Equatable, Sendable {
 /// 가입 뒤 다음 실행의 홈에서 여는 초대 코드 안내 시트의 Store입니다.
 ///
 /// 지급과 닫기 기록을 따로 둡니다. 등록이 성공하면 닫기 기록(`acknowledge`)을 남기고 지급 결과를 알립니다.
-/// 닫기 기록은 UserDefaults라 실패 상태가 없어 보상을 다시 요청하는 경로가 없습니다(ACCOUNT iOS I-067).
+/// 닫기 기록은 UserDefaults라 쓰기 결과를 돌려주지 않아 실패 상태를 두지 않고, 보상을 다시 요청하는 경로도 없습니다.
 @MainActor
 public final class InviteOnboardingStore: MviStore<
     InviteOnboardingIntent, InviteOnboardingEvent, InviteOnboardingState, InviteOnboardingEffect
@@ -143,7 +143,7 @@ public final class InviteOnboardingStore: MviStore<
         let started = launch(Work.redeem) { output throws(CancellationError) in
             switch try await redeemer.redeem(code) {
             case .success(let redemption):
-                // 지급이 끝났으므로 닫기 기록을 먼저 남깁니다. 시트가 닫히기 전에 앱이 끝나도 다시 안내하지 않습니다.
+                // 지급 결과를 받은 즉시 닫기 기록을 남깁니다. 시트가 닫히기 전에 앱이 끝나도 다시 안내하지 않습니다.
                 await onboarding.acknowledge()
                 await output.send(.closed)
                 await output.emit(.redeemed(amount: redemption.amount))

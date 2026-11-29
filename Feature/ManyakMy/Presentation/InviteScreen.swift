@@ -39,7 +39,11 @@ public struct InviteScreen: View {
                 case .share(let content):
                     shareItem = content
                 case .redeemed(let amount):
-                    toast?.show(MyText.inviteRedeemed(amount.formatted()), length: .short)
+                    // 제출자가 이번 달 상한이면 서버가 0을 주므로 Android처럼 정책 보상액으로 알립니다.
+                    toast?.show(
+                        MyText.inviteRedeemed(CreditText.amount(store.state.inviteReward ?? amount)),
+                        length: .short
+                    )
                 }
             }
         }
@@ -57,10 +61,35 @@ private struct InviteShareSheet: UIViewControllerRepresentable {
     let content: InviteShareContent
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        let controller = UIActivityViewController(activityItems: [content.message], applicationActivities: nil)
-        controller.setValue(content.subject, forKey: "subject")
-        return controller
+        UIActivityViewController(activityItems: [InviteShareItem(content: content)], applicationActivities: nil)
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+/// 공유 문구와 메일 같은 앱의 제목 칸 값을 공개 API로 넘깁니다.
+private final class InviteShareItem: NSObject, UIActivityItemSource {
+    let content: InviteShareContent
+
+    init(content: InviteShareContent) {
+        self.content = content
+    }
+
+    func activityViewControllerPlaceholderItem(_ controller: UIActivityViewController) -> Any {
+        content.message
+    }
+
+    func activityViewController(
+        _ controller: UIActivityViewController,
+        itemForActivityType activityType: UIActivity.ActivityType?
+    ) -> Any? {
+        content.message
+    }
+
+    func activityViewController(
+        _ controller: UIActivityViewController,
+        subjectForActivityType activityType: UIActivity.ActivityType?
+    ) -> String {
+        content.subject
+    }
 }

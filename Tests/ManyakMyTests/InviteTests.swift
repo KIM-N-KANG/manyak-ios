@@ -167,7 +167,7 @@ struct InviteStoreTests {
 
         #expect(await waitUntil { effects.received == [.redeemed(amount: 2_000)] })
         #expect(store.state.redeem.code.isEmpty)
-        #expect(profiles.refreshCount == 1)
+        #expect(await waitUntil { profiles.refreshCount == 1 })
         #expect(
             analytics.names.suffix(2) == ["client_invite_codeInput_submitted", "client_invite_codeInput_succeeded"]
         )
