@@ -1,8 +1,8 @@
 import ManyakAuth
-import ManyakCommon
 import ManyakTesting
 import Testing
 
+@testable import ManyakCommon
 @testable import ManyakLegal
 
 /// `send` 뒤의 Intent 처리, 시작한 작업의 대역 호출과 Event 반영은 따로 메인 액터에 도착합니다.
@@ -186,7 +186,8 @@ struct ConsentStoreTests {
         store.send(.submit)
         #expect(await waitUntil { signups.completions.waitingCount == 1 })
         signups.completions.finish(.failure(.network))
-        #expect(await waitUntil { store.state.notice == .retryable })
+        // 같은 키의 제출을 다시 시작하므로 앞 제출 작업이 끝나 키가 풀리기를 함께 기다립니다.
+        #expect(await waitUntil { store.state.notice == .retryable && !store.hasRunningTasks })
         #expect(!store.state.isSubmitting)
         #expect(store.state.isAllChecked)
 
@@ -325,5 +326,40 @@ struct ConsentStoreTests {
         #expect(await waitUntil { store.state.viewingDocument == nil })
         #expect(store.state.checked == [.terms])
         #expect(store.state.isSheetPresented)
+    }
+
+    @Test("연달아 온 토글은 앞 결과 위에 쌓인다")
+    func consecutiveTogglesAccumulate() {
+        var state = ConsentState(target: .signup, phase: .required, required: Self.required)
+
+        state = ConsentStore.reduce(state, .toggled(.age14))
+        state = ConsentStore.reduce(state, .toggled(.terms))
+        #expect(state.checked == [.age14, .terms])
+
+        state = ConsentStore.reduce(state, .allToggled)
+        #expect(state.isAllChecked)
+        state = ConsentStore.reduce(state, .allToggled)
+        #expect(state.checked.isEmpty)
+        #expect(!state.marketingOptIn)
+
+        state = ConsentStore.reduce(state, .marketingToggled)
+        state = ConsentStore.reduce(state, .marketingToggled)
+        #expect(!state.marketingOptIn)
+    }
+
+    @Test("제출, 재확인과 로그아웃 중에는 체크를 바꾸지 않는다")
+    func lockedStateIgnoresToggles() {
+        var base = ConsentState(target: .signup, phase: .required, required: Self.required)
+        base.checked = [.age14]
+        let locks: [WritableKeyPath<ConsentState, Bool>] = [\.isSubmitting, \.isRefreshing, \.isSigningOut]
+        let events: [ConsentEvent] = [.toggled(.terms), .allToggled, .marketingToggled]
+
+        for lock in locks {
+            var locked = base
+            locked[keyPath: lock] = true
+            for event in events {
+                #expect(ConsentStore.reduce(locked, event) == locked)
+            }
+        }
     }
 }
