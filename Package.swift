@@ -47,7 +47,12 @@ let package = Package(
             path: "Core/ManyakCommon",
             resources: [.process("Resources")]
         ),
-        .target(name: "ManyakDesignSystem", dependencies: [], path: "Core/ManyakDesignSystem"),
+        .target(
+            name: "ManyakDesignSystem",
+            dependencies: [],
+            path: "Core/ManyakDesignSystem",
+            resources: [.process("Resources")]
+        ),
         .target(name: "ManyakNavigation", dependencies: [], path: "Core/ManyakNavigation"),
         .target(name: "ManyakNetwork", dependencies: ["ManyakCommon"], path: "Core/ManyakNetwork"),
         .target(name: "ManyakAnalytics", dependencies: ["ManyakCommon"], path: "Core/ManyakAnalytics"),

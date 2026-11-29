@@ -1,0 +1,193 @@
+import SwiftUI
+
+/// 여백입니다. 이름은 크기가 아니라 쓰이는 상황으로 붙입니다.
+public struct ManyakSpacing: Sendable {
+    /// 2pt. 아이콘과 라벨 사이
+    public let hairline: CGFloat
+    /// 4pt. 인접한 인라인 요소
+    public let inline: CGFloat
+    /// 6pt. 촘촘한 요소 사이
+    public let dense: CGFloat
+    /// 8pt. 목록 항목 간격과 버튼 안쪽 세로
+    public let compact: CGFloat
+    /// 10pt. 입력, 칩, 메뉴 항목의 세로 안쪽
+    public let controlVertical: CGFloat
+    /// 12pt. 컴포넌트 안쪽 기본
+    public let component: CGFloat
+    /// 14pt. 입력, 칩, 메뉴 항목의 가로 안쪽
+    public let controlHorizontal: CGFloat
+    /// 16pt. 화면 좌우 여백
+    public let gutter: CGFloat
+    /// 20pt. 읽는 본문 블록의 세로 여백과 블록 안 조각 사이
+    public let passage: CGFloat
+    /// 24pt. 섹션 사이
+    public let section: CGFloat
+    /// 32pt. 큰 구획 사이
+    public let block: CGFloat
+    /// 64pt. 화면 상단 첫 요소 위 여유
+    public let screenTop: CGFloat
+    /// 32pt. 스크롤 영역 하단 여유
+    public let screenBottom: CGFloat
+
+    static let standard = ManyakSpacing(
+        hairline: 2,
+        inline: 4,
+        dense: 6,
+        compact: 8,
+        controlVertical: 10,
+        component: 12,
+        controlHorizontal: 14,
+        gutter: 16,
+        passage: 20,
+        section: 24,
+        block: 32,
+        screenTop: 64,
+        screenBottom: 32
+    )
+}
+
+/// 모서리 모양입니다. `pill`은 큰 반지름이 아니라 캡슐이라 값 대신 모양으로 둡니다.
+public struct ManyakShapes: Sendable {
+    /// 6pt. 한 변이 20pt 남짓인 체크박스
+    public let checkbox: RoundedRectangle
+    /// 10pt. 셀렉트 메뉴 항목과 콘텐츠 안 작은 아이콘 버튼
+    public let menuItem: RoundedRectangle
+    /// 12pt. 작은 썸네일과 작은 아이콘 컨테이너
+    public let thumbnail: RoundedRectangle
+    /// 14pt. 버튼, 입력창, 탭
+    public let control: RoundedRectangle
+    /// 16pt. 카드, 목록 항목, 목록 카드의 표지
+    public let card: RoundedRectangle
+    /// 20pt. 앱이 그리는 떠 있는 판
+    public let overlay: RoundedRectangle
+    /// 24pt. 화면의 주인공으로 크게 놓이는 카드
+    public let featureCard: RoundedRectangle
+    /// 배지, 칩, 아바타
+    public let pill: Capsule
+
+    static let standard = ManyakShapes(
+        checkbox: RoundedRectangle(cornerRadius: 6),
+        menuItem: RoundedRectangle(cornerRadius: 10),
+        thumbnail: RoundedRectangle(cornerRadius: 12),
+        control: RoundedRectangle(cornerRadius: 14),
+        card: RoundedRectangle(cornerRadius: 16),
+        overlay: RoundedRectangle(cornerRadius: 20),
+        featureCard: RoundedRectangle(cornerRadius: 24),
+        pill: Capsule()
+    )
+}
+
+/// 조작 요소와 아이콘의 보이는 크기입니다. 터치 영역은 `minimumTouchTarget` 이상으로 따로 넓힙니다.
+public struct ManyakSizes: Sendable {
+    /// 44pt. 모든 조작 요소의 최소 터치 영역
+    public let minimumTouchTarget: CGFloat
+    /// 48pt. 버튼, 탭, 메뉴 행처럼 일반 조작의 높이
+    public let control: CGFloat
+    /// 40pt. 입력창, 칩, 셀렉트 앵커처럼 밀도 높은 조작의 최소 높이
+    public let input: CGFloat
+    /// 40pt. 카드 안에 놓이는 라벨 버튼의 보이는 높이
+    public let controlCompact: CGFloat
+    /// 32pt. 작은 보조 버튼
+    public let controlSmall: CGFloat
+    /// 28pt. 제목 줄 높이 안에 드는 원형 보조 버튼
+    public let controlTiny: CGFloat
+    /// 12pt. 작은 보조 버튼 안 12pt 라벨 옆 아이콘
+    public let iconTiny: CGFloat
+    /// 16pt. 밀도 높은 조작 안 라벨 옆 아이콘
+    public let iconSmall: CGFloat
+    /// 20pt. 라벨 옆 아이콘과 제공자 로고
+    public let icon: CGFloat
+    /// 24pt. 하단 탭 아이콘
+    public let tabIcon: CGFloat
+    /// 24pt. 로고 락업의 높이. 폭은 원본 비율 89:32를 따릅니다.
+    public let logo: CGFloat
+    /// 64pt. 시작 화면의 로고 심벌
+    public let startupSymbol: CGFloat
+    /// 2pt. 선택하지 않은 체크박스 경계
+    public let selectionBorderWidth: CGFloat
+    /// 60pt. 텍스트 시머 띠의 반폭
+    public let shimmerBandHalfWidth: CGFloat
+    /// 10pt. 마스코트 무대 바탕 점의 간격
+    public let generationDotGap: CGFloat
+    /// 1pt. 마스코트 무대 바탕 점의 반지름
+    public let generationDotRadius: CGFloat
+    /// 288pt. 채팅 안내 투어 카드의 폭
+    public let tourCardWidth: CGFloat
+    /// 6pt. 채팅 안내 투어 카드의 단계 점 지름
+    public let tourStepDot: CGFloat
+    /// 48pt. 간편 제작 첫 안내에서 마스코트 프로필의 지름
+    public let mascotAvatar: CGFloat
+    /// 128pt. 제작 탭의 스토리, 초안, 검수 제출본 표지 폭
+    public let studioCoverWidth: CGFloat
+    /// 8pt. 헤더 공지 버튼 아이콘 위의 안 읽음 점
+    public let unreadDot: CGFloat
+    /// 6pt. 목록 제목 끝의 안 읽음 점
+    public let unreadDotInline: CGFloat
+    /// 240pt. 셀렉트와 장르 검색 메뉴의 최대 높이
+    public let menuMaxHeight: CGFloat
+    /// 284pt. 시트 안에서 펼치는 선택 목록의 최대 높이
+    public let choiceListMaxHeight: CGFloat
+    /// 1pt. 카드, 버튼, 칩, 이미지 테두리와 구분선
+    public let borderWidth: CGFloat
+    /// 1pt. 입력과 검색 메뉴의 경계
+    public let inputBorderWidth: CGFloat
+    /// 4pt. 같은 밝기의 바탕과 겹치는 떠 있는 판의 그림자
+    public let selectMenuElevation: CGFloat
+
+    static let standard = ManyakSizes(
+        minimumTouchTarget: 44,
+        control: 48,
+        input: 40,
+        controlCompact: 40,
+        controlSmall: 32,
+        controlTiny: 28,
+        iconTiny: 12,
+        iconSmall: 16,
+        icon: 20,
+        tabIcon: 24,
+        logo: 24,
+        startupSymbol: 64,
+        selectionBorderWidth: 2,
+        shimmerBandHalfWidth: 60,
+        generationDotGap: 10,
+        generationDotRadius: 1,
+        tourCardWidth: 288,
+        tourStepDot: 6,
+        mascotAvatar: 48,
+        studioCoverWidth: 128,
+        unreadDot: 8,
+        unreadDotInline: 6,
+        menuMaxHeight: 240,
+        choiceListMaxHeight: 284,
+        borderWidth: 1,
+        inputBorderWidth: 1,
+        selectMenuElevation: 4
+    )
+}
+
+/// 화면 안 요소의 전환 시간(밀리초)입니다. 화면 전환과 탭 전환은 시스템 기본을 따라 토큰이 없습니다.
+public struct ManyakMotion: Sendable {
+    /// 작은 요소가 나타날 때
+    public let elementEnterMillis: Int
+    /// 작은 요소가 사라질 때
+    public let elementExitMillis: Int
+    /// 목록 항목이 차례로 나타날 때 항목 하나
+    public let listItemEnterMillis: Int
+    /// 목록 항목 사이의 시작 간격
+    public let listItemStaggerMillis: Int
+    public let nudgeDimEnterMillis: Int
+    public let nudgeCardDelayMillis: Int
+    public let nudgeCardEnterMillis: Int
+    public let nudgeExitMillis: Int
+
+    static let standard = ManyakMotion(
+        elementEnterMillis: 200,
+        elementExitMillis: 150,
+        listItemEnterMillis: 300,
+        listItemStaggerMillis: 80,
+        nudgeDimEnterMillis: 550,
+        nudgeCardDelayMillis: 200,
+        nudgeCardEnterMillis: 450,
+        nudgeExitMillis: 300
+    )
+}
