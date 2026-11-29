@@ -58,6 +58,17 @@ struct ServerSentEventParserTests {
         #expect(events("data: a\n\nevent: token\n\ndata: b\n\n").isEmpty)
     }
 
+    @Test("첫 줄 앞의 UTF-8 BOM은 지우고 상한을 넘는 줄은 그 줄만 버린다")
+    func bomAndLongLine() {
+        #expect(
+            events([[0xEF, 0xBB, 0xBF] + Array("event: token\ndata: a\n\n".utf8)]) == [
+                ServerSentEvent(name: "token", data: "a")
+            ]
+        )
+        let long = "data: " + String(repeating: "x", count: ServerSentEventParser.maxLineBytes)
+        #expect(events("event: token\n\(long)\ndata: b\n\n") == [ServerSentEvent(name: "token", data: "b")])
+    }
+
     @Test("빈 줄 없이 끝난 덜 끝난 이벤트는 넘기지 않는다")
     func dropsUnfinishedEvent() {
         #expect(events("event: completed\ndata: {}\n").isEmpty)

@@ -7,7 +7,7 @@ public enum ChatStreamRequest: Equatable, Sendable {
     case `continue`(userInput: String, lastTurnId: Int64?, realtimeImage: Bool)
     /// 마지막 턴의 재생성입니다. 사용자 입력은 다시 보내지 않습니다.
     case regenerate(turnId: Int64, realtimeImage: Bool)
-    /// 입력 수정입니다. 그 턴부터 숨기고 고친 입력으로 새 턴을 만듭니다.
+    /// 입력 수정입니다. 그 턴부터 숨기고 고친 입력으로 새 턴을 만듭니다. 입력의 앞뒤 공백은 보낼 때 지웁니다.
     case edit(turnId: Int64, userInput: String, realtimeImage: Bool)
     /// 같은 생성을 처음부터 다시 받습니다. 새 생성과 과금을 시작하지 않습니다.
     case reconnect(generationId: String)

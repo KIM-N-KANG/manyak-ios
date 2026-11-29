@@ -11,7 +11,14 @@ struct ServerSentEvent: Equatable, Sendable {
 /// 줄은 LF, CRLF, CR 어느 것으로 끝나도 됩니다. 줄을 다 모은 뒤 UTF-8로 해석하므로 청크 경계에서 한글이 나뉘어도
 /// 깨지지 않습니다. 빈 줄 없이 연결이 끝나면 덜 끝난 이벤트는 버립니다.
 struct ServerSentEventParser: Sendable {
+    /// 줄 하나의 최대 바이트입니다. 넘으면 그 줄을 버려 줄바꿈 없는 응답이 메모리를 끝없이 쓰지 않게 합니다.
+    static let maxLineBytes = 1 << 20
+
     private var line: [UInt8] = []
+    /// 줄이 상한을 넘어 이번 줄을 버리는 중입니다.
+    private var discardingLine = false
+    /// 첫 줄 앞의 UTF-8 BOM을 지웠는지입니다.
+    private var isFirstLine = true
     /// 직전 바이트가 CR이었는지입니다. 다음 LF는 같은 줄 끝으로 보고 버립니다.
     private var afterCarriageReturn = false
     private var eventName = ""
@@ -31,13 +38,25 @@ struct ServerSentEventParser: Sendable {
             return endLine()
         default:
             afterCarriageReturn = false
-            line.append(byte)
+            if line.count >= Self.maxLineBytes {
+                discardingLine = true
+                line.removeAll(keepingCapacity: true)
+            }
+            if !discardingLine { line.append(byte) }
             return nil
         }
     }
 
     private mutating func endLine() -> ServerSentEvent? {
         defer { line.removeAll(keepingCapacity: true) }
+        if discardingLine {
+            discardingLine = false
+            return nil
+        }
+        if isFirstLine {
+            isFirstLine = false
+            if line.starts(with: [0xEF, 0xBB, 0xBF]) { line.removeFirst(3) }
+        }
         // UTF-8로 해석되지 않는 줄은 그 줄만 버립니다. 빈 줄로 보면 덜 모인 이벤트를 넘기게 됩니다.
         guard let text = String(bytes: line, encoding: .utf8) else { return nil }
         if text.isEmpty { return dispatch() }

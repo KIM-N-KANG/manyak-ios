@@ -14,6 +14,7 @@ public final class HTTPStub: Sendable {
         public var body: Data
         /// 응답 머리 뒤 `body`에 이어 흘려 보낼 조각입니다. 스트림이 끝나야 응답이 끝납니다.
         /// 끝내지 않고 두면 연결이 열린 채 다음 바이트를 기다리는 서버를 흉내 냅니다.
+        /// 스트림은 한 번만 읽을 수 있으므로 요청 하나의 응답에만 씁니다.
         public var chunks: AsyncStream<Data>?
 
         public init(

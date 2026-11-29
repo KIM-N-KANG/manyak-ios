@@ -48,7 +48,7 @@ struct ChatStreamAPITests {
     func otherRequests() async throws {
         let stub = HTTPStub { _ in Self.sse("event: completed\ndata: {}\n\n") }
         _ = try await collect(stub, .regenerate(turnId: 7, realtimeImage: true))
-        _ = try await collect(stub, .edit(turnId: 5, userInput: "고친 입력", realtimeImage: false))
+        _ = try await collect(stub, .edit(turnId: 5, userInput: "  고친 입력\n", realtimeImage: false))
         _ = try await collect(stub, .reconnect(generationId: "gen-1"))
         let requests = stub.requests
         #expect(
@@ -61,6 +61,7 @@ struct ChatStreamAPITests {
         #expect(requests.map(\.httpMethod) == ["POST", "POST", "GET"])
         let edit = try #require(requests[1].httpBody.flatMap { String(data: $0, encoding: .utf8) })
         #expect(edit.contains(#""userSource":"typed""#))
+        #expect(edit.contains(#""userInput":"고친 입력""#))
         #expect(requests[2].httpBody == nil)
     }
 
@@ -133,13 +134,13 @@ struct ChatStreamAPITests {
                 received.withLock { $0.append(event) }
             }
         }
-        #expect(await waitUntil { clock.pendingSleepCount == 1 })
+        try #require(await waitUntil { clock.pendingSleepCount == 1 })
         clock.advance(by: .seconds(50))
         feed.yield(Data("event: token\ndata: 가\n\n".utf8))
-        #expect(await waitUntil { received.withLock { $0 } == [.token("가")] })
+        try #require(await waitUntil { received.withLock { $0 } == [.token("가")] })
         clock.advance(by: .seconds(20))
         // 마지막 바이트에서 아직 60초가 지나지 않아 남은 시간만큼 다시 잡니다.
-        #expect(await waitUntil { clock.pendingSleepCount == 1 })
+        try #require(await waitUntil { clock.pendingSleepCount == 1 })
         clock.advance(by: .seconds(40))
         #expect(try await streaming.value == .dropped)
         feed.finish()
@@ -155,9 +156,28 @@ struct ChatStreamAPITests {
         let streaming = Task {
             try await api.stream(chatId: "chat-1", .reconnect(generationId: "g")) { _ in }
         }
-        #expect(await waitUntil { clock.pendingSleepCount == 1 })
+        try #require(await waitUntil { clock.pendingSleepCount == 1 })
         streaming.cancel()
         await #expect(throws: CancellationError.self) { try await streaming.value }
         feed.finish()
+    }
+
+    @Test("이벤트를 넘기는 동안 취소되면 버퍼에 남은 completed가 있어도 완료가 아니라 취소다")
+    func cancelledWhileHandlingEvent() async throws {
+        let stub = HTTPStub { _ in
+            Self.sse("event: token\ndata: 가\n\nevent: completed\ndata: {}\n\n")
+        }
+        let api = ChatStreamAPI(client: makeAuthorizedClient(stub), clock: clock)
+        let handle = Mutex<Task<ChatStreamEnd, any Error>?>(nil)
+        let (started, start) = AsyncStream<Void>.makeStream()
+        let streaming = Task {
+            for await _ in started { break }
+            return try await api.stream(chatId: "chat-1", .reconnect(generationId: "g")) { _ in
+                handle.withLock { $0?.cancel() }
+            }
+        }
+        handle.withLock { $0 = streaming }
+        start.yield()
+        await #expect(throws: CancellationError.self) { try await streaming.value }
     }
 }

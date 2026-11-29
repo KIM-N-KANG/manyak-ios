@@ -33,7 +33,7 @@ public struct ChatStreamAPI: ChatGenerationStreaming {
             return .rejected(status: error.streamStatus, error: error)
         }
         let task = bytes.task
-        guard (task.response as? HTTPURLResponse)?.mimeType == "text/event-stream" else {
+        guard (task.response as? HTTPURLResponse)?.mimeType?.lowercased() == "text/event-stream" else {
             task.cancel()
             return .rejected(status: nil, error: .serialization)
         }
@@ -59,16 +59,22 @@ public struct ChatStreamAPI: ChatGenerationStreaming {
             for try await byte in bytes {
                 idle.touch(clock.continuousNow())
                 guard let event = parser.feed(byte) else { continue }
+                // 버퍼에 남은 바이트는 취소 뒤에도 꺼내질 수 있어 이벤트마다 취소를 먼저 봅니다.
+                // 화면 이탈이나 백그라운드로 끊긴 스트림이 완료나 실패로 확정되면 안 됩니다.
+                try Task.checkCancellation()
                 switch DecodedChatStreamEvent(event) {
-                case .event(let decoded): await onEvent(decoded)
+                case .event(let decoded):
+                    await onEvent(decoded)
+                    try Task.checkCancellation()
+                    // 받는 쪽이 처리하는 동안은 무수신으로 세지 않습니다.
+                    idle.touch(clock.continuousNow())
                 case .completed: return .completed
                 case .failed: return .failed
                 case .ignored: break
                 }
             }
         } catch {
-            // 무수신 감시가 연결을 끊었으면 끊김입니다. 화면 이탈이나 백그라운드가 끊었으면 실패로 바꾸지 않습니다.
-            if idle.hasTimedOut { return .dropped }
+            // 호출자의 취소를 먼저 봅니다. 그다음 무수신 감시가 끊었거나 연결이 끊겼으면 끊김입니다.
             if Task.isCancelled { throw CancellationError() }
             return .dropped
         }
@@ -82,7 +88,6 @@ public struct ChatStreamAPI: ChatGenerationStreaming {
         while true {
             let remaining = clock.continuousNow().duration(to: idle.lastActivity + idleTimeout)
             if remaining <= .zero {
-                idle.markTimedOut()
                 task.cancel()
                 return
             }
@@ -95,32 +100,19 @@ public struct ChatStreamAPI: ChatGenerationStreaming {
     }
 }
 
-/// 마지막으로 바이트를 받은 시각과 무수신으로 끊었는지입니다. 읽기와 감시가 서로 다른 작업에서 봅니다.
+/// 마지막으로 바이트를 받은 시각입니다. 읽기와 무수신 감시가 서로 다른 작업에서 봅니다.
 private final class IdleWatch: Sendable {
-    private struct State {
-        var lastActivity: ContinuousClock.Instant
-        var timedOut = false
-    }
-
-    private let state: Mutex<State>
+    private let last: Mutex<ContinuousClock.Instant>
 
     init(start: ContinuousClock.Instant) {
-        state = Mutex(State(lastActivity: start))
+        last = Mutex(start)
     }
 
     var lastActivity: ContinuousClock.Instant {
-        state.withLock { $0.lastActivity }
-    }
-
-    var hasTimedOut: Bool {
-        state.withLock { $0.timedOut }
+        last.withLock { $0 }
     }
 
     func touch(_ now: ContinuousClock.Instant) {
-        state.withLock { $0.lastActivity = now }
-    }
-
-    func markTimedOut() {
-        state.withLock { $0.timedOut = true }
+        last.withLock { $0 = now }
     }
 }

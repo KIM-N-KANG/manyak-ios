@@ -21,7 +21,12 @@ extension ChatStreamRequest {
             HTTPRequest(
                 .post,
                 "chats/\(chatId)/turns/edit/stream",
-                body: EditBody(turnId: turnId, userInput: userInput, userSource: "typed", realtimeImage: realtimeImage)
+                body: EditBody(
+                    turnId: turnId,
+                    userInput: userInput.trimmingCharacters(in: .whitespacesAndNewlines),
+                    userSource: "typed",
+                    realtimeImage: realtimeImage
+                )
             )
         case .reconnect(let generationId):
             HTTPRequest(.get, "chats/\(chatId)/generations/\(generationId)/stream")
