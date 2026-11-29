@@ -34,6 +34,61 @@
         }
       }
     },
+    "credit_shortage_attendance": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출석 체크하기"
+          }
+        }
+      }
+    },
+    "credit_shortage_attendance_in_progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출석 체크 중"
+          }
+        }
+      }
+    },
+    "credit_shortage_charge": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이프 충전하기"
+          }
+        }
+      }
+    },
+    "credit_shortage_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이프를 충전하면 이어서 할 수 있어요"
+          }
+        }
+      }
+    },
+    "credit_shortage_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이프가 부족해요"
+          }
+        }
+      }
+    },
     "image_viewer_close": {
       "extractionState": "manual",
       "localizations": {
