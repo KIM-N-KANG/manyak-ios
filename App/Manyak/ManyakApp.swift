@@ -14,7 +14,9 @@ struct ManyakApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        // 장면 단위 상태(선택 탭 복원)는 장면 ID로 찾습니다. ID를 주지 않으면 SwiftUI가 뷰 타입 이름으로 만드는데
+        // private 타입은 이름에 실행마다 바뀌는 주소가 들어가 시스템 종료 뒤 복원 값을 찾지 못합니다.
+        WindowGroup(id: "main") {
             root
                 .manyakImageLoader(services.imageLoader)
                 .manyakToastOverlay(toast)
