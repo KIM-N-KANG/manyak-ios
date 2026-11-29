@@ -12,4 +12,9 @@ public enum SignInOutcome: Sendable, Equatable {
 public struct PendingSignup: Sendable, Equatable {
     /// 동의가 필요한 항목만 `ConsentItem` 선언 순서로 둡니다. 비어 있지 않습니다.
     public let required: [RequiredConsent]
+
+    /// 대기 코드가 없는 공개 항목이라 시트와 테스트가 만들어도 가입을 완료할 수 없습니다.
+    public init(required: [RequiredConsent]) {
+        self.required = required
+    }
 }

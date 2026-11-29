@@ -1,0 +1,160 @@
+{
+  "sourceLanguage": "ko",
+  "strings": {
+    "login_google": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google로 시작하기"
+          }
+        }
+      }
+    },
+    "login_headline": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키워드 몇 개로\n상상 속 인물이 내 스토리 안에"
+          }
+        }
+      }
+    },
+    "login_in_progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인하는 중"
+          }
+        }
+      }
+    },
+    "login_kakao": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "카카오로 시작하기"
+          }
+        }
+      }
+    },
+    "login_legal_privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개인정보 처리방침"
+          }
+        }
+      }
+    },
+    "login_legal_terms": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서비스 이용약관"
+          }
+        }
+      }
+    },
+    "login_signup_benefit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 가입하고 %@ 받기"
+          }
+        }
+      }
+    },
+    "login_signup_benefit_value": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 이프"
+          }
+        }
+      }
+    },
+    "login_subheadline": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "간단하게 스토리 만들고\nAI와 함께 나만의 스토리로 이어가보세요"
+          }
+        }
+      }
+    },
+    "session_ended_account_suspended": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이용이 제한된 계정이에요. 자세한 내용은 고객센터로 문의해주세요"
+          }
+        }
+      }
+    },
+    "session_ended_reauthentication_required": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인이 만료되어 다시 로그인해야 해요"
+          }
+        }
+      }
+    },
+    "session_ended_token_persistence_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인 정보를 저장하지 못해 다시 로그인해야 해요"
+          }
+        }
+      }
+    },
+    "signup_ended_expired": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인 시간이 지났어요. 다시 로그인해주세요"
+          }
+        }
+      }
+    },
+    "signup_ended_outdated": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "약관이 갱신되었어요. 다시 로그인해주세요"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

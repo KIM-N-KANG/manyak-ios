@@ -100,7 +100,12 @@ let package = Package(
         .target(name: "ManyakCredit", dependencies: base, path: "Feature/ManyakCredit"),
         .target(name: "ManyakHome", dependencies: base, path: "Feature/ManyakHome"),
         .target(name: "ManyakLegal", dependencies: base, path: "Feature/ManyakLegal"),
-        .target(name: "ManyakLogin", dependencies: base, path: "Feature/ManyakLogin"),
+        .target(
+            name: "ManyakLogin",
+            dependencies: base,
+            path: "Feature/ManyakLogin",
+            resources: [.process("Resources")]
+        ),
         .target(name: "ManyakMy", dependencies: base, path: "Feature/ManyakMy"),
         .target(name: "ManyakNotice", dependencies: base, path: "Feature/ManyakNotice"),
         .target(name: "ManyakNotification", dependencies: base, path: "Feature/ManyakNotification"),

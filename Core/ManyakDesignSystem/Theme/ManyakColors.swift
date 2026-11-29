@@ -49,6 +49,10 @@ private enum Palette {
 
     static let black: UInt32 = 0x000000
     static let white: UInt32 = 0xFFFFFF
+
+    // 제공자 로그인 버튼의 브랜드 지침 색입니다.
+    static let kakaoYellow: UInt32 = 0xFEE500
+    static let googleGray: UInt32 = 0xF2F2F2
 }
 
 /// 화면이 쓰는 색입니다. 각 색은 라이트와 다크 값을 함께 가지고 놓인 자리의 모양에 따라 바뀝니다.
@@ -104,6 +108,12 @@ public struct ManyakColors: Sendable {
     public let borderFocused: Color
     public let stepIndicatorActive: Color
     public let progressIndicator: Color
+    /// 카카오 로그인 버튼의 바탕과 글자. 제공자 지침이라 라이트와 다크가 같습니다.
+    public let kakaoContainer: Color
+    public let kakaoContent: Color
+    /// Google 로그인 버튼의 바탕과 글자. 제공자 지침이라 라이트와 다크가 같습니다.
+    public let googleContainer: Color
+    public let googleContent: Color
 }
 
 extension ManyakColors {
@@ -151,7 +161,11 @@ extension ManyakColors {
         borderInformation: .token(Palette.blue700, Palette.blue400),
         borderFocused: .token(Palette.green700, Palette.green400),
         stepIndicatorActive: .token(Palette.gray300, Palette.gray650),
-        progressIndicator: .token(Palette.gray400, Palette.gray400)
+        progressIndicator: .token(Palette.gray400, Palette.gray400),
+        kakaoContainer: .token(Palette.kakaoYellow, Palette.kakaoYellow),
+        kakaoContent: .token(Palette.black, Palette.black, lightAlpha: 0xE6 / 255, darkAlpha: 0xE6 / 255),
+        googleContainer: .token(Palette.googleGray, Palette.googleGray),
+        googleContent: .token(Palette.gray900, Palette.gray900)
     )
 }
 

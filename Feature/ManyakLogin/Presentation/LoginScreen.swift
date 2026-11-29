@@ -1,0 +1,286 @@
+import ManyakAnalytics
+import ManyakAuth
+import ManyakCommon
+import ManyakDesignSystem
+import ManyakNavigation
+import SwiftUI
+
+/// 로그인 그래프의 루트 화면입니다. 로그인 뒤의 이동은 루트가 세션과 동의 상태로 정합니다.
+///
+/// 배경 그림을 전제로 한 화면이라 시스템 모양과 관계없이 다크로 그립니다.
+public struct LoginScreen: View {
+    @State private var store: LoginStore
+    private let signupReward: Int?
+    private let onOpenLegalDocument: (LegalDocument) -> Void
+
+    /// `signupReward`는 서버 이프 정책의 가입 보상이며 아직 받지 못했으면 `nil`입니다.
+    public init(
+        signIn: SocialSignIn,
+        gate: SessionGate,
+        analytics: any AnalyticsTracking,
+        signupReward: Int?,
+        onOpenLegalDocument: @escaping (LegalDocument) -> Void
+    ) {
+        self.init(
+            store: LoginStore(signIn: signIn, gate: gate, analytics: analytics),
+            signupReward: signupReward,
+            onOpenLegalDocument: onOpenLegalDocument
+        )
+    }
+
+    /// 화면 값이 다시 만들어질 때마다 Store도 새로 만들어지지만 SwiftUI는 처음 것만 씁니다.
+    /// 그래서 Store는 생성자에서 부수효과를 내지 않고 화면이 보일 때 관찰을 시작합니다.
+    init(store: LoginStore, signupReward: Int?, onOpenLegalDocument: @escaping (LegalDocument) -> Void) {
+        _store = State(wrappedValue: store)
+        self.signupReward = signupReward
+        self.onOpenLegalDocument = onOpenLegalDocument
+    }
+
+    public var body: some View {
+        LoginContent(
+            state: store.state,
+            signupReward: signupReward,
+            onSignIn: { store.send(.signIn($0)) },
+            onOpenLegalDocument: onOpenLegalDocument
+        )
+        .task { store.send(.appeared) }
+        .preferredColorScheme(.dark)
+    }
+}
+
+/// 상태만으로 그리는 로그인 화면 본문입니다. 세로 공간이 모자라면 본문 전체가 스크롤됩니다.
+struct LoginContent: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let state: LoginState
+    let signupReward: Int?
+    let onSignIn: (AuthProvider) -> Void
+    let onOpenLegalDocument: (LegalDocument) -> Void
+
+    var body: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    LoginHeadline()
+                        .padding(.bottom, theme.spacing.block)
+                    Spacer(minLength: 0)
+                    VStack(spacing: 0) {
+                        LoginMessages(notice: state.notice, error: state.error)
+                        SignupBenefitBadge(reward: signupReward)
+                            .padding(.bottom, theme.spacing.compact)
+                        ProviderButtons(
+                            progressProvider: state.progressProvider,
+                            isLocked: state.areProvidersLocked,
+                            onSignIn: onSignIn
+                        )
+                        LegalLinks(onOpenLegalDocument: onOpenLegalDocument)
+                            .padding(.top, theme.spacing.component)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, theme.spacing.block)
+                }
+                .padding(.horizontal, theme.spacing.gutter)
+                // 세로가 넉넉하면 제목은 위, 버튼은 아래에 두고 큰 글자나 낮은 화면에서만 늘어나 스크롤이 생깁니다.
+                .frame(minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .background {
+            LoginBackdrop()
+                .ignoresSafeArea()
+        }
+    }
+}
+
+private struct LoginHeadline: View {
+    @Environment(\.manyakTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.component) {
+            Image(ManyakIcon.logoManyak)
+                .resizable()
+                .scaledToFit()
+                .frame(height: theme.sizes.logo)
+                .padding(.top, theme.spacing.screenTop)
+            Text("login_headline", bundle: .module)
+                .manyakTextStyle(theme.typography.headlineSmall)
+                .foregroundStyle(theme.colors.text)
+                .shadow(color: theme.colors.surface, radius: theme.sizes.headlineShadowRadius)
+                .accessibilityAddTraits(.isHeader)
+            Text("login_subheadline", bundle: .module)
+                .manyakTextStyle(theme.typography.bodyLarge)
+                .foregroundStyle(theme.colors.textSubtle)
+                .shadow(color: theme.colors.surface, radius: theme.sizes.headlineShadowRadius)
+        }
+    }
+}
+
+private struct LoginMessages: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let notice: SessionEndNotice?
+    let error: DomainError?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let notice {
+                message(notice.message, style: theme.typography.bodyMedium)
+            }
+            if let text = error?.userMessage {
+                message(text, style: theme.typography.bodySmall)
+            }
+        }
+        .onChange(of: error) { _, error in
+            // 실패 안내는 누른 버튼과 떨어진 자리에 나타나므로 VoiceOver에 바로 알립니다.
+            if let text = error?.userMessage {
+                AccessibilityNotification.Announcement(text).post()
+            }
+        }
+    }
+
+    private func message(_ text: String, style: ManyakTextStyle) -> some View {
+        Text(text)
+            .manyakTextStyle(style)
+            .foregroundStyle(theme.colors.textDanger)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, theme.spacing.component)
+    }
+}
+
+private struct ProviderButtons: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let progressProvider: AuthProvider?
+    let isLocked: Bool
+    let onSignIn: (AuthProvider) -> Void
+
+    var body: some View {
+        VStack(spacing: theme.spacing.compact) {
+            ForEach(ProviderButtonKind.allCases, id: \.provider) { kind in
+                ProviderButton(
+                    kind: kind,
+                    isInProgress: progressProvider == kind.provider,
+                    isLocked: isLocked,
+                    onSignIn: onSignIn
+                )
+            }
+        }
+    }
+}
+
+/// 카카오, Google 순서입니다.
+private enum ProviderButtonKind: CaseIterable {
+    case kakao
+    case google
+
+    var provider: AuthProvider {
+        switch self {
+        case .kakao: .kakao
+        case .google: .google
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .kakao: String(localized: "login_kakao", bundle: .module)
+        case .google: String(localized: "login_google", bundle: .module)
+        }
+    }
+
+    var logo: ManyakIcon {
+        switch self {
+        case .kakao: .logoKakao
+        case .google: .logoGoogle
+        }
+    }
+
+    var container: KeyPath<ManyakColors, Color> {
+        switch self {
+        case .kakao: \.kakaoContainer
+        case .google: \.googleContainer
+        }
+    }
+
+    var content: KeyPath<ManyakColors, Color> {
+        switch self {
+        case .kakao: \.kakaoContent
+        case .google: \.googleContent
+        }
+    }
+}
+
+private struct ProviderButton: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let kind: ProviderButtonKind
+    let isInProgress: Bool
+    let isLocked: Bool
+    let onSignIn: (AuthProvider) -> Void
+
+    var body: some View {
+        Button {
+            onSignIn(kind.provider)
+        } label: {
+            HStack(spacing: theme.spacing.compact) {
+                Image(kind.logo)
+                    .resizable()
+                    .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                Text(kind.label)
+                    .manyakTextStyle(theme.typography.labelLarge)
+            }
+            // 진행 중에도 문구 자리 크기를 그대로 두고 가운데에 스피너를 둡니다.
+            .opacity(isInProgress ? 0 : 1)
+            .overlay {
+                if isInProgress {
+                    ManyakProgressView(controlSize: .small, tint: kind.content)
+                }
+            }
+            .foregroundStyle(theme.colors[keyPath: kind.content])
+            .padding(.vertical, theme.spacing.compact)
+            .padding(.horizontal, theme.spacing.component)
+            .frame(maxWidth: .infinity, minHeight: theme.sizes.control)
+            .background(theme.colors[keyPath: kind.container], in: theme.shapes.control)
+        }
+        .buttonStyle(.manyakPressedOverlay(theme.shapes.control))
+        .disabled(isLocked)
+        // 제공자 지침 색을 지키려고 비활성 색 대신 흐리게만 합니다.
+        .opacity(isLocked ? lockedOpacity : 1)
+        .accessibilityLabel(kind.label)
+        .accessibilityValue(isInProgress ? Text("login_in_progress", bundle: .module) : Text(verbatim: ""))
+    }
+}
+
+private let lockedOpacity: Double = 0.75
+
+/// 로그인 전에도 여는 문서 링크입니다. 동의는 로그인 뒤 시트에서 받으므로 동의 간주 문구를 두지 않습니다.
+private struct LegalLinks: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let onOpenLegalDocument: (LegalDocument) -> Void
+
+    var body: some View {
+        HStack(spacing: theme.spacing.compact) {
+            link(String(localized: "login_legal_terms", bundle: .module), document: .terms)
+            Rectangle()
+                .fill(theme.colors.border)
+                .frame(width: theme.sizes.borderWidth, height: theme.sizes.iconTiny)
+                .accessibilityHidden(true)
+            link(String(localized: "login_legal_privacy", bundle: .module), document: .privacy)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func link(_ label: String, document: LegalDocument) -> some View {
+        Button {
+            onOpenLegalDocument(document)
+        } label: {
+            Text(label)
+                .underline()
+                .manyakTextStyle(theme.typography.labelSmall)
+                .foregroundStyle(theme.colors.textSubtle)
+        }
+        .buttonStyle(.manyakPressedOverlay(theme.shapes.menuItem))
+        .accessibilityAddTraits(.isLink)
+    }
+}
