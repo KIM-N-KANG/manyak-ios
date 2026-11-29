@@ -75,6 +75,7 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
     ///
     /// 앞 Intent가 보낸 Event가 아직 `reduce`되지 않은 `state`를 볼 수 있으므로
     /// 중복 실행은 `state`가 아니라 `launch`의 작업 키와 `.singleFlight`로 막습니다.
+    /// 서로 겹치면 안 되는 다른 작업은 `isRunning(_:)`으로 막고, 취소할 작업도 `state`가 아니라 작업 키로 정합니다.
     open func handle(_ intent: Intent) async {
         preconditionFailure("\(Self.self)가 handle(_:)을 구현하지 않았습니다.")
     }
@@ -123,10 +124,11 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
         return true
     }
 
-    /// 같은 종류의 작업이 실행 중인지입니다.
+    /// `key` 종류의 작업을 보관 중인지입니다.
     ///
     /// 서로 겹치면 안 되는 다른 종류의 작업을 시작하기 전에 확인합니다.
     /// `state`는 앞 Intent가 보낸 Event가 반영되기 전일 수 있어 이 확인을 대신하지 못합니다.
+    /// `cancel(_:)`은 키를 바로 지우므로 취소한 작업이 아직 끝나지 않았어도 `false`입니다.
     public final func isRunning<Key: Hashable & Sendable>(_ key: Key) -> Bool {
         tasks[AnyHashable(key)] != nil
     }
