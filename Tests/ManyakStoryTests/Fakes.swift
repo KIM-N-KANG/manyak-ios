@@ -1,11 +1,12 @@
 import ManyakAnalytics
 import ManyakCommon
+import ManyakReport
 import ManyakTesting
 import Synchronization
 
 @testable import ManyakStory
 
-final class AnalyticsLog: AnalyticsTracking {
+final class AnalyticsLog: AnalyticsTracking, CrashReporting {
     private let tracked = Mutex<[AnalyticsEvent]>([])
 
     var events: [AnalyticsEvent] {
@@ -18,6 +19,39 @@ final class AnalyticsLog: AnalyticsTracking {
 
     func track(_ event: AnalyticsEvent) {
         tracked.withLock { $0.append(event) }
+    }
+
+    func setCrashKeys(_ keys: CrashKeys) {}
+
+    func recordNonFatal(_ error: DomainError) {}
+}
+
+/// 좋아요 대역입니다. 보낸 값을 남기고 결과는 `calls.resolve(_:)`로 줍니다.
+final class FakeLikes: StoryLiking {
+    let calls = PendingCalls<Void>()
+    private let sent = Mutex<[Bool]>([])
+
+    var requests: [Bool] {
+        sent.withLock { $0 }
+    }
+
+    func setLiked(_ liked: Bool, storyId: String) async throws(CancellationError) -> DomainResult<Void> {
+        sent.withLock { $0.append(liked) }
+        return try await calls.call()
+    }
+}
+
+final class FakeDeletion: StoryDeletion {
+    let calls = PendingCalls<Void>()
+
+    func deleteStory(id: String) async throws(CancellationError) -> DomainResult<Void> {
+        try await calls.call()
+    }
+}
+
+struct FakeReports: StoryReporting {
+    func report(_ submission: StoryReportSubmission) async throws(CancellationError) -> DomainResult<Void> {
+        .success(())
     }
 }
 
@@ -40,7 +74,10 @@ func detail(
         StoryDetail.StartSetting(id: "set-2", name: "둘째 상황", startSituation: "설명", endings: []),
     ],
     characters: [StoryDetail.Character] = [StoryDetail.Character(name: "서린", imageURL: characterURL, description: nil)],
-    turnCount: Int = 3
+    turnCount: Int = 3,
+    isOwner: Bool = false,
+    isLiked: Bool = false,
+    likeCount: Int = 2
 ) -> StoryDetail {
     StoryDetail(
         id: id,
@@ -50,14 +87,28 @@ func detail(
         description: "주요 내용",
         genres: ["판타지"],
         thumbnailURL: "https://cdn.example.com/cover.webp",
-        likeCount: 2,
-        isLiked: false,
+        likeCount: likeCount,
+        isLiked: isLiked,
         turnCount: turnCount,
         createdDate: "2026-11-30",
         startSettings: settings,
         reachedEndings: [],
         characters: characters,
-        isOwner: false,
+        isOwner: isOwner,
         visibility: .public
     )
+}
+
+/// Store가 내보낸 Effect를 도착 순서대로 모읍니다.
+@MainActor
+final class CollectedEffects<Effect: Sendable> {
+    private(set) var received: [Effect] = []
+
+    init(_ effects: AsyncStream<Effect>) {
+        Task { [weak self] in
+            for await effect in effects {
+                self?.received.append(effect)
+            }
+        }
+    }
 }

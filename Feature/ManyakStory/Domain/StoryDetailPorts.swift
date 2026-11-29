@@ -4,3 +4,8 @@ import ManyakCommon
 public protocol StoryDetailSource: Sendable {
     func storyDetail(id: String) async throws(CancellationError) -> DomainResult<StoryDetail>
 }
+
+/// 좋아요 등록과 취소입니다.
+public protocol StoryLiking: Sendable {
+    func setLiked(_ liked: Bool, storyId: String) async throws(CancellationError) -> DomainResult<Void>
+}

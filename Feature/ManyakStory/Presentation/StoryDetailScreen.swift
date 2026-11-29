@@ -1,6 +1,7 @@
 import ManyakAnalytics
 import ManyakCommon
 import ManyakDesignSystem
+import ManyakReport
 import SwiftUI
 
 /// 스토리 상세입니다. 표지와 제목, 소개와 장르, 엔딩 이력, 주요 내용, 시작 상황, 주변 인물, 작성자와 제작일을 보입니다.
@@ -9,6 +10,7 @@ import SwiftUI
 /// 막대 버튼을 그림 위 색으로 둡니다. 본문 제목이 막대 뒤로 가려지면 같은 제목을 막대에 보입니다.
 public struct StoryDetailScreen: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.manyakToast) private var toast
     @State private var store: StoryDetailStore
     /// 본문의 세로 스크롤 위치입니다.
     @State private var scrollOffset: CGFloat = 0
@@ -20,8 +22,20 @@ public struct StoryDetailScreen: View {
     /// 표지 그림을 받지 못한 주소입니다. 받지 못한 표지는 뷰어로 열지 않고 막대 버튼도 밝히지 않습니다.
     @State private var failedCoverURL: URL?
 
-    public init(store: StoryDetailStore) {
+    /// 메타 블록 위 끝의 화면 좌표입니다. 하단 바 바탕을 메타 색으로 바꾸는 데 씁니다.
+    @State private var metaTop: CGFloat = .infinity
+    /// 화면 아래 끝의 전역 좌표입니다. 메타 위 끝과 같은 좌표계로 잽니다.
+    @State private var viewportBottom: CGFloat = 0
+    private let onEdit: (String) -> Void
+    private let onDeleted: () -> Void
+
+    /// - Parameters:
+    ///   - onEdit: 소유자의 수정하기입니다. 스토리 ID를 받습니다.
+    ///   - onDeleted: 삭제 뒤 이 상세와 위 화면을 걷고 제작 탭 루트로 갑니다.
+    public init(store: StoryDetailStore, onEdit: @escaping (String) -> Void, onDeleted: @escaping () -> Void) {
         _store = State(wrappedValue: store)
+        self.onEdit = onEdit
+        self.onDeleted = onDeleted
     }
 
     public var body: some View {
@@ -55,8 +69,93 @@ public struct StoryDetailScreen: View {
                         .accessibilityHidden(!showsBarTitle(state))
                 }
             }
+            .toolbar {
+                if state.detail != nil {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            store.send(.openOptions)
+                        } label: {
+                            Image(ManyakIcon.moreHorizontal)
+                                .resizable()
+                                .frame(width: theme.sizes.tabIcon, height: theme.sizes.tabIcon)
+                        }
+                        .accessibilityLabel(StoryDetailText.options)
+                    }
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let detail = state.detail, state.canLike {
+                    StoryDetailFooter(metaProgress: metaProgress) {
+                        StoryLikeButton(isLiked: detail.isLiked, isEnabled: !state.isTogglingLike) {
+                            store.send(.toggleLike)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).maxY }, action: { viewportBottom = $0 })
             .onAppear { store.send(.appeared) }
             .manyakImageViewer(url: state.imageViewerURL) { store.send(.closeImageViewer) }
+            .sheet(
+                isPresented: Binding(
+                    get: { store.state.isOptionsPresented },
+                    set: { if !$0 { store.send(.dismissOptions) } }
+                ),
+                onDismiss: { store.send(.optionsDismissed) },
+                content: {
+                    if let detail = state.detail {
+                        StoryDetailOptionsSheet(detail: detail) { store.send(.chooseOption($0)) }
+                            .manyakSheetContent()
+                    }
+                }
+            )
+            .manyakConfirmationAlert(
+                StoryDetailText.deleteTitle,
+                isPresented: Binding(
+                    get: { store.state.isDeleteConfirmPresented && !store.state.isDeleting },
+                    set: { if !$0 { store.send(.cancelDelete) } }
+                ),
+                message: StoryDetailText.deleteDescription,
+                cancelLabel: StoryDetailText.deleteCancel,
+                confirmLabel: StoryDetailText.delete,
+                isDestructive: true,
+                onConfirm: { store.send(.confirmDelete) }
+            )
+            .storyReportSheet(state.report) { store.send(.report($0)) }
+            .manyakOnExternalEntry { store.send(.dismissForExternalEntry) }
+            // 삭제 요청 중에 떠나면 성공해도 제작 탭으로 가지 못하므로 뒤로 조작을 막고 진행을 보입니다.
+            .navigationBarBackButtonHidden(state.isDeleting)
+            .manyakBlocksInteractivePop(state.isDeleting)
+            .overlay {
+                if state.isDeleting {
+                    ManyakProgressView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(theme.colors.surface.opacity(0.6))
+                        .accessibilityLabel(StoryDetailText.deleting)
+                }
+            }
+            .task {
+                for await effect in store.effects() {
+                    switch effect {
+                    case .likeFailed: toast?.show(StoryDetailText.likeFailed, length: .short)
+                    case .openEdit(let storyId): onEdit(storyId)
+                    case .deleted:
+                        toast?.show(StoryDetailText.deleted, length: .short)
+                        onDeleted()
+                    case .deleteFailed: toast?.show(StoryDetailText.deleteFailed, length: .short)
+                    }
+                }
+            }
+    }
+
+    /// 메타 블록이 아래에서 올라오는 정도입니다. 하단 바 바탕을 surface에서 메타 색으로 바꿉니다.
+    /// 메타 블록이 없으면 늘 0입니다.
+    private var metaProgress: Double {
+        guard metaTop.isFinite, viewportBottom > 0 else { return 0 }
+        let distance = viewportBottom - metaTop
+        let linear = min(1, max(0, distance / max(1, theme.sizes.control * 2)))
+        // 가장자리에서 천천히 바뀌는 smoothstep입니다. Android와 같은 곡선입니다.
+        return linear * linear * (3 - 2 * linear)
     }
 
     @ViewBuilder
@@ -84,7 +183,8 @@ public struct StoryDetailScreen: View {
                         onOpenImage: { store.send(.openImage($0)) },
                         onSelectStartSetting: { store.send(.selectStartSetting(id: $0)) },
                         onHeroHeight: { heroHeight = $0 },
-                        onTitleBottom: { titleBottom = $0 }
+                        onTitleBottom: { titleBottom = $0 },
+                        onMetaTop: { metaTop = $0 }
                     )
                 }
                 .ignoresSafeArea(edges: .top)
@@ -144,6 +244,7 @@ private struct StoryDetailBody: View {
     let onSelectStartSetting: (String) -> Void
     let onHeroHeight: (CGFloat) -> Void
     let onTitleBottom: (CGFloat) -> Void
+    let onMetaTop: (CGFloat) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -177,8 +278,11 @@ private struct StoryDetailBody: View {
                 }
                 .padding(.top, theme.spacing.block)
             }
-            StoryDetailMeta(detail: detail)
-                .padding(.top, theme.spacing.gutter)
+            if StoryDetailMeta.hasRows(detail) {
+                StoryDetailMeta(detail: detail)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }, action: onMetaTop)
+                    .padding(.top, theme.spacing.gutter)
+            }
         }
         .padding(.bottom, theme.spacing.screenBottom)
     }
@@ -301,6 +405,10 @@ private struct StoryDetailMeta: View {
         }
     }
 
+    static func hasRows(_ detail: StoryDetail) -> Bool {
+        detail.authorNickname != nil || detail.createdDate != nil || (detail.isOwner && detail.visibility != nil)
+    }
+
     private var rows: [(label: String, value: String)] {
         var rows: [(label: String, value: String)] = []
         if let author = detail.authorNickname { rows.append((StoryDetailText.author, author)) }
@@ -379,8 +487,24 @@ private struct StoryDetailSkeleton: View {
         }
     }
 
-    private struct PreviewAnalytics: AnalyticsTracking {
+    private struct PreviewAnalytics: AnalyticsTracking, CrashReporting {
         func track(_ event: AnalyticsEvent) {}
+        func setCrashKeys(_ keys: CrashKeys) {}
+        func recordNonFatal(_ error: DomainError) {}
+    }
+
+    private struct PreviewActions: StoryLiking, StoryDeletion, StoryReporting {
+        func setLiked(_ liked: Bool, storyId: String) async throws(CancellationError) -> DomainResult<Void> {
+            .success(())
+        }
+
+        func deleteStory(id: String) async throws(CancellationError) -> DomainResult<Void> {
+            .success(())
+        }
+
+        func report(_ submission: StoryReportSubmission) async throws(CancellationError) -> DomainResult<Void> {
+            .success(())
+        }
     }
 
     #Preview {
@@ -389,8 +513,19 @@ private struct StoryDetailSkeleton: View {
                 store: StoryDetailStore(
                     storyId: "preview",
                     details: PreviewStoryDetails(),
-                    analytics: PreviewAnalytics()
-                )
+                    likes: PreviewActions(),
+                    deletion: PreviewActions(),
+                    reports: StoryReportSubmitter(
+                        reports: PreviewActions(),
+                        analytics: PreviewAnalytics(),
+                        crashes: PreviewAnalytics(),
+                        showToast: { _ in }
+                    ),
+                    analytics: PreviewAnalytics(),
+                    clock: SystemClock()
+                ),
+                onEdit: { _ in },
+                onDeleted: {}
             )
         }
         .manyakTheme()

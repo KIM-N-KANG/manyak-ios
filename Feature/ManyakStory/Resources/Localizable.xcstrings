@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "ko",
   "strings": {
+    "delete_in_progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제 중"
+          }
+        }
+      }
+    },
     "story_detail_author": {
       "extractionState": "manual",
       "localizations": {
@@ -100,6 +111,50 @@
         }
       }
     },
+    "story_detail_kind_mine": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내가 만든 스토리"
+          }
+        }
+      }
+    },
+    "story_detail_kind_story": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리"
+          }
+        }
+      }
+    },
+    "story_detail_like": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "좋아요"
+          }
+        }
+      }
+    },
+    "story_detail_like_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "좋아요 변경에 실패했어요"
+          }
+        }
+      }
+    },
     "story_detail_not_found": {
       "extractionState": "manual",
       "localizations": {
@@ -107,6 +162,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "스토리를 찾을 수 없어요"
+          }
+        }
+      }
+    },
+    "story_detail_options": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 옵션"
           }
         }
       }
@@ -199,6 +265,17 @@
         }
       }
     },
+    "story_detail_unlike": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "좋아요 취소"
+          }
+        }
+      }
+    },
     "story_detail_visibility": {
       "extractionState": "manual",
       "localizations": {
@@ -228,6 +305,83 @@
           "stringUnit": {
             "state": "translated",
             "value": "공개"
+          }
+        }
+      }
+    },
+    "story_edit_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수정하기"
+          }
+        }
+      }
+    },
+    "studio_delete_dialog_cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "닫기"
+          }
+        }
+      }
+    },
+    "studio_delete_dialog_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제하면 목록에서 사라지며 되돌릴 수 없어요"
+          }
+        }
+      }
+    },
+    "studio_delete_dialog_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리를 삭제할까요?"
+          }
+        }
+      }
+    },
+    "studio_story_delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제하기"
+          }
+        }
+      }
+    },
+    "studio_story_delete_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 삭제에 실패했어요"
+          }
+        }
+      }
+    },
+    "studio_story_deleted": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리가 삭제되었어요"
           }
         }
       }
