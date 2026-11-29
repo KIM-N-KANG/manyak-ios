@@ -31,7 +31,7 @@ description: manyak-ios의 기능 PR을 머지해 달라는 요청에 사용합�
    - 로컬 head 브랜치에 커밋하지 않은 변경이나 push하지 않은 커밋이 있는지 봅니다(`git status --short --branch`, 로컬 끝 커밋과 `headRefOid` 비교). worktree에 체크아웃돼 있으면 `git -C <worktree> status --short --branch`로 봅니다. 사용자가 Xcode에서 바꾼 `App/Manyak.xcodeproj` 안의 파일처럼 PR과 무관한 변경은 보고만 하고 넘어갑니다. PR에 빠진 변경일 수 있는 것만 확인받습니다.
    - base가 `dev`인지 확인합니다. 다른 기능 브랜치가 base면 아래 PR이 먼저 머지돼야 합니다. iOS CI는 base가 `dev`나 `main`인 PR에서만 돌기 때문에, 쌓인 PR에는 아직 CI 결과가 없습니다.
    - CI를 `gh pr checks <번호>`로 직접 확인합니다. 검사는 `.github/workflows/ios-ci.yml`의 전체 `scripts/test.sh` 하나입니다. 문서와 에이전트 스킬만 바꾼 PR에는 검사가 없으며 이는 정상입니다. GitHub이 검사가 실패한 PR의 머지를 막는다고 가정하지 않습니다. 진행 중이면 `gh pr checks <번호> --watch --fail-fast`로 끝날 때까지 기다리고, 기다리는 동안 사용자에게 멈춰서 묻지 않습니다. 사용자가 기다리지 말고 머지하라고 하면 그대로 하되 확인하지 못한 검사를 보고합니다.
-   - 검사가 실패했으면 머지하지 않습니다. `gh run view <run-id> --log-failed`로 실패한 단계와 원인(캐시 복원, 테스트 빌드, 단위 테스트)을 요약해 보고합니다. 수정은 따로 요청받아 합니다.
+   - 검사가 실패했으면 머지하지 않습니다. `gh run view <run-id> --log-failed`로 실패한 단계와 원인(패키지 받기, 테스트 빌드, 단위 테스트)을 요약해 보고합니다. 수정은 따로 요청받아 합니다.
    - `mergeable`이 `CONFLICTING`이면 머지하지 않습니다. `UNKNOWN`이면 잠시 뒤 다시 조회합니다. 충돌 해결은 따로 요청받아 합니다.
    - PR 본문의 검증과 체크리스트에서 체크되지 않은 항목을 봅니다. "해당 없음"이나 "PR CI로 확인"처럼 이유가 적힌 항목은 넘어가고, 이유 없이 비어 있거나 남은 일로 적힌 항목만 머지 전에 알립니다. 사용자가 이미 알고 머지를 요청했다면 다시 확인하지 않습니다.
 3. 위에 쌓인 PR이 있으면 머지 전에 base를 `dev`로 옮깁니다: `gh pr edit <위 PR 번호> --base dev`. 아래 PR의 브랜치를 먼저 지우면 위 PR은 retarget되지 않고 닫히며, 그 뒤 head를 바꾸면 다시 열 수 없습니다.

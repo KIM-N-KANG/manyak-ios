@@ -8,12 +8,6 @@ cd "$ROOT"
 
 DESTINATION="$("$ROOT/scripts/simulator.sh")"
 
-# MANYAK_SKIP_PACKAGE_UPDATES=1이면 원격 저장소 갱신을 건너뜁니다. CI는 앱 빌드를 돌리지 않습니다.
-PACKAGE_FLAGS=""
-if [ "${MANYAK_SKIP_PACKAGE_UPDATES:-}" = 1 ]; then
-    PACKAGE_FLAGS="-skipPackageUpdates"
-fi
-
 # shellcheck disable=SC2086
 xcodebuild build \
     -project App/Manyak.xcodeproj \
@@ -21,5 +15,4 @@ xcodebuild build \
     -configuration Debug \
     -destination "$DESTINATION" \
     -derivedDataPath build/DerivedData \
-    -clonedSourcePackagesDirPath build/SourcePackages \
-    $PACKAGE_FLAGS
+    -clonedSourcePackagesDirPath build/SourcePackages
