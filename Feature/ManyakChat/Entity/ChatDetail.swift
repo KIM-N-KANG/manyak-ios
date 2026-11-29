@@ -1,4 +1,5 @@
 import Foundation
+import ManyakDesignSystem
 
 /// 채팅방 하나의 서버 상세입니다. 확정 턴의 기준이며 클라이언트의 진행 중 응답과 따로 둡니다.
 public struct ChatDetail: Equatable, Sendable {
@@ -37,6 +38,19 @@ public struct ChatDetail: Equatable, Sendable {
         self.generatingTurn = generatingTurn
         self.model = model
         self.longResponse = longResponse
+    }
+
+    /// 프롤로그나 확정 응답의 이미지 마커 가운데 이 주소가 있는지입니다. 다시 읽은 상세에서 사라진 그림의 뷰어를 닫습니다.
+    public func contains(imageURL url: URL) -> Bool {
+        ([prologue] + turns.map(\.aiOutput)).contains { text in
+            ManyakPassage.segments(text).contains { segment in
+                switch segment {
+                case .text: false
+                case .characterImage(_, let marker), .sceneImage(let marker):
+                    ManyakImageURL.characterImage(marker) == url
+                }
+            }
+        }
     }
 
     /// 참조 스토리 ID와 공백이 아닌 제목이 모두 있을 때만 새 채팅과 신고를 둡니다.
@@ -84,5 +98,12 @@ public struct GeneratingTurn: Equatable, Sendable {
         self.userInput = userInput
         self.targetTurnId = targetTurnId
         self.generationId = generationId
+    }
+}
+
+extension String {
+    /// 공백과 줄바꿈뿐이거나 비었는지입니다. 그런 본문은 블록을 그리지 않습니다.
+    var isBlank: Bool {
+        allSatisfy(\.isWhitespace)
     }
 }

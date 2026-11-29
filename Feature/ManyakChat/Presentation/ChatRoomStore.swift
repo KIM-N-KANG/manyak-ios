@@ -1,6 +1,7 @@
 import Foundation
 import ManyakAnalytics
 import ManyakCommon
+import ManyakDesignSystem
 import Observation
 
 public enum ChatRoomIntent: Sendable {
@@ -8,12 +9,16 @@ public enum ChatRoomIntent: Sendable {
     case appeared
     /// 방 오류 상태의 다시 시도입니다.
     case retry
+    /// 본문의 인물이나 장면 이미지입니다. 허용 주소를 통과하고 지금 상세에 있는 그림만 엽니다.
+    case openImage(URL, isCharacter: Bool)
+    case closeImageViewer
 }
 
 public enum ChatRoomEvent: Sendable {
     case loadStarted
     case loaded(ChatDetail)
     case loadFailed
+    case imageViewerChanged(URL?)
 }
 
 public enum ChatRoomEffect: Equatable, Sendable {}
@@ -22,7 +27,8 @@ public struct ChatRoomState: Equatable, Sendable {
     /// 서버가 확정한 상세입니다. 진행 중 응답은 여기에 섞지 않습니다.
     public internal(set) var detail: ChatDetail?
     var loadFailed = false
-    var isLoading = false
+    /// 열린 이미지 뷰어의 주소입니다. 라우트와 저장 상태에 넣지 않아 프로세스가 끝나면 다시 열리지 않습니다.
+    var imageViewerURL: URL?
 
     var content: ChatRoomContent {
         if detail != nil { return .room }
@@ -39,7 +45,7 @@ public struct ChatRoomState: Equatable, Sendable {
     var transcript: [ChatTranscriptItem] {
         guard let detail else { return [] }
         var items: [ChatTranscriptItem] = [.aiNotice]
-        if !detail.prologue.isEmpty { items.append(.prologue(detail.prologue)) }
+        if !detail.prologue.isBlank { items.append(.prologue(detail.prologue)) }
         items += detail.turns.map(ChatTranscriptItem.turn)
         return items
     }
@@ -99,6 +105,16 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             guard state.content == .failed, !isRunning(Work.load) else { return }
             analytics.track(.chatRetryButtonClicked(chatId: chatId))
             load()
+        case .openImage(let url, let isCharacter):
+            await awaitDispatchedEvents()
+            guard ManyakImageURL.characterImage(url.absoluteString) != nil,
+                state.detail?.contains(imageURL: url) == true
+            else { return }
+            // 인물 이미지만 셉니다. 장면 이미지는 뷰어만 엽니다.
+            if isCharacter { analytics.track(.chatCharacterImageClicked(chatId: chatId)) }
+            dispatch(.imageViewerChanged(url))
+        case .closeImageViewer:
+            dispatch(.imageViewerChanged(nil))
         }
     }
 
@@ -122,15 +138,16 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         var state = state
         switch event {
         case .loadStarted:
-            state.isLoading = true
             state.loadFailed = false
         case .loaded(let detail):
-            state.isLoading = false
             state.loadFailed = false
             state.detail = detail
+            // 새 상세에서 사라진 그림의 뷰어는 닫습니다.
+            if let url = state.imageViewerURL, !detail.contains(imageURL: url) { state.imageViewerURL = nil }
         case .loadFailed:
-            state.isLoading = false
             state.loadFailed = true
+        case .imageViewerChanged(let url):
+            state.imageViewerURL = url
         }
         return state
     }

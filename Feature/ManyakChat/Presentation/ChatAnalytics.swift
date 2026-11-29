@@ -13,4 +13,9 @@ extension AnalyticsEvent {
     static func chatRetryButtonClicked(chatId: String) -> AnalyticsEvent {
         AnalyticsEvent("client_chat_retryButton_clicked", ["chat_id": .string(chatId)])
     }
+
+    /// 본문 인물 이미지를 눌러 뷰어를 열었습니다. 장면 이미지는 보내지 않습니다.
+    static func chatCharacterImageClicked(chatId: String) -> AnalyticsEvent {
+        AnalyticsEvent("client_chat_characterImage_clicked", ["chat_id": .string(chatId)])
+    }
 }

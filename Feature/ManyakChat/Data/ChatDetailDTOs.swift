@@ -62,7 +62,7 @@ extension ChatDetailDTO.Generating {
         }
         return GeneratingTurn(
             kind: kind,
-            userInput: userInput,
+            userInput: userInput.flatMap { $0.isBlank ? nil : $0 },
             targetTurnId: targetTurnId,
             generationId: generationId.nonBlank
         )

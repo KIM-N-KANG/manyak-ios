@@ -1,3 +1,4 @@
+import Foundation
 import ManyakTesting
 import Testing
 
@@ -58,5 +59,32 @@ struct ChatRoomStoreTests {
         #expect(state.title == ChatText.deletedStory)
         #expect(state.transcript.map(\.id) == ["notice"])
         #expect(state.detail?.hasStory == false)
+    }
+
+    @Test("본문에 있는 허용 이미지만 뷰어로 열고 인물 이미지만 클릭 이벤트를 보낸다")
+    func opensOnlyImagesInDetail() async throws {
+        let character = "https://cdn.manyak.app/characters/originals/a.webp"
+        let scene = "https://cdn.manyak.app/scenes/originals/s.webp"
+        let store = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        let output = "[[\(character)]]\n\n서린: 안녕"
+        details.calls.resolve(
+            .success(
+                chatDetail(
+                    turns: [ChatTurn(id: 1, userInput: "입력", aiOutput: output, choices: [], reachedEnding: nil)],
+                    prologue: "[[\(scene)]]\n\n프롤로그"
+                )
+            )
+        )
+        #expect(await waitUntil { store.state.content == .room })
+        let outside = try #require(URL(string: "https://cdn.manyak.app/characters/originals/other.webp"))
+        store.send(.openImage(outside, isCharacter: true))
+        store.send(.openImage(try #require(URL(string: scene)), isCharacter: false))
+        #expect(await waitUntil { store.state.imageViewerURL?.absoluteString == scene })
+        store.send(.closeImageViewer)
+        store.send(.openImage(try #require(URL(string: character)), isCharacter: true))
+        #expect(await waitUntil { store.state.imageViewerURL?.absoluteString == character })
+        #expect(analytics.names == ["client_chat_viewed", "client_chat_characterImage_clicked"])
     }
 }

@@ -7,26 +7,30 @@ import SwiftUI
 /// 턴이 있으면 마지막 메시지에서, 없으면 프롤로그에서 시작합니다.
 struct ChatTranscript: View {
     @Environment(\.manyakTheme) private var theme
-    @State private var hasPlacedEntry = false
 
     let items: [ChatTranscriptItem]
     /// 겹침 헤더 높이입니다. 첫 본문이 헤더 아래에서 시작하도록 그만큼 비웁니다.
     let topInset: CGFloat
+    /// 본문 이미지를 눌렀습니다. 인물 이미지인지 함께 넘깁니다.
+    let onOpenImage: (URL, _ isCharacter: Bool) -> Void
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(items) { item in
-                        row(item)
-                    }
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(items) { item in
+                    row(item)
                 }
-                .padding(.top, topInset)
-                .padding(.bottom, theme.spacing.screenBottom)
             }
-            .scrollDismissesKeyboard(.never)
-            .onAppear { placeEntry(proxy) }
+            .padding(.top, topInset)
+            .padding(.bottom, theme.spacing.screenBottom)
         }
+        // 처음 위치만 정합니다. 그 뒤 내용이 바뀌어도 사용자가 옮긴 위치를 끌어당기지 않습니다.
+        .defaultScrollAnchor(hasTurns ? .bottom : .top, for: .initialOffset)
+        .scrollDismissesKeyboard(.never)
+    }
+
+    private var hasTurns: Bool {
+        items.contains { if case .turn = $0 { true } else { false } }
     }
 
     @ViewBuilder
@@ -41,22 +45,16 @@ struct ChatTranscript: View {
                 .padding(.horizontal, theme.spacing.gutter)
                 .padding(.top, theme.spacing.passage)
         case .prologue(let prologue):
-            ChatAIOutput(content: prologue, endingName: nil)
+            ChatAIOutput(content: prologue, endingName: nil, onOpenImage: onOpenImage)
         case .turn(let turn):
+            // 비어 있는 입력이나 응답은 빈 밴드와 여백을 남기지 않도록 그리지 않습니다.
             VStack(spacing: 0) {
-                ChatUserBand(text: turn.userInput)
-                ChatAIOutput(content: turn.aiOutput, endingName: turn.reachedEnding)
+                if !turn.userInput.isBlank { ChatUserBand(text: turn.userInput) }
+                if !turn.aiOutput.isBlank {
+                    ChatAIOutput(content: turn.aiOutput, endingName: turn.reachedEnding, onOpenImage: onOpenImage)
+                }
             }
         }
-    }
-
-    /// 진입 위치는 한 번만 정합니다. 그 뒤로는 사용자가 옮긴 위치를 그대로 둡니다.
-    private func placeEntry(_ proxy: ScrollViewProxy) {
-        guard !hasPlacedEntry else { return }
-        hasPlacedEntry = true
-        let hasTurns = items.contains { if case .turn = $0 { true } else { false } }
-        guard hasTurns, let last = items.last else { return }
-        proxy.scrollTo(last.id, anchor: .bottom)
     }
 }
 
@@ -82,6 +80,7 @@ struct ChatAIOutput: View {
 
     let content: String
     let endingName: String?
+    let onOpenImage: (URL, _ isCharacter: Bool) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -106,10 +105,10 @@ struct ChatAIOutput: View {
                         .foregroundStyle(theme.colors.text)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 case .characterImage(let name, let url):
-                    ManyakCharacterImage(name: name, imageURL: url, onOpen: { _ in })
+                    ManyakCharacterImage(name: name, imageURL: url) { onOpenImage($0, true) }
                         .padding(.top, index == 0 ? 0 : theme.spacing.passage)
                 case .sceneImage(let url):
-                    ManyakCharacterImage(name: nil, imageURL: url, onOpen: { _ in })
+                    ManyakCharacterImage(name: nil, imageURL: url) { onOpenImage($0, false) }
                         .padding(.top, index == 0 ? 0 : theme.spacing.passage)
                 }
             }

@@ -29,6 +29,7 @@ public struct ChatRoomScreen: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .onAppear { store.send(.appeared) }
+            .manyakImageViewer(url: state.imageViewerURL) { store.send(.closeImageViewer) }
     }
 
     @ViewBuilder
@@ -42,7 +43,9 @@ public struct ChatRoomScreen: View {
             ManyakLoadFailedView(message: ChatText.loadError) { store.send(.retry) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .room:
-            ChatTranscript(items: state.transcript, topInset: headerHeight)
+            ChatTranscript(items: state.transcript, topInset: headerHeight) { url, isCharacter in
+                store.send(.openImage(url, isCharacter: isCharacter))
+            }
         }
     }
 }
