@@ -52,6 +52,7 @@
                 "openLicenses": .openSourceLicenses,
                 "openNotices": .noticeList,
                 "openInbox": .notificationInbox,
+                "openNotificationSettings": .notificationSettings,
                 "openNotice": .noticeDetail(noticeId: "n1"),
                 "openMissingNotice": .noticeDetail(noticeId: "gone"),
                 "openCreditCharge": .creditCharge(initialTab: .freeCharge),

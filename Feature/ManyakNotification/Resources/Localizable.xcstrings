@@ -353,6 +353,292 @@
         }
       }
     },
+    "notification_consent_accept": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "광고 알림 받기"
+          }
+        }
+      }
+    },
+    "notification_consent_decline": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "닫기"
+          }
+        }
+      }
+    },
+    "notification_consent_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새로운 이벤트와 혜택 소식, 출석 리마인드를 광고 알림으로 보내드려요"
+          }
+        }
+      }
+    },
+    "notification_consent_device_disabled_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 알림이 꺼져 있어 알림 설정에서 켜야 받을 수 있어요"
+          }
+        }
+      }
+    },
+    "notification_consent_notice_at": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일시: %@"
+          }
+        }
+      }
+    },
+    "notification_consent_notice_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "확인"
+          }
+        }
+      }
+    },
+    "notification_consent_notice_result": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "처리 내용: %@"
+          }
+        }
+      }
+    },
+    "notification_consent_notice_result_marketing_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "광고 알림 수신 동의 철회 완료"
+          }
+        }
+      }
+    },
+    "notification_consent_notice_result_marketing_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "광고 알림 수신 동의 완료"
+          }
+        }
+      }
+    },
+    "notification_consent_notice_result_night_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "야간 광고 알림 수신 동의 철회 완료"
+          }
+        }
+      }
+    },
+    "notification_consent_notice_result_night_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "야간 광고 알림 수신 동의 완료"
+          }
+        }
+      }
+    },
+    "notification_consent_notice_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "알림 수신 동의 처리 안내"
+          }
+        }
+      }
+    },
+    "notification_consent_sender": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마냑 운영자 나그네랩"
+          }
+        }
+      }
+    },
+    "notification_consent_sender_line": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전송자: %@"
+          }
+        }
+      }
+    },
+    "notification_consent_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이벤트·혜택 소식을 알림으로 받아 볼까요?"
+          }
+        }
+      }
+    },
+    "notification_settings_disabled_notice": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 알림 설정이 꺼져 있어요"
+          }
+        }
+      }
+    },
+    "notification_settings_enable": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "알림 켜기"
+          }
+        }
+      }
+    },
+    "notification_settings_load_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "알림 설정을 불러오지 못했어요"
+          }
+        }
+      }
+    },
+    "notification_settings_marketing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "광고 알림"
+          }
+        }
+      }
+    },
+    "notification_settings_marketing_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이벤트·혜택 소식과 출석 리마인드를 받아요"
+          }
+        }
+      }
+    },
+    "notification_settings_marketing_night": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "야간 광고 허용"
+          }
+        }
+      }
+    },
+    "notification_settings_marketing_night_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "밤 9시부터 아침 8시 사이에도 광고 알림을 받아요"
+          }
+        }
+      }
+    },
+    "notification_settings_marketing_privacy_policy": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개인정보 처리방침 보기"
+          }
+        }
+      }
+    },
+    "notification_settings_save_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "알림 설정을 저장하지 못했어요"
+          }
+        }
+      }
+    },
+    "notification_settings_service": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서비스 알림"
+          }
+        }
+      }
+    },
+    "notification_settings_service_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 완성처럼 내 활동의 결과를 알려드려요"
+          }
+        }
+      }
+    },
     "notification_settings_title": {
       "extractionState": "manual",
       "localizations": {
