@@ -1,0 +1,137 @@
+import Foundation
+import ManyakAnalytics
+import ManyakAuth
+import ManyakCommon
+import ManyakCredit
+import ManyakDesignSystem
+import ManyakLegal
+import ManyakNetwork
+
+/// 앱 수명 객체를 한 번만 만들어 생성자로 넘기는 조립 객체입니다.
+///
+/// 인증 요청 계층, 토큰 포트와 재발급의 순환은 재발급을 무인증 요청 계층으로 보내고 여기서 만드는 순서로 끊습니다.
+@MainActor
+final class AppServices {
+    let analytics: Analytics
+    let providers: ProviderSDK
+    let imageLoader = ManyakImageLoader()
+    let gate: SessionGate
+    let signIn: SocialSignIn
+    let consents: MemberConsentRepository
+    let consentStore: ConsentStore
+    let creditPolicy: CreditPolicyRepository
+    let termination: SessionTerminationCoordinator
+    let links: LegalDocumentLinks
+
+    init() {
+        let info = Bundle.main.infoDictionary ?? [:]
+        guard
+            let http = HTTPConfiguration(infoDictionary: info),
+            let links = LegalDocumentLinks(infoDictionary: info),
+            let suites = UserDefaultsSuites()
+        else { preconditionFailure("Info.plist의 서버 주소나 웹 주소, 또는 UserDefaults suite 이름이 잘못됐습니다.") }
+        self.links = links
+        let analytics = Self.makeAnalytics(info: info)
+        self.analytics = analytics
+        // 카카오 SDK는 첫 화면과 URL 처리보다 먼저 초기화해야 해서 앱 시작에서 만듭니다.
+        providers = ProviderSDK(
+            configuration: ProviderConfiguration(infoDictionary: info),
+            presentingViewController: PresentingViewController.top
+        )
+
+        let clock = SystemClock()
+        let deviceIds = DeviceIdStore(fileURL: DeviceIdStore.defaultFileURL)
+        let client = HTTPClient(
+            configuration: http,
+            session: URLSession(configuration: HTTPConfiguration.makeSessionConfiguration()),
+            deviceIds: deviceIds,
+            sessionIds: analytics
+        )
+        gate = SessionGate(clock: clock)
+        let vault = SessionTokenVault()
+        let tokens = SessionTokenProvider(gate: gate, vault: vault, client: client, clock: clock)
+        let authorizedClient = AuthorizedHTTPClient(client: client, tokens: tokens)
+        // 신규 가입 안내를 가진 기능은 `signupOnboarding`에 기록 구현을 넣습니다.
+        signIn = SocialSignIn(gate: gate, tokens: tokens, client: client, providers: providers, signupOnboarding: [])
+        consents = MemberConsentRepository(client: authorizedClient, gate: gate)
+        creditPolicy = CreditPolicyRepository(client: client)
+        let termination = SessionTerminationCoordinator(
+            gate: gate,
+            vault: vault,
+            client: client,
+            providers: providers,
+            suites: suites,
+            stores: Self.memberStores(
+                consents: consents,
+                trials: TrialsRepository(client: authorizedClient, gate: gate),
+                suites: suites,
+                imageLoader: imageLoader
+            ),
+            deviceIds: deviceIds,
+            beginDeviceIdChange: { analytics.beginDeviceIdChange() },
+            setDeviceId: { analytics.setDeviceId($0) },
+            clock: clock
+        )
+        self.termination = termination
+        consentStore = ConsentStore(
+            consents: consents,
+            signIn: signIn,
+            gate: gate,
+            signOut: { await termination.signOut() }
+        )
+    }
+
+    /// 회원 데이터를 가진 저장소의 등록 배열입니다. 빠진 저장소는 로그아웃 뒤 다음 회원에게 이전 회원의 데이터를 남깁니다.
+    private static func memberStores(
+        consents: MemberConsentRepository,
+        trials: TrialsRepository,
+        suites: UserDefaultsSuites,
+        imageLoader: ManyakImageLoader
+    ) -> [any UserScopedStore] {
+        [
+            consents,
+            trials,
+            suites.memberCleanup,
+            ImageCacheCleanup(loader: imageLoader),
+        ]
+    }
+
+    /// 크래시를 받으려면 첫 화면보다 먼저 초기화해야 합니다. 설정 파일이 없는 빌드는 크래시 리포트 없이 실행됩니다.
+    private static func makeAnalytics(info: [String: Any]) -> Analytics {
+        #if DEBUG
+            let isDebugBuild = true
+        #else
+            let isDebugBuild = false
+        #endif
+        return Analytics(
+            configuration: AnalyticsConfiguration(infoDictionary: info, isDebugBuild: isDebugBuild),
+            firebase: ManyakFirebase.configure()
+        )
+    }
+
+    /// 앱 수명 동안 한 번 부릅니다. 세션을 판정한 뒤 종료 요청을 계속 받고 그와 함께 정책을 한 번 읽습니다.
+    func run() async {
+        await termination.start(whenProtectedDataAvailable: { await ProtectedData.available() })
+        await withDiscardingTaskGroup { group in
+            group.addTask { await self.termination.observeTerminationRequests() }
+            // 정책은 인증 없는 공개 조회라 세션과 관계없이 읽습니다. 실패하면 로그인 화면이 자리표시 수치를 둡니다.
+            // 기기 ID를 읽은 뒤에 보내야 요청이 기기 ID 없이 막히지 않습니다.
+            group.addTask { _ = try? await self.creditPolicy.refresh() }
+        }
+    }
+}
+
+/// 이미지 캐시는 회원이 본 이미지를 담고 있어 로그아웃 정리에서 비웁니다.
+/// 디자인 시스템은 정리 계약을 모르므로 앱이 감싸 등록합니다.
+private struct ImageCacheCleanup: UserScopedStore {
+    let loader: ManyakImageLoader
+
+    var storeName: String {
+        "image_cache"
+    }
+
+    func clearUserData() async -> Bool {
+        await loader.removeAllCachedImages()
+        return true
+    }
+}
