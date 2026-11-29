@@ -86,6 +86,9 @@ public struct ManyakColors: Sendable {
     public let textOnImage: Color
     public let textOnImageSubtle: Color
     public let backgroundOnImage: Color
+    /// 표지 위 밝은 뱃지(공개 범위의 공개)입니다. 그림 위라 라이트와 다크가 같습니다.
+    public let backgroundOnImageLight: Color
+    public let textOnImageLight: Color
     public let tourScrim: Color
     /// 기능 카드 아래의 옅은 그림자입니다. 다크에서는 바탕이 어두워 더 진하게 둡니다.
     public let featureCardShadow: Color
@@ -143,6 +146,8 @@ extension ManyakColors {
         textOnImage: .token(Palette.white, Palette.white),
         textOnImageSubtle: .token(Palette.white, Palette.white, lightAlpha: 0.8, darkAlpha: 0.8),
         backgroundOnImage: .token(Palette.white, Palette.white, lightAlpha: 0.15, darkAlpha: 0.15),
+        backgroundOnImageLight: .token(Palette.white, Palette.white, lightAlpha: 0.9, darkAlpha: 0.9),
+        textOnImageLight: .token(Palette.black, Palette.black),
         tourScrim: .token(Palette.black, Palette.black, lightAlpha: 0.5, darkAlpha: 0.5),
         featureCardShadow: .token(Palette.black, Palette.black, lightAlpha: 0.12, darkAlpha: 0.3),
         backgroundBrandBold: .token(Palette.green800, Palette.green800),

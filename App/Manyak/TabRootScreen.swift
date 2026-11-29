@@ -1,8 +1,10 @@
+import ManyakCommon
 import ManyakDesignSystem
 import ManyakHome
 import ManyakMy
 import ManyakNavigation
 import ManyakNotification
+import ManyakStudio
 import SwiftUI
 
 /// 다섯 탭의 루트 화면을 고르는 조립 지점입니다.
@@ -15,6 +17,8 @@ struct TabRootScreen: View {
     let navigator: TabNavigator
     /// 다른 탭에서 루트인 이 탭으로 들어온 횟수입니다.
     let rootEntry: Int
+    /// 흐름 종료나 외부 진입이 이 탭의 루트를 연 횟수입니다.
+    let rootReturn: Int
 
     var body: some View {
         switch tab {
@@ -35,8 +39,21 @@ struct TabRootScreen: View {
             TabRootPlaceholder(tab: .chat) { EmptyView() }
                 .notificationBell(services: services, navigator: navigator)
         case .studio:
-            TabRootPlaceholder(tab: .studio) { EmptyView() }
-                .notificationBell(services: services, navigator: navigator)
+            StudioScreen(
+                store: StudioStore(
+                    lists: services.studioLists,
+                    progress: services.creationProgress,
+                    analytics: services.analytics,
+                    clock: services.clock
+                ),
+                refreshToken: rootReturn,
+                onCreate: { navigator.push(.createMethod) },
+                onResume: { navigator.pushRoutes($0.resumeRoutes) },
+                onOpenStory: { navigator.push(.storyDetail(storyId: $0)) },
+                onOpenSubmission: { navigator.push(.generalResubmission(submissionId: $0)) }
+            )
+            .tabRootHeader(.studio)
+            .notificationBell(services: services, navigator: navigator)
         case .explore:
             ExploreScreen(
                 store: ExploreStore(pages: services.storyLists, analytics: services.analytics, clock: services.clock),
@@ -108,6 +125,25 @@ extension View {
                     navigator.push(.notificationInbox)
                 }
             }
+        }
+    }
+}
+
+extension CreationDraftSummary {
+    /// 이어서 만들 화면입니다. 추가 정보 초안은 스토리라인 위에 추가 정보를 쌓아 엽니다.
+    fileprivate var resumeRoutes: [Route] {
+        switch resumePoint {
+        case .keyword:
+            [.createKeyword(draftId: draftId, resume: true)]
+        case .storyline:
+            [.createStoryline(draftId: draftId, resume: true)]
+        case .additionalInfo(let index):
+            [
+                .createStoryline(draftId: draftId, resume: true),
+                .createAdditionalInfo(draftId: draftId, storylineIndex: index),
+            ]
+        case .general:
+            [.generalCreate(draftId: draftId, resume: true)]
         }
     }
 }

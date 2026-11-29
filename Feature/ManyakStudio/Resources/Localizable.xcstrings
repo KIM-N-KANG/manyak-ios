@@ -1,0 +1,413 @@
+{
+  "sourceLanguage": "ko",
+  "strings": {
+    "studio_completion_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리를 완성하지 못했어요"
+          }
+        }
+      }
+    },
+    "studio_create_story_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "만들기"
+          }
+        }
+      }
+    },
+    "studio_draft_limit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "만들고 있는 스토리는 5개까지 둘 수 있어요"
+          }
+        }
+      }
+    },
+    "studio_edit_story": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수정하기"
+          }
+        }
+      }
+    },
+    "studio_loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내가 만든 스토리 불러오는 중"
+          }
+        }
+      }
+    },
+    "studio_progress_completed_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "목록에 곧 실려요"
+          }
+        }
+      }
+    },
+    "studio_progress_completed_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리가 완성됐어요"
+          }
+        }
+      }
+    },
+    "studio_progress_completing_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리가 완성되면 알림으로 알려드려요"
+          }
+        }
+      }
+    },
+    "studio_progress_completing_state": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 완성 중"
+          }
+        }
+      }
+    },
+    "studio_progress_completing_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리를 완성 중이에요"
+          }
+        }
+      }
+    },
+    "studio_progress_draft_description_additional_info": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가 정보를 입력하고 있었어요"
+          }
+        }
+      }
+    },
+    "studio_progress_draft_description_general": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일반 제작으로 만들고 있었어요"
+          }
+        }
+      }
+    },
+    "studio_progress_draft_description_generating": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리라인을 만들고 있어요"
+          }
+        }
+      }
+    },
+    "studio_progress_draft_description_keyword": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키워드를 선택하고 있었어요"
+          }
+        }
+      }
+    },
+    "studio_progress_draft_description_storyline": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리라인을 선택하고 있었어요"
+          }
+        }
+      }
+    },
+    "studio_progress_draft_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "만들고 있는 스토리"
+          }
+        }
+      }
+    },
+    "studio_progress_resume": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이어서 만들기"
+          }
+        }
+      }
+    },
+    "studio_progress_saved_at_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "처음 임시 저장한 시각 %@"
+          }
+        }
+      }
+    },
+    "studio_section_progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "진행 중"
+          }
+        }
+      }
+    },
+    "studio_section_stories": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 스토리"
+          }
+        }
+      }
+    },
+    "studio_stories_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 만든 스토리가 없어요"
+          }
+        }
+      }
+    },
+    "studio_story_created_date_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제작일 %@"
+          }
+        }
+      }
+    },
+    "studio_story_created_hours": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%ld시간 전"
+          }
+        }
+      }
+    },
+    "studio_story_created_just_now": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "방금 전"
+          }
+        }
+      }
+    },
+    "studio_story_created_minutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%ld분 전"
+          }
+        }
+      }
+    },
+    "studio_story_visibility_private": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비공개"
+          }
+        }
+      }
+    },
+    "studio_story_visibility_public": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공개"
+          }
+        }
+      }
+    },
+    "studio_submission_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검토 실패"
+          }
+        }
+      }
+    },
+    "studio_submission_failed_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 등록해 주세요"
+          }
+        }
+      }
+    },
+    "studio_submission_failed_image": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지를 바꿔 다시 등록해 주세요"
+          }
+        }
+      }
+    },
+    "studio_submission_fallback_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "등록을 요청한 스토리"
+          }
+        }
+      }
+    },
+    "studio_submission_pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검토 중"
+          }
+        }
+      }
+    },
+    "studio_submission_pending_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검토가 끝나면 알려드릴게요"
+          }
+        }
+      }
+    },
+    "studio_submission_rejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "반려"
+          }
+        }
+      }
+    },
+    "studio_submission_rejected_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수정이 필요한 곳이 %ld곳 있어요"
+          }
+        }
+      }
+    },
+    "studio_submission_rejected_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내용을 수정해 다시 등록해 주세요"
+          }
+        }
+      }
+    },
+    "studio_submission_submitted_at": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "등록을 요청한 시각 %@"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
