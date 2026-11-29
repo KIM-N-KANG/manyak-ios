@@ -1,0 +1,237 @@
+{
+  "sourceLanguage": "ko",
+  "strings": {
+    "story_detail_author": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제작자"
+          }
+        }
+      }
+    },
+    "story_detail_character_image_missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 인물 이미지 없음"
+          }
+        }
+      }
+    },
+    "story_detail_character_next": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 인물"
+          }
+        }
+      }
+    },
+    "story_detail_character_previous": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전 인물"
+          }
+        }
+      }
+    },
+    "story_detail_characters": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주변 인물"
+          }
+        }
+      }
+    },
+    "story_detail_created_at": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "생성일"
+          }
+        }
+      }
+    },
+    "story_detail_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주요 내용"
+          }
+        }
+      }
+    },
+    "story_detail_endings_info": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "엔딩 안내"
+          }
+        }
+      }
+    },
+    "story_detail_endings_info_tooltip": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "엔딩은 시작 상황마다 달라져요"
+          }
+        }
+      }
+    },
+    "story_detail_not_found": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리를 찾을 수 없어요"
+          }
+        }
+      }
+    },
+    "story_detail_start_setting_endings": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "엔딩"
+          }
+        }
+      }
+    },
+    "story_detail_start_setting_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상황 이름"
+          }
+        }
+      }
+    },
+    "story_detail_start_setting_name_info": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상황 이름 안내"
+          }
+        }
+      }
+    },
+    "story_detail_start_setting_name_info_tooltip": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택된 시작 상황을 바탕으로 스토리가 진행돼요"
+          }
+        }
+      }
+    },
+    "story_detail_start_setting_select": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작 상황 선택"
+          }
+        }
+      }
+    },
+    "story_detail_start_setting_situation": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상황 설명"
+          }
+        }
+      }
+    },
+    "story_detail_start_settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅 시작 상황"
+          }
+        }
+      }
+    },
+    "story_detail_thumbnail_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "썸네일 크게 보기"
+          }
+        }
+      }
+    },
+    "story_detail_visibility": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공개 범위"
+          }
+        }
+      }
+    },
+    "story_detail_visibility_private": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비공개"
+          }
+        }
+      }
+    },
+    "story_detail_visibility_public": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공개"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

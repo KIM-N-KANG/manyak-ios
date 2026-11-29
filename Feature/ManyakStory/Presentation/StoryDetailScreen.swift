@@ -1,0 +1,340 @@
+import ManyakCommon
+import ManyakDesignSystem
+import SwiftUI
+
+/// 스토리 상세입니다. 표지와 제목, 소개와 장르, 엔딩 이력, 주요 내용, 시작 상황, 주변 인물, 작성자와 제작일을 보입니다.
+///
+/// 헤더는 시스템 내비게이션 바를 두고 히어로를 지나는 동안 바탕만 투명에서 surface로 바꿉니다. 표지가 있으면 그동안
+/// 막대 버튼을 그림 위 색으로 둡니다. 본문 제목이 막대 뒤로 가려지면 같은 제목을 막대에 보입니다.
+public struct StoryDetailScreen: View {
+    @Environment(\.manyakTheme) private var theme
+    @State private var store: StoryDetailStore
+    /// 본문의 세로 스크롤 위치입니다.
+    @State private var scrollOffset: CGFloat = 0
+    /// 본문 제목 아래 끝의 스크롤 내용 좌표입니다.
+    @State private var titleBottom: CGFloat = .infinity
+    @State private var heroHeight: CGFloat = 0
+    /// 상태 바와 내비게이션 바를 합친 높이입니다.
+    @State private var barHeight: CGFloat = 0
+
+    public init(store: StoryDetailStore) {
+        _store = State(wrappedValue: store)
+    }
+
+    public var body: some View {
+        let state = store.state
+        content(state)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(theme.colors.surface)
+            .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.top) { barHeight = $0 }
+            .overlay(alignment: .top) {
+                // 막대 바탕입니다. 시스템 막대 바탕은 숨기고 스크롤 진행률로 surface를 덮습니다.
+                theme.colors.surface
+                    .opacity(headerProgress(state))
+                    .frame(height: barHeight)
+                    .ignoresSafeArea(edges: .top)
+                    .allowsHitTesting(false)
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+            .toolbarColorScheme(isOverCover(state) ? .dark : nil, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(state.detail?.title ?? "")
+                        .manyakTextStyle(theme.typography.bodyLargeStrong)
+                        .foregroundStyle(theme.colors.text)
+                        .lineLimit(1)
+                        .opacity(showsBarTitle(state) ? 1 : 0)
+                        .animation(
+                            .easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000),
+                            value: showsBarTitle(state)
+                        )
+                        .accessibilityHidden(!showsBarTitle(state))
+                }
+            }
+            .onAppear { store.send(.appeared) }
+            .manyakImageViewer(url: state.imageViewerURL) { store.send(.closeImageViewer) }
+    }
+
+    @ViewBuilder
+    private func content(_ state: StoryDetailState) -> some View {
+        switch state.content {
+        case .loading:
+            if state.isLoading { StoryDetailSkeleton() }
+        case .notFound:
+            Text(StoryDetailText.notFound)
+                .manyakTextStyle(theme.typography.bodyMedium)
+                .foregroundStyle(theme.colors.text)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, theme.spacing.gutter)
+        case .failed:
+            ManyakLoadFailedView(message: StoryText.loadFailed) { store.send(.retry) }
+        case .detail:
+            if let detail = state.detail {
+                ScrollView {
+                    StoryDetailBody(
+                        detail: detail,
+                        selectedStartSetting: state.selectedStartSetting,
+                        onOpenThumbnail: { store.send(.openThumbnail) },
+                        onOpenImage: { store.send(.openImage($0)) },
+                        onSelectStartSetting: { store.send(.selectStartSetting(id: $0)) },
+                        onHeroHeight: { heroHeight = $0 },
+                        onTitleBottom: { titleBottom = $0 }
+                    )
+                }
+                .ignoresSafeArea(edges: .top)
+                .defaultScrollAnchor(Self.debugInitialAnchor)
+                // 막대 바탕은 진행률로 직접 덮으므로 시스템의 위쪽 흐림을 끕니다. 켜 두면 표지 위가 뿌옇게 가려집니다.
+                .scrollEdgeEffectHidden(true, for: .top)
+                .onScrollGeometryChange(for: CGFloat.self) {
+                    $0.contentOffset.y + $0.contentInsets.top
+                } action: {
+                    scrollOffset = $1
+                }
+            }
+        }
+    }
+
+    /// 화면 누르기 도구 없이 아래 구획을 확인하도록 Debug 빌드에서만 `-storyDetailScrollTo <0...1>`로 처음 스크롤 위치를 정합니다.
+    private static var debugInitialAnchor: UnitPoint? {
+        #if DEBUG
+            let ratio = UserDefaults.standard.double(forKey: "storyDetailScrollTo")
+            return ratio > 0 ? UnitPoint(x: 0, y: ratio) : nil
+        #else
+            return nil
+        #endif
+    }
+
+    /// 히어로를 지나는 동안 0에서 1로 오릅니다. 본문이 없으면 처음부터 1입니다.
+    private func headerProgress(_ state: StoryDetailState) -> Double {
+        guard state.detail != nil else { return 1 }
+        let distance = heroHeight - barHeight
+        guard distance > 0 else { return 1 }
+        return min(1, max(0, scrollOffset / distance))
+    }
+
+    /// 표지 위에 막대가 걸쳐 있는 동안 막대 버튼을 밝게 둡니다.
+    private func isOverCover(_ state: StoryDetailState) -> Bool {
+        state.detail?.coverURL != nil && headerProgress(state) < 0.5
+    }
+
+    private func showsBarTitle(_ state: StoryDetailState) -> Bool {
+        state.detail != nil && scrollOffset + barHeight >= titleBottom
+    }
+}
+
+/// 상세 본문입니다. 값이 없는 구획은 자리를 비우지 않고 그리지 않습니다.
+private struct StoryDetailBody: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let detail: StoryDetail
+    let selectedStartSetting: StoryDetail.StartSetting?
+    let onOpenThumbnail: () -> Void
+    let onOpenImage: (URL) -> Void
+    let onSelectStartSetting: (String) -> Void
+    let onHeroHeight: (CGFloat) -> Void
+    let onTitleBottom: (CGFloat) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            StoryDetailHero(detail: detail, onOpen: onOpenThumbnail)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height, action: onHeroHeight)
+            titleBlock
+                .padding(.horizontal, theme.spacing.gutter)
+                .padding(.top, theme.spacing.gutter)
+            if let description = detail.description {
+                section(StoryDetailText.description) {
+                    Text(description)
+                        .manyakTextStyle(theme.typography.bodyLarge)
+                        .foregroundStyle(theme.colors.text)
+                }
+            }
+            if let selectedStartSetting {
+                section(StoryDetailText.startSettings) {
+                    StartSettingSection(
+                        settings: detail.startSettings,
+                        selected: selectedStartSetting,
+                        onSelect: onSelectStartSetting,
+                        onOpenImage: onOpenImage
+                    )
+                }
+            }
+            if !detail.characters.isEmpty {
+                VStack(alignment: .leading, spacing: theme.spacing.gutter) {
+                    sectionTitle(StoryDetailText.characters)
+                        .padding(.horizontal, theme.spacing.gutter)
+                    StoryCharacterSection(characters: detail.characters, onOpenImage: onOpenImage)
+                }
+                .padding(.top, theme.spacing.block)
+            }
+            StoryDetailMeta(detail: detail)
+                .padding(.top, theme.spacing.gutter)
+        }
+        .padding(.bottom, theme.spacing.screenBottom)
+    }
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.component) {
+            VStack(alignment: .leading, spacing: theme.spacing.compact) {
+                Text(detail.title)
+                    .manyakTextStyle(theme.typography.headlineSmall)
+                    .foregroundStyle(theme.colors.text)
+                    .accessibilityAddTraits(.isHeader)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .scrollView).maxY }, action: onTitleBottom)
+                if !detail.oneLineIntro.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(detail.oneLineIntro)
+                        .manyakTextStyle(theme.typography.bodyLarge)
+                        .foregroundStyle(theme.colors.textSubtle)
+                }
+            }
+            badgeRow(detail.genres)
+            badgeRow(detail.reachedEndings)
+        }
+    }
+
+    @ViewBuilder
+    private func badgeRow(_ names: [String]) -> some View {
+        if !names.isEmpty {
+            ManyakFlowLayout(horizontalSpacing: theme.spacing.inline, verticalSpacing: theme.spacing.inline) {
+                ForEach(Array(names.enumerated()), id: \.offset) { _, name in
+                    ManyakGenreBadge(name, scale: .large)
+                }
+            }
+        }
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: theme.spacing.gutter) {
+            sectionTitle(title)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, theme.spacing.gutter)
+        .padding(.top, theme.spacing.block)
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .manyakTextStyle(theme.typography.titleMediumStrong)
+            .foregroundStyle(theme.colors.text)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// 화면 폭 전체의 각진 3:4 표지와 아래 구분선입니다. 오른쪽 아래에 좋아요 수와 턴 수를 둡니다.
+private struct StoryDetailHero: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let detail: StoryDetail
+    let onOpen: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear
+                .aspectRatio(3 / 4, contentMode: .fit)
+                .overlay {
+                    if let url = detail.coverURL {
+                        Button(action: onOpen) {
+                            ManyakRemoteImage(url: url)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .clipped()
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(StoryDetailText.thumbnailOpen)
+                    } else {
+                        ManyakStoryCoverPlaceholder()
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    HStack(spacing: theme.spacing.inline) {
+                        ManyakCoverCountBadge(.likes, count: detail.likeCount, scale: .large)
+                        ManyakCoverCountBadge(.turns, count: detail.turnCount, scale: .large)
+                    }
+                    .padding(theme.spacing.component)
+                }
+                .clipped()
+            theme.colors.border
+                .frame(height: theme.sizes.borderWidth)
+        }
+    }
+}
+
+/// 제작자, 생성일과 소유자에게만 보이는 공개 범위입니다. 하나도 없으면 그리지 않습니다.
+private struct StoryDetailMeta: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let detail: StoryDetail
+
+    var body: some View {
+        let rows = self.rows
+        if !rows.isEmpty {
+            VStack(spacing: theme.spacing.gutter) {
+                ForEach(rows, id: \.label) { row in
+                    HStack(alignment: .firstTextBaseline, spacing: theme.spacing.gutter) {
+                        Text(row.label)
+                            .manyakTextStyle(theme.typography.labelLarge)
+                        Spacer(minLength: 0)
+                        Text(row.value)
+                            .manyakTextStyle(theme.typography.bodyMedium)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .foregroundStyle(theme.colors.textSubtle)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(theme.spacing.gutter)
+            .frame(maxWidth: .infinity)
+            .background(theme.colors.backgroundNeutral)
+        }
+    }
+
+    private var rows: [(label: String, value: String)] {
+        var rows: [(label: String, value: String)] = []
+        if let author = detail.authorNickname { rows.append((StoryDetailText.author, author)) }
+        if let date = detail.createdDate { rows.append((StoryDetailText.createdAt, date)) }
+        if detail.isOwner, let visibility = detail.visibility {
+            rows.append(
+                (
+                    StoryDetailText.visibility,
+                    visibility == .public ? StoryDetailText.visibilityPublic : StoryDetailText.visibilityPrivate
+                )
+            )
+        }
+        return rows
+    }
+}
+
+/// 첫 조회의 골격입니다. 본문과 같은 순서로 표지, 제목, 소개, 장르와 구획 하나를 둡니다.
+private struct StoryDetailSkeleton: View {
+    @Environment(\.manyakTheme) private var theme
+
+    var body: some View {
+        ManyakSkeleton {
+            VStack(alignment: .leading, spacing: theme.spacing.block) {
+                ManyakSkeletonBlock(shape: Rectangle())
+                    .aspectRatio(3 / 4, contentMode: .fit)
+                VStack(alignment: .leading, spacing: theme.spacing.compact) {
+                    bar(widthRatio: 0.6, height: theme.sizes.skeletonTitleBar)
+                    bar(widthRatio: 0.9, height: theme.sizes.skeletonLineBar)
+                    HStack(spacing: theme.spacing.inline) {
+                        ForEach(0..<3, id: \.self) { _ in
+                            ManyakSkeletonBlock()
+                                .frame(width: theme.sizes.skeletonGenreBarWidth, height: theme.sizes.storyBadgeLarge)
+                        }
+                    }
+                }
+                .padding(.horizontal, theme.spacing.gutter)
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .ignoresSafeArea(edges: .top)
+    }
+
+    private func bar(widthRatio: CGFloat, height: CGFloat) -> some View {
+        GeometryReader { proxy in
+            ManyakSkeletonBlock().frame(width: proxy.size.width * widthRatio, height: height)
+        }
+        .frame(height: height)
+    }
+}
