@@ -179,6 +179,12 @@ public struct ManyakMotion: Sendable {
     public let nudgeCardDelayMillis: Int
     public let nudgeCardEnterMillis: Int
     public let nudgeExitMillis: Int
+    /// 이보다 빨리 끝나는 로딩은 골격과 진행 표시를 띄우지 않습니다.
+    public let progressAppearDelayMillis: Int
+    /// 로딩 골격이 불투명도 1과 0.5 사이를 한 방향으로 오가는 시간
+    public let skeletonPulseMillis: Int
+    /// 당겨서 새로고침 표시자를 응답이 빨라도 유지하는 최소 시간
+    public let refreshMinimumMillis: Int
 
     static let standard = ManyakMotion(
         elementEnterMillis: 200,
@@ -188,6 +194,9 @@ public struct ManyakMotion: Sendable {
         nudgeDimEnterMillis: 550,
         nudgeCardDelayMillis: 200,
         nudgeCardEnterMillis: 450,
-        nudgeExitMillis: 300
+        nudgeExitMillis: 300,
+        progressAppearDelayMillis: 300,
+        skeletonPulseMillis: 700,
+        refreshMinimumMillis: 300
     )
 }
