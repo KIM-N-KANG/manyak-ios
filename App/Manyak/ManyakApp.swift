@@ -15,7 +15,7 @@ struct ManyakApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(services: services)
+            root
                 .manyakImageLoader(services.imageLoader)
                 .manyakToastOverlay(toast)
                 .manyakTheme()
@@ -24,5 +24,17 @@ struct ManyakApp: App {
                     _ = services.providers.handle(url)
                 }
         }
+    }
+
+    @ViewBuilder private var root: some View {
+        #if DEBUG
+            if let preview = DebugPreview.launched {
+                preview.screen
+            } else {
+                RootView(services: services)
+            }
+        #else
+            RootView(services: services)
+        #endif
     }
 }
