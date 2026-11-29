@@ -4,20 +4,20 @@ import SwiftUI
 
 /// 다섯 탭의 루트 화면을 고르는 조립 지점입니다.
 ///
-/// 기능 작업은 자기 탭의 자리 표시를 기능 화면으로 바꾸고 화면이 받는 이동 콜백에 `navigate`를 넘깁니다.
+/// 기능 작업은 자기 탭의 자리 표시를 기능 화면으로 바꾸고 화면이 받는 이동 콜백을 `navigator`에서 꺼내 넘깁니다.
 /// 기능 화면은 스택을 직접 바꾸지 않습니다.
 struct TabRootScreen: View {
     let tab: MainTab
     let services: AppServices
-    let navigate: (Route) -> Void
+    let navigator: TabNavigator
 
     var body: some View {
         switch tab {
         case .home:
             TabRootPlaceholder(tab: .home) {
                 ManyakBusinessInfoFooter(
-                    onOpenTerms: { navigate(.legal(.terms)) },
-                    onOpenPrivacy: { navigate(.legal(.privacy)) }
+                    onOpenTerms: { navigator.push(.legal(.terms)) },
+                    onOpenPrivacy: { navigator.push(.legal(.privacy)) }
                 )
             }
         case .chat:

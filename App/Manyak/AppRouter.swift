@@ -1,3 +1,5 @@
+import Foundation
+import ManyakDesignSystem
 import ManyakNavigation
 import Observation
 import SwiftUI
@@ -9,6 +11,8 @@ import SwiftUI
 @Observable
 final class AppRouter {
     private(set) var navigation: TabNavigation
+    /// 탭마다 이탈 확인을 기다리는 화면들입니다. 하나라도 있으면 다시 누르기로 그 탭 스택을 되돌리지 않습니다.
+    @ObservationIgnored private var exitBlocks: [MainTab: Set<UUID>] = [:]
 
     init(selectedTab: MainTab = .home) {
         navigation = TabNavigation(selectedTab: selectedTab)
@@ -26,9 +30,17 @@ final class AppRouter {
         navigation.stack(for: tab)
     }
 
-    /// 탭 바에서 고른 탭입니다. 탭 바는 탭 루트에서만 보이므로 쌓인 화면이 있는 탭을 떠나는 일은 앱이 탭을 바꿀 때뿐입니다.
+    /// 탭 바에서 고른 탭입니다. 이미 선택한 탭이면 다시 누르기라 그 탭 스택을 루트로 되돌립니다.
+    ///
+    /// 하위 화면에서는 탭 바가 숨으므로 보통은 탭 루트의 다시 누르기라 변화가 없습니다. 이탈 확인을 기다리는 화면이
+    /// 있으면 그 확인을 건너뛰지 않도록 되돌리지 않습니다.
     func select(_ tab: MainTab) {
-        navigation.selectedTab = tab
+        navigation.select(tab, keepsStack: !(exitBlocks[tab]?.isEmpty ?? true))
+    }
+
+    /// 앱이 탭을 바꿉니다. 외부 진입의 탭 목적지처럼 떠난 탭에 쌓인 화면을 그대로 둡니다.
+    func switchTab(to tab: MainTab) {
+        navigation.switchTab(to: tab)
     }
 
     /// `NavigationStack`이 바꾼 스택입니다. 시스템 뒤로 버튼과 밀어 뒤로가기가 줄인 스택이 여기로 들어옵니다.
@@ -36,11 +48,40 @@ final class AppRouter {
         navigation.setStack(stack, for: tab)
     }
 
-    /// 기능 화면의 이동 콜백이 부릅니다. 현재 선택한 탭의 스택 위에 쌓습니다.
-    func push(_ route: Route) {
-        var stack = navigation.stack(for: navigation.selectedTab)
-        stack.append(route)
-        navigation.setStack(stack, for: navigation.selectedTab)
+    /// `tab`의 스택 위에 쌓습니다. 맨 위가 이미 같은 목적지이면 쌓지 않습니다.
+    func push(_ routes: [Route], in tab: MainTab) {
+        navigation.push(routes, in: tab)
+    }
+
+    func pop(in tab: MainTab) {
+        navigation.pop(in: tab)
+    }
+
+    /// 삭제나 제작 종료처럼 흐름을 마치고 목적 탭의 루트로 갑니다. 현재 탭에서는 `flowStart`부터 위만 걷어냅니다.
+    func returnToRoot(of tab: MainTab, removingFrom flowStart: Route) {
+        navigation.returnToRoot(of: tab, removingFrom: flowStart)
+    }
+
+    /// 탭 스택 안 화면에 넘기는 이동 콜백입니다. 그 화면이 놓인 탭에 묶여 있습니다.
+    func navigator(for tab: MainTab) -> TabNavigator {
+        TabNavigator(
+            push: { [weak self] in self?.push([$0], in: tab) },
+            pop: { [weak self] in self?.pop(in: tab) },
+            switchTab: { [weak self] in self?.switchTab(to: $0) },
+            returnToRoot: { [weak self] in self?.returnToRoot(of: $0, removingFrom: $1) }
+        )
+    }
+
+    /// 탭 스택 안 화면이 이탈 확인을 기다리는지 셸에 알리는 통로입니다.
+    func exitBlockReporter(for tab: MainTab) -> ManyakExitBlockReporter {
+        ManyakExitBlockReporter { [weak self] id, isBlocked in
+            guard let self else { return }
+            if isBlocked {
+                exitBlocks[tab, default: []].insert(id)
+            } else {
+                exitBlocks[tab]?.remove(id)
+            }
+        }
     }
 
     var selection: Binding<MainTab> {
@@ -50,4 +91,14 @@ final class AppRouter {
     func stackBinding(for tab: MainTab) -> Binding<[Route]> {
         Binding(get: { self.stack(for: tab) }, set: { self.setStack($0, for: tab) })
     }
+}
+
+/// 기능 화면이 받는 이동 콜백 묶음입니다. 기능 화면은 이 값만 부르고 스택을 직접 바꾸지 않습니다.
+///
+/// 기능 화면의 생성자에는 필요한 콜백만 꺼내 넘깁니다(예: `onOpenStory: { navigator.push(.storyDetail(storyId: $0)) }`).
+struct TabNavigator {
+    let push: (Route) -> Void
+    let pop: () -> Void
+    let switchTab: (MainTab) -> Void
+    let returnToRoot: (_ tab: MainTab, _ flowStart: Route) -> Void
 }

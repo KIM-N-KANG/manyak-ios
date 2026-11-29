@@ -8,14 +8,21 @@ struct MainShell: View {
     @Environment(\.manyakToast) private var toast
 
     let services: AppServices
+    /// 선택 탭을 적는 장면 단위 상태입니다. 루트가 시스템 종료 뒤 이 값으로 탭을 복원합니다.
+    @Binding var lastSelectedTab: String?
     @State private var router: AppRouter
     @State private var windowBottomInset: CGFloat = 0
     /// 탭마다 잽니다. 앱이 루트 상태인 다른 탭을 고르면 그 탭의 값이 바뀌지 않아 콜백이 오지 않기 때문입니다.
     @State private var tabRootBottomInsets: [MainTab: CGFloat] = [:]
     @State private var isKeyboardVisible = false
 
-    init(services: AppServices, selectedTab: MainTab = .home) {
+    init(
+        services: AppServices,
+        selectedTab: MainTab = .home,
+        lastSelectedTab: Binding<String?> = .constant(nil)
+    ) {
         self.services = services
+        _lastSelectedTab = lastSelectedTab
         _router = State(initialValue: AppRouter(selectedTab: selectedTab))
     }
 
@@ -46,6 +53,9 @@ struct MainShell: View {
         .onChange(of: toastObstruction, initial: true) { _, obstruction in
             toast?.bottomObstruction = obstruction
         }
+        .onChange(of: router.selectedTab, initial: true) { _, tab in
+            lastSelectedTab = tab.rawValue
+        }
         .onDisappear { toast?.bottomObstruction = 0 }
     }
 
@@ -63,12 +73,14 @@ private struct TabStack: View {
     let services: AppServices
 
     var body: some View {
+        let navigator = router.navigator(for: tab)
         NavigationStack(path: router.stackBinding(for: tab)) {
-            TabRootScreen(tab: tab, services: services, navigate: router.push)
+            TabRootScreen(tab: tab, services: services, navigator: navigator)
                 .navigationDestination(for: Route.self) { route in
-                    RouteScreen(route: route, services: services, navigate: router.push)
+                    RouteScreen(route: route, services: services, navigator: navigator)
                 }
         }
+        .environment(\.manyakExitBlockReporter, router.exitBlockReporter(for: tab))
         // 화면마다 판정하지 않고 탭 스택에 하나라도 쌓이면 숨깁니다.
         .toolbar(MainTab.showsTabBar(over: router.stack(for: tab)) ? .visible : .hidden, for: .tabBar)
     }
