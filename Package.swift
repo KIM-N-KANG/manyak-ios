@@ -40,7 +40,8 @@ let package = Package(
         .library(name: "ManyakStudio", targets: ["ManyakStudio"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/kean/Nuke.git", from: "14.0.0")
+        .package(url: "https://github.com/kean/Nuke.git", from: "14.0.0"),
+        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.0"),
     ],
     targets: [
         // 기반
@@ -72,7 +73,11 @@ let package = Package(
         ),
         // 기능. 기능 타깃끼리는 의존하지 않습니다.
         .target(name: "ManyakChat", dependencies: base + ["ManyakReport"], path: "Feature/ManyakChat"),
-        .target(name: "ManyakCreate", dependencies: base, path: "Feature/ManyakCreate"),
+        .target(
+            name: "ManyakCreate",
+            dependencies: base + [.product(name: "GRDB", package: "GRDB.swift")],
+            path: "Feature/ManyakCreate"
+        ),
         .target(
             name: "ManyakCredit",
             dependencies: base,
@@ -178,7 +183,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ManyakCreateTests",
-            dependencies: ["ManyakCreate", "ManyakTesting"],
+            dependencies: ["ManyakCreate", "ManyakTesting", .product(name: "GRDB", package: "GRDB.swift")],
             path: "Tests/ManyakCreateTests"
         ),
         .testTarget(
