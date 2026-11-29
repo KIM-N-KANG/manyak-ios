@@ -123,6 +123,14 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
         return true
     }
 
+    /// 같은 종류의 작업이 실행 중인지입니다.
+    ///
+    /// 서로 겹치면 안 되는 다른 종류의 작업을 시작하기 전에 확인합니다.
+    /// `state`는 앞 Intent가 보낸 Event가 반영되기 전일 수 있어 이 확인을 대신하지 못합니다.
+    public final func isRunning<Key: Hashable & Sendable>(_ key: Key) -> Bool {
+        tasks[AnyHashable(key)] != nil
+    }
+
     /// 보관한 작업을 취소합니다. 취소된 작업의 늦은 결과는 Store에 닿지 않습니다.
     public final func cancel<Key: Hashable & Sendable>(_ key: Key) {
         tasks.removeValue(forKey: AnyHashable(key))?.task.cancel()

@@ -224,6 +224,64 @@ struct CreditShortageTests {
         #expect(store.effectsReceived.isEmpty)
     }
 
+    @Test("충전 시작이 반영되기 전의 state로 외부 진입을 처리해도 충전 이동을 취소한다")
+    func externalEntryCancelsChargeBeforeStartIsReduced() async {
+        let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: true))
+        let saves = PendingCalls<Void>()
+        let store = await openedStore(members) { output throws(CancellationError) -> Bool in
+            _ = try await saves.call()
+            await output.emit(.openCharge)
+            return true
+        }
+        let beforeCharge = store.state.shortage
+        store.send(.shortage(.charge))
+        #expect(await waitUntil { saves.waitingCount == 1 })
+
+        store.send(.shortageSeeing(.dismissForExternalEntry, beforeCharge))
+
+        #expect(
+            await waitUntil {
+                store.state.shortage.sheet == nil && saves.waitingCount == 0 && !store.hasRunningTasks
+            }
+        )
+        #expect(saves.resolve(.success(())) == false)
+        #expect(store.effectsReceived.isEmpty)
+    }
+
+    @Test("앞 Event가 반영되기 전의 state로 처리해도 출석과 충전은 겹치지 않는다")
+    func attendanceAndChargeNeverOverlap() async {
+        let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: false))
+        let saves = PendingCalls<Void>()
+        let leaves = Mutex(0)
+        let store = await openedStore(members) { _ throws(CancellationError) -> Bool in
+            leaves.withLock { $0 += 1 }
+            _ = try await saves.call()
+            return false
+        }
+        let idle = store.state.shortage
+
+        store.send(.shortage(.claimAttendance))
+        #expect(await waitUntil { attendance.calls.waitingCount == 1 })
+        store.send(.shortageSeeing(.charge, idle))
+        #expect(await waitUntil { store.handledIntents.last == .charge })
+        attendance.calls.resolve(.failure(.network))
+        #expect(
+            await waitUntil {
+                store.effectsReceived == [.attendance(.failed)] && store.state.shortage.sheet?.phase == .idle
+                    && !store.hasRunningTasks
+            }
+        )
+        #expect(leaves.withLock { $0 } == 0)
+
+        store.send(.shortage(.charge))
+        #expect(await waitUntil { saves.waitingCount == 1 })
+        store.send(.shortageSeeing(.claimAttendance, idle))
+        #expect(await waitUntil { store.handledIntents.last == .claimAttendance })
+        saves.resolve(.failure(.unknown))
+        #expect(await waitUntil { store.state.shortage.sheet?.phase == .idle && !store.hasRunningTasks })
+        #expect(attendance.calls.callCount == 1)
+    }
+
     @Test("출석 중 외부 진입으로 닫혀도 화면이 남아 있으면 요청을 끝까지 보내고 결과를 안내한다")
     func externalEntryKeepsAttendance() async {
         let members = FakeMemberCredit(MemberCredit(balance: 10, attendedToday: false))
@@ -290,6 +348,8 @@ final class ShortageStore: MviStore<
 {
     enum Intent: Sendable {
         case shortage(CreditShortageIntent)
+        /// 앞 Intent가 보낸 Event가 아직 반영되지 않은 `state`로 처리하는 경우를 그 `state`를 넘겨 재현합니다.
+        case shortageSeeing(CreditShortageIntent, CreditShortageState)
     }
 
     enum Event: Sendable {
@@ -329,6 +389,9 @@ final class ShortageStore: MviStore<
         switch intent {
         case .shortage(let shortageIntent):
             controller.handle(shortageIntent, state: state.shortage, store: self, leave: leave)
+            handledIntents.append(shortageIntent)
+        case .shortageSeeing(let shortageIntent, let staleState):
+            controller.handle(shortageIntent, state: staleState, store: self, leave: leave)
             handledIntents.append(shortageIntent)
         }
     }
