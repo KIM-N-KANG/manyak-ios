@@ -33,6 +33,11 @@ final class AppRouter {
         navigation.stack(for: tab)
     }
 
+    /// 다른 탭에서 루트인 `tab`으로 들어온 횟수입니다. 탐색 탭은 이 값이 바뀔 때만 새로 섞습니다.
+    func rootEntryCount(for tab: MainTab) -> Int {
+        navigation.rootEntryCount(for: tab)
+    }
+
     /// 탭 바에서 고른 탭입니다. 이미 선택한 탭이면 다시 누르기라 그 탭 스택을 루트로 되돌립니다.
     ///
     /// 하위 화면에서는 탭 바가 숨으므로 보통은 탭 루트의 다시 누르기라 변화가 없습니다. 이탈 확인을 기다리는 화면이

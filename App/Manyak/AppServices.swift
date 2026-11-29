@@ -4,6 +4,7 @@ import ManyakAuth
 import ManyakCommon
 import ManyakCredit
 import ManyakDesignSystem
+import ManyakHome
 import ManyakLegal
 import ManyakMy
 import ManyakNetwork
@@ -33,6 +34,9 @@ final class AppServices {
     let entries = ExternalEntryInbox()
     /// 알림 센터는 위임 객체를 약하게 잡으므로 앱 수명 동안 여기서 잡아 둡니다.
     let notificationEntries: NotificationEntryReceiver
+    let clock = SystemClock()
+    /// 홈, 탐색과 검색의 공개 스토리 목록 요청입니다.
+    let storyLists: StoryListAPI
 
     init() {
         let info = Bundle.main.infoDictionary ?? [:]
@@ -68,6 +72,7 @@ final class AppServices {
         consents = MemberConsentRepository(client: authorizedClient, gate: gate)
         creditPolicy = CreditPolicyRepository(client: client)
         trials = TrialsRepository(client: authorizedClient, gate: gate)
+        storyLists = StoryListAPI(client: authorizedClient)
         memberProfiles = MemberProfileRepository(client: authorizedClient, gate: gate, suites: suites, clock: clock)
         notificationEntries = NotificationEntryReceiver(inbox: entries)
         let termination = SessionTerminationCoordinator(
