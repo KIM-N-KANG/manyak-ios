@@ -51,7 +51,7 @@ public struct ProfileEditScreen: View {
                 }
             }
         }
-        .background(InteractivePopGuard(isBlocked: state.blocksSystemBack))
+        .manyakBlocksInteractivePop(state.blocksSystemBack)
         .manyakConfirmationAlert(
             MyText.profileEditExitTitle,
             isPresented: Binding(
@@ -272,48 +272,5 @@ private struct ProfileEditLoadFailed: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, theme.spacing.gutter)
-    }
-}
-
-/// 이 화면이 보이는 동안 내비게이션 스택의 밀어 뒤로가기를 켜고 끕니다.
-///
-/// SwiftUI는 가장자리 밀기와 iOS 26의 화면 어디서나 미는 뒤로가기를 따로 끄는 방법을 주지 않아 스택의
-/// UINavigationController에서 직접 끕니다. 같은 스택의 다른 화면에는 남기지 않도록 사라질 때 다시 켭니다.
-struct InteractivePopGuard: UIViewControllerRepresentable {
-    let isBlocked: Bool
-
-    func makeUIViewController(context: Context) -> Controller {
-        Controller()
-    }
-
-    func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.isBlocked = isBlocked
-    }
-
-    final class Controller: UIViewController {
-        var isBlocked = false {
-            didSet {
-                if isVisible { apply(enabled: !isBlocked) }
-            }
-        }
-        private var isVisible = false
-
-        override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated)
-            isVisible = true
-            apply(enabled: !isBlocked)
-        }
-
-        override func viewWillDisappear(_ animated: Bool) {
-            super.viewWillDisappear(animated)
-            isVisible = false
-            apply(enabled: true)
-        }
-
-        private func apply(enabled: Bool) {
-            guard let navigation = navigationController else { return }
-            navigation.interactivePopGestureRecognizer?.isEnabled = enabled
-            navigation.interactiveContentPopGestureRecognizer?.isEnabled = enabled
-        }
     }
 }
