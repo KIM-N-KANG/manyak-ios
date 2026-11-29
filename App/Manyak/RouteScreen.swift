@@ -1,3 +1,4 @@
+import ManyakCredit
 import ManyakDesignSystem
 import ManyakLegal
 import ManyakMy
@@ -17,6 +18,22 @@ struct RouteScreen: View {
         switch route {
         case .legal(let document):
             LegalDocumentScreen(document: document, links: services.links, analytics: services.analytics)
+        case .creditCharge(let initialTab):
+            CreditChargeScreen(
+                store: CreditChargeStore(
+                    initialTab: initialTab,
+                    members: services.memberProfiles,
+                    policy: services.creditPolicy,
+                    attendance: CreditAPI(client: services.authorizedClient),
+                    transactions: CreditAPI(client: services.authorizedClient),
+                    refreshLimiter: services.creditRefreshLimiter,
+                    analytics: services.analytics
+                )
+            ) {
+                MyInviteMenuRow(inviteReward: services.creditPolicy.policy?.inviteReward) {
+                    navigator.push(.invite)
+                }
+            }
         case .profileEdit:
             ProfileEditScreen(
                 store: ProfileEditStore(profiles: services.memberProfiles, analytics: services.analytics),
