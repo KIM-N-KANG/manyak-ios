@@ -298,6 +298,10 @@ public struct ManyakMotion: Sendable {
     public let tileSwapWaveMaxMillis: Int
     /// 새 표지가 나타나기 시작하는 배율입니다.
     public let tileSwapStartScale: CGFloat
+    /// 응답 대기 문구가 다음 문구로 넘어가는 간격입니다.
+    public let cyclingPhraseMillis: Int
+    /// 대기 문구 위를 반짝임 띠가 한 번 지나가는 시간입니다.
+    public let shimmerMillis: Int
 
     static let standard = ManyakMotion(
         elementEnterMillis: 200,
@@ -317,7 +321,9 @@ public struct ManyakMotion: Sendable {
         tileSwapMillis: 420,
         tileSwapWaveStepMillis: 45,
         tileSwapWaveMaxMillis: 450,
-        tileSwapStartScale: 0.96
+        tileSwapStartScale: 0.96,
+        cyclingPhraseMillis: 4000,
+        shimmerMillis: 2000
     )
 
     /// 행을 펼치고 접는 튕김 없는 스프링입니다. 채팅 시작 시트의 행과 접는 입력이 씁니다.
