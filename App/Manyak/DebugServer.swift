@@ -143,6 +143,11 @@
         private static let memberData: [String: String] = [
             "/auth/me": #"{"id":"debug-member","nickname":"디버그","profileImageUrl":null,"#
                 + #""profileThumbnailBase64":null,"linkedProviders":["KAKAO"],"creditBalance":120,"attendedToday":false}"#,
+            "/notices": #"{"items":[{"noticeId":"n1","title":"서비스 점검 안내","tag":"MAINTENANCE","#
+                + #""publishedAt":"2026-11-29T01:00:00Z"},{"noticeId":"n2","title":"새 기능 소개","tag":"UPDATE","#
+                + #""publishedAt":"2026-10-01T01:00:00Z"}],"nextCursor":null}"#,
+            "/notices/n1": #"{"noticeId":"n1","title":"서비스 점검 안내","tag":"MAINTENANCE","body":"점검 시간\n오전 2시부터 4시까지","#
+                + #""publishedAt":"2026-11-29T01:00:00Z","updatedAt":"2026-11-30T01:00:00Z"}"#,
             "/users/me/personas": #"[{"id":"p1","name":"나그네","description":"여행을 좋아하는 대학생"}]"#,
             "/users/me/invite": #"{"inviteCode":"DEBUG123","monthlyRewardCount":1,"monthlyRewardLimit":10}"#,
             "/users/me/trials": #"{"chatTurn":{"used":0,"limit":5},"chatImage":{"used":0,"limit":3},"#

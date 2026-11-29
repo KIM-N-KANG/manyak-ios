@@ -50,6 +50,9 @@
                 "openWithdrawal": .withdrawal,
                 "openFeedback": .feedback,
                 "openLicenses": .openSourceLicenses,
+                "openNotices": .noticeList,
+                "openNotice": .noticeDetail(noticeId: "n1"),
+                "openMissingNotice": .noticeDetail(noticeId: "gone"),
                 "openCreditCharge": .creditCharge(initialTab: .freeCharge),
                 "openCreditHistory": .creditCharge(initialTab: .history),
             ]

@@ -4,6 +4,7 @@ import ManyakHome
 import ManyakLegal
 import ManyakMy
 import ManyakNavigation
+import ManyakNotice
 import ManyakStory
 import SwiftUI
 
@@ -36,6 +37,23 @@ struct RouteScreen: View {
                     navigator.push(.invite)
                 }
             }
+        case .noticeList:
+            NoticeListScreen(
+                store: NoticeListStore(api: NoticeAPI(client: services.httpClient)),
+                record: services.noticeReads,
+                now: services.clock.now,
+                onOpenNotice: { navigator.push(.noticeDetail(noticeId: $0)) }
+            )
+        case .noticeDetail(let noticeId):
+            NoticeDetailScreen(
+                store: NoticeDetailStore(
+                    noticeId: noticeId,
+                    api: NoticeAPI(client: services.httpClient),
+                    record: services.noticeReads
+                ),
+                // 외부 진입은 목록을 먼저 쌓고 상세를 쌓으므로 뒤로가 목록입니다.
+                onBackToList: navigator.pop
+            )
         case .profileEdit:
             ProfileEditScreen(
                 store: ProfileEditStore(profiles: services.memberProfiles, analytics: services.analytics),
