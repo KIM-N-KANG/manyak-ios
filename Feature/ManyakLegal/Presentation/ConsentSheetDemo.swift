@@ -1,0 +1,223 @@
+#if DEBUG
+    import Foundation
+    import ManyakAnalytics
+    import ManyakAuth
+    import ManyakCommon
+    import ManyakDesignSystem
+    import SwiftUI
+    import Synchronization
+
+    /// 동의 시트 확인용 화면입니다. 루트가 생기기 전까지 `base` 위에 시트를 붙여 확인합니다. 출시 빌드에는 들어가지 않습니다.
+    ///
+    /// 요청은 보내지 않고 정한 결과를 돌려줍니다. 실행 인자 `-consentScenario <이름>`으로 캡처할 상태까지 자동으로 진행합니다.
+    /// 이름은 `Scenario`의 원시 값이고 없으면 가입 대기입니다.
+    public struct ConsentSheetDemo<Base: View>: View {
+        @Environment(\.manyakTheme) private var theme
+        @State private var model = DemoModel()
+        private let base: Base
+
+        public init(@ViewBuilder base: () -> Base) {
+            self.base = base()
+        }
+
+        public var body: some View {
+            base
+                .overlay {
+                    // 시작 화면은 루트 작업이 만듭니다. 실패 자리만 화면 바탕 위에 둡니다.
+                    if model.store.state.showsStartFailure {
+                        ConsentStartFailureView(store: model.store)
+                            .padding(.horizontal, theme.spacing.gutter)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(theme.colors.surface)
+                    }
+                }
+                .consentSheet(model.store, links: model.links, analytics: DemoAnalytics())
+                .task {
+                    await model.run(Scenario(rawValue: UserDefaults.standard.string(forKey: "consentScenario") ?? ""))
+                }
+        }
+    }
+
+    enum Scenario: String {
+        case signup
+        /// 전체 동의를 켭니다.
+        case checked
+        /// 가입 완료를 기다리는 중입니다.
+        case submitting
+        /// 가입 완료가 일시 실패해 안내가 보입니다.
+        case notice
+        /// 로그인한 회원에게 처리방침 재동의가 필요합니다.
+        case reconsent
+        case signedInFailure
+        /// 저장 세션의 확인이 실패해 시작 화면 자리에 재시도만 둡니다.
+        case restoredFailure
+        case forbidden
+        /// 이용약관을 체크한 뒤 전문을 엽니다.
+        case document
+    }
+
+    @MainActor
+    @Observable
+    final class DemoModel {
+        let store: ConsentStore
+        let links =
+            LegalDocumentLinks(infoDictionary: Bundle.main.infoDictionary ?? [:])
+            ?? LegalDocumentLinks(webBase: URL(filePath: "/"))
+        private let session: DemoFeed<SessionState>
+        private let signups: DemoSignups
+        private let records: DemoRecords
+
+        init() {
+            let session = DemoFeed<SessionState>(.pending)
+            let signups = DemoSignups()
+            let records = DemoRecords()
+            self.session = session
+            self.signups = signups
+            self.records = records
+            store = ConsentStore(
+                records: records,
+                signups: signups,
+                sessionStates: { session.values },
+                signOut: {}
+            )
+        }
+
+        func run(_ scenario: Scenario?) async {
+            store.send(.started)
+            let scenario = scenario ?? .signup
+            switch scenario {
+            case .signup, .checked, .submitting, .notice, .document:
+                signups.completion = scenario == .notice ? .failure(.network) : nil
+                session.send(.guest(notice: nil))
+                signups.publish(PendingSignup(required: Self.signupRequired))
+            case .reconsent, .signedInFailure, .forbidden:
+                records.result =
+                    switch scenario {
+                    case .reconsent:
+                        .success(ConsentStatus(required: [RequiredConsent(item: .privacy, version: "v1.9")]))
+                    case .forbidden: .failure(.accountSuspended)
+                    default: .failure(.network)
+                    }
+                session.send(.guest(notice: nil))
+                session.send(.member)
+            case .restoredFailure:
+                records.result = .failure(.network)
+                session.send(.member)
+            }
+            try? await Task.sleep(for: .milliseconds(800))
+            switch scenario {
+            case .checked, .submitting, .notice:
+                store.send(.toggleAll)
+                if scenario != .checked {
+                    store.send(.submit)
+                }
+            case .document:
+                store.send(.toggle(.terms))
+                store.send(.openDocument(.terms))
+            default:
+                break
+            }
+        }
+
+        private static let signupRequired = [
+            RequiredConsent(item: .age14, version: "1"),
+            RequiredConsent(item: .terms, version: "v1.4"),
+            RequiredConsent(item: .privacy, version: "v1.8"),
+        ]
+    }
+
+    private final class DemoFeed<Value: Sendable>: Sendable {
+        let values: AsyncStream<Value>
+        private let continuation: AsyncStream<Value>.Continuation
+
+        init(_ initial: Value) {
+            (values, continuation) = AsyncStream.makeStream(of: Value.self)
+            continuation.yield(initial)
+        }
+
+        func send(_ value: Value) {
+            continuation.yield(value)
+        }
+    }
+
+    private final class DemoSignups: SignupConsenting {
+        private let feed = DemoFeed<PendingSignup?>(nil)
+        private let current = Mutex<PendingSignup?>(nil)
+        private let result = Mutex<DomainResult<Void>?>(nil)
+
+        /// 가입 완료의 결과입니다. 없으면 끝나지 않습니다.
+        var completion: DomainResult<Void>? {
+            get { result.withLock { $0 } }
+            set { result.withLock { $0 = newValue } }
+        }
+
+        var pendingSignup: PendingSignup? {
+            current.withLock { $0 }
+        }
+
+        func publish(_ signup: PendingSignup?) {
+            current.withLock { $0 = signup }
+            feed.send(signup)
+        }
+
+        func pendingSignups() -> AsyncStream<PendingSignup?> {
+            feed.values
+        }
+
+        func completeSignup(
+            consenting consents: [RequiredConsent]
+        ) async throws(CancellationError) -> DomainResult<Void> {
+            guard let completion else {
+                try? await Task.sleep(for: .seconds(3600))
+                throw CancellationError()
+            }
+            try? await Task.sleep(for: .milliseconds(500))
+            return completion
+        }
+
+        func cancelSignup() {
+            publish(nil)
+        }
+    }
+
+    private final class DemoRecords: ConsentRecords {
+        private let stored = Mutex<DomainResult<ConsentStatus>>(.success(ConsentStatus(required: [])))
+
+        var result: DomainResult<ConsentStatus> {
+            get { stored.withLock { $0 } }
+            set { stored.withLock { $0 = newValue } }
+        }
+
+        func fetch() async throws(CancellationError) -> DomainResult<ConsentStatus> {
+            try? await Task.sleep(for: .milliseconds(500))
+            return result
+        }
+
+        func record(_ consents: [RequiredConsent]) async throws(CancellationError) -> DomainResult<ConsentStatus> {
+            try? await Task.sleep(for: .milliseconds(500))
+            return .success(ConsentStatus(required: []))
+        }
+    }
+
+    private struct DemoAnalytics: AnalyticsTracking {
+        func track(_ event: AnalyticsEvent) {}
+    }
+
+    #Preview("가입 동의") {
+        ConsentSheetContent(
+            state: ConsentState(
+                target: .signup,
+                phase: .required,
+                required: [
+                    RequiredConsent(item: .age14, version: "1"),
+                    RequiredConsent(item: .terms, version: "v1.4"),
+                    RequiredConsent(item: .privacy, version: "v1.8"),
+                ],
+                checked: [.terms]
+            ),
+            onIntent: { _ in }
+        )
+        .padding()
+        .manyakTheme()
+    }
+#endif

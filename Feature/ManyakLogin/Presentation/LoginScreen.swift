@@ -44,7 +44,9 @@ public struct LoginScreen: View {
             onOpenLegalDocument: onOpenLegalDocument
         )
         .task { store.send(.appeared) }
-        .preferredColorScheme(.dark)
+        // `preferredColorScheme`은 창 전체에 걸려 이 화면 위의 동의 시트와 문서까지 다크로 만듭니다.
+        // 화면 안 색 환경만 바꾸고 상태 바는 시스템이 아래 내용의 밝기에 맞춥니다.
+        .environment(\.colorScheme, .dark)
     }
 }
 

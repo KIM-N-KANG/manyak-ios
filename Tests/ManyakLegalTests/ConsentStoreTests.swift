@@ -1,0 +1,332 @@
+import ManyakAuth
+import ManyakCommon
+import ManyakTesting
+import Testing
+
+@testable import ManyakLegal
+
+@MainActor
+@Suite("필수 동의 Store")
+struct ConsentStoreTests {
+    private let records = FakeRecords()
+    private let signups = FakeSignups()
+    private let session = Feed<SessionState>(.pending)
+    private let signOuts = Counter()
+
+    private static let required = [
+        RequiredConsent(item: .age14, version: "1"),
+        RequiredConsent(item: .terms, version: "v1.4"),
+        RequiredConsent(item: .privacy, version: "v1.8"),
+    ]
+
+    private func makeStore() -> ConsentStore {
+        let session = session
+        let store = ConsentStore(
+            records: records,
+            signups: signups,
+            sessionStates: { session.values },
+            signOut: { [signOuts] in signOuts.increment() }
+        )
+        store.send(.started)
+        return store
+    }
+
+    /// 로그인 화면에서 가입 대기가 공개된 Store입니다.
+    private func signupStore() async -> ConsentStore {
+        let store = makeStore()
+        session.send(.guest(notice: nil))
+        signups.publish(PendingSignup(required: Self.required))
+        #expect(await waitUntil { store.state.isSheetPresented })
+        return store
+    }
+
+    /// 로그인 화면에서 로그인한 회원의 첫 확인을 기다리는 Store입니다.
+    private func signedInStore() async -> ConsentStore {
+        let store = makeStore()
+        session.send(.guest(notice: nil))
+        session.send(.member)
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        return store
+    }
+
+    @Test("가입 대기는 로그인 화면 위에 시트를 두고 전체 동의가 필수와 선택 항목을 함께 켠다")
+    func signupShowsSheet() async {
+        let store = await signupStore()
+
+        #expect(store.state.required == Self.required)
+        store.send(.toggleAll)
+        #expect(await waitUntil { store.state.isAllChecked })
+        #expect(store.state.checked == Set(ConsentItem.allCases))
+
+        store.send(.toggle(.terms))
+        #expect(await waitUntil { !store.state.isEveryRequiredChecked })
+        #expect(!store.state.isAllChecked)
+    }
+
+    @Test("필수 항목이 모자라면 제출하지 않는다")
+    func incompleteChecksDoNotSubmit() async {
+        let store = await signupStore()
+        store.send(.toggle(.age14))
+        store.send(.toggle(.terms))
+        #expect(await waitUntil { store.state.checked.count == 2 })
+
+        store.send(.submit)
+        store.send(.toggle(.privacy))
+        #expect(await waitUntil { store.state.checked.count == 3 })
+
+        #expect(signups.completions.requests.isEmpty)
+        #expect(!store.state.isSubmitting)
+    }
+
+    @Test("가입을 마치면 시트를 닫고 회원 동의를 다시 확인한 뒤 선택 항목의 답을 남긴다")
+    func signupCompletionChecksMember() async {
+        let store = await signupStore()
+        store.send(.toggleAll)
+        #expect(await waitUntil { store.state.isAllChecked })
+
+        store.send(.submit)
+        #expect(await waitUntil { signups.completions.waitingCount == 1 })
+        #expect(signups.completions.requests == [Self.required])
+        #expect(store.state.isLocked)
+
+        // 가입 완료는 회원 공개 뒤에 대기를 지웁니다.
+        session.send(.member)
+        signups.publish(nil)
+        signups.completions.finish(.success(()))
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        #expect(!store.state.isSheetPresented)
+        #expect(!store.state.isSatisfied)
+
+        records.fetches.finish(.success(ConsentStatus(required: [])))
+        // 가입 완료 응답은 회원 확인 결과보다 늦게 닿을 수 있어 답은 완료 뒤에 채워질 수 있습니다.
+        #expect(await waitUntil { store.state.isSatisfied && store.state.marketingAnswer == true })
+
+        store.send(.marketingAnswerConsumed)
+        #expect(await waitUntil { store.state.marketingAnswer == nil })
+    }
+
+    @Test("대기 해제가 회원 공개보다 먼저 닿아도 선택 항목의 답을 잃지 않는다")
+    func pendingClearedBeforeMemberKeepsAnswer() async {
+        let store = await signupStore()
+        store.send(.toggleAll)
+        #expect(await waitUntil { store.state.isAllChecked })
+        store.send(.submit)
+        #expect(await waitUntil { signups.completions.waitingCount == 1 })
+
+        signups.publish(nil)
+        #expect(await waitUntil { !store.state.isSheetPresented })
+        signups.completions.finish(.success(()))
+        #expect(await waitUntil { store.state.marketingAnswer == true })
+        session.send(.member)
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        records.fetches.finish(.success(ConsentStatus(required: [])))
+
+        #expect(await waitUntil { store.state.isSatisfied })
+        #expect(store.state.marketingAnswer == true)
+    }
+
+    @Test("가입 완료 응답이 대기 해제와 회원 공개보다 먼저 닿아도 선택 항목의 답을 잃지 않는다")
+    func completionBeforePendingClearKeepsAnswer() async {
+        let store = await signupStore()
+        store.send(.toggleAll)
+        #expect(await waitUntil { store.state.isAllChecked })
+        store.send(.submit)
+        #expect(await waitUntil { signups.completions.waitingCount == 1 })
+
+        signups.completions.finish(.success(()))
+        #expect(await waitUntil { store.state.marketingAnswer == true })
+        signups.publish(nil)
+        #expect(await waitUntil { store.state.target == nil })
+        #expect(store.state.marketingAnswer == true)
+        session.send(.member)
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        records.fetches.finish(.success(ConsentStatus(required: [])))
+
+        #expect(await waitUntil { store.state.isSatisfied })
+        #expect(store.state.marketingAnswer == true)
+    }
+
+    @Test("이전 회원의 늦은 기록 결과는 다음 회원의 시트에 닿지 않는다")
+    func previousMemberRecordIsDropped() async {
+        let store = await signedInStore()
+        records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .terms, version: "v1.5")])))
+        #expect(await waitUntil { store.state.isSheetPresented })
+        store.send(.toggle(.terms))
+        #expect(await waitUntil { store.state.isEveryRequiredChecked })
+        store.send(.submit)
+        #expect(await waitUntil { records.records.waitingCount == 1 })
+
+        session.send(.pending)
+        session.send(.guest(notice: nil))
+        session.send(.member)
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .privacy, version: "v1.8")])))
+        #expect(await waitUntil { store.state.required.first?.item == .privacy })
+
+        // 이전 회원의 기록이 아직 끝나지 않았어도 다음 회원의 제출을 받습니다.
+        store.send(.toggle(.privacy))
+        #expect(await waitUntil { store.state.isEveryRequiredChecked })
+        store.send(.submit)
+        #expect(await waitUntil { records.records.waitingCount == 2 })
+        #expect(records.records.requests.last == [RequiredConsent(item: .privacy, version: "v1.8")])
+
+        records.records.finish(.failure(.unauthorized))
+        records.records.finish(.success(ConsentStatus(required: [])))
+        #expect(await waitUntil { store.state.isSatisfied })
+        #expect(store.state.notice == nil)
+    }
+
+    @Test("대기가 남은 가입 실패는 같은 시트에서 다시 제출하게 하고 대기가 사라진 실패는 시트를 닫는다")
+    func signupFailure() async {
+        let store = await signupStore()
+        store.send(.toggleAll)
+        #expect(await waitUntil { store.state.isAllChecked })
+
+        store.send(.submit)
+        #expect(await waitUntil { signups.completions.waitingCount == 1 })
+        signups.completions.finish(.failure(.network))
+        #expect(await waitUntil { store.state.notice == .retryable })
+        #expect(!store.state.isSubmitting)
+        #expect(store.state.isAllChecked)
+
+        store.send(.submit)
+        #expect(await waitUntil { signups.completions.waitingCount == 1 })
+        signups.publish(nil)
+        signups.completions.finish(.failure(.unauthorized))
+        #expect(await waitUntil { !store.state.isSheetPresented })
+        #expect(store.state.notice == nil)
+    }
+
+    @Test("가입 대기의 로그아웃은 가입을 취소하고 세션을 끝내지 않는다")
+    func signupSignOutCancels() async {
+        let store = await signupStore()
+
+        store.send(.signOut)
+
+        #expect(await waitUntil { !store.state.isSheetPresented })
+        #expect(signups.cancelCount == 1)
+        #expect(signOuts.value == 0)
+    }
+
+    @Test("저장 세션의 확인 실패는 시트 없이 시작 화면에 재시도만 두고 재시도가 다시 확인한다")
+    func restoredFailureStaysOnStartScreen() async {
+        let store = makeStore()
+        session.send(.member)
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+
+        records.fetches.finish(.failure(.network))
+        #expect(await waitUntil { store.state.showsStartFailure })
+        #expect(!store.state.isSheetPresented)
+
+        store.send(.retry)
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        #expect(store.state.isLocked)
+        records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .privacy, version: "v1.9")])))
+
+        #expect(await waitUntil { store.state.isSheetPresented })
+        #expect(!store.state.showsStartFailure)
+    }
+
+    @Test("로그인 뒤 확인 실패는 시트 안에 재시도와 로그아웃을 두고 로그아웃은 세션을 끝낸다")
+    func signedInFailureShowsSheet() async {
+        let store = await signedInStore()
+
+        records.fetches.finish(.failure(.server(status: 503, code: nil, requestId: nil)))
+        #expect(await waitUntil { store.state.isSheetPresented })
+        #expect(!store.state.showsStartFailure)
+
+        store.send(.signOut)
+        #expect(await waitUntil { signOuts.value == 1 })
+        #expect(store.state.isLocked)
+
+        session.send(.pending)
+        #expect(await waitUntil { !store.state.isSheetPresented })
+        #expect(!store.state.isLocked)
+    }
+
+    @Test("403은 이용 제한 안내와 로그아웃만 둔다")
+    func forbiddenShowsLimit() async {
+        let store = await signedInStore()
+
+        records.fetches.finish(.failure(.accountSuspended))
+
+        #expect(await waitUntil { store.state.phase == .forbidden })
+        #expect(store.state.isSheetPresented)
+        #expect(!store.state.isSatisfied)
+    }
+
+    @Test("재동의를 기록하면 완료하고 선택 항목의 답을 남긴다")
+    func memberRecordSatisfies() async {
+        let store = await signedInStore()
+        records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .terms, version: "v1.5")])))
+        #expect(await waitUntil { store.state.isSheetPresented })
+
+        store.send(.toggle(.terms))
+        #expect(await waitUntil { store.state.isEveryRequiredChecked })
+        store.send(.submit)
+        #expect(await waitUntil { records.records.waitingCount == 1 })
+        #expect(records.records.requests == [[RequiredConsent(item: .terms, version: "v1.5")]])
+        records.records.finish(.success(ConsentStatus(required: [])))
+
+        #expect(await waitUntil { store.state.isSatisfied })
+        #expect(!store.state.isSheetPresented)
+        #expect(store.state.marketingAnswer == false)
+    }
+
+    @Test("기록 중 요구 버전이 바뀌었으면 시트를 닫지 않고 최신 요구를 다시 받아 체크를 비운다")
+    func versionMismatchReloads() async {
+        let store = await signedInStore()
+        records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .terms, version: "v1.5")])))
+        #expect(await waitUntil { store.state.isSheetPresented })
+        store.send(.toggle(.terms))
+        #expect(await waitUntil { store.state.isEveryRequiredChecked })
+
+        store.send(.submit)
+        #expect(await waitUntil { records.records.waitingCount == 1 })
+        records.records.finish(.failure(.server(status: 400, code: "CONSENT_VERSION_MISMATCH", requestId: nil)))
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        #expect(store.state.isSheetPresented)
+        #expect(store.state.isLocked)
+        records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .terms, version: "v1.6")])))
+
+        #expect(await waitUntil { store.state.required == [RequiredConsent(item: .terms, version: "v1.6")] })
+        #expect(store.state.checked.isEmpty)
+        #expect(store.state.notice == .versionMismatch)
+        #expect(!store.state.isLocked)
+        #expect(records.records.requests.count == 1)
+    }
+
+    @Test("회원이 끝나면 체크와 결과를 비우고 다음 회원을 새로 확인한다")
+    func sessionChangeResets() async {
+        let store = await signedInStore()
+        records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .terms, version: "v1.5")])))
+        #expect(await waitUntil { store.state.isSheetPresented })
+        store.send(.toggle(.terms))
+        store.send(.openDocument(.terms))
+        #expect(await waitUntil { store.state.viewingDocument == .terms })
+
+        session.send(.pending)
+        #expect(await waitUntil { store.state.target == nil })
+        #expect(store.state.checked.isEmpty)
+        #expect(store.state.viewingDocument == nil)
+
+        session.send(.guest(notice: nil))
+        session.send(.member)
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        #expect(store.state.target == .member(.signedIn))
+    }
+
+    @Test("문서를 열고 닫아도 체크가 그대로다")
+    func documentKeepsChecks() async {
+        let store = await signupStore()
+        store.send(.toggle(.terms))
+        store.send(.openDocument(.privacy))
+        #expect(await waitUntil { store.state.viewingDocument == .privacy })
+
+        store.send(.closeDocument)
+
+        #expect(await waitUntil { store.state.viewingDocument == nil })
+        #expect(store.state.checked == [.terms])
+        #expect(store.state.isSheetPresented)
+    }
+}
