@@ -32,5 +32,8 @@ step "앱 빌드" build scripts/build.sh
 HEAD="$(git rev-parse --short HEAD)"
 if [ -n "$(git status --porcelain)" ]; then
     HEAD="$HEAD + 커밋하지 않은 변경"
+else
+    # pre-push 훅이 같은 내용을 다시 검증하지 않도록 통과한 트리를 남깁니다. 커밋하지 않은 변경이 있으면 남기지 않습니다.
+    git rev-parse "HEAD^{tree}" > "$LOGS/passed"
 fi
 echo "검증 통과: $HEAD"

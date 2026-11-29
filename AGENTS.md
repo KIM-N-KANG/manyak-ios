@@ -86,7 +86,7 @@ scripts/format.sh                    # swift-format 자동 수정
 scripts/test.sh                      # 시뮬레이터 단위 테스트 전체
 scripts/test.sh ManyakCommonTests    # 한 테스트 타깃만
 scripts/build.sh                     # 시뮬레이터용 Debug 빌드(ad-hoc 서명)
-scripts/verify.sh                    # PR 전 전체 검증. 린트, 전체 단위 테스트, 앱 빌드
+scripts/verify.sh                    # PR 전 전체 검증. 린트, 전체 단위 테스트, 앱 빌드. pre-push 훅도 이것을 돌림
 scripts/import-android-icons.py      # Android 아이콘 리소스를 Asset Catalog로 변환(사용법은 파일 머리말)
 ```
 
@@ -102,6 +102,7 @@ scripts/import-android-icons.py      # Android 아이콘 리소스를 Asset Cata
 
 - CI는 두지 않습니다. GitHub 호스팅 러너에서 10~25분 걸리는 전체 검증이 개발 Mac에서는 1분 안에 끝나기 때문입니다. 자동 검증은 로컬 `scripts/verify.sh`(린트, 전체 단위 테스트, 앱 빌드) 하나입니다.
 - 커밋 전에는 `scripts/lint.sh`와 바꾼 타깃의 `scripts/test.sh <타깃>Tests`를 돌립니다. **PR을 올리기 전과 PR에 코드를 push하기 전에는 `scripts/verify.sh`를 돌려 통과시키고 출력을 PR 본문 검증 절에 남깁니다.** 머지는 그 기록이 PR의 끝 커밋에 대한 것인지 확인한 뒤에만 합니다.
+- `.githooks/pre-push` 훅이 push 전 관문입니다. push하려는 커밋이 문서와 스킬만 바꿨으면 통과시키고, `scripts/verify.sh` 통과 기록이 없으면 그 자리에서 돌려 실패하면 push를 막습니다. 클론마다 한 번 `git config core.hooksPath .githooks`로 켭니다. `git push --no-verify`로 훅을 건너뛰지 않습니다. 건너뛰어야 하면 사용자에게 이유를 알리고 확인받습니다.
 - 단위 테스트는 Swift Testing, UI 테스트는 XCUITest로 씁니다. XCUITest는 로컬에서만 돌립니다.
 - PR 전 리뷰: `create-pr` 스킬이 PR을 만들기 전에 pr-review 스킬(Claude Code는 `pr-reviewer` 서브에이전트)로 diff를 리뷰하고, UI를 바꿨으면 ui-review 스킬(`ui-reviewer`)로 시뮬레이터 화면을 검사합니다. 남은 지적은 PR 본문 "리뷰 참고"에, 화면 검사 결과는 화면 절에 남깁니다.
 - UI 동작에 대한 주장은 ui-review 스킬 절차로 시뮬레이터에서 확인합니다. 확인하지 못했으면 코드로만 판단했다고 밝힙니다. 시뮬레이터 결과를 실기기 통과로 표시하지 않습니다.

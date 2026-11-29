@@ -1,0 +1,44 @@
+#!/bin/sh
+# push하려는 커밋이 scripts/verify.sh를 통과했는지 확인합니다. 이 저장소에는 CI가 없어 이 훅이 push 전 관문입니다.
+# 문서와 에이전트 스킬만 바꾼 push는 통과시키고, 통과 기록이 없으면 그 자리에서 scripts/verify.sh를 돌립니다.
+# 클론마다 한 번 `git config core.hooksPath .githooks`로 켭니다. 급할 때는 `git push --no-verify`로 건너뜁니다.
+set -eu
+
+ROOT="$(git rev-parse --show-toplevel)"
+STAMP="$ROOT/build/verify/passed"
+ZERO="0000000000000000000000000000000000000000"
+
+# 검증이 필요 없는 경로입니다. 이 밖의 파일이 하나라도 바뀌었으면 검증합니다.
+needs_verify() {
+    git diff --name-only "$1" "$2" | grep -Ev '(\.md$|^\.agents/|^\.claude/)' > /dev/null
+}
+
+while read -r _ LOCAL_SHA _ REMOTE_SHA; do
+    # 브랜치 삭제는 검증할 내용이 없습니다.
+    [ "$LOCAL_SHA" = "$ZERO" ] && continue
+
+    # 원격에 이미 있는 커밋과 비교하고, 새 브랜치면 dev에서 갈라진 지점과 비교합니다.
+    if [ "$REMOTE_SHA" != "$ZERO" ] && git cat-file -e "$REMOTE_SHA^{commit}" 2> /dev/null; then
+        BASE="$REMOTE_SHA"
+    else
+        BASE="$(git merge-base "$LOCAL_SHA" refs/remotes/origin/dev 2> /dev/null || true)"
+    fi
+    if [ -n "$BASE" ] && ! needs_verify "$BASE" "$LOCAL_SHA"; then
+        continue
+    fi
+
+    TREE="$(git rev-parse "$LOCAL_SHA^{tree}")"
+    if [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$TREE" ]; then
+        continue
+    fi
+
+    # 작업 트리가 push하려는 커밋과 같을 때만 여기서 검증할 수 있습니다.
+    if [ "$LOCAL_SHA" != "$(git rev-parse HEAD)" ] || [ -n "$(git status --porcelain)" ]; then
+        echo "push를 막았습니다. $(git rev-parse --short "$LOCAL_SHA")의 검증 기록이 없습니다." >&2
+        echo "그 커밋을 변경 없이 체크아웃한 상태에서 scripts/verify.sh를 통과시킨 뒤 다시 push합니다." >&2
+        exit 1
+    fi
+
+    echo "검증 기록이 없어 scripts/verify.sh를 돌립니다." >&2
+    "$ROOT/scripts/verify.sh" >&2
+done
