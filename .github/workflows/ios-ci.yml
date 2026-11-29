@@ -65,6 +65,10 @@ jobs:
             exit 1
           fi
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          # 의존성 잠금 파일의 해시를 한 번만 계산해 두 캐시 키가 함께 쓴다.
+          # 키 식의 hashFiles()는 러너가 느릴 때 120초 제한에 걸려 job을 실패시킨 적이 있다.
+          DEPS="$(cat Package.resolved App/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum -a 256 | cut -c1-16)"
+          echo "deps=$DEPS" >> "$GITHUB_OUTPUT"
 
       # 새 러너에서 시뮬레이터를 처음 부팅하는 데 수 분이 걸려 테스트가 이를 기다린다.
       # 캐시 복원, 컴파일과 겹치도록 미리 부팅을 시작한다. 실패해도 테스트 단계의 xcodebuild가 다시 부팅한다.
@@ -90,7 +94,7 @@ jobs:
           path: |
             build/SourcePackages
             ~/Library/Caches/org.swift.swiftpm/manifests
-          key: packages-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'App/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: packages-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-${{ steps.xcode.outputs.deps }}
           restore-keys: |
             packages-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-
 
@@ -106,7 +110,7 @@ jobs:
             build/PackageDerivedData/SDKExplicitPrecompiledModules
             build/PackageDerivedData/SDKStatCaches.noindex
             build/PackageDerivedData/CompilationCache.noindex
-          key: deriveddata-v2-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'App/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: deriveddata-v2-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-${{ steps.xcode.outputs.deps }}
           restore-keys: |
             deriveddata-v2-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-
 
