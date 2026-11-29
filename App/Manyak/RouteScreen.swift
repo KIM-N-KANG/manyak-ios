@@ -6,6 +6,7 @@ import ManyakMy
 import ManyakNavigation
 import ManyakNotice
 import ManyakStory
+import ManyakStudio
 import SwiftUI
 
 /// 탭 스택에 쌓는 화면을 라우트 값으로 고르는 조립 지점입니다.
@@ -98,8 +99,15 @@ struct RouteScreen: View {
                 store: StoryDetailStore(
                     storyId: storyId,
                     details: StoryDetailAPI(client: services.authorizedClient),
-                    analytics: services.analytics
-                )
+                    likes: StoryLikeAPI(client: services.authorizedClient),
+                    deletion: StoryDeletionAPI(client: services.authorizedClient),
+                    reports: services.reportSubmitter,
+                    analytics: services.analytics,
+                    clock: services.clock
+                ),
+                onEdit: { navigator.push(.storyEdit(storyId: $0)) },
+                // 지운 상세와 그 위 화면을 걷고 제작 탭 루트에서 목록을 봅니다.
+                onDeleted: { navigator.returnToRoot(.studio, .storyDetail(storyId: storyId)) }
             )
         case .storySearch:
             StorySearchScreen(

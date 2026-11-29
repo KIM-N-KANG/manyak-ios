@@ -21,4 +21,8 @@ extension AnalyticsEvent {
             ["story_id": .string(storyId), "start_setting_id": .string(startSettingId)]
         )
     }
+
+    static func storyDetailStoryDeleted(storyId: String) -> AnalyticsEvent {
+        AnalyticsEvent("client_storyDetail_story_deleted", ["story_id": .string(storyId)])
+    }
 }

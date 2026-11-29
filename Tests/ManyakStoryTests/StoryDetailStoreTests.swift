@@ -1,5 +1,6 @@
 import Foundation
 import ManyakNetwork
+import ManyakReport
 import ManyakTesting
 import Testing
 
@@ -11,9 +12,181 @@ import Testing
 struct StoryDetailStoreTests {
     private let analytics = AnalyticsLog()
     private let details = FakeStoryDetails()
+    private let likes = FakeLikes()
+    private let deletion = FakeDeletion()
+    private let clock = ManualClock()
 
     private func makeStore() -> StoryDetailStore {
-        StoryDetailStore(storyId: "story-1", details: details, analytics: analytics)
+        StoryDetailStore(
+            storyId: "story-1",
+            details: details,
+            likes: likes,
+            deletion: deletion,
+            reports: StoryReportSubmitter(
+                reports: FakeReports(),
+                analytics: analytics,
+                crashes: analytics,
+                showToast: { _ in }
+            ),
+            analytics: analytics,
+            clock: clock
+        )
+    }
+
+    private func loaded(
+        _ story: StoryDetail = detail()
+    ) async -> (StoryDetailStore, CollectedEffects<StoryDetailEffect>) {
+        let store = makeStore()
+        let effects = CollectedEffects(store.effects())
+        store.send(.appeared)
+        _ = await waitUntil { details.calls.waitingCount == 1 }
+        details.calls.resolve(.success(story))
+        _ = await waitUntil { store.state.content == .detail }
+        return (store, effects)
+    }
+
+    @Test("좋아요는 응답 전에 상태와 수를 바꾸고 실패하면 이전 값으로 돌리며 알린다")
+    func likeIsOptimistic() async {
+        let (store, effects) = await loaded()
+        store.send(.toggleLike)
+        #expect(await waitUntil { store.state.detail?.isLiked == true && store.state.detail?.likeCount == 3 })
+        #expect(store.state.isTogglingLike)
+        #expect(await waitUntil { likes.calls.waitingCount == 1 })
+        likes.calls.resolve(.failure(.network))
+        #expect(await waitUntil { effects.received == [.likeFailed] })
+        #expect(store.state.detail?.isLiked == false)
+        #expect(store.state.detail?.likeCount == 2)
+        #expect(!store.state.isTogglingLike)
+        #expect(likes.requests == [true])
+    }
+
+    @Test("요청 중과 응답 뒤 0.5초 동안 다시 누르면 무시하고 그 뒤에는 반대로 보낸다")
+    func likeCooldown() async {
+        let (store, _) = await loaded()
+        store.send(.toggleLike)
+        #expect(await waitUntil { likes.calls.waitingCount == 1 })
+        store.send(.toggleLike)
+        likes.calls.resolve(.success(()))
+        #expect(await waitUntil { !store.state.isTogglingLike && clock.pendingSleepCount == 1 })
+        store.send(.toggleLike)
+        await handled(store)
+        clock.advance(by: .milliseconds(250))
+        store.send(.toggleLike)
+        await handled(store)
+        #expect(clock.pendingSleepCount == 1)
+        clock.advance(by: .milliseconds(300))
+        #expect(await waitUntil { !store.hasRunningTasks })
+        #expect(likes.requests == [true])
+
+        store.send(.toggleLike)
+        #expect(await waitUntil { likes.calls.waitingCount == 1 })
+        #expect(likes.requests == [true, false])
+        #expect(store.state.detail?.isLiked == false)
+    }
+
+    /// 앞서 보낸 Intent가 처리됐는지 확인하는 장벽입니다. Intent는 순서대로 처리되므로 뒤에 보낸 옵션 열기가 반영되면
+    /// 그 앞 Intent도 처리가 끝났습니다.
+    private func handled(_ store: StoryDetailStore) async {
+        store.send(.openOptions)
+        _ = await waitUntil { store.state.isOptionsPresented }
+        store.send(.dismissOptions)
+        _ = await waitUntil { !store.state.isOptionsPresented }
+    }
+
+    @Test("좋아요 요청 중에 화면이 다시 보여도 다시 읽지 않는다")
+    func noReloadWhileLiking() async {
+        let (store, _) = await loaded()
+        store.send(.toggleLike)
+        #expect(await waitUntil { likes.calls.waitingCount == 1 })
+        store.send(.appeared)
+        await handled(store)
+        #expect(details.calls.waitingCount == 0)
+        #expect(details.calls.callCount == 1)
+    }
+
+    @Test("다시 읽는 중에 좋아요를 누르면 그 읽기를 멈춰 늦은 응답이 낙관 값을 덮지 않는다")
+    func likeCancelsReload() async {
+        let (store, _) = await loaded()
+        store.send(.appeared)
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        store.send(.toggleLike)
+        #expect(await waitUntil { likes.calls.waitingCount == 1 && details.calls.waitingCount == 0 })
+        #expect(!details.calls.resolve(.success(detail(isLiked: false, likeCount: 2))))
+        #expect(store.state.detail?.isLiked == true)
+    }
+
+    @Test("외부 진입은 옵션 시트, 확인창과 이미지 뷰어를 닫는다")
+    func externalEntryDismisses() async {
+        let (store, _) = await loaded(detail(isOwner: true))
+        store.send(.chooseOption(.delete))
+        store.send(.optionsDismissed)
+        #expect(await waitUntil { store.state.isDeleteConfirmPresented })
+        store.send(.openThumbnail)
+        store.send(.openOptions)
+        #expect(await waitUntil { store.state.isOptionsPresented && store.state.imageViewerURL != nil })
+        store.send(.dismissForExternalEntry)
+        #expect(
+            await waitUntil {
+                !store.state.isOptionsPresented && !store.state.isDeleteConfirmPresented
+                    && store.state.imageViewerURL == nil
+            }
+        )
+    }
+
+    @Test("내가 만든 스토리는 좋아요를 보내지 않는다")
+    func ownerCannotLike() async {
+        let (store, _) = await loaded(detail(isOwner: true))
+        #expect(!store.state.canLike)
+        store.send(.toggleLike)
+        store.send(.appeared)
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        #expect(likes.requests.isEmpty)
+    }
+
+    @Test("옵션 항목은 시트가 다 닫힌 뒤 동작하고 소유자가 아니면 수정과 삭제를 하지 않는다")
+    func optionsAfterDismiss() async {
+        let (store, effects) = await loaded(detail(isOwner: true))
+        store.send(.openOptions)
+        #expect(await waitUntil { store.state.isOptionsPresented })
+        store.send(.chooseOption(.edit))
+        #expect(await waitUntil { !store.state.isOptionsPresented })
+        #expect(effects.received.isEmpty)
+        store.send(.optionsDismissed)
+        #expect(await waitUntil { effects.received == [.openEdit(storyId: "story-1")] })
+
+        let (other, otherEffects) = await loaded(detail(isOwner: false))
+        other.send(.openOptions)
+        other.send(.chooseOption(.delete))
+        other.send(.optionsDismissed)
+        other.send(.chooseOption(.edit))
+        other.send(.optionsDismissed)
+        other.send(.chooseOption(.report))
+        other.send(.optionsDismissed)
+        #expect(await waitUntil { other.state.report.isPresented })
+        #expect(!other.state.isDeleteConfirmPresented)
+        #expect(otherEffects.received.isEmpty)
+    }
+
+    @Test("삭제는 확인 뒤 보내고 성공하면 기록하고 알리며 실패하면 확인창을 닫고 알린다")
+    func deletes() async {
+        let (store, effects) = await loaded(detail(isOwner: true))
+        store.send(.chooseOption(.delete))
+        store.send(.optionsDismissed)
+        #expect(await waitUntil { store.state.isDeleteConfirmPresented })
+        store.send(.confirmDelete)
+        #expect(await waitUntil { deletion.calls.waitingCount == 1 && store.state.isDeleting })
+        deletion.calls.resolve(.failure(.network))
+        #expect(await waitUntil { effects.received == [.deleteFailed] })
+        #expect(!store.state.isDeleteConfirmPresented)
+        #expect(!store.state.isDeleting)
+
+        store.send(.chooseOption(.delete))
+        store.send(.optionsDismissed)
+        store.send(.confirmDelete)
+        #expect(await waitUntil { deletion.calls.waitingCount == 1 })
+        deletion.calls.resolve(.success(()))
+        #expect(await waitUntil { effects.received == [.deleteFailed, .deleted] })
+        #expect(analytics.names.last == "client_storyDetail_story_deleted")
     }
 
     @Test("처음 보이면 골격과 함께 읽고 첫 시작 상황을 고르며 진입은 한 번만 기록한다")
