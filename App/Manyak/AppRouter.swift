@@ -46,6 +46,11 @@ final class AppRouter {
         navigation.switchTab(to: tab)
     }
 
+    /// 외부 진입의 목적지를 엽니다. 탭 목적지는 그 탭을 고르고, 화면 목적지는 지금 선택한 탭 위에 쌓습니다.
+    func open(_ destination: EntryDestination) {
+        navigation.open(destination)
+    }
+
     /// `NavigationStack`이 바꾼 스택입니다. 시스템 뒤로 버튼과 밀어 뒤로가기가 줄인 스택이 여기로 들어옵니다.
     func setStack(_ stack: [Route], for tab: MainTab) {
         navigation.setStack(stack, for: tab)

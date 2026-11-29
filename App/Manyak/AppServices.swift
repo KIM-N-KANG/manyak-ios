@@ -5,6 +5,7 @@ import ManyakCommon
 import ManyakCredit
 import ManyakDesignSystem
 import ManyakLegal
+import ManyakMy
 import ManyakNetwork
 
 /// 앱 수명 객체를 한 번만 만들어 생성자로 넘기는 조립 객체입니다.
@@ -26,6 +27,12 @@ final class AppServices {
     let links: LegalDocumentLinks
     /// 기기 귀속 값이라 로그아웃 정리에 넣지 않습니다. 마이의 테마 변경도 이 인스턴스를 받습니다.
     let themeModes: ThemeModeStore
+    /// 회원 정보의 기준 저장소입니다. 외부 진입은 이 프로필이 도착한 뒤 소비하고 푸시 수신자를 이 회원과 비교합니다.
+    let memberProfiles: MemberProfileRepository
+    /// 앱 열기 링크와 푸시 탭의 보류 칸입니다. 로그인 전에 받은 진입도 여기서 기다립니다.
+    let entries = ExternalEntryInbox()
+    /// 알림 센터는 위임 객체를 약하게 잡으므로 앱 수명 동안 여기서 잡아 둡니다.
+    let notificationEntries: NotificationEntryReceiver
 
     init() {
         let info = Bundle.main.infoDictionary ?? [:]
@@ -61,6 +68,8 @@ final class AppServices {
         consents = MemberConsentRepository(client: authorizedClient, gate: gate)
         creditPolicy = CreditPolicyRepository(client: client)
         trials = TrialsRepository(client: authorizedClient, gate: gate)
+        memberProfiles = MemberProfileRepository(client: authorizedClient, gate: gate, suites: suites, clock: clock)
+        notificationEntries = NotificationEntryReceiver(inbox: entries)
         let termination = SessionTerminationCoordinator(
             gate: gate,
             vault: vault,
@@ -70,6 +79,7 @@ final class AppServices {
             stores: Self.memberStores(
                 consents: consents,
                 trials: trials,
+                memberProfiles: memberProfiles,
                 suites: suites,
                 imageLoader: imageLoader
             ),
@@ -91,12 +101,14 @@ final class AppServices {
     private static func memberStores(
         consents: MemberConsentRepository,
         trials: TrialsRepository,
+        memberProfiles: MemberProfileRepository,
         suites: UserDefaultsSuites,
         imageLoader: ManyakImageLoader
     ) -> [any UserScopedStore] {
         var stores: [any UserScopedStore] = [
             consents,
             trials,
+            memberProfiles,
             suites.memberCleanup,
             ImageCacheCleanup(loader: imageLoader),
         ]

@@ -156,4 +156,38 @@ struct TabNavigationTests {
         #expect(navigation.stack(for: .home).isEmpty)
         #expect(navigation.selectedTab == .studio)
     }
+
+    @Test("외부 진입의 화면 목적지는 지금 탭 스택 위에 쌓고 탭을 바꾸지 않는다")
+    func opensScreenDestinationOnCurrentTab() {
+        var navigation = TabNavigation()
+        navigation.select(.chat)
+        navigation.push([.chatRoom(chatId: "c")], in: .chat)
+
+        navigation.open(.stack([.noticeList, .noticeDetail(noticeId: "n")]))
+
+        #expect(navigation.selectedTab == .chat)
+        #expect(navigation.stack(for: .chat) == [.chatRoom(chatId: "c"), .noticeList, .noticeDetail(noticeId: "n")])
+    }
+
+    @Test("외부 진입의 탭 목적지는 그 탭을 고르고 떠난 탭과 그 탭의 스택을 그대로 둔다")
+    func opensTabDestinationKeepingStacks() {
+        var navigation = TabNavigation()
+        navigation.push([.storyDetail(storyId: "a")], in: .home)
+        navigation.push([.createMethod], in: .studio)
+
+        navigation.open(.tab(.studio))
+
+        #expect(navigation.selectedTab == .studio)
+        #expect(navigation.stack(for: .home) == [.storyDetail(storyId: "a")])
+        #expect(navigation.stack(for: .studio) == [.createMethod])
+    }
+
+    @Test("같은 화면 목적지가 이미 맨 위이면 다시 쌓지 않는다")
+    func doesNotReopenSameDestination() {
+        var navigation = TabNavigation()
+        navigation.open(.stack([.storyDetail(storyId: "a")]))
+        navigation.open(.stack([.storyDetail(storyId: "a")]))
+
+        #expect(navigation.stack(for: .home) == [.storyDetail(storyId: "a")])
+    }
 }
