@@ -39,6 +39,6 @@ while read -r _ LOCAL_SHA _ REMOTE_SHA; do
         exit 1
     fi
 
-    echo "검증 기록이 없어 scripts/verify.sh를 돌립니다." >&2
+    echo "$(git rev-parse --short "$LOCAL_SHA")의 검증 기록이 없어 scripts/verify.sh를 돌립니다." >&2
     "$ROOT/scripts/verify.sh" >&2
 done
