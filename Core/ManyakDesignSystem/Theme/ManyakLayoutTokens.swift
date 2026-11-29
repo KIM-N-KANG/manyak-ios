@@ -178,6 +178,8 @@ public struct ManyakSizes: Sendable {
     public let recentSearchChipTextMaxWidth: CGFloat
     /// 목록 카드 표지 뱃지의 아이콘입니다. 상세 표지는 iconSmall입니다.
     public let coverBadgeIconCompact: CGFloat
+    /// 가로 스크롤 줄의 남은 쪽 가장자리를 투명하게 지우는 폭입니다.
+    public let edgeFadeWidth: CGFloat
 
     static let standard = ManyakSizes(
         minimumTouchTarget: 44,
@@ -231,7 +233,8 @@ public struct ManyakSizes: Sendable {
         skeletonGenreBarWidth: 48,
         chipCloseIcon: 14,
         recentSearchChipTextMaxWidth: 192,
-        coverBadgeIconCompact: 14
+        coverBadgeIconCompact: 14,
+        edgeFadeWidth: 40
     )
 }
 
