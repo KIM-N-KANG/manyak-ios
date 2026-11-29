@@ -62,8 +62,8 @@ jobs:
           nohup sh -c "date -u +%FT%TZ; xcrun simctl bootstatus '$UDID' -b; date -u +%FT%TZ" > build/simulator-boot.log 2>&1 &
 
       # 받은 SwiftPM 패키지와 테스트, 앱 빌드 각각의 컴파일 산출물을 저장한다. 키가 같으면 다시 저장하지 않으므로
-      # 의존성, 타깃 구성, Xcode가 바뀔 때만 새 캐시가 생긴다. 캐시가 없으면 처음부터 빌드한다.
-      # 지운 타깃의 모듈이 남아 선언하지 않은 import가 컴파일되지 않게 키가 다르면 이전 캐시를 쓰지 않는다.
+      # 의존성이나 Xcode가 바뀔 때만 새 캐시가 생긴다. 키가 다르면 같은 Xcode의 가장 최근 캐시에서 이어 빌드하고,
+      # 캐시가 없으면 처음부터 빌드한다.
       # Logs, Index.noindex는 빌드 재사용에 필요 없어 뺀다. CompilationCache.noindex가 없으면 의존성을 모두 다시 컴파일한다.
       # 캐시가 깨졌으면 키의 v1을 올려 버린다.
       - name: Restore build cache
@@ -82,10 +82,25 @@ jobs:
             build/DerivedData/SDKExplicitPrecompiledModules
             build/DerivedData/SDKStatCaches.noindex
             build/DerivedData/CompilationCache.noindex
-          key: build-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.swift', 'Package.resolved', 'App/Manyak.xcodeproj/project.pbxproj', 'App/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: build-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-${{ hashFiles('Package.resolved', 'App/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            build-v1-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-
 
+      # brew install은 러너 상태에 따라 수 분씩 걸려 고정 버전의 릴리스 바이너리를 체크섬과 함께 받는다.
+      # 버전을 올릴 때는 로컬 swiftlint와 같은 버전으로 맞추고 체크섬도 바꾼다.
       - name: Install SwiftLint
-        run: command -v swiftlint >/dev/null 2>&1 || brew install swiftlint
+        env:
+          SWIFTLINT_VERSION: 0.65.1
+          SWIFTLINT_SHA256: c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0
+        run: |
+          DIR="$RUNNER_TEMP/swiftlint"
+          mkdir -p "$DIR"
+          curl -fsSL --retry 3 -o "$DIR/swiftlint.zip" \
+            "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/portable_swiftlint.zip"
+          echo "$SWIFTLINT_SHA256  $DIR/swiftlint.zip" | shasum -a 256 -c -
+          unzip -q -o "$DIR/swiftlint.zip" swiftlint -d "$DIR"
+          echo "$DIR" >> "$GITHUB_PATH"
+          "$DIR/swiftlint" version
 
       # swift-format 검사와 SwiftLint. 위반이 있으면 실패한다.
       - name: Lint
