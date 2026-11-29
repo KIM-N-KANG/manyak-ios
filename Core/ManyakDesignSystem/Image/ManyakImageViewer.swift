@@ -116,7 +116,9 @@ struct ImageViewerZoom: Equatable {
         didSet { offset = clamped(offset) }
     }
     /// 불러온 그림의 원본 크기입니다. 모르면 그림이 없는 것으로 봅니다.
-    var imageSize: CGSize?
+    var imageSize: CGSize? {
+        didSet { offset = clamped(offset) }
+    }
     private(set) var scale: CGFloat = minimumScale
     private(set) var offset: CGSize = .zero
     private var pendingImageTap: ContinuousClock.Instant?
@@ -147,10 +149,7 @@ struct ImageViewerZoom: Equatable {
 
     /// 그린 변환을 되돌려 확대 전 좌표로 옮긴 뒤 맞춘 그림 영역과 비교합니다. 여백은 그림이 아닙니다.
     func isOnImage(_ location: CGPoint) -> Bool {
-        guard let imageSize, imageSize.width > 0, imageSize.height > 0, viewport.width > 0, viewport.height > 0
-        else { return false }
-        let fit = min(viewport.width / imageSize.width, viewport.height / imageSize.height)
-        let fitted = CGSize(width: imageSize.width * fit, height: imageSize.height * fit)
+        guard let fitted = fittedSize else { return false }
         let center = CGPoint(x: viewport.width / 2, y: viewport.height / 2)
         let untransformed = CGPoint(
             x: center.x + (location.x - center.x - offset.width) / scale,
@@ -163,6 +162,14 @@ struct ImageViewerZoom: Equatable {
             height: fitted.height
         )
         return frame.contains(untransformed)
+    }
+
+    /// 뷰포트에 원본 비율로 맞춘 그림 크기입니다.
+    private var fittedSize: CGSize? {
+        guard let imageSize, imageSize.width > 0, imageSize.height > 0, viewport.width > 0, viewport.height > 0
+        else { return nil }
+        let fit = min(viewport.width / imageSize.width, viewport.height / imageSize.height)
+        return CGSize(width: imageSize.width * fit, height: imageSize.height * fit)
     }
 
     private mutating func toggle(at location: CGPoint) {
@@ -182,10 +189,12 @@ struct ImageViewerZoom: Equatable {
         }
     }
 
-    /// 그림이 뷰포트 밖으로 빠져나가지 않는 범위로 이동을 제한합니다.
+    /// 확대한 그림의 가장자리가 뷰포트 안으로 들어오지 않는 범위로 이동을 제한합니다. 그림이 뷰포트보다 작은
+    /// 축은 움직이지 않고, 원본 크기를 모르면 이동하지 않습니다.
     private func clamped(_ candidate: CGSize) -> CGSize {
-        let maxX = viewport.width * (scale - 1) / 2
-        let maxY = viewport.height * (scale - 1) / 2
+        guard let fitted = fittedSize else { return .zero }
+        let maxX = max(0, (fitted.width * scale - viewport.width) / 2)
+        let maxY = max(0, (fitted.height * scale - viewport.height) / 2)
         return CGSize(
             width: min(max(candidate.width, -maxX), maxX),
             height: min(max(candidate.height, -maxY), maxY)

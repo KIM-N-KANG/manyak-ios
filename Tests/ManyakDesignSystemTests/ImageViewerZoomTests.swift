@@ -28,12 +28,16 @@ struct ImageViewerZoomTests {
     @Test("확대와 이동을 거꾸로 적용해 판정한다")
     func followsZoomAndPan() {
         var zoom = squareInTallViewport()
-        zoom.setScale(2)
-        #expect(zoom.isOnImage(CGPoint(x: 50, y: 20)))
+        #expect(!zoom.isOnImage(CGPoint(x: 50, y: 30)))
+        // 1.5배면 그림은 150x150이고 y 25...175에 그려집니다.
+        zoom.setScale(1.5)
+        #expect(zoom.isOnImage(CGPoint(x: 50, y: 30)))
+        #expect(!zoom.isOnImage(CGPoint(x: 50, y: 20)))
 
-        zoom.pan(by: CGSize(width: 0, height: 100))
-        #expect(zoom.offset == CGSize(width: 0, height: 100))
-        #expect(!zoom.isOnImage(CGPoint(x: 50, y: 50)))
+        zoom.pan(by: CGSize(width: 25, height: 0))
+        #expect(zoom.offset == CGSize(width: 25, height: 0))
+        #expect(zoom.isOnImage(CGPoint(x: 99, y: 100)))
+        #expect(zoom.isOnImage(CGPoint(x: 1, y: 100)))
     }
 
     @Test("배경 탭은 기다리지 않고 바로 닫는다")
@@ -84,28 +88,42 @@ struct ImageViewerZoomTests {
     @Test("두 번 탭한 지점이 확대 뒤에도 같은 자리에 온다")
     func doubleTapKeepsTappedPointInPlace() {
         var zoom = squareInTallViewport()
-        let point = CGPoint(x: 70, y: 120)
+        let point = CGPoint(x: 70, y: 110)
         _ = zoom.tap(at: point, time: start)
         _ = zoom.tap(at: point, time: start + .milliseconds(100))
 
         let factor = ImageViewerZoom.doubleTapScale - 1
-        #expect(zoom.offset == CGSize(width: (50 - 70) * factor, height: (100 - 120) * factor))
+        #expect(zoom.offset == CGSize(width: (50 - 70) * factor, height: (100 - 110) * factor))
         #expect(zoom.isOnImage(point))
     }
 
-    @Test("확대는 1배에서 5배 사이이고 이동은 그림이 뷰포트를 벗어나지 않는 범위다")
+    @Test("확대는 1배에서 5배 사이이고 이동은 그림 가장자리가 뷰포트 안으로 들어오지 않는 범위다")
     func clampsScaleAndOffset() {
         var zoom = squareInTallViewport()
         zoom.pan(by: CGSize(width: 30, height: 30))
         #expect(zoom.offset == .zero)
 
+        // 5배면 그림은 500x500이라 x는 200, y는 150까지만 옮길 수 있습니다.
         zoom.setScale(10)
         #expect(zoom.scale == ImageViewerZoom.maximumScale)
         zoom.pan(by: CGSize(width: 1000, height: -1000))
-        #expect(zoom.offset == CGSize(width: 200, height: -400))
+        #expect(zoom.offset == CGSize(width: 200, height: -150))
 
         zoom.setScale(0.2)
         #expect(zoom.scale == ImageViewerZoom.minimumScale)
+        #expect(zoom.offset == .zero)
+    }
+
+    @Test("그림이 뷰포트보다 작은 축은 확대해도 움직이지 않고 원본 크기를 모르면 이동하지 않는다")
+    func keepsImageOnScreen() {
+        var zoom = ImageViewerZoom()
+        zoom.viewport = CGSize(width: 400, height: 800)
+        zoom.imageSize = CGSize(width: 400, height: 300)
+        zoom.setScale(2)
+        zoom.pan(by: CGSize(width: 1000, height: 1000))
+        #expect(zoom.offset == CGSize(width: 200, height: 0))
+
+        zoom.imageSize = nil
         #expect(zoom.offset == .zero)
     }
 }
