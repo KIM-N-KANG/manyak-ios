@@ -190,4 +190,26 @@ struct TabNavigationTests {
 
         #expect(navigation.stack(for: .home) == [.storyDetail(storyId: "a")])
     }
+
+    @Test("다른 탭에서 루트인 탭으로 들어올 때만 진입을 세고 화면이 쌓여 있거나 같은 탭이면 세지 않는다")
+    func countsRootEntries() {
+        var navigation = TabNavigation()
+        #expect(navigation.rootEntryCount(for: .explore) == 0)
+
+        navigation.select(.explore)
+        #expect(navigation.rootEntryCount(for: .explore) == 1)
+        navigation.select(.explore)
+        #expect(navigation.rootEntryCount(for: .explore) == 1)
+
+        navigation.push([.storyDetail(storyId: "s1")], in: .explore)
+        navigation.switchTab(to: .studio)
+        navigation.switchTab(to: .explore)
+        #expect(navigation.rootEntryCount(for: .explore) == 1)
+
+        navigation.pop(in: .explore)
+        navigation.select(.home)
+        navigation.select(.explore)
+        #expect(navigation.rootEntryCount(for: .explore) == 2)
+        #expect(navigation.rootEntryCount(for: .home) == 1)
+    }
 }
