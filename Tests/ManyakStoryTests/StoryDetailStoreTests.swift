@@ -15,6 +15,8 @@ struct StoryDetailStoreTests {
     private let likes = FakeLikes()
     private let deletion = FakeDeletion()
     private let clock = ManualClock()
+    private let personas = FakePersonas(personas: [persona(1), persona(2)])
+    private let chats = FakeChats()
 
     private func makeStore() -> StoryDetailStore {
         StoryDetailStore(
@@ -28,6 +30,8 @@ struct StoryDetailStoreTests {
                 crashes: analytics,
                 showToast: { _ in }
             ),
+            personas: personas,
+            chats: chats,
             analytics: analytics,
             clock: clock
         )
@@ -75,7 +79,7 @@ struct StoryDetailStoreTests {
         await handled(store)
         #expect(clock.pendingSleepCount == 1)
         clock.advance(by: .milliseconds(300))
-        #expect(await waitUntil { !store.hasRunningTasks })
+        #expect(await waitUntil { store.runningTaskCount == 1 })
         #expect(likes.requests == [true])
 
         store.send(.toggleLike)
@@ -91,6 +95,106 @@ struct StoryDetailStoreTests {
         _ = await waitUntil { store.state.isOptionsPresented }
         store.send(.dismissOptions)
         _ = await waitUntil { !store.state.isOptionsPresented }
+    }
+
+    @Test("시트의 채팅 시작은 고른 시작 상황과 페르소나로 하나만 만들고 시트를 닫은 뒤 채팅방을 연다")
+    func startsChatOnce() async {
+        let (store, effects) = await loaded()
+        #expect(await waitUntil { store.state.personas.count == 2 })
+        store.send(.openStartSheet)
+        store.send(.selectPersona("p2"))
+        store.send(.selectStartSetting(id: "set-2"))
+        store.send(.startChat)
+        store.send(.startChat)
+        #expect(await waitUntil { chats.calls.waitingCount == 1 && store.state.isStartingChat })
+        store.send(.closeStartSheet)
+        await handled(store)
+        #expect(store.state.isStartSheetPresented)
+        chats.calls.resolve(.success("chat-1"))
+        #expect(await waitUntil { effects.received == [.openChat(chatId: "chat-1")] })
+        #expect(!store.state.isStartSheetPresented)
+        #expect(chats.requests == [.init(storyId: "story-1", startSettingId: "set-2", personaId: "p2")])
+        #expect(analytics.names.contains("client_storyDetail_chatStartButton_clicked"))
+        // 잠금은 채팅방에서 돌아와 다시 보일 때 풉니다.
+        #expect(store.state.isStartingChat)
+        store.send(.appeared)
+        #expect(await waitUntil { !store.state.isStartingChat })
+        #expect(store.state.selectedPersona?.id == "p2")
+    }
+
+    @Test("시트는 한 번에 한 행만 펼치고 고르면 접는다")
+    func expandsOneRow() async {
+        let (store, _) = await loaded()
+        store.send(.openStartSheet)
+        store.send(.toggleSheetRow(.persona))
+        #expect(await waitUntil { store.state.expandedSheetRow == .persona })
+        store.send(.toggleSheetRow(.startSetting))
+        #expect(await waitUntil { store.state.expandedSheetRow == .startSetting })
+        store.send(.selectStartSetting(id: "set-2"))
+        #expect(
+            await waitUntil { store.state.expandedSheetRow == nil && store.state.selectedStartSettingId == "set-2" }
+        )
+        store.send(.toggleSheetRow(.persona))
+        store.send(.selectPersona("p1"))
+        #expect(await waitUntil { store.state.expandedSheetRow == nil && store.state.selectedPersona?.id == "p1" })
+    }
+
+    @Test("생성 중 외부 진입은 결과를 기다리지 않고 시트를 닫는다")
+    func externalEntryCancelsStart() async {
+        let (store, effects) = await loaded()
+        store.send(.openStartSheet)
+        store.send(.startChat)
+        #expect(await waitUntil { chats.calls.waitingCount == 1 })
+        store.send(.dismissForExternalEntry)
+        #expect(await waitUntil { !store.state.isStartSheetPresented && !store.state.isStartingChat })
+        #expect(await waitUntil { chats.calls.waitingCount == 0 })
+        #expect(effects.received.isEmpty)
+    }
+
+    @Test("채팅 생성이 실패하면 시트와 선택을 두고 알린다")
+    func chatStartFailureKeepsSheet() async {
+        let (store, effects) = await loaded()
+        store.send(.openStartSheet)
+        store.send(.startChat)
+        #expect(await waitUntil { chats.calls.waitingCount == 1 })
+        chats.calls.resolve(.failure(.network))
+        #expect(await waitUntil { effects.received == [.chatStartFailed] })
+        #expect(store.state.isStartSheetPresented)
+        #expect(!store.state.isStartingChat)
+        #expect(chats.requests.first?.personaId == nil)
+    }
+
+    @Test("시트에서 페르소나 생성으로 떠나면 시트를 닫고 돌아오면 다시 열며 그 상세에서 만든 페르소나를 고른다")
+    func reopensSheetAfterCreate() async {
+        let (store, effects) = await loaded()
+        store.send(.openStartSheet)
+        store.send(.createPersona)
+        #expect(await waitUntil { effects.received == [.openPersonaCreate] && !store.state.isStartSheetPresented })
+        personas.personas = [persona(1), persona(2), persona(3)]
+        personas.createdPersona = CreatedPersona(storyId: "story-1", personaId: "p3")
+        store.send(.appeared)
+        #expect(await waitUntil { store.state.isStartSheetPresented && store.state.selectedPersona?.id == "p3" })
+    }
+
+    @Test("다른 스토리에서 만든 페르소나는 미리 고르지 않고 지운 페르소나는 기본 주인공으로 바뀐다")
+    func personaFallbacks() async {
+        let (store, _) = await loaded()
+        personas.createdPersona = CreatedPersona(storyId: "story-other", personaId: "p2")
+        store.send(.selectPersona("p1"))
+        #expect(await waitUntil { store.state.selectedPersona?.id == "p1" })
+        personas.personas = [persona(2)]
+        #expect(await waitUntil { store.state.personas.count == 1 })
+        #expect(store.state.selectedPersona == nil)
+    }
+
+    @Test("페르소나가 10개면 생성으로 가지 않고 상한을 알리며 누른 것은 기록한다")
+    func personaLimit() async {
+        personas.personas = (1...Persona.maxCount).map { persona($0) }
+        let (store, effects) = await loaded()
+        #expect(await waitUntil { store.state.personas.count == Persona.maxCount })
+        store.send(.createPersona)
+        #expect(await waitUntil { effects.received == [.personaLimitReached] })
+        #expect(analytics.names.contains("client_storyDetail_personaCreateButton_clicked"))
     }
 
     @Test("좋아요 요청 중에 화면이 다시 보여도 다시 읽지 않는다")
@@ -225,6 +329,7 @@ struct StoryDetailStoreTests {
         store.send(.appeared)
         #expect(await waitUntil { details.calls.waitingCount == 1 })
         details.calls.resolve(.success(detail()))
+        #expect(await waitUntil { store.state.content == .detail })
         store.send(.selectStartSetting(id: "set-2"))
         #expect(await waitUntil { store.state.selectedStartSettingId == "set-2" })
         store.send(.appeared)
@@ -266,7 +371,7 @@ struct StoryDetailStoreTests {
         store.send(.appeared)
         #expect(await waitUntil { details.calls.waitingCount == 1 })
         details.calls.resolve(.failure(.network))
-        #expect(await waitUntil { !store.hasRunningTasks })
+        #expect(await waitUntil { store.runningTaskCount == 1 })
         #expect(store.state.content == .detail)
     }
 
@@ -303,6 +408,7 @@ struct StoryDetailStoreTests {
         store.send(.appeared)
         #expect(await waitUntil { details.calls.waitingCount == 1 })
         details.calls.resolve(.success(detail()))
+        #expect(await waitUntil { store.state.content == .detail })
         store.send(.openImage(try #require(URL(string: characterURL))))
         #expect(await waitUntil { store.state.imageViewerURL != nil })
         store.send(.appeared)

@@ -12,6 +12,17 @@
         }
       }
     },
+    "persona_limit_reached": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나는 10개까지 만들 수 있어요"
+          }
+        }
+      }
+    },
     "story_detail_author": {
       "extractionState": "manual",
       "localizations": {
@@ -177,6 +188,94 @@
         }
       }
     },
+    "story_detail_persona": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나"
+          }
+        }
+      }
+    },
+    "story_detail_persona_create": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나 생성하기"
+          }
+        }
+      }
+    },
+    "story_detail_persona_default": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 기본 주인공"
+          }
+        }
+      }
+    },
+    "story_detail_persona_info": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나 안내"
+          }
+        }
+      }
+    },
+    "story_detail_persona_info_tooltip": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 페르소나가 되어 스토리를 진행해요. 채팅을 시작하기 전까지 바꿀 수 있어요"
+          }
+        }
+      }
+    },
+    "story_detail_persona_select": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나 선택"
+          }
+        }
+      }
+    },
+    "story_detail_start_chat": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 채팅 시작하기"
+          }
+        }
+      }
+    },
+    "story_detail_start_chat_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅을 시작하지 못했어요"
+          }
+        }
+      }
+    },
     "story_detail_start_setting_endings": {
       "extractionState": "manual",
       "localizations": {
@@ -250,6 +349,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "채팅 시작 상황"
+          }
+        }
+      }
+    },
+    "story_detail_start_sheet_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나와 시작 상황은 시작하기 전까지 바꿀 수 있어요"
+          }
+        }
+      }
+    },
+    "story_detail_start_sheet_start": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅 시작하기"
+          }
+        }
+      }
+    },
+    "story_detail_start_sheet_start_setting": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작 상황"
+          }
+        }
+      }
+    },
+    "story_detail_start_sheet_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이대로 시작할까요?"
           }
         }
       }

@@ -76,6 +76,12 @@ open class MviStore<Intent: Sendable, Event: Sendable, State, Effect: Sendable> 
         !tasks.isEmpty
     }
 
+    /// 남은 작업 수입니다. 화면이 보이는 동안 계속 도는 관찰 작업이 있는 Store의 테스트가 그 밖의 작업이 끝나기를
+    /// 기다릴 때 씁니다.
+    var runningTaskCount: Int {
+        tasks.count
+    }
+
     /// Intent를 하나씩 처리합니다. 오래 걸리는 작업은 기다리지 말고 `launch`로 시작합니다.
     ///
     /// 앞 Intent가 보낸 Event가 아직 `reduce`되지 않은 `state`를 볼 수 있으므로

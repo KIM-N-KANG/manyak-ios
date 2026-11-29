@@ -2,6 +2,7 @@ import ManyakAnalytics
 import ManyakCommon
 import ManyakDesignSystem
 import ManyakReport
+import Observation
 import SwiftUI
 
 /// 스토리 상세입니다. 표지와 제목, 소개와 장르, 엔딩 이력, 주요 내용, 시작 상황, 주변 인물, 작성자와 제작일을 보입니다.
@@ -28,14 +29,26 @@ public struct StoryDetailScreen: View {
     @State private var viewportBottom: CGFloat = 0
     private let onEdit: (String) -> Void
     private let onDeleted: () -> Void
+    private let onOpenChat: (String) -> Void
+    private let onCreatePersona: () -> Void
 
     /// - Parameters:
     ///   - onEdit: 소유자의 수정하기입니다. 스토리 ID를 받습니다.
     ///   - onDeleted: 삭제 뒤 이 상세와 위 화면을 걷고 제작 탭 루트로 갑니다.
-    public init(store: StoryDetailStore, onEdit: @escaping (String) -> Void, onDeleted: @escaping () -> Void) {
+    ///   - onOpenChat: 만든 채팅의 ID를 받아 같은 스택에 채팅방을 쌓습니다.
+    ///   - onCreatePersona: 같은 스택에 이 스토리에서 여는 페르소나 생성을 쌓습니다.
+    public init(
+        store: StoryDetailStore,
+        onEdit: @escaping (String) -> Void,
+        onDeleted: @escaping () -> Void,
+        onOpenChat: @escaping (String) -> Void,
+        onCreatePersona: @escaping () -> Void
+    ) {
         _store = State(wrappedValue: store)
         self.onEdit = onEdit
         self.onDeleted = onDeleted
+        self.onOpenChat = onOpenChat
+        self.onCreatePersona = onCreatePersona
     }
 
     public var body: some View {
@@ -84,17 +97,32 @@ public struct StoryDetailScreen: View {
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let detail = state.detail, state.canLike {
+                if let detail = state.detail {
                     StoryDetailFooter(metaProgress: metaProgress) {
-                        StoryLikeButton(isLiked: detail.isLiked, isEnabled: !state.isTogglingLike) {
-                            store.send(.toggleLike)
+                        if state.canLike {
+                            StoryLikeButton(isLiked: detail.isLiked, isEnabled: !state.isTogglingLike) {
+                                store.send(.toggleLike)
+                            }
                         }
-                        Spacer(minLength: 0)
+                        // 이 버튼은 바로 만들지 않고 시트를 엽니다. 진행 표시는 시트 안 버튼에 둡니다.
+                        ManyakButton(StoryDetailText.startChat, fillsWidth: true) { store.send(.openStartSheet) }
+                            // 채팅방으로 넘어가는 동안에는 시트를 다시 열지 않습니다.
+                            .disabled(state.isStartingChat)
                     }
                 }
             }
             .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).maxY }, action: { viewportBottom = $0 })
             .onAppear { store.send(.appeared) }
+            .onChange(of: state.detail != nil) { _, hasDetail in
+                #if DEBUG
+                    // 화면 누르기 도구 없이 시작 시트를 확인하도록 `-storyDetailOpenStartSheet <persona|startSetting|closed>`로 엽니다.
+                    if hasDetail, let row = UserDefaults.standard.string(forKey: "storyDetailOpenStartSheet") {
+                        store.send(.openStartSheet)
+                        if row == "persona" { store.send(.toggleSheetRow(.persona)) }
+                        if row == "startSetting" { store.send(.toggleSheetRow(.startSetting)) }
+                    }
+                #endif
+            }
             .manyakImageViewer(url: state.imageViewerURL) { store.send(.closeImageViewer) }
             .sheet(
                 isPresented: Binding(
@@ -108,6 +136,13 @@ public struct StoryDetailScreen: View {
                             .manyakSheetContent()
                     }
                 }
+            )
+            .sheet(
+                isPresented: Binding(
+                    get: { store.state.isStartSheetPresented },
+                    set: { if !$0 { store.send(.closeStartSheet) } }
+                ),
+                content: { StoryStartSheet(state: store.state) { store.send($0) } }
             )
             .manyakConfirmationAlert(
                 StoryDetailText.deleteTitle,
@@ -143,6 +178,10 @@ public struct StoryDetailScreen: View {
                         toast?.show(StoryDetailText.deleted, length: .short)
                         onDeleted()
                     case .deleteFailed: toast?.show(StoryDetailText.deleteFailed, length: .short)
+                    case .openChat(let chatId): onOpenChat(chatId)
+                    case .openPersonaCreate: onCreatePersona()
+                    case .personaLimitReached: toast?.show(StoryDetailText.personaLimitReached, length: .short)
+                    case .chatStartFailed: toast?.show(StoryDetailText.startChatFailed, length: .short)
                     }
                 }
             }
@@ -177,6 +216,10 @@ public struct StoryDetailScreen: View {
                     StoryDetailBody(
                         detail: detail,
                         selectedStartSetting: state.selectedStartSetting,
+                        personas: state.personas,
+                        selectedPersona: state.selectedPersona,
+                        onSelectPersona: { store.send(.selectPersona($0)) },
+                        onCreatePersona: { store.send(.createPersona) },
                         coverFailed: detail.coverURL != nil && detail.coverURL == failedCoverURL,
                         onCoverFailed: { failedCoverURL = detail.coverURL },
                         onOpenThumbnail: { store.send(.openThumbnail) },
@@ -237,6 +280,10 @@ private struct StoryDetailBody: View {
 
     let detail: StoryDetail
     let selectedStartSetting: StoryDetail.StartSetting?
+    let personas: [Persona]
+    let selectedPersona: Persona?
+    let onSelectPersona: (String?) -> Void
+    let onCreatePersona: () -> Void
     let coverFailed: Bool
     let onCoverFailed: () -> Void
     let onOpenThumbnail: () -> Void
@@ -263,6 +310,10 @@ private struct StoryDetailBody: View {
             if let selectedStartSetting {
                 section(StoryDetailText.startSettings) {
                     StartSettingSection(
+                        personas: personas,
+                        selectedPersona: selectedPersona,
+                        onSelectPersona: onSelectPersona,
+                        onCreatePersona: onCreatePersona,
                         settings: detail.startSettings,
                         selected: selectedStartSetting,
                         onSelect: onSelectStartSetting,
@@ -334,200 +385,3 @@ private struct StoryDetailBody: View {
             .accessibilityAddTraits(.isHeader)
     }
 }
-
-/// 화면 폭 전체의 각진 3:4 표지와 아래 구분선입니다. 오른쪽 아래에 좋아요 수와 턴 수를 둡니다.
-private struct StoryDetailHero: View {
-    @Environment(\.manyakTheme) private var theme
-
-    let detail: StoryDetail
-    let coverFailed: Bool
-    let onFailure: () -> Void
-    let onOpen: () -> Void
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Color.clear
-                .aspectRatio(3 / 4, contentMode: .fit)
-                .overlay {
-                    if let url = detail.coverURL, !coverFailed {
-                        Button(action: onOpen) {
-                            ManyakRemoteImage(url: url, onFailure: onFailure)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .clipped()
-                                .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(StoryDetailText.thumbnailOpen)
-                    } else {
-                        ManyakStoryCoverPlaceholder()
-                    }
-                }
-                .overlay(alignment: .bottomTrailing) {
-                    HStack(spacing: theme.spacing.inline) {
-                        ManyakCoverCountBadge(.likes, count: detail.likeCount, scale: .large)
-                        ManyakCoverCountBadge(.turns, count: detail.turnCount, scale: .large)
-                    }
-                    .padding(theme.spacing.component)
-                }
-                .clipped()
-            theme.colors.border
-                .frame(height: theme.sizes.borderWidth)
-        }
-    }
-}
-
-/// 제작자, 생성일과 소유자에게만 보이는 공개 범위입니다. 하나도 없으면 그리지 않습니다.
-private struct StoryDetailMeta: View {
-    @Environment(\.manyakTheme) private var theme
-
-    let detail: StoryDetail
-
-    var body: some View {
-        let rows = self.rows
-        if !rows.isEmpty {
-            VStack(spacing: theme.spacing.gutter) {
-                ForEach(rows, id: \.label) { row in
-                    HStack(alignment: .firstTextBaseline, spacing: theme.spacing.gutter) {
-                        Text(row.label)
-                            .manyakTextStyle(theme.typography.labelLarge)
-                        Spacer(minLength: 0)
-                        Text(row.value)
-                            .manyakTextStyle(theme.typography.bodyMedium)
-                            .multilineTextAlignment(.trailing)
-                    }
-                    .foregroundStyle(theme.colors.textSubtle)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            .padding(theme.spacing.gutter)
-            .frame(maxWidth: .infinity)
-            .background(theme.colors.backgroundNeutral)
-        }
-    }
-
-    static func hasRows(_ detail: StoryDetail) -> Bool {
-        detail.authorNickname != nil || detail.createdDate != nil || (detail.isOwner && detail.visibility != nil)
-    }
-
-    private var rows: [(label: String, value: String)] {
-        var rows: [(label: String, value: String)] = []
-        if let author = detail.authorNickname { rows.append((StoryDetailText.author, author)) }
-        if let date = detail.createdDate { rows.append((StoryDetailText.createdAt, date)) }
-        if detail.isOwner, let visibility = detail.visibility {
-            rows.append(
-                (
-                    StoryDetailText.visibility,
-                    visibility == .public ? StoryDetailText.visibilityPublic : StoryDetailText.visibilityPrivate
-                )
-            )
-        }
-        return rows
-    }
-}
-
-/// 첫 조회의 골격입니다. 본문과 같은 순서로 표지, 제목, 소개, 장르와 구획 하나를 둡니다.
-private struct StoryDetailSkeleton: View {
-    @Environment(\.manyakTheme) private var theme
-
-    var body: some View {
-        ManyakSkeleton {
-            VStack(alignment: .leading, spacing: theme.spacing.block) {
-                ManyakSkeletonBlock(shape: Rectangle())
-                    .aspectRatio(3 / 4, contentMode: .fit)
-                VStack(alignment: .leading, spacing: theme.spacing.compact) {
-                    bar(widthRatio: 0.6, height: theme.sizes.skeletonTitleBar)
-                    bar(widthRatio: 0.9, height: theme.sizes.skeletonLineBar)
-                    HStack(spacing: theme.spacing.inline) {
-                        ForEach(0..<3, id: \.self) { _ in
-                            ManyakSkeletonBlock()
-                                .frame(width: theme.sizes.skeletonGenreBarWidth, height: theme.sizes.storyBadgeLarge)
-                        }
-                    }
-                }
-                .padding(.horizontal, theme.spacing.gutter)
-            }
-        }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .ignoresSafeArea(edges: .top)
-    }
-
-    private func bar(widthRatio: CGFloat, height: CGFloat) -> some View {
-        GeometryReader { proxy in
-            ManyakSkeletonBlock().frame(width: proxy.size.width * widthRatio, height: height)
-        }
-        .frame(height: height)
-    }
-}
-
-#if DEBUG
-    private struct PreviewStoryDetails: StoryDetailSource {
-        func storyDetail(id: String) async throws(CancellationError) -> DomainResult<StoryDetail> {
-            .success(
-                StoryDetail(
-                    id: id,
-                    title: "미리보기 스토리",
-                    oneLineIntro: "한 줄 소개입니다",
-                    authorNickname: "마냑",
-                    description: "주요 내용입니다",
-                    genres: ["판타지", "로맨스"],
-                    thumbnailURL: nil,
-                    likeCount: 1_234,
-                    isLiked: false,
-                    turnCount: 56,
-                    createdDate: "2026-11-30",
-                    startSettings: [
-                        StoryDetail.StartSetting(id: "a", name: "첫 상황", startSituation: "상황 설명", endings: ["엔딩"])
-                    ],
-                    reachedEndings: ["엔딩"],
-                    characters: [StoryDetail.Character(name: "서린", imageURL: nil, description: "인물 소개")],
-                    isOwner: true,
-                    visibility: .private
-                )
-            )
-        }
-    }
-
-    private struct PreviewAnalytics: AnalyticsTracking, CrashReporting {
-        func track(_ event: AnalyticsEvent) {}
-        func setCrashKeys(_ keys: CrashKeys) {}
-        func recordNonFatal(_ error: DomainError) {}
-    }
-
-    private struct PreviewActions: StoryLiking, StoryDeletion, StoryReporting {
-        func setLiked(_ liked: Bool, storyId: String) async throws(CancellationError) -> DomainResult<Void> {
-            .success(())
-        }
-
-        func deleteStory(id: String) async throws(CancellationError) -> DomainResult<Void> {
-            .success(())
-        }
-
-        func report(_ submission: StoryReportSubmission) async throws(CancellationError) -> DomainResult<Void> {
-            .success(())
-        }
-    }
-
-    #Preview {
-        NavigationStack {
-            StoryDetailScreen(
-                store: StoryDetailStore(
-                    storyId: "preview",
-                    details: PreviewStoryDetails(),
-                    likes: PreviewActions(),
-                    deletion: PreviewActions(),
-                    reports: StoryReportSubmitter(
-                        reports: PreviewActions(),
-                        analytics: PreviewAnalytics(),
-                        crashes: PreviewAnalytics(),
-                        showToast: { _ in }
-                    ),
-                    analytics: PreviewAnalytics(),
-                    clock: SystemClock()
-                ),
-                onEdit: { _ in },
-                onDeleted: {}
-            )
-        }
-        .manyakTheme()
-    }
-#endif

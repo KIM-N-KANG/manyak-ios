@@ -36,10 +36,20 @@ struct TabRootScreen: View {
             ExploreScreen(
                 store: ExploreStore(pages: services.storyLists, analytics: services.analytics, clock: services.clock),
                 entry: rootEntry,
-                onOpenStory: { navigator.push(.storyDetail(storyId: $0)) },
-                onOpenSearch: { navigator.push(.storySearch) }
+                onOpenStory: { navigator.push(.storyDetail(storyId: $0)) }
             )
             .tabRootHeader(.explore)
+            // 탐색은 종 버튼 바로 왼쪽에 검색 버튼을 둡니다. 막대 항목은 한 툴바 안에서 적은 순서로 놓입니다.
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ExploreSearchButton { navigator.push(.storySearch) }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    NotificationBellButton(hasUnread: services.notificationUnread.hasUnread) {
+                        navigator.push(.notificationInbox)
+                    }
+                }
+            }
         case .my:
             MyScreen(
                 store: MyStore(
@@ -85,7 +95,7 @@ private struct TabRootPlaceholder<Footer: View>: View {
 }
 
 extension View {
-    /// 홈, 채팅과 제작 탭 루트 헤더 오른쪽의 종 버튼입니다. 누르면 이 탭 스택에 알림함을 쌓습니다.
+    /// 홈, 채팅과 제작 탭 루트 헤더 오른쪽의 종 버튼입니다. 탐색은 검색 버튼과 함께 따로 둡니다. 누르면 이 탭 스택에 알림함을 쌓습니다.
     fileprivate func notificationBell(services: AppServices, navigator: TabNavigator) -> some View {
         toolbar {
             ToolbarItem(placement: .topBarTrailing) {

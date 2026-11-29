@@ -1,3 +1,4 @@
+import ManyakChat
 import ManyakCredit
 import ManyakDesignSystem
 import ManyakHome
@@ -130,12 +131,16 @@ struct RouteScreen: View {
                     likes: StoryLikeAPI(client: services.authorizedClient),
                     deletion: StoryDeletionAPI(client: services.authorizedClient),
                     reports: services.reportSubmitter,
+                    personas: services.personas,
+                    chats: ChatStartAPI(client: services.authorizedClient),
                     analytics: services.analytics,
                     clock: services.clock
                 ),
                 onEdit: { navigator.push(.storyEdit(storyId: $0)) },
                 // 지운 상세와 그 위 화면을 걷고 제작 탭 루트에서 목록을 봅니다.
-                onDeleted: { navigator.returnToRoot(.studio, .storyDetail(storyId: storyId)) }
+                onDeleted: { navigator.returnToRoot(.studio, .storyDetail(storyId: storyId)) },
+                onOpenChat: { navigator.push(.chatRoom(chatId: $0)) },
+                onCreatePersona: { navigator.push(.personaCreate(originStoryId: storyId)) }
             )
         case .storySearch:
             StorySearchScreen(

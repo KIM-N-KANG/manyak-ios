@@ -25,4 +25,24 @@ extension AnalyticsEvent {
     static func storyDetailStoryDeleted(storyId: String) -> AnalyticsEvent {
         AnalyticsEvent("client_storyDetail_story_deleted", ["story_id": .string(storyId)])
     }
+
+    /// `persona_type`은 기본 주인공이면 `default`, 내 페르소나면 `persona`입니다. 이름과 소개는 싣지 않습니다.
+    static func storyDetailChatStartButtonClicked(storyId: String, personaId: String?) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_storyDetail_chatStartButton_clicked",
+            ["story_id": .string(storyId), "persona_type": .string(personaId == nil ? "default" : "persona")]
+        )
+    }
+
+    static func storyDetailPersonaSelected(storyId: String, personaId: String?) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_storyDetail_persona_selected",
+            ["story_id": .string(storyId), "persona_type": .string(personaId == nil ? "default" : "persona")]
+        )
+    }
+
+    /// 10개 상한에 막혀 이동하지 않아도 보냅니다.
+    static func storyDetailPersonaCreateButtonClicked(storyId: String) -> AnalyticsEvent {
+        AnalyticsEvent("client_storyDetail_personaCreateButton_clicked", ["story_id": .string(storyId)])
+    }
 }

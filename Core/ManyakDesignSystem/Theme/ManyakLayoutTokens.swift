@@ -292,6 +292,11 @@ public struct ManyakMotion: Sendable {
         tileSwapStartScale: 0.96
     )
 
+    /// 행을 펼치고 접는 튕김 없는 스프링입니다. 채팅 시작 시트의 행과 접는 입력이 씁니다.
+    public var expand: Animation {
+        .spring(duration: 0.3, bounce: 0)
+    }
+
     /// 천천히 멈추는 감속 곡선입니다. 새로 들어온 요소가 제자리에 내려앉는 느낌을 줍니다. Android, 웹과 같은 곡선입니다.
     public func settle(millis: Int) -> Animation {
         .timingCurve(0.22, 1, 0.36, 1, duration: Double(millis) / 1000)
