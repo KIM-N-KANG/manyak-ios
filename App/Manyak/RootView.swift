@@ -1,5 +1,6 @@
 import ManyakAuth
 import ManyakLegal
+import ManyakNavigation
 import SwiftUI
 
 /// 세션과 동의 상태로 고르는 루트 화면입니다. 루트가 바뀌면 이전 루트의 화면, 스택과 시트를 버리고 전환 없이 바꿉니다.
@@ -29,6 +30,10 @@ struct RootView: View {
     /// 회원이 되기 직전의 세션이 로그인 화면이었는지입니다. 저장 세션으로 시작한 회원은 시작 화면에서 동의를 확인합니다.
     @State private var signedInFromLogin = false
     @State private var isServerConsentSatisfied = false
+    /// 마지막으로 고른 탭입니다. 장면 단위 상태라 시스템이 앱을 종료한 뒤에는 남고 사용자가 앱 전환기에서 닫으면 지워집니다.
+    @SceneStorage("main.selectedTab") private var lastSelectedTab: String?
+    /// 이번 실행에서 메인 셸을 이미 보였는지입니다. 복원한 탭은 실행 직후 시작 화면에서 넘어가는 첫 셸에만 적용합니다.
+    @State private var hasShownMainShell = false
 
     private var root: AppRoot {
         AppRoot(
@@ -59,6 +64,12 @@ struct RootView: View {
             }
     }
 
+    /// 저장 세션으로 시작한 첫 셸만 마지막 탭을 복원합니다. 로그인, 로그아웃과 세션 종료 뒤의 셸은 홈에서 시작합니다.
+    private var initialTab: MainTab {
+        guard !hasShownMainShell, !signedInFromLogin else { return .home }
+        return lastSelectedTab.flatMap(MainTab.init(rawValue:)) ?? .home
+    }
+
     @ViewBuilder
     private var content: some View {
         switch root {
@@ -69,7 +80,12 @@ struct RootView: View {
         case .login:
             LoginGraph(services: services, isUnderSheet: services.consentStore.state.isSheetPresented)
         case .member:
-            MainShell(services: services)
+            MainShell(
+                services: services,
+                selectedTab: initialTab,
+                lastSelectedTab: $lastSelectedTab
+            )
+            .onAppear { hasShownMainShell = true }
         case .cleanupFailed:
             CleanupFailedScreen(onRetry: { Task { await services.termination.retryCleanup() } })
         }

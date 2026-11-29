@@ -5,12 +5,12 @@ import SwiftUI
 
 /// 탭 스택에 쌓는 화면을 라우트 값으로 고르는 조립 지점입니다.
 ///
-/// 기능 작업은 자기 라우트의 자리 표시를 기능 화면으로 바꾸고 화면이 받는 이동 콜백에 `navigate`를 넘깁니다.
+/// 기능 작업은 자기 라우트의 자리 표시를 기능 화면으로 바꾸고 화면이 받는 이동 콜백을 `navigator`에서 꺼내 넘깁니다.
 /// 새 화면은 `ManyakNavigation`의 `Route`에 경우를 더한 뒤 여기에 연결합니다. 하단 탭은 셸이 숨깁니다.
 struct RouteScreen: View {
     let route: Route
     let services: AppServices
-    let navigate: (Route) -> Void
+    let navigator: TabNavigator
 
     var body: some View {
         switch route {

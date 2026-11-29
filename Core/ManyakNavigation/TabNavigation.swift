@@ -22,4 +22,55 @@ public struct TabNavigation: Equatable, Sendable {
     public var showsTabBar: Bool {
         MainTab.showsTabBar(over: stack(for: selectedTab))
     }
+
+    /// `tab`의 스택 위에 차례로 쌓습니다. 목적지(`routes`의 마지막)가 이미 스택 맨 위이면 쌓지 않고,
+    /// 쌓는 도중 맨 위와 같은 화면은 건너뜁니다. 공지 목록이 맨 위일 때 공지 상세 진입은 상세만 더합니다.
+    ///
+    /// 기능 화면의 이동은 그 화면이 놓인 탭에 쌓아, 비동기 이동 사이에 사용자가 탭을 옮겨도 다른 탭에 쌓이지 않게 합니다.
+    public mutating func push(_ routes: [Route], in tab: MainTab) {
+        var stack = stack(for: tab)
+        guard let destination = routes.last, stack.last != destination else { return }
+        for route in routes where stack.last != route {
+            stack.append(route)
+        }
+        setStack(stack, for: tab)
+    }
+
+    /// `tab`에서 한 화면 돌아갑니다. 탭 루트에서는 변화가 없습니다.
+    public mutating func pop(in tab: MainTab) {
+        var stack = stack(for: tab)
+        guard !stack.isEmpty else { return }
+        stack.removeLast()
+        setStack(stack, for: tab)
+    }
+
+    /// 탭 바에서 탭을 고릅니다. 이미 선택한 탭을 다시 누르면 그 탭 스택을 루트로 되돌립니다.
+    ///
+    /// 하위 화면에서는 탭 바가 보이지 않아 다시 누르기는 보통 탭 루트에서만 일어나고 변화가 없습니다.
+    /// `keepsStack`이 참이면 화면이 이탈 확인을 기다리는 중이라 스택을 되돌리지 않습니다.
+    public mutating func select(_ tab: MainTab, keepsStack: Bool = false) {
+        if tab == selectedTab {
+            if !keepsStack { setStack([], for: tab) }
+        } else {
+            selectedTab = tab
+        }
+    }
+
+    /// 앱이 탭을 바꿉니다. 떠난 탭과 고른 탭의 스택은 그대로 둡니다.
+    public mutating func switchTab(to tab: MainTab) {
+        selectedTab = tab
+    }
+
+    /// 삭제나 제작 종료처럼 흐름을 마치고 목적 탭의 루트로 갑니다.
+    ///
+    /// 흐름이 놓인 탭(`flowTab`)에서는 `flowStart`부터 위의 화면만 걷어내고 그 아래 화면은 남깁니다. 비동기 저장 사이에
+    /// 앱이 탭을 바꿔도 흐름이 놓인 탭에서 찾습니다. 목적 탭은 루트로 둡니다.
+    public mutating func returnToRoot(of tab: MainTab, removingFrom flowStart: Route, in flowTab: MainTab) {
+        let current = stack(for: flowTab)
+        if let start = current.firstIndex(of: flowStart) {
+            setStack(Array(current[..<start]), for: flowTab)
+        }
+        setStack([], for: tab)
+        selectedTab = tab
+    }
 }
