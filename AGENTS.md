@@ -85,8 +85,7 @@ scripts/lint.sh                      # swift-format 검사와 SwiftLint. 위반�
 scripts/format.sh                    # swift-format 자동 수정
 scripts/test.sh                      # 시뮬레이터 단위 테스트 전체
 scripts/test.sh ManyakCommonTests    # 한 테스트 타깃만
-scripts/build.sh                     # 시뮬레이터용 Debug 빌드
-MANYAK_SIGN_LOCALLY=1 scripts/build.sh  # Keychain을 쓰는 로컬 서명 빌드(로그인, 시작 판정, 로그아웃 확인)
+scripts/build.sh                     # 시뮬레이터용 Debug 빌드(ad-hoc 서명)
 scripts/import-android-icons.py      # Android 아이콘 리소스를 Asset Catalog로 변환(사용법은 파일 머리말)
 ```
 
