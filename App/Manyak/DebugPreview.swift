@@ -11,6 +11,7 @@
         case profileEdit
         case persona
         case invite
+        case withdrawal
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -23,6 +24,7 @@
             case .profileEdit: ProfileEditPreview()
             case .persona: PersonaPreview()
             case .invite: InvitePreview()
+            case .withdrawal: WithdrawalPreview()
             }
         }
     }

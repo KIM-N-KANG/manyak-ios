@@ -1,10 +1,19 @@
 import ManyakAnalytics
+import ManyakCommon
 
 extension AnalyticsEvent {
     static let accountViewed = AnalyticsEvent("client_account_viewed")
     static let accountCreditChargeButtonClicked = AnalyticsEvent("client_account_creditChargeButton_clicked")
     /// 종료 정리가 기기 ID를 바꾸기 전에 보내야 이전 회원의 행동으로 남습니다.
     static let accountLogoutButtonClicked = AnalyticsEvent("client_account_logoutButton_clicked")
+
+    static func accountLinkAccountButtonClicked(_ provider: AuthProvider) -> AnalyticsEvent {
+        AnalyticsEvent("client_account_linkAccountButton_clicked", ["provider": .string(provider.rawValue)])
+    }
+
+    static let withdrawalViewed = AnalyticsEvent("client_withdrawal_viewed")
+    /// 서버가 탈퇴를 확인한 직후, 회원 식별자를 지우는 종료 정리 전에 보냅니다.
+    static let withdrawalCompleted = AnalyticsEvent("client_withdrawal_completed")
 
     static let profileEditViewed = AnalyticsEvent("client_profileEdit_viewed")
 
