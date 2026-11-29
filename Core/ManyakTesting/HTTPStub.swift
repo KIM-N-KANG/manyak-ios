@@ -12,11 +12,21 @@ public final class HTTPStub: Sendable {
         public var status: Int
         public var headers: [String: String]
         public var body: Data
+        /// 응답 머리 뒤 `body`에 이어 흘려 보낼 조각입니다. 스트림이 끝나야 응답이 끝납니다.
+        /// 끝내지 않고 두면 연결이 열린 채 다음 바이트를 기다리는 서버를 흉내 냅니다.
+        /// 스트림은 한 번만 읽을 수 있으므로 요청 하나의 응답에만 씁니다.
+        public var chunks: AsyncStream<Data>?
 
-        public init(status: Int = 200, headers: [String: String] = [:], body: Data = Data()) {
+        public init(
+            status: Int = 200,
+            headers: [String: String] = [:],
+            body: Data = Data(),
+            chunks: AsyncStream<Data>? = nil
+        ) {
             self.status = status
             self.headers = headers
             self.body = body
+            self.chunks = chunks
         }
 
         public static func json(_ text: String, status: Int = 200, headers: [String: String] = [:]) -> Response {
@@ -127,6 +137,13 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
                 }
                 client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
                 client?.urlProtocol(self, didLoad: response.body)
+                if let chunks = response.chunks {
+                    for await chunk in chunks {
+                        try Task.checkCancellation()
+                        client?.urlProtocol(self, didLoad: chunk)
+                    }
+                    try Task.checkCancellation()
+                }
                 client?.urlProtocolDidFinishLoading(self)
             } catch  where Task.isCancelled {
                 // stopLoading이 응답 작업을 취소했으면 URLSession이 이미 호출자에게 취소를 알렸습니다.
