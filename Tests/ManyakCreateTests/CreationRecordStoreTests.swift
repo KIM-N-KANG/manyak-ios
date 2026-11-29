@@ -68,7 +68,9 @@ struct CreationRecordStoreTests {
         #expect(try await store.pendingCreation(draftId: "d1", ownerId: "b") == nil)
         #expect(try await store.completionRequests(ownerId: "b").isEmpty)
 
-        try await store.savePendingCreation(pending("d1", owner: "b", progress: "B"))
+        await #expect(throws: CreationRecordStore.StoreError.ownedByAnotherMember) {
+            try await store.savePendingCreation(pending("d1", owner: "b", progress: "B"))
+        }
         try await store.deletePendingCreation(draftId: "d1", ownerId: "b")
         try await store.deleteCompletionRequest(requestId: "r1", ownerId: "b")
         #expect(try await store.markCompleted(requestId: "r1", ownerId: "b", storyId: "s", storyTitle: "t") == false)
@@ -147,6 +149,8 @@ struct CreationRecordStoreTests {
     func completedNeedsStoryId() async throws {
         try await store.submitCompletion(request("r1", owner: "a"), removingDraftId: "x")
         #expect(try await store.markCompleted(requestId: "r1", ownerId: "a", storyId: "s1", storyTitle: "제목"))
+        // 이미 완성 스토리를 기록한 행은 늦게 온 결과로 다시 덮지 않습니다.
+        #expect(try await store.markCompleted(requestId: "r1", ownerId: "a", storyId: "s9", storyTitle: "늦음") == false)
         let completed = try await store.completionRequests(ownerId: "a")
         #expect(completed.map(\.status) == [.completed])
         #expect(completed.first?.storyTitle == "제목")
@@ -156,6 +160,9 @@ struct CreationRecordStoreTests {
             try db.execute(sql: "UPDATE story_completion_request SET status = 'COMPLETED' WHERE requestId = 'r2'")
         }
         #expect(try await store.completionRequests(ownerId: "b").map(\.status) == [.pending])
+        // 스토리 ID 없이 완료로 남은 행은 결과를 다시 기록할 수 있습니다.
+        #expect(try await store.markCompleted(requestId: "r2", ownerId: "b", storyId: "s2", storyTitle: "제목"))
+        #expect(try await store.completionRequests(ownerId: "b").map(\.status) == [.completed])
     }
 
     @Test("확정 실패는 요청 행을 지우고 편집 행으로 되돌리며, 다른 회원의 요청은 되돌리지 않는다")
@@ -163,6 +170,13 @@ struct CreationRecordStoreTests {
         try await store.submitCompletion(request("r1", owner: "a"), removingDraftId: "d1")
         #expect(try await store.demoteCompletion(requestId: "r1", restoring: pending("d1", owner: "b")) == false)
         #expect(try await store.pendingCreations(ownerId: "b").isEmpty)
+
+        // 되돌릴 초안 ID를 다른 회원이 쓰고 있으면 요청 행도 지우지 않습니다.
+        try await store.savePendingCreation(pending("taken", owner: "b"))
+        await #expect(throws: CreationRecordStore.StoreError.ownedByAnotherMember) {
+            try await store.demoteCompletion(requestId: "r1", restoring: pending("taken", owner: "a"))
+        }
+        #expect(try await store.completionRequests(ownerId: "a").map(\.requestId) == ["r1"])
 
         #expect(try await store.demoteCompletion(requestId: "r1", restoring: pending("d1", owner: "a")))
         #expect(try await store.completionRequests(ownerId: "a").isEmpty)

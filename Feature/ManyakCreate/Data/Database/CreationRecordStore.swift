@@ -12,6 +12,8 @@ public final class CreationRecordStore: CreationDataRemoval {
     enum StoreError: Error, Equatable {
         case missingOwner
         case unavailable
+        /// 다른 회원이 같은 초안 ID의 행을 가지고 있어 쓰지 않았습니다.
+        case ownedByAnotherMember
     }
 
     private let open: @Sendable () throws -> CreationDatabase
@@ -102,7 +104,7 @@ public final class CreationRecordStore: CreationDataRemoval {
         }
     }
 
-    /// 완성된 스토리를 기록합니다. 그 회원의 진행 중 행만 바꾸며 바꾼 행이 있으면 `true`입니다.
+    /// 완성된 스토리를 기록합니다. 그 회원의 행 가운데 아직 완성 스토리가 기록되지 않은 행만 바꾸며 바꾼 행이 있으면 `true`입니다.
     @discardableResult
     func markCompleted(requestId: String, ownerId: String, storyId: String, storyTitle: String) async throws -> Bool {
         try requireOwner(ownerId)
@@ -110,9 +112,12 @@ public final class CreationRecordStore: CreationDataRemoval {
             try db.execute(
                 sql: """
                     UPDATE story_completion_request SET status = ?, storyId = ?, storyTitle = ?
-                    WHERE requestId = ? AND ownerId = ?
+                    WHERE requestId = ? AND ownerId = ? AND (status = ? OR storyId IS NULL OR storyId = '')
                     """,
-                arguments: [CompletionRequestStatus.completed.rawValue, storyId, storyTitle, requestId, ownerId]
+                arguments: [
+                    CompletionRequestStatus.completed.rawValue, storyId, storyTitle, requestId, ownerId,
+                    CompletionRequestStatus.pending.rawValue,
+                ]
             )
             return db.changesCount > 0
         }
@@ -205,7 +210,7 @@ public final class CreationRecordStore: CreationDataRemoval {
         try await opened().writer.write(body)
     }
 
-    /// 다른 회원이 같은 초안 ID를 가진 행이 있으면 덮지 않고 그대로 둡니다.
+    /// 다른 회원이 같은 초안 ID를 가진 행이 있으면 덮지 않고 실패해 트랜잭션을 되돌립니다.
     private static func upsert(_ record: PendingStoryCreationRecord, db: Database) throws {
         try db.execute(
             sql: """
@@ -230,6 +235,7 @@ public final class CreationRecordStore: CreationDataRemoval {
                 record.createdAt, record.serverDraftVersion,
             ]
         )
+        if db.changesCount == 0 { throw StoreError.ownedByAnotherMember }
     }
 
     private static func decodedRows<Record: FetchableRecord>(
