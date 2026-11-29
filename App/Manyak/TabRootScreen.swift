@@ -1,0 +1,59 @@
+import ManyakDesignSystem
+import ManyakNavigation
+import SwiftUI
+
+/// 다섯 탭의 루트 화면을 고르는 조립 지점입니다.
+///
+/// 기능 작업은 자기 탭의 자리 표시를 기능 화면으로 바꾸고 화면이 받는 이동 콜백에 `navigate`를 넘깁니다.
+/// 기능 화면은 스택을 직접 바꾸지 않습니다.
+struct TabRootScreen: View {
+    let tab: MainTab
+    let services: AppServices
+    let navigate: (Route) -> Void
+
+    var body: some View {
+        switch tab {
+        case .home:
+            TabRootPlaceholder(tab: .home) {
+                ManyakBusinessInfoFooter(
+                    onOpenTerms: { navigate(.legal(.terms)) },
+                    onOpenPrivacy: { navigate(.legal(.privacy)) }
+                )
+            }
+        case .chat:
+            TabRootPlaceholder(tab: .chat) { EmptyView() }
+        case .studio:
+            TabRootPlaceholder(tab: .studio) { EmptyView() }
+        case .explore:
+            TabRootPlaceholder(tab: .explore) { EmptyView() }
+        case .my:
+            TabRootPlaceholder(tab: .my) {
+                ManyakTextButton(String(localized: "my_logout"), tone: .subtle) {
+                    Task { await services.termination.signOut() }
+                }
+            }
+        }
+    }
+}
+
+/// 기능 화면이 들어오기 전의 탭 루트입니다. 탭 루트 헤더만 두고 아래쪽에 임시 동작을 둡니다.
+private struct TabRootPlaceholder<Footer: View>: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let tab: MainTab
+    @ViewBuilder let footer: Footer
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: theme.spacing.block) {
+                Spacer(minLength: 0)
+                footer
+            }
+            // 푸터는 자기 좌우 여백을 가집니다.
+            .frame(maxWidth: .infinity)
+        }
+        .defaultScrollAnchor(.bottom)
+        .background(theme.colors.surface)
+        .tabRootHeader(tab)
+    }
+}

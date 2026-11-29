@@ -69,7 +69,7 @@ struct RootView: View {
         case .login:
             LoginGraph(services: services, isUnderSheet: services.consentStore.state.isSheetPresented)
         case .member:
-            MemberPlaceholderScreen(onSignOut: { Task { await services.termination.signOut() } })
+            MainShell(services: services)
         case .cleanupFailed:
             CleanupFailedScreen(onRetry: { Task { await services.termination.retryCleanup() } })
         }
