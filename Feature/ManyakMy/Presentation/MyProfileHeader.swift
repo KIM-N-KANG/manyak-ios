@@ -190,9 +190,11 @@ private struct MyProviderChip: View {
             Text(label)
                 .manyakTextStyle(theme.typography.labelSmall)
                 .foregroundStyle(theme.colors.textSubtle)
-                .lineLimit(1)
+                // 접근성 크기에서 커진 로고 옆 "연동하기"가 말줄임으로 사라지지 않게 줄을 바꿉니다.
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, theme.spacing.compact)
+        .padding(.vertical, theme.spacing.hairline)
         .frame(minHeight: theme.sizes.accountChip)
     }
 
