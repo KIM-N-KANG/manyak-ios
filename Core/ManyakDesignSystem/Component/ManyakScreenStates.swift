@@ -134,6 +134,8 @@ extension ManyakSkeletonBlock where S == Capsule {
 /// 화면이나 영역 전체를 대신하는 자리에 씁니다.
 public struct ManyakContentUnavailableView<Actions: View>: View {
     @Environment(\.manyakTheme) private var theme
+    // 동작 위 여백을 글자 크기에 맞춰 키웁니다.
+    @ScaledMetric(relativeTo: .body) private var actionsGapScale: CGFloat = 1
 
     private let title: String
     private let description: String?
@@ -170,7 +172,10 @@ public struct ManyakContentUnavailableView<Actions: View>: View {
                     .foregroundStyle(theme.colors.textSubtle)
             }
         } actions: {
+            // 시스템 부품은 설명이 없으면 제목과 동작 사이를 거의 띄우지 않습니다.
+            // 설명이 있을 때와 비슷한 간격이 되게 이때만 위 여백을 더합니다.
             actions
+                .padding(.top, description == nil ? theme.spacing.section * actionsGapScale : 0)
         }
     }
 }
