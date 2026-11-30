@@ -79,7 +79,7 @@ struct MyTextSyncTests {
 struct MyFormLayoutTests {
     private func layout(field: CGRect) -> MyFormLayout {
         let layout = MyFormLayout()
-        layout.viewport = MyFormLayout.Viewport(top: 100, bottom: 500)
+        layout.scrollFrame = MyFormLayout.Viewport(top: 100, bottom: 500)
         layout.fieldFrames["field"] = field
         return layout
     }
@@ -112,5 +112,30 @@ struct MyFormLayoutTests {
     @Test("위치를 모르면 스크롤하지 않는다")
     func skipsUnknownField() {
         #expect(MyFormLayout().anchorToReveal("field", whileTyping: false) == nil)
+    }
+
+    @Test("키보드가 하단 막대보다 올라오면 키보드 위 끝까지만 보이고 그 높이만큼 스크롤 여백을 둔다")
+    func keyboardCoversFixedBar() {
+        let layout = layout(field: CGRect(x: 0, y: 380, width: 300, height: 80))
+        layout.keyboardTop = 560
+        #expect(layout.viewport?.bottom == 500)
+        #expect(layout.keyboardOverlap == 0)
+
+        layout.keyboardTop = 420
+        #expect(layout.viewport?.bottom == 420)
+        #expect(layout.keyboardOverlap == 80)
+        #expect(layout.anchorToReveal("field", whileTyping: false) == .bottom)
+    }
+
+    @Test("여러 줄 칸의 키보드 위 완료 막대 높이만큼 더 올려 보인다")
+    func reservesKeyboardBar() {
+        let layout = layout(field: CGRect(x: 0, y: 300, width: 300, height: 80))
+        layout.keyboardTop = 420
+        #expect(layout.anchorToReveal("field", whileTyping: false) == nil)
+
+        layout.keyboardBarHeight = 56
+        #expect(layout.viewport?.bottom == 364)
+        #expect(layout.keyboardOverlap == 136)
+        #expect(layout.anchorToReveal("field", whileTyping: false) == .bottom)
     }
 }

@@ -122,7 +122,11 @@ struct MyTextField: View {
         .onChange(of: text) { _, value in
             if let shown = sync.receive(value, displayed: draft) { draft = shown }
         }
-        .onChange(of: isFocused) { _, focused in scroller?.focusChanged(scrollID, focused) }
+        .onChange(of: isFocused) { _, focused in
+            // 여러 줄 칸은 키보드 위에 완료 버튼 막대를 띄우므로 그 높이만큼 칸을 더 올려 보입니다.
+            let keyboardBar = options.isSingleLine ? 0 : theme.sizes.control + theme.spacing.compact
+            scroller?.focusChanged(scrollID, focused, keyboardBar)
+        }
         .onChange(of: isEnabled) { _, enabled in
             if !enabled { isFocused = false }
         }
@@ -131,11 +135,12 @@ struct MyTextField: View {
             if case .error = message { scroller?.reveal(scrollID) }
         }
         .toolbar {
-            // 여러 줄 입력의 리턴 키는 줄을 바꾸므로 메모 앱처럼 편집하는 동안 내비게이션 바에 완료 버튼을 둡니다.
-            // 키보드 위 막대에 두면 그 버튼이 하단 고정 버튼을 덮습니다.
+            // 여러 줄 입력의 리턴 키는 줄을 바꾸므로 키보드 바로 위에 완료 버튼을 둡니다. 헤더 오른쪽 강조 버튼은
+            // 저장으로 읽혀 하단의 제출 버튼과 헷갈리므로 쓰지 않습니다.
             if isFocused, !options.isSingleLine {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) { isFocused = false }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button(MyText.keyboardDone) { isFocused = false }
                 }
             }
         }

@@ -595,6 +595,17 @@
         }
       }
     },
+    "my_keyboard_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "완료"
+          }
+        }
+      }
+    },
     "my_link_already_linked": {
       "extractionState": "manual",
       "localizations": {
