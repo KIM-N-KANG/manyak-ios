@@ -62,6 +62,15 @@ public final class ManyakToastCenter {
             }
         }
     }
+
+    #if DEBUG
+        /// 확인 화면이 캡처하는 동안 사라지지 않게 띄웁니다. 출시 빌드에는 들어가지 않습니다.
+        public func showPinned(_ message: String) {
+            dismissal?.cancel()
+            lastID += 1
+            current = Toast(id: lastID, message: message)
+        }
+    #endif
 }
 
 extension EnvironmentValues {
@@ -126,6 +135,8 @@ private final class ToastAnchorView: UIView {
 
 private struct ToastLayer: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let center: ManyakToastCenter
 
@@ -135,18 +146,16 @@ private struct ToastLayer: View {
             if let toast = center.current {
                 Text(toast.message)
                     .manyakTextStyle(theme.typography.bodyMedium)
-                    .foregroundStyle(theme.colors.surface)
+                    .foregroundStyle(theme.colors.text)
                     .multilineTextAlignment(.center)
-                    .padding(.vertical, theme.spacing.controlVertical)
-                    .padding(.horizontal, theme.spacing.controlHorizontal)
-                    .background(theme.colors.text, in: theme.shapes.control)
+                    // 기본 글자 크기에서는 두 줄까지 접습니다. 글자를 키운 사용자에게는 좁은 기기에서 짧은 문구도
+                    // 세 줄이 되므로 자르지 않고 모두 보입니다.
+                    .lineLimit(dynamicTypeSize > .large ? nil : 2)
+                    .padding(.vertical, theme.spacing.component)
+                    .padding(.horizontal, theme.spacing.passage)
+                    .glassEffect(.regular, in: shape)
                     .id(toast.id)
-                    .transition(
-                        .asymmetric(
-                            insertion: .opacity.animation(.easeOut(duration: seconds(theme.motion.elementEnterMillis))),
-                            removal: .opacity.animation(.easeIn(duration: seconds(theme.motion.elementExitMillis)))
-                        )
-                    )
+                    .transition(transition)
             }
         }
         .frame(maxWidth: .infinity)
@@ -154,6 +163,20 @@ private struct ToastLayer: View {
         .padding(.bottom, theme.spacing.gutter + center.bottomObstruction)
         // 문구는 나타날 때 알림으로 한 번 읽으므로 탐색 대상에 두지 않습니다.
         .accessibilityHidden(true)
+    }
+
+    /// 두 줄까지는 캡슐입니다. 접근성 크기에서 줄이 늘면 캡슐의 큰 반원이 글자를 가리므로 둥근 사각형으로 바꿉니다.
+    private var shape: AnyShape {
+        dynamicTypeSize.isAccessibilitySize ? AnyShape(theme.shapes.overlay) : AnyShape(theme.shapes.pill)
+    }
+
+    /// 아래에서 살짝 올라오며 나타나고 제자리에서 흐려지며 사라집니다. 동작 줄이기에서는 움직이지 않고 흐려지기만 합니다.
+    private var transition: AnyTransition {
+        let enter = Animation.smooth(duration: seconds(theme.motion.elementEnterMillis))
+        let exit = Animation.easeIn(duration: seconds(theme.motion.elementExitMillis))
+        let insertion: AnyTransition =
+            reduceMotion ? .opacity : .opacity.combined(with: .offset(y: theme.spacing.section))
+        return .asymmetric(insertion: insertion.animation(enter), removal: .opacity.animation(exit))
     }
 
     private func seconds(_ millis: Int) -> Double {
