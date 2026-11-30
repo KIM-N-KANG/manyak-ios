@@ -25,7 +25,7 @@ public struct ManyakButton: View {
     @Environment(\.isEnabled) private var isEnabled
     // 시스템 버튼은 큰 글자에서 글자만 키우고 위아래 여백은 거의 그대로라, 늘어난 비율만큼 위아래 여백을 더합니다.
     // 기본 크기에서는 0입니다. 좌우는 더하지 않습니다(나란한 버튼의 문구가 한 글자씩 줄을 바꿉니다).
-    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
+    @ScaledMetric(relativeTo: .footnote) private var textScale: CGFloat = 1
 
     private let label: String
     private let icon: ManyakIcon?

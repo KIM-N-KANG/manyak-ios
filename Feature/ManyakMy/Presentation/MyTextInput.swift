@@ -274,7 +274,7 @@ struct MyTextField: View {
             }
             if let accessory {
                 HStack(spacing: theme.spacing.compact) {
-                    box.frame(maxHeight: .infinity)
+                    box
                     accessory
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -334,7 +334,8 @@ struct MyTextField: View {
         }
         .padding(.horizontal, theme.spacing.controlHorizontal)
         .padding(.vertical, theme.spacing.controlVertical)
-        .frame(minHeight: theme.sizes.input)
+        // 옆 조작이 더 높으면 테두리 상자도 그 높이까지 늘어납니다.
+        .frame(minHeight: theme.sizes.input, maxHeight: accessory == nil ? nil : .infinity)
         .background(theme.colors.surfaceRaised, in: theme.shapes.control)
         .overlay {
             theme.shapes.control.strokeBorder(borderColor, lineWidth: theme.sizes.inputBorderWidth)
