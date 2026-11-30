@@ -155,6 +155,15 @@ public struct ManyakContentUnavailableView<Actions: View>: View {
     }
 
     public var body: some View {
+        // 시스템 부품은 넘쳐도 스스로 스크롤하지 않습니다. 남은 높이에 들어가면 가운데에 두고,
+        // 큰 글자나 작은 화면에서 넘칠 때만 스크롤해 동작 버튼에 닿게 합니다.
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }
+        }
+    }
+
+    private var content: some View {
         ContentUnavailableView {
             Label {
                 Text(title)
