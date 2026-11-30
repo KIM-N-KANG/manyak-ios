@@ -16,6 +16,12 @@ public struct ManyakSpacing: Sendable {
     public let component: CGFloat
     /// 14pt. 입력, 칩, 메뉴 항목의 가로 안쪽
     public let controlHorizontal: CGFloat
+    /// 16pt. 폼 입력창의 가로 안쪽. iMessage 입력칸과 같습니다
+    public let inputHorizontal: CGFloat
+    /// 9pt. 폼 입력창의 세로 안쪽. 입력 글자 행간 22pt와 더해 한 줄 입력창이 40pt가 됩니다
+    public let inputVertical: CGFloat
+    /// 16pt. 키보드가 올라와 폼 입력 칸을 스크롤해 보일 때 칸 위아래에 남기는 여백
+    public let inputReveal: CGFloat
     /// 16pt. 화면 좌우 여백
     public let gutter: CGFloat
     /// 20pt. 읽는 본문 블록의 세로 여백과 블록 안 조각 사이
@@ -37,6 +43,9 @@ public struct ManyakSpacing: Sendable {
         controlVertical: 10,
         component: 12,
         controlHorizontal: 14,
+        inputHorizontal: 16,
+        inputVertical: 9,
+        inputReveal: 16,
         gutter: 16,
         passage: 20,
         section: 24,

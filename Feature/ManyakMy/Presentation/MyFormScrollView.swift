@@ -3,8 +3,9 @@ import SwiftUI
 
 /// 마이 입력 화면의 스크롤 영역과 하단 고정 막대입니다.
 ///
-/// 시스템은 누른 입력창의 커서 줄만 키보드 위로 올립니다. 이름표부터 안내 문구까지 칸 전체가 보이도록,
+/// 시스템은 누른 입력창의 커서 줄만 키보드 위로 올립니다. 이름표부터 안내 문구까지 칸 전체와 위아래 여백이 보이도록,
 /// 입력창을 누를 때와 키보드가 올라와 보이는 높이가 줄어들 때 그 칸이 가려졌으면 보이는 영역 안으로 스크롤합니다.
+/// 여백이 있어 칸이 키보드나 내비게이션 바에 딱 붙지 않습니다.
 ///
 /// 하단 버튼은 시스템 하단 막대(`safeAreaBar`)에 두어 스크롤 가장자리 효과를 받되 키보드를 따라 올라오지 않고
 /// 화면 맨 아래 제자리에서 키보드에 가려집니다(Android와 같음). 대신 키보드가 가린 만큼 스크롤 끝에 여백을 더해
@@ -15,6 +16,8 @@ struct MyFormScrollView<Content: View, Bar: View>: View {
     @State private var layout = MyFormLayout()
     /// 하단 막대 위 끝보다 키보드가 더 올라온 높이입니다. 그만큼 스크롤 끝에 여백을 둡니다.
     @State private var keyboardOverlap: CGFloat = 0
+    /// 칸 위치와 보이는 범위로 계산한 위치로 스크롤합니다. 기준점(`scrollTo(id:anchor:)`)으로는 칸 밖 여백을 맞출 수 없습니다.
+    @State private var position = ScrollPosition()
 
     private let content: Content
     private let bar: Bar
@@ -25,13 +28,11 @@ struct MyFormScrollView<Content: View, Bar: View>: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            scrollView(proxy)
-        }
+        scrollView
     }
 
-    @ViewBuilder private func scrollView(_ proxy: ScrollViewProxy) -> some View {
-        let scroll = scrollArea(proxy)
+    @ViewBuilder private var scrollView: some View {
+        let scroll = scrollArea
         // 막대가 없는 화면에 빈 막대를 붙이면 시스템이 입력창을 누를 때 칸을 지나치게 올리므로 붙이지 않습니다.
         if Bar.self == EmptyView.self {
             scroll
@@ -45,7 +46,7 @@ struct MyFormScrollView<Content: View, Bar: View>: View {
                         layout.keyboardTop = keyboardTop
                         keyboardOverlap = layout.keyboardOverlap
                         // 여백이 반영된 다음 차례에 스크롤해야 맨 아래 칸까지 키보드 위로 올릴 수 있습니다.
-                        Task { @MainActor in revealFocusedFieldIfHidden(with: proxy) }
+                        Task { @MainActor in revealFocusedFieldIfHidden() }
                     }
                 scroll
                     .contentMargins(.bottom, keyboardOverlap, for: .scrollContent)
@@ -64,9 +65,20 @@ struct MyFormScrollView<Content: View, Bar: View>: View {
         }
     }
 
-    private func scrollArea(_ proxy: ScrollViewProxy) -> some View {
+    private var scrollArea: some View {
         ScrollView {
             content
+        }
+        .scrollPosition($position)
+        .onScrollGeometryChange(for: MyFormLayout.ScrollRange.self) { geometry in
+            // `scrollTo(y:)`는 내용 맨 위가 0이고 `contentOffset`은 위 안쪽 여백(내비게이션 바)만큼 음수에서 시작합니다.
+            let insets = geometry.contentInsets.top + geometry.contentInsets.bottom
+            return MyFormLayout.ScrollRange(
+                offset: geometry.contentOffset.y + geometry.contentInsets.top,
+                maxOffset: max(0, geometry.contentSize.height + insets - geometry.containerSize.height)
+            )
+        } action: { _, range in
+            layout.scrollRange = range
         }
         .scrollDismissesKeyboard(.interactively)
         // 키보드를 내리는 버튼을 따로 두지 않으므로 내용이 짧아도 언제나 끌어서 키보드를 내릴 수 있게 합니다.
@@ -78,7 +90,7 @@ struct MyFormScrollView<Content: View, Bar: View>: View {
             return MyFormLayout.Viewport(top: frame.minY, bottom: frame.maxY)
         } action: { frame in
             layout.scrollFrame = frame
-            revealFocusedFieldIfHidden(with: proxy)
+            revealFocusedFieldIfHidden()
         }
         .environment(
             \.myFormScroller,
@@ -86,7 +98,7 @@ struct MyFormScrollView<Content: View, Bar: View>: View {
                 focusChanged: { id, isFocused in
                     if isFocused {
                         layout.focusedField = id
-                        reveal(id, with: proxy)
+                        reveal(id)
                     } else if layout.focusedField == id {
                         layout.focusedField = nil
                     }
@@ -95,28 +107,30 @@ struct MyFormScrollView<Content: View, Bar: View>: View {
                     let previous = layout.fieldFrames[id]
                     layout.fieldFrames[id] = frame
                     // 입력으로 줄이 늘어 칸이 커지면 늘어난 위치로 다시 판정합니다. 시스템은 늘어난 칸을 따라가지 않습니다.
-                    guard id == layout.focusedField, let previous, frame.height > previous.height else { return }
-                    reveal(id, with: proxy, whileTyping: true)
+                    // 스크롤 중 화면 좌표의 소수점 오차로 높이가 미세하게 달라지는 것은 늘어난 것으로 보지 않습니다.
+                    guard id == layout.focusedField, let previous, frame.height > previous.height + 0.5 else { return }
+                    reveal(id, whileTyping: true)
                 },
-                reveal: { reveal($0, with: proxy, whileTyping: true) }
+                reveal: { reveal($0, whileTyping: true) }
             )
         )
     }
 
     /// 보이는 영역이 줄 때(키보드가 올라올 때)만 따라갑니다. 끌어서 키보드를 내리는 동안에는 영역이 늘기만 하므로
     /// 손가락의 스크롤과 다투지 않습니다.
-    private func revealFocusedFieldIfHidden(with proxy: ScrollViewProxy) {
+    private func revealFocusedFieldIfHidden() {
         let viewport = layout.viewport
         defer { layout.lastViewport = viewport }
         guard let viewport, let previous = layout.lastViewport, viewport.height < previous.height,
             let field = layout.focusedField
         else { return }
-        reveal(field, with: proxy)
+        reveal(field)
     }
 
-    private func reveal(_ id: AnyHashable, with proxy: ScrollViewProxy, whileTyping: Bool = false) {
-        guard let anchor = layout.anchorToReveal(id, whileTyping: whileTyping) else { return }
-        withAnimation { proxy.scrollTo(id, anchor: anchor) }
+    private func reveal(_ id: AnyHashable, whileTyping: Bool = false) {
+        let margin = theme.spacing.inputReveal
+        guard let target = layout.offsetToReveal(id, whileTyping: whileTyping, margin: margin) else { return }
+        withAnimation { position.scrollTo(y: target) }
     }
 }
 
@@ -154,16 +168,31 @@ final class MyFormLayout {
         return max(0, scrollFrame.bottom - keyboardTop)
     }
     var focusedField: AnyHashable?
+    /// 스크롤 영역의 지금 세로 위치와 끝까지 내렸을 때의 위치입니다. 내용 맨 위가 보이면 0입니다.
+    struct ScrollRange: Equatable {
+        var offset: CGFloat = 0
+        var maxOffset: CGFloat = .greatestFiniteMagnitude
+    }
+    var scrollRange = ScrollRange()
 
-    /// 칸이 보이는 범위를 벗어났으면 맞출 기준점을 돌려줍니다. 이미 보이면 스크롤하지 않습니다.
-    /// 칸이 보이는 범위보다 크면(큰 글자의 여러 줄 입력) 누를 때는 커서가 있는 위쪽을, 입력하거나 아래 오류를
-    /// 알릴 때는 아래쪽을 맞춥니다.
-    func anchorToReveal(_ id: AnyHashable, whileTyping: Bool) -> UnitPoint? {
-        guard let viewport, let frame = fieldFrames[id] else { return nil }
-        if frame.height > viewport.height { return whileTyping ? .bottom : .top }
-        if frame.maxY > viewport.bottom { return .bottom }
-        if frame.minY < viewport.top { return .top }
-        return nil
+    /// 칸과 위아래 `margin`이 보이는 범위를 벗어났으면 스크롤할 세로 위치를 돌려줍니다. 이미 보이면 스크롤하지 않습니다.
+    /// 아래로 가렸으면 칸 아래 끝을, 위로 가렸으면 위 끝을 보이는 범위 끝에 맞춥니다. 칸이 보이는 범위보다 크면
+    /// (큰 글자의 여러 줄 입력) 누를 때는 커서가 있는 위쪽을, 입력하거나 아래 오류를 알릴 때는 아래쪽을 맞춥니다.
+    func offsetToReveal(_ id: AnyHashable, whileTyping: Bool, margin: CGFloat) -> CGFloat? {
+        guard let viewport, let field = fieldFrames[id] else { return nil }
+        let frame = field.insetBy(dx: 0, dy: -margin)
+        let distance: CGFloat
+        if frame.height > viewport.height {
+            distance = whileTyping ? frame.maxY - viewport.bottom : frame.minY - viewport.top
+        } else if frame.maxY > viewport.bottom {
+            distance = frame.maxY - viewport.bottom
+        } else if frame.minY < viewport.top {
+            distance = frame.minY - viewport.top
+        } else {
+            return nil
+        }
+        // 내용 끝을 넘겨 스크롤하면 내비게이션 바 아래나 내용 끝에 빈 띠가 남으므로 스크롤할 수 있는 범위 안에 둡니다.
+        return min(max(scrollRange.offset + distance, 0), scrollRange.maxOffset)
     }
 }
 

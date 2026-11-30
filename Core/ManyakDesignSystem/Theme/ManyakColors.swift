@@ -108,6 +108,8 @@ public struct ManyakColors: Sendable {
     /// 바탕과 같은 색으로 떠 있는 안내 카드의 경계. 딤 위에서 카드가 묻히는 다크에만 보입니다.
     public let borderOverlay: Color
     public let borderInput: Color
+    /// 폼 입력창의 옅은 경계. 평소와 포커스 때 같고 시트와 다크 바탕에서도 칸의 끝을 보입니다.
+    public let borderInputSubtle: Color
     public let borderBrand: Color
     public let borderDanger: Color
     public let borderWarning: Color
@@ -166,6 +168,7 @@ extension ManyakColors {
         borderStrong: .token(Palette.gray250, Palette.gray800),
         borderOverlay: .token(Palette.black, Palette.gray850, lightAlpha: 0),
         borderInput: .token(Palette.gray400, Palette.gray650),
+        borderInputSubtle: .token(Palette.black, Palette.white, lightAlpha: 0.1, darkAlpha: 0.14),
         borderBrand: .token(Palette.green700, Palette.green400),
         borderDanger: .token(Palette.red700, Palette.red400),
         borderWarning: .token(Palette.amber700, Palette.amber400),
