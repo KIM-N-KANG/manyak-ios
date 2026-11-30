@@ -17,6 +17,7 @@
         case licenses
         case imageViewer
         case components
+        case toast
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -34,6 +35,7 @@
             case .licenses: OpenSourceLicensesPreview()
             case .imageViewer: ImageViewerThemePreview()
             case .components: ManyakComponentPreview()
+            case .toast: ToastPreview()
             }
         }
     }
@@ -56,6 +58,95 @@
                     try? await Task.sleep(for: .seconds(2))
                     url = nil
                 }
+        }
+    }
+
+    /// 토스트 모양을 바탕마다 캡처하는 화면입니다. 누르기 도구 없이 확인하도록 열자마자 토스트를 사라지지 않게 띄웁니다.
+    /// `-toastScenario plain|cover|sheet|keyboard`로 바탕을, `-toastMessage short|long|overflow`로 문구 길이를 고릅니다.
+    private struct ToastPreview: View {
+        private enum Scenario: String {
+            case plain, cover, sheet, keyboard
+        }
+
+        private static let coverImage = URL(
+            string: "https://dev-cdn.manyak.app/scenes/originals/cca6358a-0ef3-4709-88d1-100b9faeeca8/"
+                + "01-프롤로그1-막차의빈자리_378b6ed5.webp"
+        )
+
+        @Environment(\.manyakTheme) private var theme
+        @Environment(\.manyakToast) private var toast
+        @State private var isSheetPresented = false
+        @State private var text = ""
+        @FocusState private var isFocused: Bool
+
+        private let scenario =
+            UserDefaults.standard.string(forKey: "toastScenario").flatMap(Scenario.init(rawValue:)) ?? .plain
+
+        private var message: String {
+            switch UserDefaults.standard.string(forKey: "toastMessage") {
+            case "long": "네트워크 연결을 확인해주세요. 연결되면 다시 시도할 수 있어요"
+            case "overflow":
+                "이미지를 올리지 못했어요. 파일 크기가 너무 크거나 지원하지 않는 형식이에요. "
+                    + "다른 이미지를 골라 다시 시도해주세요. 계속 실패하면 고객센터로 알려주세요"
+            default: "저장했어요"
+            }
+        }
+
+        var body: some View {
+            content
+                .sheet(isPresented: $isSheetPresented) {
+                    Text(verbatim: "시트 위 토스트")
+                        .manyakTextStyle(theme.typography.titleLarge)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .manyakSheetContent()
+                        .presentationDetents([.medium])
+                }
+                .task {
+                    isSheetPresented = scenario == .sheet
+                    isFocused = scenario == .keyboard
+                    // 앱이 뜨는 움직임과 겹치지 않게 잠시 뒤 띄웁니다. 움직임을 녹화할 때는 `-toastAutoHide YES`로
+                    // 표시 시간이 지나면 사라지게 합니다.
+                    try? await Task.sleep(for: .seconds(1.5))
+                    if UserDefaults.standard.bool(forKey: "toastAutoHide") {
+                        toast?.show(message)
+                    } else {
+                        toast?.showPinned(message)
+                    }
+                }
+        }
+
+        @ViewBuilder
+        private var content: some View {
+            switch scenario {
+            case .cover:
+                ManyakRemoteImage(url: Self.coverImage)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                    .ignoresSafeArea()
+            case .keyboard:
+                VStack {
+                    TextField(text: $text) { Text(verbatim: "키보드 위 토스트") }
+                        .focused($isFocused)
+                        .padding(theme.spacing.controlVertical)
+                        .background(theme.colors.surfaceRaised, in: theme.shapes.control)
+                    Spacer()
+                }
+                .padding(theme.spacing.gutter)
+                .background(theme.colors.surface)
+            case .plain, .sheet:
+                ScrollView {
+                    VStack(alignment: .leading, spacing: theme.spacing.compact) {
+                        ForEach(1..<30) { line in
+                            Text(verbatim: "목록 \(line)번째 줄")
+                                .manyakTextStyle(theme.typography.bodyMedium)
+                                .foregroundStyle(theme.colors.text)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(theme.spacing.gutter)
+                }
+                .background(theme.colors.surface)
+            }
         }
     }
 #endif
