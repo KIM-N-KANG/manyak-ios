@@ -9,13 +9,16 @@ import Observation
 @MainActor
 @Observable
 public final class MarketingConsentFlow {
-    public enum Sheet: Equatable, Sendable {
+    /// 재질문 알림창의 차례입니다. `asking`일 때만 알림창이 떠 있고, 받기를 누른 뒤 저장하는 동안은 `submitting`입니다.
+    public enum Reask: Equatable, Sendable {
         case hidden
         case asking
         case submitting
     }
 
-    public private(set) var sheet = Sheet.hidden
+    public private(set) var reask = Reask.hidden
+    /// 묻는 차례가 될 때마다 오릅니다. 저장 실패로 다시 묻는 차례가 화면에 바뀐 값으로 보이지 않아도 알림창을 다시 띄웁니다.
+    public private(set) var reaskAttempt = 0
     /// 저장에 성공한 처리 결과입니다. 닫을 때까지 알림창으로 보입니다.
     public private(set) var notice: ConsentNotice?
     public private(set) var isSavingAnswer = false
@@ -61,7 +64,7 @@ public final class MarketingConsentFlow {
     }
 
     public var isBusy: Bool {
-        isSavingAnswer || notice != nil || sheet != .hidden
+        isSavingAnswer || notice != nil || reask != .hidden
     }
 
     /// 필수 동의 시트의 선택 항목 답입니다. 거절은 첫 거절로만 기록하고, 허용은 서비스 값을 유지한 채 광고만 켜 저장합니다.
@@ -71,7 +74,7 @@ public final class MarketingConsentFlow {
         // 가입의 답은 회원 화면보다 늦게 올 수 있어 그사이 시작한 재질문을 거둡니다.
         epoch += 1
         askedSettings = nil
-        if sheet == .asking { sheet = .hidden }
+        if reask == .asking { reask = .hidden }
         guard accepted else {
             record.markDeclined()
             return
@@ -96,7 +99,7 @@ public final class MarketingConsentFlow {
     }
 
     /// 권한 단계, 필수 동의와 초대 안내가 끝난 뒤 부릅니다. 재질문 차례이고 기기 알림이 허용이며 서버가 광고 미동의일 때만
-    /// 시트를 엽니다. 기기 알림이 꺼져 있으면 동의해도 받지 못하므로 묻지도 세지도 않습니다.
+    /// 알림창을 엽니다. 기기 알림이 꺼져 있으면 동의해도 받지 못하므로 묻지도 세지도 않습니다.
     public func prepareReask() async {
         guard !hasPrepared else { return }
         hasPrepared = true
@@ -105,33 +108,35 @@ public final class MarketingConsentFlow {
         guard case .success(let settings) = try? await api.settings(), !settings.marketingPush, epoch == started
         else { return }
         askedSettings = settings
-        sheet = .asking
+        reask = .asking
+        reaskAttempt += 1
     }
 
     public func accept() async {
-        guard sheet == .asking, var settings = askedSettings else { return }
+        guard reask == .asking, var settings = askedSettings else { return }
         let started = epoch
         let answeredAt = clock.now()
-        sheet = .submitting
+        reask = .submitting
         // 야간 광고는 별도 동의라 재질문에서 켜지 않습니다.
         settings.marketingPush = true
         let saved = try? await api.save(settings)
         guard epoch == started else { return }
         guard case .success = saved else {
-            sheet = .asking
+            reask = .asking
+            reaskAttempt += 1
             onSaveFailed(SettingsText.saveFailed)
             return
         }
         record.markSettled()
-        sheet = .hidden
+        reask = .hidden
         notice = ConsentNotice(change: .marketingOn, at: answeredAt)
     }
 
-    /// 닫기, 끌어내리기와 바깥 탭은 모두 거절입니다. 저장 중에는 닫히지 않습니다.
+    /// 알림창의 닫기는 거절입니다. 받기를 누른 뒤 저장하는 동안에는 거절로 바꾸지 않습니다.
     public func decline() {
-        guard sheet == .asking else { return }
+        guard reask == .asking else { return }
         record.markDeclined()
-        sheet = .hidden
+        reask = .hidden
     }
 
     /// 처리 결과를 닫습니다. 기기 알림이 허용이 아니면 켜야 받을 수 있다는 안내가 필요하므로 `true`를 돌려줍니다.
@@ -147,7 +152,7 @@ public final class MarketingConsentFlow {
         isSavingAnswer = false
         hasPrepared = false
         askedSettings = nil
-        sheet = .hidden
+        reask = .hidden
         notice = nil
     }
 }

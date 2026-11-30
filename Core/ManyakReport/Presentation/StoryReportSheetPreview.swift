@@ -16,7 +16,9 @@
         public init() {}
 
         public var body: some View {
-            Group {
+            // 내용이 없는 `Group`은 나타나지 않아 `task`가 돌지 않으므로 빈 바탕을 깝니다.
+            ZStack {
+                Color.clear
                 if let model {
                     PreviewContent(model: model)
                 }

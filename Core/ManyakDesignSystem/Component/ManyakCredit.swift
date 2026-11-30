@@ -165,7 +165,8 @@ private struct CreditShortageSheetPresenter: ViewModifier {
     }
 }
 
-/// 이프 부족 시트의 내용입니다. 제목, 설명, "이프 충전하기", 오늘 미출석일 때 "출석 체크하기", "닫기" 순서입니다.
+/// 이프 부족 시트의 내용입니다. 위쪽 막대에 제목과 닫기를 두고 본문은 설명, "이프 충전하기",
+/// 오늘 미출석일 때 "출석 체크하기" 순서입니다.
 private struct CreditShortageSheet: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -175,18 +176,11 @@ private struct CreditShortageSheet: View {
     let onClose: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: theme.spacing.compact) {
-                Text(String(localized: "credit_shortage_title", bundle: .module))
-                    .manyakTextStyle(theme.typography.titleLarge)
-                    .foregroundStyle(theme.colors.text)
-                    .accessibilityAddTraits(.isHeader)
-                Text(String(localized: "credit_shortage_description", bundle: .module))
-                    .manyakTextStyle(theme.typography.bodyLarge)
-                    .foregroundStyle(theme.colors.textSubtle)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.bottom, theme.spacing.block)
+        VStack(alignment: .leading, spacing: theme.spacing.block) {
+            Text(String(localized: "credit_shortage_description", bundle: .module))
+                .manyakTextStyle(theme.typography.bodyLarge)
+                .foregroundStyle(theme.colors.textSubtle)
+                .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: theme.spacing.compact) {
                 ManyakButton(
                     String(localized: "credit_shortage_charge", bundle: .module),
@@ -207,9 +201,11 @@ private struct CreditShortageSheet: View {
                     .disabled(model.isBusy)
                 }
             }
-            ManyakSheetCloseButton(action: onClose)
-                .disabled(model.isBusy)
         }
-        .manyakSheetContent(isLocked: model.isBusy)
+        .manyakSheetContent(
+            title: String(localized: "credit_shortage_title", bundle: .module),
+            isLocked: model.isBusy,
+            onClose: onClose
+        )
     }
 }
