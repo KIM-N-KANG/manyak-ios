@@ -1,6 +1,8 @@
 #if DEBUG
     import ManyakDesignSystem
     import ManyakMy
+    import ManyakNotification
+    import ManyakReport
     import SwiftUI
 
     /// 앱 셸과 라우터가 붙기 전의 화면을 실제 앱 창에서 바로 띄우는 Debug 전용 진입입니다. 출시 빌드에는 들어가지 않습니다.
@@ -18,6 +20,8 @@
         case imageViewer
         case components
         case toast
+        case storyReport
+        case sheets
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -36,6 +40,8 @@
             case .imageViewer: ImageViewerThemePreview()
             case .components: ManyakComponentPreview()
             case .toast: ToastPreview()
+            case .storyReport: StoryReportSheetPreview()
+            case .sheets: SheetsPreview()
             }
         }
     }
@@ -57,6 +63,55 @@
                     url = URL(string: "https://dev-cdn.manyak.app/characters/originals/preview.webp")
                     try? await Task.sleep(for: .seconds(2))
                     url = nil
+                }
+        }
+    }
+
+    /// 공용 시트와 알림창을 누르기 없이 캡처하는 화면입니다. 열자마자 `-sheetScenario`로 고른 것을 띄웁니다.
+    /// `credit`은 이프 부족 시트(출석 포함), `creditBusy`는 충전 준비 중, `consent`는 광고성 알림 재질문입니다.
+    private struct SheetsPreview: View {
+        private enum Scenario: String {
+            case credit, creditBusy, consent
+        }
+
+        @Environment(\.manyakTheme) private var theme
+        @State private var credit = ManyakCreditShortageSheetModel(
+            isPresented: false,
+            showsAttendance: true,
+            isClaimingAttendance: false,
+            isCharging: false
+        )
+        @State private var isAsking = false
+
+        private let scenario =
+            UserDefaults.standard.string(forKey: "sheetScenario").flatMap(Scenario.init(rawValue:)) ?? .credit
+
+        var body: some View {
+            Text(verbatim: "Sheets")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(theme.colors.surface)
+                .foregroundStyle(theme.colors.text)
+                .manyakCreditShortageSheet(
+                    credit,
+                    onCharge: { credit.isCharging = true },
+                    onClaimAttendance: { credit.isClaimingAttendance = true },
+                    onClose: { credit.isPresented = false }
+                )
+                .marketingConsentAlert(
+                    isAsking: isAsking,
+                    attempt: 1,
+                    onAccept: { isAsking = false },
+                    onDecline: { isAsking = false }
+                )
+                .task {
+                    try? await Task.sleep(for: .seconds(1))
+                    switch scenario {
+                    case .credit: credit.isPresented = true
+                    case .creditBusy:
+                        credit.isCharging = true
+                        credit.isPresented = true
+                    case .consent: isAsking = true
+                    }
                 }
         }
     }

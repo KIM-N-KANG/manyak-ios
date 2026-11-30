@@ -67,6 +67,14 @@ public struct KeywordScreen: View {
             if let id = store.state.pendingRemoval { store.send(.confirmRemoval(id: id)) }
         }
         .onAppear { store.send(.appeared) }
+        #if DEBUG
+            // 누르기 도구 없이 직접 넣는 키워드 시트를 캡처하도록 실행 인자 `-debugAddKeyword YES`로 엽니다.
+            .task {
+                guard UserDefaults.standard.bool(forKey: "debugAddKeyword") else { return }
+                try? await Task.sleep(for: .seconds(2))
+                addKeywordTarget = .protagonist
+            }
+        #endif
         .task {
             for await effect in store.effects() {
                 switch effect {
