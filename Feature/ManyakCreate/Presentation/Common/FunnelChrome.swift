@@ -57,7 +57,7 @@ private struct FunnelHeader: ViewModifier {
                     Button(action: onClose) {
                         Image(ManyakIcon.close)
                             .resizable()
-                            .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                            .frame(width: theme.sizes.toolbarIcon, height: theme.sizes.toolbarIcon)
                             .foregroundStyle(theme.colors.text)
                     }
                     .accessibilityLabel(CreateText.text("create_close_funnel"))
