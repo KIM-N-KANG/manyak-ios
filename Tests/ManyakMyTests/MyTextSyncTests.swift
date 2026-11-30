@@ -84,34 +84,40 @@ struct MyFormLayoutTests {
         return layout
     }
 
-    @Test("이미 보이는 칸은 스크롤하지 않는다")
+    @Test("칸과 위아래 여백까지 이미 보이면 스크롤하지 않는다")
     func keepsVisibleField() {
         let layout = layout(field: CGRect(x: 0, y: 200, width: 300, height: 80))
-        #expect(layout.anchorToReveal("field", whileTyping: false) == nil)
+        #expect(layout.offsetToReveal("field", whileTyping: false, margin: 16) == nil)
     }
 
-    @Test("아래로 가린 칸은 아래에, 위로 가린 칸은 위에 맞춘다")
-    func alignsHiddenEdge() {
-        #expect(
-            layout(field: CGRect(x: 0, y: 450, width: 300, height: 80)).anchorToReveal("field", whileTyping: false)
-                == .bottom
-        )
-        #expect(
-            layout(field: CGRect(x: 0, y: 60, width: 300, height: 80)).anchorToReveal("field", whileTyping: false)
-                == .top
-        )
+    @Test("아래로 가린 칸은 아래 여백까지, 위로 가린 칸은 위 여백까지 보이게 지금 위치에서 그만큼 스크롤한다")
+    func revealsHiddenEdgeWithMargin() {
+        let below = layout(field: CGRect(x: 0, y: 450, width: 300, height: 80))
+        #expect(below.offsetToReveal("field", whileTyping: false, margin: 16) == 46)
+        below.contentOffset = 30
+        #expect(below.offsetToReveal("field", whileTyping: false, margin: 16) == 76)
+
+        let above = layout(field: CGRect(x: 0, y: 60, width: 300, height: 80))
+        #expect(above.offsetToReveal("field", whileTyping: false, margin: 16) == -56)
+    }
+
+    @Test("칸이 보이는 범위 끝에 딱 붙어 있으면 여백만큼 더 스크롤한다")
+    func keepsMarginFromEdge() {
+        let layout = layout(field: CGRect(x: 0, y: 420, width: 300, height: 80))
+        #expect(layout.offsetToReveal("field", whileTyping: false, margin: 0) == nil)
+        #expect(layout.offsetToReveal("field", whileTyping: false, margin: 16) == 16)
     }
 
     @Test("보이는 범위보다 큰 칸은 누를 때 위에, 입력 중에는 아래에 맞춘다")
     func alignsTallField() {
         let layout = layout(field: CGRect(x: 0, y: 150, width: 300, height: 600))
-        #expect(layout.anchorToReveal("field", whileTyping: false) == .top)
-        #expect(layout.anchorToReveal("field", whileTyping: true) == .bottom)
+        #expect(layout.offsetToReveal("field", whileTyping: false, margin: 16) == 34)
+        #expect(layout.offsetToReveal("field", whileTyping: true, margin: 16) == 266)
     }
 
     @Test("위치를 모르면 스크롤하지 않는다")
     func skipsUnknownField() {
-        #expect(MyFormLayout().anchorToReveal("field", whileTyping: false) == nil)
+        #expect(MyFormLayout().offsetToReveal("field", whileTyping: false, margin: 16) == nil)
     }
 
     @Test("키보드가 하단 막대보다 올라오면 키보드 위 끝까지만 보이고 그 높이만큼 스크롤 여백을 둔다")
@@ -124,6 +130,6 @@ struct MyFormLayoutTests {
         layout.keyboardTop = 420
         #expect(layout.viewport?.bottom == 420)
         #expect(layout.keyboardOverlap == 80)
-        #expect(layout.anchorToReveal("field", whileTyping: false) == .bottom)
+        #expect(layout.offsetToReveal("field", whileTyping: false, margin: 16) == 56)
     }
 }
