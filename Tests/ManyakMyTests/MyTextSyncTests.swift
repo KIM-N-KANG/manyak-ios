@@ -94,11 +94,22 @@ struct MyFormLayoutTests {
     func revealsHiddenEdgeWithMargin() {
         let below = layout(field: CGRect(x: 0, y: 450, width: 300, height: 80))
         #expect(below.offsetToReveal("field", whileTyping: false, margin: 16) == 46)
-        below.contentOffset = 30
+        below.scrollRange.offset = 30
         #expect(below.offsetToReveal("field", whileTyping: false, margin: 16) == 76)
 
         let above = layout(field: CGRect(x: 0, y: 60, width: 300, height: 80))
-        #expect(above.offsetToReveal("field", whileTyping: false, margin: 16) == -56)
+        above.scrollRange.offset = 100
+        #expect(above.offsetToReveal("field", whileTyping: false, margin: 16) == 44)
+    }
+
+    @Test("스크롤할 수 있는 범위를 넘겨 스크롤하지 않는다")
+    func clampsToScrollableRange() {
+        let above = layout(field: CGRect(x: 0, y: 60, width: 300, height: 80))
+        #expect(above.offsetToReveal("field", whileTyping: false, margin: 16) == 0)
+
+        let below = layout(field: CGRect(x: 0, y: 450, width: 300, height: 80))
+        below.scrollRange = MyFormLayout.ScrollRange(offset: 10, maxOffset: 40)
+        #expect(below.offsetToReveal("field", whileTyping: false, margin: 16) == 40)
     }
 
     @Test("칸이 보이는 범위 끝에 딱 붙어 있으면 여백만큼 더 스크롤한다")

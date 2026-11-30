@@ -164,6 +164,8 @@ struct MyTextField: View {
                         .manyakTextStyle(theme.typography.input)
                         // 입력창 바탕 위에서 4.5:1을 넘도록 textSubtlest 대신 textSubtle을 씁니다.
                         .foregroundStyle(theme.colors.textSubtle)
+                        // 하드웨어 키보드의 Tab이나 전체 키보드 접근으로도 포커스를 받지 않게 합니다.
+                        .disabled(true)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }

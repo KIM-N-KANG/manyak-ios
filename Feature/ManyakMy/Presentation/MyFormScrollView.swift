@@ -70,11 +70,15 @@ struct MyFormScrollView<Content: View, Bar: View>: View {
             content
         }
         .scrollPosition($position)
-        .onScrollGeometryChange(for: CGFloat.self) {
+        .onScrollGeometryChange(for: MyFormLayout.ScrollRange.self) { geometry in
             // `scrollTo(y:)`는 내용 맨 위가 0이고 `contentOffset`은 위 안쪽 여백(내비게이션 바)만큼 음수에서 시작합니다.
-            $0.contentOffset.y + $0.contentInsets.top
-        } action: { _, offset in
-            layout.contentOffset = offset
+            let insets = geometry.contentInsets.top + geometry.contentInsets.bottom
+            return MyFormLayout.ScrollRange(
+                offset: geometry.contentOffset.y + geometry.contentInsets.top,
+                maxOffset: max(0, geometry.contentSize.height + insets - geometry.containerSize.height)
+            )
+        } action: { _, range in
+            layout.scrollRange = range
         }
         .scrollDismissesKeyboard(.interactively)
         // 키보드를 내리는 버튼을 따로 두지 않으므로 내용이 짧아도 언제나 끌어서 키보드를 내릴 수 있게 합니다.
@@ -164,8 +168,12 @@ final class MyFormLayout {
         return max(0, scrollFrame.bottom - keyboardTop)
     }
     var focusedField: AnyHashable?
-    /// 스크롤 영역의 지금 세로 위치입니다. 내용 맨 위가 보이면 0입니다.
-    var contentOffset: CGFloat = 0
+    /// 스크롤 영역의 지금 세로 위치와 끝까지 내렸을 때의 위치입니다. 내용 맨 위가 보이면 0입니다.
+    struct ScrollRange: Equatable {
+        var offset: CGFloat = 0
+        var maxOffset: CGFloat = .greatestFiniteMagnitude
+    }
+    var scrollRange = ScrollRange()
 
     /// 칸과 위아래 `margin`이 보이는 범위를 벗어났으면 스크롤할 세로 위치를 돌려줍니다. 이미 보이면 스크롤하지 않습니다.
     /// 아래로 가렸으면 칸 아래 끝을, 위로 가렸으면 위 끝을 보이는 범위 끝에 맞춥니다. 칸이 보이는 범위보다 크면
@@ -183,7 +191,8 @@ final class MyFormLayout {
         } else {
             return nil
         }
-        return contentOffset + distance
+        // 내용 끝을 넘겨 스크롤하면 내비게이션 바 아래나 내용 끝에 빈 띠가 남으므로 스크롤할 수 있는 범위 안에 둡니다.
+        return min(max(scrollRange.offset + distance, 0), scrollRange.maxOffset)
     }
 }
 
