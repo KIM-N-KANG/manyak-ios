@@ -77,7 +77,7 @@ struct NoticeListContent: View {
             case .failed:
                 ManyakLoadFailedView(message: NoticeText.loadFailed, onRetry: onRetry)
             case .loaded where state.notices.isEmpty:
-                ManyakContentUnavailableView(NoticeText.empty, icon: .megaphone)
+                ManyakContentUnavailableView(NoticeText.empty)
             case .loaded:
                 list
             }

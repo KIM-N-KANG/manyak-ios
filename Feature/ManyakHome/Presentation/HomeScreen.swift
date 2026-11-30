@@ -96,7 +96,7 @@ public struct HomeScreen<Footer: View>: View {
         case .failed:
             ManyakLoadFailedView(message: StoryText.loadFailed) { store.send(.retry) }
         default:
-            ManyakContentUnavailableView(HomeText.storiesEmpty, icon: .bookOpen)
+            ManyakContentUnavailableView(HomeText.storiesEmpty)
         }
     }
 }

@@ -128,28 +128,25 @@ extension ManyakSkeletonBlock where S == Capsule {
     }
 }
 
-/// 시스템 빈 화면 부품(`ContentUnavailableView`)에 앱 아이콘과 글자 토큰을 입힌 상태 화면입니다.
+/// 시스템 빈 화면 부품(`ContentUnavailableView`)에 글자 토큰을 입힌 상태 화면입니다.
 ///
-/// 남은 영역 가운데에 아이콘, 제목, 설명과 동작을 차례로 둡니다. 빈 목록, 못 찾음, 불러오기 실패처럼
-/// 화면이나 영역 전체를 대신하는 자리에 씁니다. 아이콘은 장식이라 VoiceOver는 제목, 설명, 동작 순으로 읽습니다.
+/// 남은 영역 가운데에 제목, 설명과 동작을 차례로 둡니다. 아이콘은 두지 않습니다. 빈 목록, 못 찾음, 불러오기 실패처럼
+/// 화면이나 영역 전체를 대신하는 자리에 씁니다.
 public struct ManyakContentUnavailableView<Actions: View>: View {
     @Environment(\.manyakTheme) private var theme
-    // 시스템 부품의 기호 아이콘처럼 글자 크기 설정에 따라 아이콘도 키웁니다.
-    @ScaledMetric(relativeTo: .title) private var iconScale: CGFloat = 1
+    // 동작 위 여백을 글자 크기에 맞춰 키웁니다.
+    @ScaledMetric(relativeTo: .body) private var actionsGapScale: CGFloat = 1
 
     private let title: String
-    private let icon: ManyakIcon
     private let description: String?
     private let actions: Actions
 
     public init(
         _ title: String,
-        icon: ManyakIcon,
         description: String? = nil,
         @ViewBuilder actions: () -> Actions
     ) {
         self.title = title
-        self.icon = icon
         self.description = description
         self.actions = actions()
     }
@@ -165,17 +162,9 @@ public struct ManyakContentUnavailableView<Actions: View>: View {
 
     private var content: some View {
         ContentUnavailableView {
-            Label {
-                Text(title)
-                    .manyakTextStyle(theme.typography.titleLarge)
-                    .foregroundStyle(theme.colors.text)
-            } icon: {
-                Image(icon)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: theme.sizes.stateIcon * iconScale, height: theme.sizes.stateIcon * iconScale)
-                    .foregroundStyle(theme.colors.textSubtlest)
-            }
+            Text(title)
+                .manyakTextStyle(theme.typography.titleLarge)
+                .foregroundStyle(theme.colors.text)
         } description: {
             if let description {
                 Text(description)
@@ -183,18 +172,21 @@ public struct ManyakContentUnavailableView<Actions: View>: View {
                     .foregroundStyle(theme.colors.textSubtle)
             }
         } actions: {
+            // 시스템 부품은 설명이 없으면 제목과 동작 사이를 거의 띄우지 않습니다.
+            // 설명이 있을 때와 비슷한 간격이 되게 이때만 위 여백을 더합니다.
             actions
+                .padding(.top, description == nil ? theme.spacing.section * actionsGapScale : 0)
         }
     }
 }
 
 extension ManyakContentUnavailableView where Actions == EmptyView {
-    public init(_ title: String, icon: ManyakIcon, description: String? = nil) {
-        self.init(title, icon: icon, description: description) { EmptyView() }
+    public init(_ title: String, description: String? = nil) {
+        self.init(title, description: description) { EmptyView() }
     }
 }
 
-/// 최초 로드 실패 자리입니다. 도메인의 실패 문구를 제목으로, 중립 버튼 "다시 시도"를 동작으로 둡니다.
+/// 최초 로드 실패 자리입니다. 도메인의 실패 문구를 제목으로, 공용 중립 버튼 "다시 시도"를 동작으로 둡니다.
 public struct ManyakLoadFailedView: View {
     private let message: String
     private let retryTitle: String?
@@ -208,7 +200,7 @@ public struct ManyakLoadFailedView: View {
     }
 
     public var body: some View {
-        ManyakContentUnavailableView(message, icon: .alertTriangle) {
+        ManyakContentUnavailableView(message) {
             ManyakButton(
                 retryTitle ?? String(localized: "common_retry", bundle: .module),
                 role: .neutral,

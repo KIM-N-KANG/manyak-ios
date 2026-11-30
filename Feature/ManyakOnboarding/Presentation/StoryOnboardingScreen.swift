@@ -124,7 +124,7 @@ public struct StoryOnboardingScreen: View {
                 ManyakLoadFailedView(message: StoryText.loadFailed) { store.send(.retry) }
                     .transition(.opacity)
             case .empty:
-                ManyakContentUnavailableView(StoryOnboardingText.empty, icon: .bookOpen)
+                ManyakContentUnavailableView(StoryOnboardingText.empty)
                     .transition(.opacity)
             case .ready:
                 StoryOnboardingCarouselFrame { metrics in

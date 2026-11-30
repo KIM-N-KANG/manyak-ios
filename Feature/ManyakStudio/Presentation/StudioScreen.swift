@@ -78,7 +78,7 @@ public struct StudioScreen: View {
         case .failed:
             ManyakLoadFailedView(message: StoryText.loadFailed) { store.send(.retry) }
         case .empty:
-            ManyakContentUnavailableView(StudioText.empty, icon: .pen)
+            ManyakContentUnavailableView(StudioText.empty)
         case .list:
             list
         }

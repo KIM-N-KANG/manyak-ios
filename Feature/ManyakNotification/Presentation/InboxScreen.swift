@@ -245,7 +245,7 @@ private struct InboxEmpty: View {
 
     var body: some View {
         let text = InboxText.empty(category)
-        ManyakContentUnavailableView(text.title, icon: .bell, description: text.description)
+        ManyakContentUnavailableView(text.title, description: text.description)
     }
 }
 
