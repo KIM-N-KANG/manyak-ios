@@ -1145,17 +1145,6 @@
         }
       }
     },
-    "persona_delete_cancel": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "남겨두기"
-          }
-        }
-      }
-    },
     "persona_delete_description": {
       "extractionState": "manual",
       "localizations": {

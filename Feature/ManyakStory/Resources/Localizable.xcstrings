@@ -463,17 +463,6 @@
         }
       }
     },
-    "studio_delete_dialog_cancel": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "닫기"
-          }
-        }
-      }
-    },
     "studio_delete_dialog_description": {
       "extractionState": "manual",
       "localizations": {
