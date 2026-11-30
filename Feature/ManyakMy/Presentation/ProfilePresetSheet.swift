@@ -37,15 +37,7 @@ struct ProfilePresetSheet: View {
                     }
                 }
             case .failed:
-                VStack(spacing: theme.spacing.component) {
-                    Text(MyText.presetLoadFailed)
-                        .manyakTextStyle(theme.typography.bodyLargeStrong)
-                        .foregroundStyle(theme.colors.text)
-                        .multilineTextAlignment(.center)
-                    ManyakButton(MyText.retry, role: .neutral, action: onRetry)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, theme.spacing.block)
+                ManyakLoadFailedView(message: MyText.presetLoadFailed, retryTitle: MyText.retry, onRetry: onRetry)
             case .ready:
                 ScrollView {
                     grid {

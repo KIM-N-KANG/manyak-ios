@@ -91,27 +91,10 @@ struct PersonaListContentView: View {
                     .manyakAppearsAfterDelay()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed:
-                VStack(spacing: theme.spacing.component) {
-                    Text(MyText.personaListLoadFailed)
-                        .manyakTextStyle(theme.typography.bodyLargeStrong)
-                        .foregroundStyle(theme.colors.text)
-                        .multilineTextAlignment(.center)
-                    ManyakButton(MyText.retry, role: .neutral, action: onRetry)
-                }
-                .padding(.horizontal, theme.spacing.gutter)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ManyakLoadFailedView(message: MyText.personaListLoadFailed, retryTitle: MyText.retry, onRetry: onRetry)
             case .empty:
-                ScrollView {
-                    VStack(spacing: theme.spacing.section) {
-                        Text(MyText.personaListEmpty)
-                            .manyakTextStyle(theme.typography.bodyMedium)
-                            .foregroundStyle(theme.colors.textSubtle)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                        PersonaAddButton(action: onAdd)
-                    }
-                    .padding(.horizontal, theme.spacing.gutter)
-                    .padding(.vertical, theme.spacing.block)
+                ManyakContentUnavailableView(MyText.personaListEmpty, icon: .personalCard) {
+                    PersonaAddButton(action: onAdd)
                 }
             case .list(let personas):
                 ScrollView {

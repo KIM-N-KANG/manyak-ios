@@ -258,19 +258,9 @@ private struct ProfileEditSkeleton: View {
 
 /// 프로필 조회 실패 자리입니다. 남은 영역 가운데에 안내와 "다시 시도하기"를 둡니다.
 private struct ProfileEditLoadFailed: View {
-    @Environment(\.manyakTheme) private var theme
-
     let onRetry: () -> Void
 
     var body: some View {
-        VStack(spacing: theme.spacing.component) {
-            Text(MyText.profileLoadFailed)
-                .manyakTextStyle(theme.typography.bodyLargeStrong)
-                .foregroundStyle(theme.colors.text)
-                .multilineTextAlignment(.center)
-            ManyakButton(MyText.retry, role: .neutral, action: onRetry)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, theme.spacing.gutter)
+        ManyakLoadFailedView(message: MyText.profileLoadFailed, retryTitle: MyText.retry, onRetry: onRetry)
     }
 }
