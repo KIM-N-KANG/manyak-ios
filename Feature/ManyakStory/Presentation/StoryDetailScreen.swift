@@ -199,7 +199,7 @@ public struct StoryDetailScreen: View {
                         onMetaTop: { metaTop = $0 }
                     )
                 }
-                // 표지는 상태 바와 막대 아래까지 채웁니다. 막대 위 가장자리 효과는 시스템 기본입니다.
+                // 표지는 상태 바와 막대 아래까지 채웁니다. 막대 위 가장자리 효과는 앱 루트가 지정한 soft 모양입니다.
                 .ignoresSafeArea(edges: .top)
                 .defaultScrollAnchor(Self.debugInitialAnchor)
             }

@@ -17,6 +17,10 @@ struct ManyakApp: App {
         // private 타입은 이름에 실행마다 바뀌는 주소가 들어가 시스템 종료 뒤 복원 값을 찾지 못합니다.
         WindowGroup(id: "main") {
             root
+                // 막대에 유리 바탕이 없는 글자(제목, 탭 루트의 로고와 제목)가 있으면 시스템은 위쪽 가장자리 효과를 막대 높이의
+                // 균일한 흐림 띠와 경계선(hard)으로 바꿉니다. 모든 화면이 막대 바탕 없이 내용이 부드럽게 흐려지는 모양이 되도록
+                // 시스템 효과의 soft 모양을 앱 전체에 지정합니다.
+                .scrollEdgeEffectStyle(.soft, for: .top)
                 .manyakImageLoader(services.imageLoader)
                 .manyakToastOverlay(services.toast)
                 .manyakTheme()
