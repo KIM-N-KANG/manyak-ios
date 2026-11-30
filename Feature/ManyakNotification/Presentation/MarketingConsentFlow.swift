@@ -17,6 +17,8 @@ public final class MarketingConsentFlow {
     }
 
     public private(set) var reask = Reask.hidden
+    /// 묻는 차례가 될 때마다 오릅니다. 저장 실패로 다시 묻는 차례가 화면에 바뀐 값으로 보이지 않아도 알림창을 다시 띄웁니다.
+    public private(set) var reaskAttempt = 0
     /// 저장에 성공한 처리 결과입니다. 닫을 때까지 알림창으로 보입니다.
     public private(set) var notice: ConsentNotice?
     public private(set) var isSavingAnswer = false
@@ -107,6 +109,7 @@ public final class MarketingConsentFlow {
         else { return }
         askedSettings = settings
         reask = .asking
+        reaskAttempt += 1
     }
 
     public func accept() async {
@@ -120,6 +123,7 @@ public final class MarketingConsentFlow {
         guard epoch == started else { return }
         guard case .success = saved else {
             reask = .asking
+            reaskAttempt += 1
             onSaveFailed(SettingsText.saveFailed)
             return
         }

@@ -176,17 +176,20 @@ extension View {
     /// 광고 알림 재질문 알림창입니다. `isAsking`이 `true`인 동안 띄우고 닫기는 거절, 받기는 동의입니다.
     ///
     /// 받기를 누르면 저장하는 동안 알림창이 내려가 있고, 저장에 실패해 다시 묻는 차례가 되면 다시 뜹니다.
+    /// - Parameter attempt: 묻는 차례의 번호입니다. 바뀌면 `isAsking`이 그대로 `true`여도 알림창을 다시 띄웁니다.
     public func marketingConsentAlert(
         isAsking: Bool,
+        attempt: Int,
         onAccept: @escaping () -> Void,
         onDecline: @escaping () -> Void
     ) -> some View {
-        modifier(MarketingConsentAlert(isAsking: isAsking, onAccept: onAccept, onDecline: onDecline))
+        modifier(MarketingConsentAlert(isAsking: isAsking, attempt: attempt, onAccept: onAccept, onDecline: onDecline))
     }
 }
 
 private struct MarketingConsentAlert: ViewModifier {
     let isAsking: Bool
+    let attempt: Int
     let onAccept: () -> Void
     let onDecline: () -> Void
 
@@ -198,12 +201,12 @@ private struct MarketingConsentAlert: ViewModifier {
             .alert(SettingsText.consentTitle, isPresented: $isPresented) {
                 Button(SettingsText.consentDecline, role: .cancel, action: onDecline)
                 Button(SettingsText.consentAccept, action: onAccept)
-                    .keyboardShortcut(.defaultAction)
             } message: {
                 Text(SettingsText.consentDescription)
             }
-            .onChange(of: isAsking, initial: true) { _, asking in
-                isPresented = asking
+            // 저장이 곧바로 실패하면 묻는 중이 바뀌지 않은 것처럼 보이므로 차례 번호도 함께 봅니다.
+            .onChange(of: isAsking ? attempt : nil, initial: true) { _, asking in
+                isPresented = asking != nil
             }
     }
 }

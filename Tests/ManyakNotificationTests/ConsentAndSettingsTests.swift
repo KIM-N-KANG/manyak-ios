@@ -152,10 +152,13 @@ struct MarketingConsentFlowTests {
         )
         await flow.prepareReask()
         #expect(flow.reask == .asking)
+        #expect(flow.reaskAttempt == 1)
 
         api.saveResult = .failure(.network)
         await flow.accept()
         #expect(flow.reask == .asking)
+        // 알림창은 받기를 누르면 내려가므로 묻는 차례 번호가 바뀌어야 다시 뜬다.
+        #expect(flow.reaskAttempt == 2)
         #expect(failures == 1)
 
         flow.decline()

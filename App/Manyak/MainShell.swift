@@ -63,6 +63,7 @@ struct MainShell: View {
             Color.clear
                 .marketingConsentAlert(
                     isAsking: asksMarketingConsent,
+                    attempt: consent.reaskAttempt,
                     onAccept: { Task { await consent.accept() } },
                     onDecline: { consent.decline() }
                 )

@@ -99,6 +99,7 @@
                 )
                 .marketingConsentAlert(
                     isAsking: isAsking,
+                    attempt: 1,
                     onAccept: { isAsking = false },
                     onDecline: { isAsking = false }
                 )
