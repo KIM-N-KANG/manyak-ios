@@ -253,7 +253,7 @@
                 + #"neIntro":"입대는 의무라지만, 잘생긴 선임 둘 중 하나를 고르는 훈련은 받은 적 없","genres":["군대 로맨스"],"turnCount":19,"likeCou"#
                 + #"nt":0},{"id":"18bf47f9-1cf6-50a2-bae5-b4fcc531b0ec","isOriginal":true,"thumbnailUrlSm":"https:/"#
                 + #"/dev-cdn.manyak.app/thumbnails/originals/18bf47f9-1cf6-50a2-bae5-b4fcc531b0ec_f270561a.webp","t"#
-                + #"itle":"고려에서 카드 되나요","oneLineIntro":"카드 결제는 한 번도 안 됐는데, 단말기가 뱉은 영수증 한 장이 개경 시","genres":["타임슬립 코"#
+                + #"itle":"고려에서 카드 되나요","oneLineIntro":"단말기가 뱉은 영수증 한 장이 개경 시","genres":["타임슬립 코"#
                 + #"미디"],"turnCount":0,"likeCount":0},{"id":"cca6358a-0ef3-4709-88d1-100b9faeeca8","isOriginal":tru"#
                 + #"e,"thumbnailUrlSm":"https://dev-cdn.manyak.app/thumbnails/originals/cca6358a-0ef3-4709-88d1-100"#
                 + #"b9faeeca8_6af3bd83.webp","title":"0호선","oneLineIntro":"자정을 넘긴 막차가 존재하지 않는 노선 0호선으로 미끄러지고, 살아서 내"#
