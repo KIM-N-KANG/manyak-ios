@@ -46,15 +46,6 @@ public struct LegalDocumentScreen: View {
         .background(theme.colors.surface)
         .navigationTitle(document.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(document.title)
-                    .manyakTextStyle(theme.typography.bodyLargeStrong)
-                    .foregroundStyle(theme.colors.text)
-                    .lineLimit(1)
-                    .accessibilityAddTraits(.isHeader)
-            }
-        }
         .task { store.send(.appeared) }
     }
 
@@ -67,8 +58,10 @@ public struct LegalDocumentScreen: View {
     }
 }
 
-/// 동의 시트 위에 전체 화면으로 여는 문서입니다. 닫기 버튼은 체크가 그대로인 시트로 돌아갑니다.
+/// 동의 시트 위에 전체 화면으로 여는 문서입니다. 시스템 닫기 버튼은 체크가 그대로인 시트로 돌아갑니다.
 struct LegalDocumentCover: View {
+    @Environment(\.manyakTheme) private var theme
+
     let document: LegalDocument
     let links: LegalDocumentLinks
     let analytics: any AnalyticsTracking
@@ -78,12 +71,10 @@ struct LegalDocumentCover: View {
         NavigationStack {
             LegalDocumentScreen(document: document, links: links, analytics: analytics)
                 .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        ManyakIconButton(
-                            .arrowBack,
-                            accessibilityName: String(localized: "legal_back", bundle: .module),
-                            action: onClose
-                        )
+                    ToolbarItem(placement: .cancellationAction) {
+                        // 시스템 강조색 대신 다른 막대 아이콘과 같은 text 색으로 둡니다.
+                        Button(role: .close, action: onClose)
+                            .tint(theme.colors.text)
                     }
                 }
         }

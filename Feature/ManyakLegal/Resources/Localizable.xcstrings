@@ -199,17 +199,6 @@
         }
       }
     },
-    "legal_back": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "뒤로"
-          }
-        }
-      }
-    },
     "legal_external_open_failed": {
       "extractionState": "manual",
       "localizations": {
