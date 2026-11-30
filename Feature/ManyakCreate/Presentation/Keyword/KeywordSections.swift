@@ -527,10 +527,9 @@ struct AddKeywordSheet: View {
         }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(role: .confirm, action: submit) {
-                    Label(CreateText.text("create_dialog_add"), systemImage: "checkmark")
-                }
-                .tint(theme.colors.brand)
+                Button(role: .confirm, action: submit)
+                    .accessibilityLabel(CreateText.text("create_dialog_add"))
+                    .tint(theme.colors.brand)
             }
         }
         .presentationDetents([.medium])
