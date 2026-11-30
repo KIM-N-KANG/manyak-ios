@@ -390,7 +390,7 @@ private struct ChatComposerChip: View {
                 )
                 .overlay { theme.shapes.menuItem.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth) }
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.menuItem))
+        .buttonStyle(.manyakPressable(theme.shapes.menuItem))
     }
 }
 
@@ -427,7 +427,7 @@ struct ChatSendButton: View {
                 in: theme.shapes.menuItem
             )
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.menuItem))
+        .buttonStyle(.manyakPressable(theme.shapes.menuItem))
         .disabled(!isEnabled)
         .accessibilityLabel(accessibilityName)
     }

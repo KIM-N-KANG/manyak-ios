@@ -170,7 +170,7 @@ public struct ManyakOptionRow: View {
             .padding(.horizontal, theme.spacing.compact)
             .frame(minHeight: theme.sizes.control)
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.menuItem))
+        .buttonStyle(.manyakPressable(theme.shapes.menuItem))
         .disabled(isInProgress)
     }
 }

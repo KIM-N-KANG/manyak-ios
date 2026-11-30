@@ -254,7 +254,7 @@ private struct ViewDocumentButton: View {
                 .padding(.horizontal, theme.spacing.compact)
                 .frame(minHeight: theme.sizes.minimumTouchTarget)
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.menuItem))
+        .buttonStyle(.manyakPressable(theme.shapes.menuItem))
         .accessibilityLabel(
             String(format: String(localized: "consent_view_document_description", bundle: .module), document.title)
         )

@@ -22,7 +22,7 @@ struct MyProfileHeader: View {
                 Button(action: onEdit) {
                     MyProfileHeaderLayout(profile: profile, layer: .row, onLink: onLink)
                 }
-                .buttonStyle(.manyakPressedOverlay(Rectangle()))
+                .buttonStyle(.manyakPressable(Rectangle()))
                 .accessibilityLabel(profile.nickname)
                 .accessibilityHint(MyText.profileEditAction)
                 // 칩 층이 위에 그려져도 VoiceOver는 닉네임을 먼저 읽습니다.
@@ -170,7 +170,7 @@ private struct MyLinkedAccountRow: View {
                                 )
                         }
                 }
-                .buttonStyle(.manyakPressedOverlay(Capsule()))
+                .buttonStyle(.manyakPressable(Capsule()))
                 .accessibilityLabel(MyText.linkButton(provider))
             }
         }

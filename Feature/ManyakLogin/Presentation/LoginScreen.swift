@@ -244,7 +244,7 @@ private struct ProviderButton: View {
             .frame(maxWidth: .infinity, minHeight: theme.sizes.control)
             .background(theme.colors[keyPath: kind.container], in: theme.shapes.control)
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.control))
+        .buttonStyle(.manyakPressable(theme.shapes.control))
         .disabled(isLocked)
         // 제공자 지침 색을 지키려고 비활성 색 대신 흐리게만 합니다.
         .opacity(isLocked ? lockedOpacity : 1)
@@ -282,7 +282,7 @@ private struct LegalLinks: View {
                 .manyakTextStyle(theme.typography.labelSmall)
                 .foregroundStyle(theme.colors.textSubtle)
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.menuItem))
+        .buttonStyle(.manyakPressable(theme.shapes.menuItem))
         .accessibilityAddTraits(.isLink)
     }
 }

@@ -113,7 +113,7 @@ private struct WithdrawalCheckRow: View {
             .background(theme.colors.surfaceRaised, in: theme.shapes.card)
             .contentShape(theme.shapes.card)
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.card))
+        .buttonStyle(.manyakPressable(theme.shapes.card))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isChecked ? [.isButton, .isSelected] : .isButton)
     }

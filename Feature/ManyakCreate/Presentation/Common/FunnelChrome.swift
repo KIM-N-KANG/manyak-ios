@@ -171,7 +171,7 @@ struct KeywordAddButton: View {
             }
             .contentShape(theme.shapes.control)
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.control))
+        .buttonStyle(.manyakPressable(theme.shapes.control))
         .disabled(!isEnabled)
     }
 }

@@ -75,7 +75,7 @@ struct StoryStartSheet: View {
                     .frame(minHeight: theme.sizes.control)
                     .contentShape(.rect)
                 }
-                .buttonStyle(.manyakPressedOverlay(Rectangle()))
+                .buttonStyle(.manyakPressable(Rectangle()))
             }
         }
     }
