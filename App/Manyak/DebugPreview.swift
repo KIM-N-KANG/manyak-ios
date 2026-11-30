@@ -106,7 +106,7 @@
                     onAccept: { isAsking = false },
                     onDecline: { isAsking = false }
                 )
-                // 실제 화면과 같은 문구로 파괴 확인(스토리 삭제)과 일반 확인(계정 연동)을 띄웁니다.
+                // 캡처할 때의 실제 문구로 파괴 확인(스토리 삭제)과 일반 확인(계정 연동)을 띄웁니다.
                 .manyakConfirmationAlert(
                     "스토리를 삭제할까요?",
                     isPresented: $isDeleteAlertPresented,
