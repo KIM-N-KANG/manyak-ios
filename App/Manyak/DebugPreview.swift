@@ -16,6 +16,7 @@
         case feedback
         case licenses
         case imageViewer
+        case components
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -32,6 +33,7 @@
             case .feedback: FeedbackPreview()
             case .licenses: OpenSourceLicensesPreview()
             case .imageViewer: ImageViewerThemePreview()
+            case .components: ManyakComponentPreview()
             }
         }
     }
