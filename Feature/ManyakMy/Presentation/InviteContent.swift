@@ -127,7 +127,6 @@ struct InviteContent: View {
                         role: .neutral,
                         isInProgress: state.redeem.isSubmitting,
                         fillsHeight: true,
-                        shape: .control,
                         controlSize: .regular,
                         action: onSubmit
                     )

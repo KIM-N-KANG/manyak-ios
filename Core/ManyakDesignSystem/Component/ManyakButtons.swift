@@ -14,13 +14,6 @@ public struct ManyakButton: View {
         case neutral
     }
 
-    public enum Shape: Sendable {
-        /// 시스템 기본 모양(iOS 26은 캡슐)
-        case system
-        /// 입력창과 같은 control 모서리. 입력창 옆에 붙는 버튼이 씁니다.
-        case control
-    }
-
     @Environment(\.manyakTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     // 시스템 버튼은 큰 글자에서 글자만 키우고 위아래 여백은 거의 그대로라, 늘어난 비율만큼 위아래 여백을 더합니다.
@@ -33,7 +26,6 @@ public struct ManyakButton: View {
     private let isInProgress: Bool
     private let fillsWidth: Bool
     private let fillsHeight: Bool
-    private let shape: Shape
     private let controlSize: ControlSize
     private let action: () -> Void
 
@@ -41,7 +33,6 @@ public struct ManyakButton: View {
     ///   - icon: 문구 앞에 두는 아이콘입니다.
     ///   - fillsHeight: 주어진 높이를 채웁니다. 입력창이나 옆 버튼과 높이를 맞출 때 부모에
     ///     `fixedSize(horizontal: false, vertical: true)`를 함께 둡니다.
-    ///   - shape: 입력창 옆 버튼은 `.control`을 씁니다.
     ///   - controlSize: 시스템 버튼 크기입니다. 콘텐츠 안 작은 버튼은 `.small`을 씁니다.
     public init(
         _ label: String,
@@ -50,7 +41,6 @@ public struct ManyakButton: View {
         isInProgress: Bool = false,
         fillsWidth: Bool = false,
         fillsHeight: Bool = false,
-        shape: Shape = .system,
         controlSize: ControlSize = .large,
         action: @escaping () -> Void
     ) {
@@ -60,7 +50,6 @@ public struct ManyakButton: View {
         self.isInProgress = isInProgress
         self.fillsWidth = fillsWidth
         self.fillsHeight = fillsHeight
-        self.shape = shape
         self.controlSize = controlSize
         self.action = action
     }
@@ -85,7 +74,6 @@ public struct ManyakButton: View {
                     .manyakMinimumTouchTarget()
             }
         )
-        .buttonBorderShape(borderShape)
         .tint(tint)
         .controlSize(controlSize)
         .allowsHitTesting(!isInProgress)
@@ -99,13 +87,6 @@ public struct ManyakButton: View {
     private var buttonRole: ButtonRole? { role == .destructive ? .destructive : nil }
 
     private var extraScale: CGFloat { max(0, textScale - 1) }
-
-    private var borderShape: ButtonBorderShape {
-        switch shape {
-        case .system: .automatic
-        case .control: .roundedRectangle(radius: theme.shapes.control.cornerSize.width)
-        }
-    }
 
     private var content: some View {
         HStack(spacing: theme.spacing.inline) {
