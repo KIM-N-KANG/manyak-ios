@@ -38,7 +38,7 @@ public struct InviteOnboardingSheet: View {
                 placeholder: MyText.inviteCodePlaceholder,
                 message: state.redeem.failure.map { .error(MyText.inviteRedeemFailure($0)) },
                 isEnabled: !state.isLocked,
-                options: MyTextInput.Options(autocapitalization: .allCharacters, autocorrection: .no, returnKey: .done),
+                options: MyTextField.Options(autocapitalization: .characters, disablesAutocorrection: true),
                 limited: InviteCode.sanitized,
                 onChange: { store.send(.codeChanged($0)) },
                 onSubmit: { store.send(.submit) }

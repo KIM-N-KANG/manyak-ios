@@ -74,30 +74,28 @@ struct PersonaFormContent: View {
     }
 
     private var form: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: theme.spacing.block) {
-                    headline
-                    basicInfo
-                    MyTextField(
-                        label: MyText.personaFeature,
-                        text: state.feature,
-                        placeholder: MyText.personaFeaturePlaceholder,
-                        counter: MyText.counter(state.feature.utf16.count, PersonaFormStore.featureMaxLength),
-                        message: state.errors.feature
-                            ? .error(MyText.personaErrorFeature) : .hint(MyText.personaFeatureHint),
-                        isEnabled: !state.isSubmitting,
-                        options: MyTextInput.Options(isSingleLine: false, returnKey: .default),
-                        limited: PersonaFormStore.limitedFeature,
-                        onChange: onFeature,
-                        minimumLines: 5
-                    )
-                }
-                .padding(.horizontal, theme.spacing.gutter)
-                .padding(.top, theme.spacing.section)
-                .padding(.bottom, theme.spacing.screenBottom)
+        MyFormScrollView {
+            VStack(alignment: .leading, spacing: theme.spacing.block) {
+                headline
+                basicInfo
+                MyTextField(
+                    label: MyText.personaFeature,
+                    text: state.feature,
+                    placeholder: MyText.personaFeaturePlaceholder,
+                    counter: MyText.counter(state.feature.utf16.count, PersonaFormStore.featureMaxLength),
+                    message: state.errors.feature
+                        ? .error(MyText.personaErrorFeature) : .hint(MyText.personaFeatureHint),
+                    isEnabled: !state.isSubmitting,
+                    options: MyTextField.Options(isSingleLine: false),
+                    limited: PersonaFormStore.limitedFeature,
+                    onChange: onFeature,
+                    minimumLines: 5
+                )
             }
-            .scrollDismissesKeyboard(.interactively)
+            .padding(.horizontal, theme.spacing.gutter)
+            .padding(.top, theme.spacing.section)
+            .padding(.bottom, theme.spacing.screenBottom)
+        } bar: {
             ManyakButton(
                 submitLabel,
                 isInProgress: state.isSubmitting,
@@ -153,8 +151,10 @@ struct PersonaFormContent: View {
                 HStack(alignment: .top, spacing: theme.spacing.compact) {
                     nameField
                     genderField
-                        .fixedSize()
+                        .fixedSize(horizontal: true, vertical: false)
                 }
+                // 성별 칸을 이름 칸과 같은 높이로 맞춥니다.
+                .fixedSize(horizontal: false, vertical: true)
             }
             Text(basicInfoMessage)
                 .manyakTextStyle(theme.typography.bodySmall)
@@ -215,7 +215,7 @@ private struct PersonaGenderSelect: View {
             HStack(spacing: theme.spacing.inline) {
                 Text(gender.map(MyText.genderName) ?? MyText.personaGender)
                     .manyakTextStyle(theme.typography.bodyMedium)
-                    .foregroundStyle(gender == nil ? theme.colors.textSubtlest : theme.colors.text)
+                    .foregroundStyle(gender == nil ? theme.colors.textSubtle : theme.colors.text)
                 Image(ManyakIcon.chevronDown)
                     .resizable()
                     .renderingMode(.template)
@@ -224,11 +224,12 @@ private struct PersonaGenderSelect: View {
             }
             .padding(.horizontal, theme.spacing.controlHorizontal)
             .padding(.vertical, theme.spacing.controlVertical)
-            .frame(minHeight: theme.sizes.input)
-            .background(theme.colors.surfaceRaised, in: theme.shapes.control)
+            .frame(minHeight: theme.sizes.input, maxHeight: .infinity)
+            // 옆 이름 입력창과 같은 캡슐과 바탕입니다.
+            .background(theme.colors.backgroundInput, in: theme.shapes.pill)
             .overlay {
-                theme.shapes.control.strokeBorder(
-                    hasError ? theme.colors.borderDanger : theme.colors.border,
+                theme.shapes.pill.strokeBorder(
+                    hasError ? theme.colors.borderDanger : .clear,
                     lineWidth: theme.sizes.inputBorderWidth
                 )
             }

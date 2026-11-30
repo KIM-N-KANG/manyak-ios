@@ -60,6 +60,8 @@ public struct ManyakShapes: Sendable {
     public let card: RoundedRectangle
     /// 20pt. 앱이 그리는 떠 있는 판
     public let overlay: RoundedRectangle
+    /// 20pt. 여러 줄 입력창. 한 줄 입력창은 `pill`(캡슐)이고 여러 줄은 캡슐이 될 수 없어 큰 둥근 사각형으로 둡니다.
+    public let textArea: RoundedRectangle
     /// 24pt. 화면의 주인공으로 크게 놓이는 카드
     public let featureCard: RoundedRectangle
     /// 배지, 칩, 아바타
@@ -72,6 +74,7 @@ public struct ManyakShapes: Sendable {
         control: RoundedRectangle(cornerRadius: 14),
         card: RoundedRectangle(cornerRadius: 16),
         overlay: RoundedRectangle(cornerRadius: 20),
+        textArea: RoundedRectangle(cornerRadius: 20),
         featureCard: RoundedRectangle(cornerRadius: 24),
         pill: Capsule()
     )
