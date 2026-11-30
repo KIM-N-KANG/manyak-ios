@@ -261,6 +261,8 @@ struct MyTextField: View {
     var hasError = false
     /// 비어 있어도 확보하는 줄 수입니다. 긴 글을 받는 칸이 처음부터 넉넉해 보이게 합니다.
     var minimumLines = 1
+    /// 입력 상자 오른쪽에 붙는 조작입니다. 입력 상자와 높이를 맞추므로 높이를 채우는 버튼을 둡니다.
+    var accessory: AnyView?
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.compact) {
@@ -270,52 +272,14 @@ struct MyTextField: View {
                     .foregroundStyle(theme.colors.text)
                     .accessibilityHidden(true)
             }
-            VStack(alignment: .trailing, spacing: theme.spacing.inline) {
-                // 자리 표시 문구도 같은 칸에 두어 큰 글자에서 여러 줄이 되어도 잘리지 않게 합니다.
-                ZStack(alignment: .topLeading) {
-                    if text.isEmpty, let placeholder {
-                        Text(placeholder)
-                            .manyakTextStyle(theme.typography.bodyMedium)
-                            .foregroundStyle(theme.colors.textSubtlest)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityHidden(true)
-                    }
-                    MyTextInput(
-                        text: text,
-                        isEditable: isEnabled,
-                        accessibilityName: label,
-                        options: options,
-                        limited: limited,
-                        focusRequest: focusRequest,
-                        isFocused: $isFocused,
-                        onChange: onChange,
-                        onSubmit: onSubmit
-                    )
+            if let accessory {
+                HStack(spacing: theme.spacing.compact) {
+                    box.frame(maxHeight: .infinity)
+                    accessory
                 }
-                .frame(
-                    minHeight: minimumLines > 1
-                        ? theme.typography.bodyMedium.metrics(for: dynamicTypeSize).lineHeight * CGFloat(minimumLines)
-                        : nil,
-                    alignment: .topLeading
-                )
-                if let counter {
-                    Text(counter)
-                        .manyakTextStyle(theme.typography.bodySmall)
-                        .foregroundStyle(theme.colors.textSubtle)
-                        .accessibilityHidden(true)
-                }
-            }
-            .padding(.horizontal, theme.spacing.controlHorizontal)
-            .padding(.vertical, theme.spacing.controlVertical)
-            .frame(minHeight: theme.sizes.input)
-            .background(theme.colors.surfaceRaised, in: theme.shapes.control)
-            .overlay {
-                theme.shapes.control.strokeBorder(borderColor, lineWidth: theme.sizes.inputBorderWidth)
-            }
-            .contentShape(theme.shapes.control)
-            // 입력창 바깥 여백을 눌러도 입력을 시작합니다.
-            .onTapGesture {
-                if isEnabled { focusRequest += 1 }
+                .fixedSize(horizontal: false, vertical: true)
+            } else {
+                box
             }
             if let message {
                 switch message {
@@ -329,6 +293,56 @@ struct MyTextField: View {
                         .foregroundStyle(theme.colors.textDanger)
                 }
             }
+        }
+    }
+
+    private var box: some View {
+        VStack(alignment: .trailing, spacing: theme.spacing.inline) {
+            // 자리 표시 문구도 같은 칸에 두어 큰 글자에서 여러 줄이 되어도 잘리지 않게 합니다.
+            ZStack(alignment: .topLeading) {
+                if text.isEmpty, let placeholder {
+                    Text(placeholder)
+                        .manyakTextStyle(theme.typography.bodyMedium)
+                        .foregroundStyle(theme.colors.textSubtlest)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityHidden(true)
+                }
+                MyTextInput(
+                    text: text,
+                    isEditable: isEnabled,
+                    accessibilityName: label,
+                    options: options,
+                    limited: limited,
+                    focusRequest: focusRequest,
+                    isFocused: $isFocused,
+                    onChange: onChange,
+                    onSubmit: onSubmit
+                )
+            }
+            .frame(
+                minHeight: minimumLines > 1
+                    ? theme.typography.bodyMedium.metrics(for: dynamicTypeSize).lineHeight * CGFloat(minimumLines)
+                    : nil,
+                alignment: .topLeading
+            )
+            if let counter {
+                Text(counter)
+                    .manyakTextStyle(theme.typography.bodySmall)
+                    .foregroundStyle(theme.colors.textSubtle)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, theme.spacing.controlHorizontal)
+        .padding(.vertical, theme.spacing.controlVertical)
+        .frame(minHeight: theme.sizes.input)
+        .background(theme.colors.surfaceRaised, in: theme.shapes.control)
+        .overlay {
+            theme.shapes.control.strokeBorder(borderColor, lineWidth: theme.sizes.inputBorderWidth)
+        }
+        .contentShape(theme.shapes.control)
+        // 입력창 바깥 여백을 눌러도 입력을 시작합니다.
+        .onTapGesture {
+            if isEnabled { focusRequest += 1 }
         }
     }
 
