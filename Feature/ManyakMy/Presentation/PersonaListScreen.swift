@@ -168,6 +168,7 @@ private struct PersonaRow: View {
                 accessibilityName: MyText.personaOptions(persona.name),
                 size: theme.sizes.controlSmall,
                 iconSize: theme.sizes.icon,
+                scaledLike: theme.typography.bodyLargeStrong,
                 tint: \.textSubtle,
                 action: onOptions
             )

@@ -219,7 +219,7 @@ private struct PersonaGenderSelect: View {
                 Image(ManyakIcon.chevronDown)
                     .resizable()
                     .renderingMode(.template)
-                    .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                    .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
                     .foregroundStyle(theme.colors.textSubtle)
             }
             .padding(.horizontal, theme.spacing.controlHorizontal)

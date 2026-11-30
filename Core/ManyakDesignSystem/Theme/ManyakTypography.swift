@@ -52,14 +52,19 @@ public struct ManyakTextStyle: Sendable, Equatable {
 
     /// 글자 크기 설정에 맞춰 키운 크기와 행간, 자간입니다. 행간과 자간은 크기에 대한 비율을 유지합니다.
     public func metrics(for dynamicTypeSize: DynamicTypeSize) -> Metrics {
-        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
-        let scaled = UIFontMetrics(forTextStyle: relativeTo.uiTextStyle)
-            .scaledValue(for: size, compatibleWith: traits)
+        let scaled = scaled(size, for: dynamicTypeSize)
         return Metrics(
             size: scaled,
             lineHeight: scaled * lineHeight / size,
             tracking: scaled * letterSpacing
         )
+    }
+
+    /// 기본 글자 크기에서 `value`인 길이를 이 글자 역할과 같은 비율로 키운 값입니다.
+    /// 아이콘처럼 글자 옆에 놓여 글자와 함께 커져야 하는 길이에 씁니다.
+    public func scaled(_ value: CGFloat, for dynamicTypeSize: DynamicTypeSize) -> CGFloat {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
+        return UIFontMetrics(forTextStyle: relativeTo.uiTextStyle).scaledValue(for: value, compatibleWith: traits)
     }
 
     public struct Metrics: Equatable, Sendable {

@@ -216,14 +216,14 @@ private struct ConsentCheckboxRow<Label: View>: View {
                     theme.shapes.checkbox.fill(theme.colors.brand)
                     Image(ManyakIcon.check)
                         .resizable()
-                        .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                        .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
                         .foregroundStyle(theme.colors.textInverse)
                 } else {
                     theme.shapes.checkbox.fill(theme.colors.surface)
                     theme.shapes.checkbox.strokeBorder(theme.colors.border, lineWidth: theme.sizes.selectionBorderWidth)
                 }
             }
-            .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+            .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
             label
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

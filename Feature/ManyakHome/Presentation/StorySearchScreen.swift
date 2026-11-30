@@ -280,9 +280,9 @@ private struct RecentSearchChip: View {
             Button(action: onRemove) {
                 Image(ManyakIcon.close)
                     .resizable()
-                    .frame(width: theme.sizes.chipCloseIcon, height: theme.sizes.chipCloseIcon)
+                    .manyakIconFrame(theme.sizes.chipCloseIcon, scaledLike: theme.typography.bodyMedium)
                     .foregroundStyle(theme.colors.textSubtle)
-                    .frame(width: theme.sizes.minimumTouchTarget, height: theme.sizes.input)
+                    .frame(minWidth: theme.sizes.minimumTouchTarget, minHeight: theme.sizes.input)
                     .expandingHitArea(to: theme.sizes.minimumTouchTarget)
             }
             .buttonStyle(.plain)

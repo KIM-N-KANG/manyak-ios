@@ -227,7 +227,7 @@ private struct ProviderButton: View {
             HStack(spacing: theme.spacing.compact) {
                 Image(kind.logo)
                     .resizable()
-                    .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                    .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.labelLarge)
                 Text(kind.label)
                     .manyakTextStyle(theme.typography.labelLarge)
             }

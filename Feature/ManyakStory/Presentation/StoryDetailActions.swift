@@ -52,7 +52,7 @@ struct StoryLikeButton: View {
         Button(action: action) {
             Image(isLiked ? ManyakIcon.heartFilled : .heartOutline)
                 .resizable()
-                .frame(width: theme.sizes.tabIcon, height: theme.sizes.tabIcon)
+                .manyakIconFrame(theme.sizes.tabIcon, scaledLike: theme.typography.labelLarge)
                 .foregroundStyle(isLiked ? theme.colors.textDanger : theme.colors.text)
         }
         .buttonStyle(.bordered)

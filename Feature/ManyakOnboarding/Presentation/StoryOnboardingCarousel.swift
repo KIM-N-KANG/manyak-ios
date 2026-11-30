@@ -266,7 +266,7 @@ private struct StoryOnboardingCard: View {
                 .lineLimit(1)
             Image(ManyakIcon.chevronRight)
                 .resizable()
-                .frame(width: theme.sizes.iconTiny, height: theme.sizes.iconTiny)
+                .manyakIconFrame(theme.sizes.iconTiny, scaledLike: theme.typography.labelSmall)
         }
         .foregroundStyle(theme.colors.textSubtlest)
         .fixedSize()

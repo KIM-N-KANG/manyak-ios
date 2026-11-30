@@ -124,6 +124,7 @@ struct ChatComposer: View {
                 accessibilityName: ChatText.removeBlock,
                 size: theme.sizes.controlSmall,
                 iconSize: theme.sizes.iconSmall,
+                scaledLike: theme.typography.bodyMedium,
                 tint: \.textSubtle
             ) {
                 remove(block)
@@ -403,12 +404,17 @@ struct ChatSendButton: View {
     }
 
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let kind: Kind
     let isEnabled: Bool
     let action: () -> Void
 
     var body: some View {
+        // 아이콘이 글자를 따라 커진 만큼만 바탕을 넓혀 안쪽 여백을 유지합니다.
+        let iconGrowth =
+            theme.typography.bodyMedium.scaled(theme.sizes.iconSmall, for: dynamicTypeSize) - theme.sizes.iconSmall
+        let side = theme.sizes.controlSmall + iconGrowth
         Button(action: action) {
             ZStack {
                 switch kind {
@@ -417,11 +423,11 @@ struct ChatSendButton: View {
                 case .send, .random:
                     Image(kind == .send ? ManyakIcon.arrowUp : ManyakIcon.playFilled)
                         .resizable()
-                        .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                        .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
                         .foregroundStyle(isEnabled ? theme.colors.textInverse : theme.colors.textDisabled)
                 }
             }
-            .frame(width: theme.sizes.controlSmall, height: theme.sizes.controlSmall)
+            .frame(width: side, height: side)
             .background(
                 isEnabled || kind == .spinner ? theme.colors.brand : theme.colors.backgroundDisabled,
                 in: theme.shapes.menuItem

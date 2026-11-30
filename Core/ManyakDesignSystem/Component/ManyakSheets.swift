@@ -157,13 +157,13 @@ public struct ManyakOptionRow: View {
             HStack(spacing: theme.spacing.component) {
                 Image(icon)
                     .resizable()
-                    .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                    .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
                 Text(label)
                     .manyakTextStyle(theme.typography.bodyLarge)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if isInProgress {
                     ManyakProgressView(controlSize: .small)
-                        .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                        .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
                 }
             }
             .foregroundStyle(color)

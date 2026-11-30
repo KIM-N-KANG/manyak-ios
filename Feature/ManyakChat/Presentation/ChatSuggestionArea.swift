@@ -45,6 +45,7 @@ struct ChatSuggestionArea: View {
                 accessibilityName: ChatText.suggestionFill,
                 size: theme.sizes.controlSmall,
                 iconSize: theme.sizes.iconSmall,
+                scaledLike: theme.typography.bodyReadingSmall,
                 tint: \.textSubtle
             ) {
                 onIntent(.fill(position: position))

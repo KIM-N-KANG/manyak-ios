@@ -283,7 +283,7 @@ struct MyMenuRow: View {
             Image(icon)
                 .resizable()
                 .renderingMode(.template)
-                .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
                 .foregroundStyle(contentColor)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: theme.spacing.compact) {
@@ -315,7 +315,7 @@ struct MyMenuRow: View {
                 Image(ManyakIcon.chevronRight)
                     .resizable()
                     .renderingMode(.template)
-                    .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                    .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
                     .foregroundStyle(theme.colors.textSubtlest)
             }
         }
