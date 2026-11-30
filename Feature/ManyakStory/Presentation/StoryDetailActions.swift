@@ -39,8 +39,8 @@ struct StoryDetailFooter<Content: View>: View {
     }
 }
 
-/// 상세 하단의 좋아요 버튼입니다. 누른 상태는 채운 하트와 textDanger입니다. 옆 채팅 시작 버튼과 같은 시스템
-/// `.bordered` 스타일의 원입니다.
+/// 상세 하단의 좋아요 버튼입니다. 누른 상태는 채운 하트와 textDanger입니다. 옆 채팅 시작 버튼과 짝인 시스템
+/// `.bordered` 원입니다.
 struct StoryLikeButton: View {
     @Environment(\.manyakTheme) private var theme
 

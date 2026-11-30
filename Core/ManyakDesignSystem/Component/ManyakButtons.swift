@@ -48,7 +48,7 @@ public struct ManyakButton: View {
 
     public var body: some View {
         styled(
-            Button(role: role == .destructive ? .destructive : nil) {
+            Button(role: buttonRole) {
                 // 처리 중에는 비활성 모양 대신 같은 바탕에서 스피너를 보이므로 `disabled` 대신 여기서 막습니다.
                 guard !isInProgress else { return }
                 action()
@@ -61,13 +61,21 @@ public struct ManyakButton: View {
                         }
                     }
                     .frame(maxWidth: fillsWidth ? .infinity : nil)
+                    // 시스템 small, regular 크기는 보이는 높이만큼만 눌리므로 터치 영역을 44pt까지 넓힙니다.
+                    .manyakMinimumTouchTarget()
             }
         )
         .tint(tint)
         .controlSize(controlSize)
         .allowsHitTesting(!isInProgress)
-        .accessibilityLabel(label)
+        // 보이는 바탕은 그대로 두고 VoiceOver에는 처리 중을 비활성으로 알립니다.
+        .accessibilityRepresentation {
+            Button(label, role: buttonRole, action: action)
+                .disabled(isInProgress)
+        }
     }
+
+    private var buttonRole: ButtonRole? { role == .destructive ? .destructive : nil }
 
     private var content: some View {
         HStack(spacing: theme.spacing.inline) {
@@ -156,6 +164,7 @@ public struct ManyakTextButton: View {
         }
     }
 }
+
 /// 라벨 없는 아이콘 버튼입니다. 보이는 크기가 44pt보다 작아도 터치 영역은 44pt입니다.
 public struct ManyakIconButton: View {
     @Environment(\.manyakTheme) private var theme
