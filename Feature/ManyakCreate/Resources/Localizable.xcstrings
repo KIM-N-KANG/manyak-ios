@@ -1057,17 +1057,6 @@
         }
       }
     },
-    "create_remove_input_cancel": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "닫기"
-          }
-        }
-      }
-    },
     "create_remove_input_confirm": {
       "extractionState": "manual",
       "localizations": {

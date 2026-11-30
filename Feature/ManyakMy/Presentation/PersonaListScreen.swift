@@ -52,7 +52,6 @@ public struct PersonaListScreen: View {
                 set: { if !$0 { store.send(.cancelDelete) } }
             ),
             message: MyText.personaDeleteDescription,
-            cancelLabel: MyText.personaDeleteCancel,
             confirmLabel: MyText.personaDeleteAction,
             isDestructive: true,
             onConfirm: { store.state.deleteTarget.map { store.send(.confirmDelete($0)) } }

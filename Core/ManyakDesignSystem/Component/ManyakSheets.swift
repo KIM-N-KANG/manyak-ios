@@ -24,26 +24,41 @@ extension View {
         modifier(SheetContent(title: title, isLocked: isLocked, isDismissible: isDismissible, onClose: onClose))
     }
 
-    /// 시스템 알림창으로 확인을 받습니다. 머무르는 쪽 버튼 "닫기"는 취소 역할입니다.
+    /// 시스템 알림창으로 확인을 받습니다. 왼쪽은 취소 역할 "취소", 오른쪽은 확인 버튼입니다.
     ///
-    /// - Parameter isDestructive: 확인이 무언가를 잃게 하면 `true`. 확인 버튼이 파괴 역할이 됩니다.
+    /// 확인은 기본 버튼이라 강조색을 채운 모양이고, 파괴 확인은 기본 버튼으로 두지 않고 빨간 글자로 둡니다.
+    /// 버튼 색은 앱 화면의 tint가 아니라 시스템 강조색(AccentColor)을 따릅니다.
+    ///
+    /// - Parameters:
+    ///   - isDestructive: 확인이 무언가를 잃게 하면 `true`. 확인 버튼이 파괴 역할이 됩니다.
+    ///   - onCancel: 취소를 따로 처리해야 하면 넘깁니다. 대부분은 `isPresented`가 꺼지는 것으로 충분합니다.
     public func manyakConfirmationAlert(
         _ title: String,
         isPresented: Binding<Bool>,
         message: String? = nil,
-        cancelLabel: String? = nil,
         confirmLabel: String,
         isDestructive: Bool = false,
+        onCancel: @escaping () -> Void = {},
         onConfirm: @escaping () -> Void
     ) -> some View {
-        alert(title, isPresented: isPresented) {
-            // 취소 문구는 기본 "닫기"이고 화면이 "남겨두기"처럼 따로 정할 수 있습니다.
-            Button(cancelLabel ?? String(localized: "common_close", bundle: .module), role: .cancel) {}
-            Button(confirmLabel, role: isDestructive ? .destructive : nil, action: onConfirm)
-        } message: {
-            if let message {
-                Text(message)
-            }
+        background {
+            Color.clear
+                .alert(title, isPresented: isPresented) {
+                    Button(String(localized: "common_cancel", bundle: .module), role: .cancel, action: onCancel)
+                    if isDestructive {
+                        Button(confirmLabel, role: .destructive, action: onConfirm)
+                    } else {
+                        Button(confirmLabel, action: onConfirm)
+                            .keyboardShortcut(.defaultAction)
+                    }
+                } message: {
+                    if let message {
+                        Text(message)
+                    }
+                }
+                // 알림창 글자는 tint를, 기본 버튼 바탕은 창의 강조색을 따릅니다. 앱 화면의 tint(초록 글자)가 내려오면
+                // 기본 버튼 글자가 바탕과 같은 색이 되어 백그라운드 복귀 뒤 사라지므로 시스템 기본으로 되돌립니다.
+                .tint(nil)
         }
     }
 }

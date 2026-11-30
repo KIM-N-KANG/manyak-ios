@@ -121,7 +121,6 @@ public struct StoryDetailScreen: View {
                     set: { if !$0 { store.send(.cancelDelete) } }
                 ),
                 message: StoryDetailText.deleteDescription,
-                cancelLabel: StoryDetailText.deleteCancel,
                 confirmLabel: StoryDetailText.delete,
                 isDestructive: true,
                 onConfirm: { store.send(.confirmDelete) }

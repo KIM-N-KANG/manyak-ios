@@ -68,10 +68,11 @@
     }
 
     /// 공용 시트와 알림창을 누르기 없이 캡처하는 화면입니다. 열자마자 `-sheetScenario`로 고른 것을 띄웁니다.
-    /// `credit`은 이프 부족 시트(출석 포함), `creditBusy`는 충전 준비 중, `consent`는 광고성 알림 재질문입니다.
+    /// `credit`은 이프 부족 시트(출석 포함), `creditBusy`는 충전 준비 중, `consent`는 광고성 알림 재질문,
+    /// `deleteAlert`와 `confirmAlert`는 파괴 확인과 일반 확인 알림창입니다.
     private struct SheetsPreview: View {
         private enum Scenario: String {
-            case credit, creditBusy, consent
+            case credit, creditBusy, consent, deleteAlert, confirmAlert
         }
 
         @Environment(\.manyakTheme) private var theme
@@ -82,6 +83,8 @@
             isCharging: false
         )
         @State private var isAsking = false
+        @State private var isDeleteAlertPresented = false
+        @State private var isConfirmAlertPresented = false
 
         private let scenario =
             UserDefaults.standard.string(forKey: "sheetScenario").flatMap(Scenario.init(rawValue:)) ?? .credit
@@ -103,6 +106,20 @@
                     onAccept: { isAsking = false },
                     onDecline: { isAsking = false }
                 )
+                // 캡처할 때의 실제 문구로 파괴 확인(스토리 삭제)과 일반 확인(계정 연동)을 띄웁니다.
+                .manyakConfirmationAlert(
+                    "스토리를 삭제할까요?",
+                    isPresented: $isDeleteAlertPresented,
+                    message: "삭제하면 목록에서 사라지며 되돌릴 수 없어요",
+                    confirmLabel: "삭제하기",
+                    isDestructive: true
+                ) {}
+                .manyakConfirmationAlert(
+                    "Google 계정을 연동할까요?",
+                    isPresented: $isConfirmAlertPresented,
+                    message: "한 번 연동하면 해제할 수 없어요",
+                    confirmLabel: "연동하기"
+                ) {}
                 .task {
                     try? await Task.sleep(for: .seconds(1))
                     switch scenario {
@@ -111,6 +128,8 @@
                         credit.isCharging = true
                         credit.isPresented = true
                     case .consent: isAsking = true
+                    case .deleteAlert: isDeleteAlertPresented = true
+                    case .confirmAlert: isConfirmAlertPresented = true
                     }
                 }
         }
