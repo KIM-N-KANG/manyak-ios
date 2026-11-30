@@ -4,6 +4,9 @@ import SwiftUI
 ///
 /// 같은 뱃지가 탐색 타일, 목록 카드와 상세에서 크기만 달라지므로 쓰는 쪽이 글꼴과 여백을 따로 정하지 않고 단계로 고릅니다.
 public enum ManyakStoryBadgeScale: Sendable {
+    /// 표지 위에 얹는 뱃지의 글자와 아이콘이 커지는 상한입니다. 표지 크기가 글자 크기 설정과 무관하게 정해져 있습니다.
+    public static let coverBadgeMaximum = DynamicTypeSize.accessibility1
+
     /// 탐색 타일의 검은 글 영역입니다.
     case tiny
     /// 목록 카드입니다.
@@ -230,7 +233,7 @@ public struct ManyakCoverCountBadge: View {
         HStack(spacing: theme.spacing.hairline) {
             Image(kind == .turns ? ManyakIcon.dialog : ManyakIcon.heartOutline)
                 .resizable()
-                .frame(width: iconSize, height: iconSize)
+                .manyakIconFrame(iconSize, scaledLike: scale.textStyle(theme))
             Text(ManyakCompactCount.format(count))
                 .manyakTextStyle(scale.textStyle(theme))
                 .lineLimit(1)
@@ -241,6 +244,8 @@ public struct ManyakCoverCountBadge: View {
         .frame(minHeight: scale.minHeight(theme))
         .background(theme.colors.backgroundOnImage, in: theme.shapes.pill)
         .background(.ultraThinMaterial, in: theme.shapes.pill)
+        // 크기가 정해진 표지 위에 얹혀 접근성 글자 크기에서는 표지를 덮지 않게 첫 단계에서 멈춥니다.
+        .dynamicTypeSize(...ManyakStoryBadgeScale.coverBadgeMaximum)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityLabel(kind, count: count))
     }

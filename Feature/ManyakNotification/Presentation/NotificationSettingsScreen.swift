@@ -123,6 +123,7 @@ struct NotificationSettingsContent: View {
                         ManyakIconButton(
                             .externalLink,
                             accessibilityName: SettingsText.privacyPolicy,
+                            scaledLike: theme.typography.bodyLarge,
                             tint: \.textSubtle,
                             action: onOpenPrivacy
                         )

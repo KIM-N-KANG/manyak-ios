@@ -94,17 +94,19 @@ public struct ManyakButton: View {
                 Image(icon)
                     .resizable()
                     .renderingMode(.template)
-                    .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                    .manyakIconFrame(theme.sizes.iconSmall, scaledLike: labelStyle)
                     .accessibilityHidden(true)
             }
             Text(label)
-                .manyakTextStyle(isSmall ? theme.typography.labelSmall : theme.typography.labelLarge)
+                .manyakTextStyle(labelStyle)
                 .multilineTextAlignment(.center)
         }
         .foregroundStyle(isEnabled ? theme.colors[keyPath: contentColor] : theme.colors.textDisabled)
     }
 
     private var isSmall: Bool { controlSize == .small || controlSize == .mini }
+
+    private var labelStyle: ManyakTextStyle { isSmall ? theme.typography.labelSmall : theme.typography.labelLarge }
 
     @ViewBuilder
     private func styled(_ button: some View) -> some View {
@@ -180,11 +182,13 @@ public struct ManyakTextButton: View {
 public struct ManyakIconButton: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let icon: ManyakIcon
     private let accessibilityName: String
     private let size: CGFloat?
     private let iconSize: CGFloat?
+    private let scaledLike: ManyakTextStyle?
     private let tint: KeyPath<ManyakColors, Color>
     private let action: () -> Void
 
@@ -192,12 +196,16 @@ public struct ManyakIconButton: View {
     ///   - accessibilityName: VoiceOver가 읽는 이름입니다. 문구는 쓰는 도메인이 정합니다.
     ///   - size: 보이는 한 변입니다. 기본은 control 48pt입니다.
     ///   - iconSize: 아이콘 한 변입니다. 기본은 icon 20pt입니다.
+    ///   - scaledLike: 아이콘이 글자 크기 설정을 따라 함께 커질 기준 글자 역할입니다. 아이콘과 나란한 글자의 역할을
+    ///     넘깁니다. 틀은 아이콘이 커진 만큼만 넓어져 안쪽 여백이 유지됩니다. 시스템 막대처럼 크기가 고정된 자리와
+    ///     사진 위에 떠 있는 조작은 `nil`로 둡니다.
     ///   - tint: 아이콘 색 토큰입니다. 비활성이면 textDisabled로 칠합니다.
     public init(
         _ icon: ManyakIcon,
         accessibilityName: String,
         size: CGFloat? = nil,
         iconSize: CGFloat? = nil,
+        scaledLike: ManyakTextStyle?,
         tint: KeyPath<ManyakColors, Color> = \.text,
         action: @escaping () -> Void
     ) {
@@ -205,13 +213,15 @@ public struct ManyakIconButton: View {
         self.accessibilityName = accessibilityName
         self.size = size
         self.iconSize = iconSize
+        self.scaledLike = scaledLike
         self.tint = tint
         self.action = action
     }
 
     public var body: some View {
-        let side = size ?? theme.sizes.control
-        let iconSide = iconSize ?? theme.sizes.icon
+        let baseIconSide = iconSize ?? theme.sizes.icon
+        let iconSide = scaledLike?.scaled(baseIconSide, for: dynamicTypeSize) ?? baseIconSide
+        let side = (size ?? theme.sizes.control) + iconSide - baseIconSide
         Button(action: action) {
             Image(icon)
                 .resizable()

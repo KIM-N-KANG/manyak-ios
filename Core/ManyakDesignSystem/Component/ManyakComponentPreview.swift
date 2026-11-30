@@ -62,8 +62,13 @@
                 HStack(spacing: theme.spacing.compact) {
                     ManyakTextButton("닫기", tone: .subtle) {}
                     ManyakTextButton("다시 시도") {}
-                    ManyakIconButton(.close, accessibilityName: "닫기", size: theme.sizes.controlSmall) {}
-                    ManyakIconButton(.more, accessibilityName: "더보기") {}
+                    ManyakIconButton(
+                        .close,
+                        accessibilityName: "닫기",
+                        size: theme.sizes.controlSmall,
+                        scaledLike: theme.typography.bodyMedium
+                    ) {}
+                    ManyakIconButton(.more, accessibilityName: "더보기", scaledLike: theme.typography.bodyLarge) {}
                 }
             }
         }
