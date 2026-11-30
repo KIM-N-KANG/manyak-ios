@@ -128,28 +128,84 @@ extension ManyakSkeletonBlock where S == Capsule {
     }
 }
 
-/// 최초 로드 실패 자리입니다. 도메인의 실패 문구와 중립 버튼 "다시 시도"를 남은 영역 가운데에 둡니다.
-public struct ManyakLoadFailedView: View {
+/// 시스템 빈 화면 부품(`ContentUnavailableView`)에 앱 아이콘과 글자 토큰을 입힌 상태 화면입니다.
+///
+/// 남은 영역 가운데에 아이콘, 제목, 설명과 동작을 차례로 둡니다. 빈 목록, 못 찾음, 불러오기 실패처럼
+/// 화면이나 영역 전체를 대신하는 자리에 씁니다. 아이콘은 장식이라 VoiceOver는 제목, 설명, 동작 순으로 읽습니다.
+public struct ManyakContentUnavailableView<Actions: View>: View {
     @Environment(\.manyakTheme) private var theme
+    // 시스템 부품의 기호 아이콘처럼 글자 크기 설정에 따라 아이콘도 키웁니다.
+    @ScaledMetric(relativeTo: .title) private var iconScale: CGFloat = 1
 
+    private let title: String
+    private let icon: ManyakIcon
+    private let description: String?
+    private let actions: Actions
+
+    public init(
+        _ title: String,
+        icon: ManyakIcon,
+        description: String? = nil,
+        @ViewBuilder actions: () -> Actions
+    ) {
+        self.title = title
+        self.icon = icon
+        self.description = description
+        self.actions = actions()
+    }
+
+    public var body: some View {
+        ContentUnavailableView {
+            Label {
+                Text(title)
+                    .manyakTextStyle(theme.typography.titleLarge)
+                    .foregroundStyle(theme.colors.text)
+            } icon: {
+                Image(icon)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: theme.sizes.stateIcon * iconScale, height: theme.sizes.stateIcon * iconScale)
+                    .foregroundStyle(theme.colors.textSubtlest)
+            }
+        } description: {
+            if let description {
+                Text(description)
+                    .manyakTextStyle(theme.typography.bodyLarge)
+                    .foregroundStyle(theme.colors.textSubtle)
+            }
+        } actions: {
+            actions
+        }
+    }
+}
+
+extension ManyakContentUnavailableView where Actions == EmptyView {
+    public init(_ title: String, icon: ManyakIcon, description: String? = nil) {
+        self.init(title, icon: icon, description: description) { EmptyView() }
+    }
+}
+
+/// 최초 로드 실패 자리입니다. 도메인의 실패 문구를 제목으로, 중립 버튼 "다시 시도"를 동작으로 둡니다.
+public struct ManyakLoadFailedView: View {
     private let message: String
+    private let retryTitle: String?
     private let onRetry: () -> Void
 
-    public init(message: String, onRetry: @escaping () -> Void) {
+    /// `retryTitle`이 없으면 공용 문구 "다시 시도"를 씁니다.
+    public init(message: String, retryTitle: String? = nil, onRetry: @escaping () -> Void) {
         self.message = message
+        self.retryTitle = retryTitle
         self.onRetry = onRetry
     }
 
     public var body: some View {
-        VStack(spacing: theme.spacing.component) {
-            Text(message)
-                .manyakTextStyle(theme.typography.bodyLargeStrong)
-                .foregroundStyle(theme.colors.text)
-                .multilineTextAlignment(.center)
-            ManyakButton(String(localized: "common_retry", bundle: .module), role: .neutral, action: onRetry)
+        ManyakContentUnavailableView(message, icon: .alertTriangle) {
+            ManyakButton(
+                retryTitle ?? String(localized: "common_retry", bundle: .module),
+                role: .neutral,
+                action: onRetry
+            )
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, theme.spacing.gutter)
     }
 }
 

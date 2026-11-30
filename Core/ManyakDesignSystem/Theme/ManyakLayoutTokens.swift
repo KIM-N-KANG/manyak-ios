@@ -105,6 +105,8 @@ public struct ManyakSizes: Sendable {
     public let logo: CGFloat
     /// 64pt. 시작 화면의 로고 심벌
     public let startupSymbol: CGFloat
+    /// 48pt. 실패와 빈 화면 제목 위 아이콘. 글자 크기 설정에 따라 함께 커집니다.
+    public let stateIcon: CGFloat
     /// 2pt. 선택하지 않은 체크박스 경계
     public let selectionBorderWidth: CGFloat
     /// 60pt. 텍스트 시머 띠의 반폭
@@ -221,6 +223,7 @@ public struct ManyakSizes: Sendable {
         toolbarIcon: 24,
         logo: 24,
         startupSymbol: 64,
+        stateIcon: 48,
         selectionBorderWidth: 2,
         shimmerBandHalfWidth: 60,
         generationDotGap: 10,
