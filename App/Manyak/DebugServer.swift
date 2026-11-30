@@ -7,10 +7,7 @@
     ///
     /// 실행 인자 `-debugServer <이름>`으로 켭니다. 이름은 `Scenario`의 원시 값입니다. 켜면 요청 계층의 모든 요청에
     /// 이 서버가 답하고 제공자 SDK 대신 고정 ID 토큰을 씁니다. 인자가 없으면 실제 서버로 보냅니다. 출시 빌드에는 없습니다.
-    ///
-    /// URLProtocol은 Sendable이 아니지만 URLSession이 한 요청의 객체를 차례로만 부르고,
-    /// 이 클래스가 바꾸는 상태는 Mutex로 감싼 응답 작업 하나뿐입니다.
-    final class DebugServer: URLProtocol, @unchecked Sendable {
+    final class DebugServer: URLProtocol {
         enum Scenario: String, Sendable {
             /// 새 계정이라 가입 동의를 받고 가입하면 동의가 끝난 회원입니다.
             case signup
@@ -73,6 +70,7 @@
         override func startLoading() {
             let request = request
             let scenario = Self.scenario.withLock { $0 }
+            let loader = Loader(target: self)
             let task = Task {
                 let reply = Self.reply(to: request, in: scenario)
                 if reply.delay > .zero {
@@ -86,11 +84,19 @@
                         headerFields: ["Content-Type": "application/json"]
                     )
                 else { return }
-                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-                client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
-                client?.urlProtocolDidFinishLoading(self)
+                let target = loader.target
+                target.client?.urlProtocol(target, didReceive: response, cacheStoragePolicy: .notAllowed)
+                target.client?.urlProtocol(target, didLoad: Data(reply.body.utf8))
+                target.client?.urlProtocolDidFinishLoading(target)
             }
             loading.withLock { $0 = task }
+        }
+
+        /// URLProtocol은 Sendable 적합성을 쓸 수 없게 막아 두어 하위 클래스에 선언해도 무시됩니다(같은 모듈의 다른 하위 클래스와
+        /// 함께 컴파일되면 오류가 납니다). URLSession이 한 요청의 객체를 차례로만 부르고 이 클래스가 바꾸는 상태는
+        /// Mutex로 감싼 응답 작업 하나뿐이라, 응답 작업에 넘길 때만 상자로 감쌉니다.
+        private struct Loader: @unchecked Sendable {
+            let target: DebugServer
         }
 
         override func stopLoading() {

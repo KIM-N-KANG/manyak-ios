@@ -1,6 +1,5 @@
 #if DEBUG
     import Foundation
-    import Synchronization
 
     /// 실제 서버와 로그인을 그대로 두고 고른 경로의 조회만 실패나 빈 목록으로 바꾸는 Debug 전용 가로채기입니다.
     ///
@@ -9,10 +8,7 @@
     /// 뒤에 `=[]`를 붙입니다. 경로가 그 값으로 끝나야 맞으므로 `stories/home`은 홈 조회에만 걸리고 상세 조회에는 걸리지 않습니다.
     /// 나머지 요청은 실제 서버로 갑니다. `-debugServer`를 함께 주면 그쪽이 모든 요청에 답하고 이 인자는 쓰이지 않습니다.
     /// 토큰을 바꾸지 않으므로 실제 로그인이 남은 기기에서도 실패와 빈 화면을 캡처할 수 있습니다. 출시 빌드에는 없습니다.
-    ///
-    /// URLProtocol은 Sendable이 아니지만 URLSession이 한 요청의 객체를 차례로만 부르고,
-    /// 이 클래스가 바꾸는 상태는 Mutex로 감싼 멈춤 표시 하나뿐입니다.
-    final class DebugRequestOverride: URLProtocol, @unchecked Sendable {
+    final class DebugRequestOverride: URLProtocol {
         private enum Kind {
             case fail
             case empty(body: String)
@@ -58,19 +54,13 @@
             request
         }
 
-        private let isStopped = Mutex(false)
-
+        // 따로 기다리지 않고 바로 답합니다. 작업을 넘기지 않아 Sendable 근거가 필요 없습니다.
         override func startLoading() {
-            let request = request
-            // 실제 응답처럼 잠깐 뒤에 답해야 골격이 한 번 그려진 뒤 상태가 바뀝니다.
-            DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(400)) { [weak self] in
-                self?.reply(to: request)
-            }
+            reply(to: request)
         }
 
         private func reply(to request: URLRequest) {
-            // 취소된 요청에는 답하지 않습니다.
-            guard !isStopped.withLock({ $0 }), let url = request.url, let kind = Self.kind(of: request) else { return }
+            guard let url = request.url, let kind = Self.kind(of: request) else { return }
             switch kind {
             case .fail:
                 client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
@@ -89,8 +79,6 @@
             }
         }
 
-        override func stopLoading() {
-            isStopped.withLock { $0 = true }
-        }
+        override func stopLoading() {}
     }
 #endif
