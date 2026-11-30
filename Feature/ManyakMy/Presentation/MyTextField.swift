@@ -161,7 +161,7 @@ struct MyTextField: View {
             ZStack(alignment: .topLeading) {
                 if draft.isEmpty, let placeholder {
                     TextField(text: .constant(placeholder), axis: .vertical) { EmptyView() }
-                        .manyakTextStyle(theme.typography.input)
+                        .manyakTextStyle(theme.typography.bodyMedium)
                         // 입력창 바탕 위에서 4.5:1을 넘도록 textSubtlest 대신 textSubtle을 씁니다.
                         .foregroundStyle(theme.colors.textSubtle)
                         // 하드웨어 키보드의 Tab이나 전체 키보드 접근으로도 포커스를 받지 않게 합니다.
@@ -184,7 +184,7 @@ struct MyTextField: View {
             Text(label)
         }
         .lineLimit(options.isSingleLine ? 1...1 : max(minimumLines, 1)...Int.max)
-        .manyakTextStyle(theme.typography.input)
+        .manyakTextStyle(theme.typography.bodyMedium)
         .foregroundStyle(theme.colors.text)
         .tint(theme.colors.text)
         .keyboardType(options.keyboardType)
@@ -210,8 +210,8 @@ struct MyTextField: View {
 
     private func decorated(_ content: some View, in shape: some InsettableShape) -> some View {
         content
-            .padding(.horizontal, theme.spacing.inputHorizontal)
-            .padding(.vertical, theme.spacing.inputVertical)
+            .padding(.horizontal, theme.spacing.controlHorizontal)
+            .padding(.vertical, theme.spacing.controlVertical)
             // 옆 조작이 더 높으면 입력 상자도 그 높이까지 늘어납니다.
             .frame(minHeight: theme.sizes.input, maxHeight: accessory == nil ? nil : .infinity)
             .background(theme.colors.backgroundInput, in: shape)

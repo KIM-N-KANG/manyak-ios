@@ -90,8 +90,6 @@ public struct ManyakTypography: Sendable {
     /// 강조 본문과 입력 필드
     public let bodyLarge: ManyakTextStyle
     public let bodyLargeStrong: ManyakTextStyle
-    /// 폼 입력창의 입력 글자와 자리 표시 문구. iOS 본문(body)과 iMessage 입력칸처럼 17pt입니다
-    public let input: ManyakTextStyle
     /// 스토리 본문
     public let bodyReading: ManyakTextStyle
     /// 짧은 서사 문장
@@ -115,7 +113,6 @@ extension ManyakTypography {
         bodyMediumStrong: .init(.pretendardBold, size: 14, lineHeight: 20, relativeTo: .footnote),
         bodyLarge: .init(.pretendardRegular, size: 16, lineHeight: 24, relativeTo: .callout),
         bodyLargeStrong: .init(.pretendardMedium, size: 16, lineHeight: 24, relativeTo: .callout),
-        input: .init(.pretendardRegular, size: 17, lineHeight: 22, relativeTo: .body),
         bodyReading: .init(.maruBuriRegular, size: 16, lineHeight: 28, letterSpacing: -0.02, relativeTo: .callout),
         bodyReadingSmall: .init(
             .maruBuriRegular,

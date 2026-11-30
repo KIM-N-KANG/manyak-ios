@@ -12,7 +12,6 @@ struct ManyakThemeTests {
         return [
             typography.labelTiny, typography.labelSmall, typography.labelLarge, typography.bodySmall,
             typography.bodyMedium, typography.bodyMediumStrong, typography.bodyLarge, typography.bodyLargeStrong,
-            typography.input,
             typography.bodyReading, typography.bodyReadingSmall, typography.titleMedium,
             typography.titleMediumStrong, typography.titleLarge, typography.headlineSmall,
         ]
