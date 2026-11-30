@@ -85,12 +85,14 @@ struct MyFormScrollView<Content: View, Bar: View>: View {
                     if isFocused {
                         layout.focusedField = id
                         layout.keyboardBarHeight = keyboardBarHeight
-                        keyboardOverlap = layout.keyboardOverlap
-                        reveal(id, with: proxy)
+                        // 키보드 위 막대가 생기거나 없어지면 스크롤 끝 여백이 바뀌므로 내용이 튀지 않게 함께 움직이고,
+                        // 바뀐 여백이 반영된 다음 차례에 스크롤해야 맨 아래 칸까지 막대 위로 올릴 수 있습니다.
+                        withAnimation { keyboardOverlap = layout.keyboardOverlap }
+                        Task { @MainActor in reveal(id, with: proxy) }
                     } else if layout.focusedField == id {
                         layout.focusedField = nil
                         layout.keyboardBarHeight = 0
-                        keyboardOverlap = layout.keyboardOverlap
+                        withAnimation { keyboardOverlap = layout.keyboardOverlap }
                     }
                 },
                 frameChanged: { id, frame in
