@@ -122,27 +122,13 @@ struct MyTextField: View {
         .onChange(of: text) { _, value in
             if let shown = sync.receive(value, displayed: draft) { draft = shown }
         }
-        .onChange(of: isFocused) { _, focused in
-            // 여러 줄 칸은 키보드 위에 완료 버튼 막대를 띄우므로 그 높이만큼 칸을 더 올려 보입니다.
-            let keyboardBar = options.isSingleLine ? 0 : theme.sizes.control + theme.spacing.compact
-            scroller?.focusChanged(scrollID, focused, keyboardBar)
-        }
+        .onChange(of: isFocused) { _, focused in scroller?.focusChanged(scrollID, focused) }
         .onChange(of: isEnabled) { _, enabled in
             if !enabled { isFocused = false }
         }
         .onChange(of: message) { _, message in
             // 큰 글자에서 키보드가 떠 있으면 새 오류 문구가 가려지므로 칸 끝까지 보이게 합니다.
             if case .error = message { scroller?.reveal(scrollID) }
-        }
-        .toolbar {
-            // 여러 줄 입력의 리턴 키는 줄을 바꾸므로 키보드 바로 위에 완료 버튼을 둡니다. 헤더 오른쪽 강조 버튼은
-            // 저장으로 읽혀 하단의 제출 버튼과 헷갈리므로 쓰지 않습니다.
-            if isFocused, !options.isSingleLine {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button(MyText.keyboardDone) { isFocused = false }
-                }
-            }
         }
     }
 

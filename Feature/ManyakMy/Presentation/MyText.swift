@@ -3,7 +3,6 @@ import ManyakCommon
 
 /// 마이 화면들이 함께 쓰는 문구입니다. 문장은 Android 앱과 같습니다.
 enum MyText {
-    static var keyboardDone: String { String(localized: "my_keyboard_done", bundle: .module) }
     static var sectionPersona: String { String(localized: "my_section_persona", bundle: .module) }
     static var personaManage: String { String(localized: "my_persona_manage", bundle: .module) }
     static var sectionEvent: String { String(localized: "my_section_event", bundle: .module) }

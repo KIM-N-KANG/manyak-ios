@@ -126,16 +126,4 @@ struct MyFormLayoutTests {
         #expect(layout.keyboardOverlap == 80)
         #expect(layout.anchorToReveal("field", whileTyping: false) == .bottom)
     }
-
-    @Test("여러 줄 칸의 키보드 위 완료 막대 높이만큼 더 올려 보인다")
-    func reservesKeyboardBar() {
-        let layout = layout(field: CGRect(x: 0, y: 300, width: 300, height: 80))
-        layout.keyboardTop = 420
-        #expect(layout.anchorToReveal("field", whileTyping: false) == nil)
-
-        layout.keyboardBarHeight = 56
-        #expect(layout.viewport?.bottom == 364)
-        #expect(layout.keyboardOverlap == 136)
-        #expect(layout.anchorToReveal("field", whileTyping: false) == .bottom)
-    }
 }
