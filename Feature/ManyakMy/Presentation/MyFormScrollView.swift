@@ -69,6 +69,8 @@ struct MyFormScrollView<Content: View, Bar: View>: View {
             content
         }
         .scrollDismissesKeyboard(.interactively)
+        // 키보드를 내리는 버튼을 따로 두지 않으므로 내용이 짧아도 언제나 끌어서 키보드를 내릴 수 있게 합니다.
+        .scrollBounceBehavior(.always, axes: .vertical)
         .onGeometryChange(for: MyFormLayout.Viewport.self) { geometry in
             // 하단 막대를 붙이기 전 스크롤 영역의 프레임이 내비게이션 바와 하단 막대를 뺀 범위입니다.
             // 막대가 없는 화면은 키보드도 빠져 있습니다.
@@ -81,18 +83,12 @@ struct MyFormScrollView<Content: View, Bar: View>: View {
         .environment(
             \.myFormScroller,
             MyFormScroller(
-                focusChanged: { id, isFocused, keyboardBarHeight in
+                focusChanged: { id, isFocused in
                     if isFocused {
                         layout.focusedField = id
-                        layout.keyboardBarHeight = keyboardBarHeight
-                        // 키보드 위 막대가 생기거나 없어지면 스크롤 끝 여백이 바뀌므로 내용이 튀지 않게 함께 움직이고,
-                        // 바뀐 여백이 반영된 다음 차례에 스크롤해야 맨 아래 칸까지 막대 위로 올릴 수 있습니다.
-                        withAnimation { keyboardOverlap = layout.keyboardOverlap }
-                        Task { @MainActor in reveal(id, with: proxy) }
+                        reveal(id, with: proxy)
                     } else if layout.focusedField == id {
                         layout.focusedField = nil
-                        layout.keyboardBarHeight = 0
-                        withAnimation { keyboardOverlap = layout.keyboardOverlap }
                     }
                 },
                 frameChanged: { id, frame in
@@ -142,22 +138,20 @@ final class MyFormLayout {
     var scrollFrame: Viewport?
     /// 키보드 위 끝입니다. 키보드가 없으면 하단 안전 영역의 위 끝입니다. 막대가 없는 화면은 재지 않습니다.
     var keyboardTop: CGFloat?
-    /// 누른 칸이 키보드 위 막대(완료 버튼)를 띄우면 그 높이입니다. 막대는 키보드 높이에 들지 않습니다.
-    var keyboardBarHeight: CGFloat = 0
     var lastViewport: Viewport?
     var fieldFrames: [AnyHashable: CGRect] = [:]
 
-    /// 칸이 보일 수 있는 범위입니다. 하단 막대와 키보드(위 막대 포함) 중 더 위에 있는 쪽까지입니다.
+    /// 칸이 보일 수 있는 범위입니다. 하단 막대와 키보드 중 더 위에 있는 쪽까지입니다.
     var viewport: Viewport? {
         guard let scrollFrame else { return nil }
         guard let keyboardTop else { return scrollFrame }
-        return Viewport(top: scrollFrame.top, bottom: min(scrollFrame.bottom, keyboardTop - keyboardBarHeight))
+        return Viewport(top: scrollFrame.top, bottom: min(scrollFrame.bottom, keyboardTop))
     }
 
-    /// 키보드(위 막대 포함)가 하단 막대 위 끝보다 더 올라온 높이입니다.
+    /// 키보드가 하단 막대 위 끝보다 더 올라온 높이입니다.
     var keyboardOverlap: CGFloat {
         guard let scrollFrame, let keyboardTop else { return 0 }
-        return max(0, scrollFrame.bottom - (keyboardTop - keyboardBarHeight))
+        return max(0, scrollFrame.bottom - keyboardTop)
     }
     var focusedField: AnyHashable?
 
@@ -175,8 +169,7 @@ final class MyFormLayout {
 
 /// 입력창이 자기 칸의 위치를 알리고 그 칸을 보이게 해 달라고 스크롤 영역에 알리는 통로입니다.
 struct MyFormScroller {
-    /// 칸, 포커스 여부, 그 칸이 띄우는 키보드 위 막대의 높이입니다.
-    let focusChanged: @MainActor (AnyHashable, Bool, CGFloat) -> Void
+    let focusChanged: @MainActor (AnyHashable, Bool) -> Void
     let frameChanged: @MainActor (AnyHashable, CGRect) -> Void
     let reveal: @MainActor (AnyHashable) -> Void
 }
