@@ -1,122 +1,126 @@
 import SwiftUI
 
-/// 채움 버튼입니다. 눌림은 덮개 대신 배경만 바꿉니다.
+/// 채움 버튼입니다. 시스템 버튼 스타일 위에 브랜드 색과 글자 토큰을 입힙니다.
 ///
-/// 처리 중에는 누를 수 없고 문구 자리 가운데에 스피너를 두며 버튼 크기와 VoiceOver 이름은 그대로입니다.
+/// 주 동작과 파괴 동작은 `.borderedProminent`, 중립은 `.bordered`입니다. 모양, 높이, 눌림과 비활성 바탕은 시스템이
+/// 줍니다. 처리 중에는 누를 수 없고 문구 자리 가운데에 스피너를 두며 버튼 크기, 색과 VoiceOver 이름은 그대로입니다.
 public struct ManyakButton: View {
     public enum Role: Sendable {
-        /// 주 동작. 배경 brand
+        /// 주 동작. 바탕 brand
         case primary
-        /// 무언가를 잃는 동작. 배경 backgroundDangerBold
+        /// 무언가를 잃는 동작. 바탕 backgroundDangerBold
         case destructive
-        /// 실패 자리의 다시 시도와 보조 동작. 배경 backgroundNeutral과 경계
+        /// 실패 자리의 다시 시도와 보조 동작. 시스템 회색 바탕에 text 글자
         case neutral
     }
 
+    @Environment(\.manyakTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+
     private let label: String
+    private let icon: ManyakIcon?
     private let role: Role
     private let isInProgress: Bool
     private let fillsWidth: Bool
+    private let controlSize: ControlSize
     private let action: () -> Void
 
+    /// - Parameters:
+    ///   - icon: 문구 앞에 두는 아이콘입니다.
+    ///   - controlSize: 시스템 버튼 크기입니다. 콘텐츠 안 작은 버튼은 `.small`을 씁니다.
     public init(
         _ label: String,
+        icon: ManyakIcon? = nil,
         role: Role = .primary,
         isInProgress: Bool = false,
         fillsWidth: Bool = false,
+        controlSize: ControlSize = .large,
         action: @escaping () -> Void
     ) {
         self.label = label
+        self.icon = icon
         self.role = role
         self.isInProgress = isInProgress
         self.fillsWidth = fillsWidth
+        self.controlSize = controlSize
         self.action = action
     }
 
     public var body: some View {
-        Button(action: action) {
-            Text(label)
-                .opacity(isInProgress ? 0 : 1)
-                .overlay {
-                    if isInProgress {
-                        ManyakProgressView(controlSize: .small, tint: role.contentColor)
+        styled(
+            Button(role: buttonRole) {
+                // 처리 중에는 비활성 모양 대신 같은 바탕에서 스피너를 보이므로 `disabled` 대신 여기서 막습니다.
+                guard !isInProgress else { return }
+                action()
+            } label: {
+                content
+                    .opacity(isInProgress ? 0 : 1)
+                    .overlay {
+                        if isInProgress {
+                            ManyakProgressView(controlSize: .small, tint: contentColor)
+                        }
                     }
-                }
-        }
-        .buttonStyle(FilledButtonStyle(role: role, fillsWidth: fillsWidth, isInProgress: isInProgress))
-        .disabled(isInProgress)
-        .accessibilityLabel(label)
-    }
-}
-
-private struct FilledButtonStyle: ButtonStyle {
-    let role: ManyakButton.Role
-    let fillsWidth: Bool
-    let isInProgress: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        FilledButtonBody(
-            role: role,
-            fillsWidth: fillsWidth,
-            isPressed: configuration.isPressed,
-            isInProgress: isInProgress
-        ) {
-            configuration.label
-        }
-    }
-}
-
-private struct FilledButtonBody<Label: View>: View {
-    @Environment(\.manyakTheme) private var theme
-    @Environment(\.isEnabled) private var isEnabled
-
-    let role: ManyakButton.Role
-    let fillsWidth: Bool
-    let isPressed: Bool
-    let isInProgress: Bool
-    @ViewBuilder let label: Label
-
-    // 처리 중에는 누를 수 없지만 비활성 색으로 바꾸지 않아 스피너가 같은 버튼 안에서 돌게 합니다.
-    private var showsEnabled: Bool { isEnabled || isInProgress }
-
-    var body: some View {
-        label
-            .manyakTextStyle(theme.typography.labelLarge)
-            .foregroundStyle(showsEnabled ? theme.colors[keyPath: role.contentColor] : theme.colors.textDisabled)
-            .multilineTextAlignment(.center)
-            .padding(.vertical, theme.spacing.compact)
-            .padding(.horizontal, theme.spacing.component)
-            .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: theme.sizes.control)
-            .background(background, in: theme.shapes.control)
-            .overlay {
-                if role == .neutral {
-                    theme.shapes.control.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth)
-                }
+                    .frame(maxWidth: fillsWidth ? .infinity : nil)
+                    // 시스템 small, regular 크기는 보이는 높이만큼만 눌리므로 터치 영역을 44pt까지 넓힙니다.
+                    .manyakMinimumTouchTarget()
             }
-            .contentShape(theme.shapes.control)
-    }
-
-    private var background: Color {
-        let colors = theme.colors
-        guard showsEnabled else { return colors.backgroundDisabled }
-        switch role {
-        case .primary: return isPressed ? colors.backgroundBrandBold : colors.brand
-        case .destructive: return isPressed ? colors.backgroundDangerBoldPressed : colors.backgroundDangerBold
-        case .neutral: return isPressed ? colors.backgroundNeutralPressed : colors.backgroundNeutral
+        )
+        .tint(tint)
+        .controlSize(controlSize)
+        .allowsHitTesting(!isInProgress)
+        // 보이는 바탕은 그대로 두고 VoiceOver에는 처리 중을 비활성으로 알립니다.
+        .accessibilityRepresentation {
+            Button(label, role: buttonRole, action: action)
+                .disabled(isInProgress)
         }
     }
-}
 
-extension ManyakButton.Role {
-    fileprivate var contentColor: KeyPath<ManyakColors, Color> {
-        switch self {
+    private var buttonRole: ButtonRole? { role == .destructive ? .destructive : nil }
+
+    private var content: some View {
+        HStack(spacing: theme.spacing.inline) {
+            if let icon {
+                Image(icon)
+                    .resizable()
+                    .renderingMode(.template)
+                    .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                    .accessibilityHidden(true)
+            }
+            Text(label)
+                .manyakTextStyle(isSmall ? theme.typography.labelSmall : theme.typography.labelLarge)
+                .multilineTextAlignment(.center)
+        }
+        .foregroundStyle(isEnabled ? theme.colors[keyPath: contentColor] : theme.colors.textDisabled)
+    }
+
+    private var isSmall: Bool { controlSize == .small || controlSize == .mini }
+
+    @ViewBuilder
+    private func styled(_ button: some View) -> some View {
+        switch role {
+        case .primary, .destructive: button.buttonStyle(.borderedProminent)
+        case .neutral: button.buttonStyle(.bordered)
+        }
+    }
+
+    private var tint: Color {
+        switch role {
+        case .primary: theme.colors.brand
+        case .destructive: theme.colors.backgroundDangerBold
+        // 시스템 `.bordered`는 바탕을 tint의 옅은 색으로 칠하므로 글자색을 주면 회색 바탕이 됩니다.
+        case .neutral: theme.colors.text
+        }
+    }
+
+    private var contentColor: KeyPath<ManyakColors, Color> {
+        switch role {
         case .primary, .destructive: \.textInverse
         case .neutral: \.text
         }
     }
 }
 
-/// 배경 없는 글자 버튼입니다. 닫기는 `.subtle`, 진입과 재시도는 `.brand`입니다.
+/// 바탕 없는 글자 버튼입니다. 닫기는 `.subtle`, 진입과 재시도는 `.brand`입니다. 눌림은 시스템 `.borderless`가 줍니다.
 public struct ManyakTextButton: View {
     public enum Tone: Sendable {
         case subtle
@@ -147,8 +151,9 @@ public struct ManyakTextButton: View {
                 .padding(.vertical, theme.spacing.compact)
                 .padding(.horizontal, theme.spacing.component)
                 .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: theme.sizes.control)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.control))
+        .buttonStyle(.borderless)
     }
 
     private var foreground: Color {
@@ -162,13 +167,6 @@ public struct ManyakTextButton: View {
 
 /// 라벨 없는 아이콘 버튼입니다. 보이는 크기가 44pt보다 작아도 터치 영역은 44pt입니다.
 public struct ManyakIconButton: View {
-    public enum Corner: Sendable {
-        /// 콘텐츠 안 32pt 이하 버튼
-        case menuItem
-        /// 옆 버튼과 짝인 큰 버튼
-        case control
-    }
-
     @Environment(\.manyakTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
 
@@ -176,7 +174,6 @@ public struct ManyakIconButton: View {
     private let accessibilityName: String
     private let size: CGFloat?
     private let iconSize: CGFloat?
-    private let corner: Corner
     private let tint: KeyPath<ManyakColors, Color>
     private let action: () -> Void
 
@@ -190,7 +187,6 @@ public struct ManyakIconButton: View {
         accessibilityName: String,
         size: CGFloat? = nil,
         iconSize: CGFloat? = nil,
-        corner: Corner = .menuItem,
         tint: KeyPath<ManyakColors, Color> = \.text,
         action: @escaping () -> Void
     ) {
@@ -198,7 +194,6 @@ public struct ManyakIconButton: View {
         self.accessibilityName = accessibilityName
         self.size = size
         self.iconSize = iconSize
-        self.corner = corner
         self.tint = tint
         self.action = action
     }
@@ -206,7 +201,6 @@ public struct ManyakIconButton: View {
     public var body: some View {
         let side = size ?? theme.sizes.control
         let iconSide = iconSize ?? theme.sizes.icon
-        let shape = corner == .menuItem ? theme.shapes.menuItem : theme.shapes.control
         Button(action: action) {
             Image(icon)
                 .resizable()
@@ -214,7 +208,7 @@ public struct ManyakIconButton: View {
                 .foregroundStyle(isEnabled ? theme.colors[keyPath: tint] : theme.colors.textDisabled)
                 .frame(width: side, height: side)
         }
-        .buttonStyle(.manyakPressedOverlay(shape))
+        .buttonStyle(.manyakPressable(theme.shapes.menuItem))
         .accessibilityLabel(accessibilityName)
     }
 }

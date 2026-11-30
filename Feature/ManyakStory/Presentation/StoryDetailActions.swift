@@ -39,7 +39,8 @@ struct StoryDetailFooter<Content: View>: View {
     }
 }
 
-/// 상세 하단의 좋아요 버튼입니다. 누른 상태는 채운 하트와 textDanger입니다.
+/// 상세 하단의 좋아요 버튼입니다. 누른 상태는 채운 하트와 textDanger입니다. 옆 채팅 시작 버튼과 짝인 시스템
+/// `.bordered` 원입니다.
 struct StoryLikeButton: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -48,16 +49,17 @@ struct StoryLikeButton: View {
     let action: () -> Void
 
     var body: some View {
-        ManyakIconButton(
-            isLiked ? .heartFilled : .heartOutline,
-            accessibilityName: isLiked ? StoryDetailText.unlike : StoryDetailText.like,
-            iconSize: theme.sizes.tabIcon,
-            corner: .control,
-            tint: isLiked ? \.textDanger : \.text,
-            action: action
-        )
-        // 바탕은 하단 바가 surface와 메타 색 사이를 오가므로 채우지 않고 테두리로 윤곽을 둡니다.
-        .overlay { theme.shapes.control.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth) }
+        Button(action: action) {
+            Image(isLiked ? ManyakIcon.heartFilled : .heartOutline)
+                .resizable()
+                .frame(width: theme.sizes.tabIcon, height: theme.sizes.tabIcon)
+                .foregroundStyle(isLiked ? theme.colors.textDanger : theme.colors.text)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
+        .tint(theme.colors.text)
+        .accessibilityLabel(isLiked ? StoryDetailText.unlike : StoryDetailText.like)
         // 요청 중에도 누른 상태의 색을 둡니다. 비활성 색으로 바꾸면 낙관 반영 뒤 하트가 깜빡입니다. 중복 누르기는 Store가 버립니다.
         .allowsHitTesting(isEnabled)
     }

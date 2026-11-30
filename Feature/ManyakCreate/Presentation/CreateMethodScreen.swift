@@ -103,7 +103,7 @@ private struct MethodCard<Art: View>: View {
             .overlay { theme.shapes.overlay.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth) }
             .contentShape(theme.shapes.overlay)
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.overlay))
+        .buttonStyle(.manyakPressable(theme.shapes.overlay))
         .accessibilityElement(children: .combine)
     }
 }

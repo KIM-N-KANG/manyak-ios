@@ -201,7 +201,7 @@ private struct ProfileEditImageButton: View {
                         }
                 }
         }
-        .buttonStyle(.manyakPressedOverlay(Circle()))
+        .buttonStyle(.manyakPressable(Circle()))
         .disabled(!isEnabled)
         .accessibilityLabel(MyText.profileImageButton)
         .frame(maxWidth: .infinity)

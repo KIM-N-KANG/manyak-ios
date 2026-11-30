@@ -190,7 +190,7 @@ private struct BusinessInfoLinks: View {
                 .foregroundStyle(theme.colors.textSubtle)
                 .frame(minHeight: theme.sizes.minimumTouchTarget)
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.menuItem))
+        .buttonStyle(.manyakPressable(theme.shapes.menuItem))
     }
 }
 

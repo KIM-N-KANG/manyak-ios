@@ -3,7 +3,7 @@
 
     /// 공용 컴포넌트 확인용 화면입니다. 버튼, 시트, 알림창, 토스트, 화면 상태와 이미지를 한 화면에서 엽니다.
     /// 출시 빌드에는 들어가지 않습니다.
-    struct ManyakComponentPreview: View {
+    public struct ManyakComponentPreview: View {
         private static let sceneImage =
             "https://dev-cdn.manyak.app/scenes/originals/cca6358a-0ef3-4709-88d1-100b9faeeca8/"
             + "01-프롤로그1-막차의빈자리_378b6ed5.webp"
@@ -18,7 +18,9 @@
         @State private var viewerURL: URL?
         @State private var text = ""
 
-        var body: some View {
+        public init() {}
+
+        public var body: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: theme.spacing.section) {
                     buttons
@@ -61,7 +63,7 @@
                     ManyakTextButton("닫기", tone: .subtle) {}
                     ManyakTextButton("다시 시도") {}
                     ManyakIconButton(.close, accessibilityName: "닫기", size: theme.sizes.controlSmall) {}
-                    ManyakIconButton(.more, accessibilityName: "더보기", corner: .control) {}
+                    ManyakIconButton(.more, accessibilityName: "더보기") {}
                 }
             }
         }

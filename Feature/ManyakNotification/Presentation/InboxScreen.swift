@@ -235,7 +235,7 @@ private struct InboxRow: View {
             .padding(.vertical, theme.spacing.component)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.manyakPressedOverlay(Rectangle()))
+        .buttonStyle(.manyakPressable(Rectangle()))
         .accessibilityElement(children: .combine)
     }
 }

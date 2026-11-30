@@ -253,7 +253,7 @@ struct MyMenuRow: View {
             Button(action: action) {
                 content
             }
-            .buttonStyle(.manyakPressedOverlay(Rectangle()))
+            .buttonStyle(.manyakPressable(Rectangle()))
             .disabled(isInProgress)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityName)
@@ -423,15 +423,6 @@ struct MyCreditCard: View {
     }
 
     private var chargeButton: some View {
-        Button(action: onCharge) {
-            Text(MyText.creditCharge)
-                .manyakTextStyle(theme.typography.labelLarge)
-                .foregroundStyle(theme.colors.textInverse)
-                .padding(.horizontal, theme.spacing.controlHorizontal)
-                .padding(.vertical, theme.spacing.controlVertical)
-                .frame(minHeight: theme.sizes.input)
-                .background(theme.colors.brand, in: theme.shapes.control)
-        }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.control))
+        ManyakButton(MyText.creditCharge, controlSize: .regular, action: onCharge)
     }
 }

@@ -169,7 +169,7 @@ struct StudioCompletionCard: View {
                 row(title: StudioText.completedTitle, description: StudioText.completedDescription, completing: false)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.manyakPressedOverlay(Rectangle()))
+            .buttonStyle(.manyakPressable(Rectangle()))
         }
     }
 
@@ -300,7 +300,7 @@ struct StudioStoryCard: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.manyakPressedOverlay(Rectangle()))
+        .buttonStyle(.manyakPressable(Rectangle()))
     }
 }
 

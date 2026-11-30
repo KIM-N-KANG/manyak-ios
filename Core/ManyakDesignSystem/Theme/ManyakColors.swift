@@ -78,7 +78,7 @@ public struct ManyakColors: Sendable {
     public let backgroundNeutralPressed: Color
     /// 시트처럼 떠 있는 표면 위의 보조 채움. 다크에서 `backgroundNeutral`은 `surfaceRaised`와 같아 묻힙니다.
     public let backgroundNeutralRaised: Color
-    /// 눌린 동안 요소 위에 덮는 색. 알파가 곧 눌림 농도입니다.
+    /// 고른 항목 채움처럼 바탕 위에 한 겹 더하는 옅은 색. Android의 눌림 색이며 iOS 눌림은 시스템이 그립니다.
     public let overlayPressed: Color
     public let imageViewerScrim: Color
     /// 표지 아래에 붙는 검은 글 영역. 그림 위라 라이트와 다크가 같습니다.
