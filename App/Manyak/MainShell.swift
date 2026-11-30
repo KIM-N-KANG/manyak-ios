@@ -40,7 +40,7 @@ struct MainShell: View {
         // 시트 조건을 본문에서 읽어야 권한 응답이나 대기 표시가 바뀔 때 본문이 다시 그려져 시트가 뜹니다.
         let presentsInviteOnboarding = presentsInviteOnboarding
         let consent = services.marketingConsent
-        let presentsMarketingConsent = consent.sheet != .hidden
+        let asksMarketingConsent = consent.reask == .asking
         TabView(selection: router.selection) {
             ForEach(MainTab.allCases, id: \.self) { tab in
                 Tab(value: tab) {
@@ -59,15 +59,13 @@ struct MainShell: View {
         .tint(theme.colors.text)
         .environment(\.manyakExternalEntryArrivals, entryArrivals)
         .background {
-            // 초대 안내와 다른 뷰에 붙여 두 시트 수정자가 서로 막지 않게 합니다. 둘은 동시에 뜨지 않습니다.
+            // 처리 결과 알림창과 다른 뷰에 붙여 두 알림창 수정자가 서로 막지 않게 합니다. 둘은 동시에 뜨지 않습니다.
             Color.clear
-                .sheet(isPresented: Binding(get: { presentsMarketingConsent }, set: { if !$0 { consent.decline() } })) {
-                    MarketingConsentSheet(
-                        isSubmitting: consent.sheet == .submitting,
-                        onAccept: { Task { await consent.accept() } },
-                        onDecline: { consent.decline() }
-                    )
-                }
+                .marketingConsentAlert(
+                    isAsking: asksMarketingConsent,
+                    onAccept: { Task { await consent.accept() } },
+                    onDecline: { consent.decline() }
+                )
         }
         .consentNoticeAlert(consent.notice) {
             Task {

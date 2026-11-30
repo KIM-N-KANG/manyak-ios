@@ -172,41 +172,39 @@ extension View {
     }
 }
 
-/// 광고 알림 재질문 시트입니다. 끌어내리기와 바깥 탭은 닫기와 같은 거절이고 저장 중에는 닫히지 않습니다.
-public struct MarketingConsentSheet: View {
-    @Environment(\.manyakTheme) private var theme
-
-    private let isSubmitting: Bool
-    private let onAccept: () -> Void
-    private let onDecline: () -> Void
-
-    public init(isSubmitting: Bool, onAccept: @escaping () -> Void, onDecline: @escaping () -> Void) {
-        self.isSubmitting = isSubmitting
-        self.onAccept = onAccept
-        self.onDecline = onDecline
+extension View {
+    /// 광고 알림 재질문 알림창입니다. `isAsking`이 `true`인 동안 띄우고 닫기는 거절, 받기는 동의입니다.
+    ///
+    /// 받기를 누르면 저장하는 동안 알림창이 내려가 있고, 저장에 실패해 다시 묻는 차례가 되면 다시 뜹니다.
+    public func marketingConsentAlert(
+        isAsking: Bool,
+        onAccept: @escaping () -> Void,
+        onDecline: @escaping () -> Void
+    ) -> some View {
+        modifier(MarketingConsentAlert(isAsking: isAsking, onAccept: onAccept, onDecline: onDecline))
     }
+}
 
-    public var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.block) {
-            VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                Text(SettingsText.consentTitle)
-                    .manyakTextStyle(theme.typography.titleLarge)
-                    .foregroundStyle(theme.colors.text)
-                    .accessibilityAddTraits(.isHeader)
+private struct MarketingConsentAlert: ViewModifier {
+    let isAsking: Bool
+    let onAccept: () -> Void
+    let onDecline: () -> Void
+
+    // 알림창은 버튼을 누르면 스스로 내려가며 바인딩을 끕니다. 그 끄기를 거절로 읽지 않도록 표시 상태를 따로 둡니다.
+    @State private var isPresented = false
+
+    func body(content: Content) -> some View {
+        content
+            .alert(SettingsText.consentTitle, isPresented: $isPresented) {
+                Button(SettingsText.consentDecline, role: .cancel, action: onDecline)
+                Button(SettingsText.consentAccept, action: onAccept)
+                    .keyboardShortcut(.defaultAction)
+            } message: {
                 Text(SettingsText.consentDescription)
-                    .manyakTextStyle(theme.typography.bodyLarge)
-                    .foregroundStyle(theme.colors.textSubtle)
             }
-            VStack(spacing: theme.spacing.inline) {
-                ManyakButton(SettingsText.consentAccept, isInProgress: isSubmitting, fillsWidth: true, action: onAccept)
-                    .disabled(isSubmitting)
-                ManyakTextButton(SettingsText.consentDecline, tone: .subtle, fillsWidth: true, action: onDecline)
-                    .disabled(isSubmitting)
+            .onChange(of: isAsking, initial: true) { _, asking in
+                isPresented = asking
             }
-        }
-        .padding(.horizontal, theme.spacing.gutter)
-        .padding(.vertical, theme.spacing.block)
-        .manyakSheetContent(isLocked: isSubmitting, isDismissible: true)
     }
 }
 

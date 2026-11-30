@@ -125,11 +125,11 @@ struct MarketingConsentFlowTests {
         await flow.prepareReask()
 
         #expect(api.saved.isEmpty)
-        #expect(flow.sheet == .hidden)
+        #expect(flow.reask == .hidden)
         #expect(!record.claimEntry())
     }
 
-    @Test("재질문은 기기 알림이 허용이고 서버가 광고 미동의일 때만 열고 저장 실패는 시트를 유지한다")
+    @Test("재질문은 기기 알림이 허용이고 서버가 광고 미동의일 때만 열고 저장에 실패하면 다시 묻는다")
     func reaskConditions() async {
         let api = FakePushSettings()
         var failures = 0
@@ -141,7 +141,7 @@ struct MarketingConsentFlowTests {
             onSaveFailed: { _ in }
         )
         await denied.prepareReask()
-        #expect(denied.sheet == .hidden)
+        #expect(denied.reask == .hidden)
 
         let flow = MarketingConsentFlow(
             requests: api,
@@ -151,15 +151,15 @@ struct MarketingConsentFlowTests {
             onSaveFailed: { _ in failures += 1 }
         )
         await flow.prepareReask()
-        #expect(flow.sheet == .asking)
+        #expect(flow.reask == .asking)
 
         api.saveResult = .failure(.network)
         await flow.accept()
-        #expect(flow.sheet == .asking)
+        #expect(flow.reask == .asking)
         #expect(failures == 1)
 
         flow.decline()
-        #expect(flow.sheet == .hidden)
+        #expect(flow.reask == .hidden)
         #expect(flow.notice == nil)
     }
 
@@ -173,14 +173,14 @@ struct MarketingConsentFlowTests {
             onSaveFailed: { _ in }
         )
         await flow.prepareReask()
-        #expect(flow.sheet == .asking)
+        #expect(flow.reask == .asking)
 
         let accepting = Task { await flow.accept() }
         flow.reset()
         await accepting.value
 
         #expect(flow.notice == nil)
-        #expect(flow.sheet == .hidden)
+        #expect(flow.reask == .hidden)
     }
 
     @Test("동의 시트의 답이 오면 그사이 연 재질문을 거둔다")
@@ -193,11 +193,11 @@ struct MarketingConsentFlowTests {
             onSaveFailed: { _ in }
         )
         await flow.prepareReask()
-        #expect(flow.sheet == .asking)
+        #expect(flow.reask == .asking)
 
         await flow.answerFromConsentSheet(false)
 
-        #expect(flow.sheet == .hidden)
+        #expect(flow.reask == .hidden)
     }
 
     @Test("처리 결과를 닫을 때 기기 알림이 꺼져 있으면 안내가 필요하다")

@@ -97,13 +97,11 @@
                     onClaimAttendance: { credit.isClaimingAttendance = true },
                     onClose: { credit.isPresented = false }
                 )
-                .sheet(isPresented: $isAsking) {
-                    MarketingConsentSheet(
-                        isSubmitting: false,
-                        onAccept: { isAsking = false },
-                        onDecline: { isAsking = false }
-                    )
-                }
+                .marketingConsentAlert(
+                    isAsking: isAsking,
+                    onAccept: { isAsking = false },
+                    onDecline: { isAsking = false }
+                )
                 .task {
                     try? await Task.sleep(for: .seconds(1))
                     switch scenario {
