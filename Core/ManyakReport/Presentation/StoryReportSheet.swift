@@ -82,7 +82,6 @@ struct StoryReportSheet: View {
             ToolbarItem(placement: .confirmationAction) {
                 if form.isSending {
                     ManyakProgressView(controlSize: .regular)
-                        .accessibilityLabel(String(localized: "story_report_submit", bundle: .module))
                 } else {
                     // 체크 표시는 시스템 확인 버튼 그대로 두고 읽는 이름만 신고하기로 둡니다.
                     // 신고는 되돌릴 수 없는 확인이라 위험 색으로 칠합니다.

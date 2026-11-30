@@ -532,7 +532,6 @@ struct AddKeywordSheet: View {
                     .tint(theme.colors.brand)
             }
         }
-        .presentationDetents([.medium])
         .manyakSheetContent(
             title: CreateText.format("create_add_keyword_dialog_title", KeywordText.tabLabel(category))
         ) { dismiss() }

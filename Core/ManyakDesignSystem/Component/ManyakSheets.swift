@@ -70,9 +70,9 @@ private struct SheetContent: ViewModifier {
                     .padding(.top, topPadding)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                // 위쪽 막대가 있으면 막대 높이가 위쪽 여백으로 들어오므로 함께 셉니다.
-                geometry.contentSize.height + geometry.contentInsets.top
+            .onScrollGeometryChange(for: CGFloat.self) { [hasBar] geometry in
+                // 위쪽 막대 높이는 위쪽 여백으로 들어오므로 막대가 있을 때만 함께 셉니다.
+                geometry.contentSize.height + (hasBar ? geometry.contentInsets.top : 0)
             } action: { _, height in
                 contentHeight = height
             }
