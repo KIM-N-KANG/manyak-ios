@@ -1,3 +1,5 @@
+import CoreGraphics
+import SwiftUI
 import Testing
 
 @testable import ManyakMy
@@ -69,5 +71,46 @@ struct MyTextSyncTests {
             NicknameRule.limited(String(repeating: "가", count: 19) + "한글") == String(repeating: "가", count: 19) + "한"
         )
         #expect(FeedbackStore.limitedBody(String(repeating: "가", count: 499) + "나다").utf16.count == 500)
+    }
+}
+
+@MainActor
+@Suite("폼 칸 보이기 판정")
+struct MyFormLayoutTests {
+    private func layout(field: CGRect) -> MyFormLayout {
+        let layout = MyFormLayout()
+        layout.viewport = MyFormLayout.Viewport(top: 100, bottom: 500)
+        layout.fieldFrames["field"] = field
+        return layout
+    }
+
+    @Test("이미 보이는 칸은 스크롤하지 않는다")
+    func keepsVisibleField() {
+        let layout = layout(field: CGRect(x: 0, y: 200, width: 300, height: 80))
+        #expect(layout.anchorToReveal("field", whileTyping: false) == nil)
+    }
+
+    @Test("아래로 가린 칸은 아래에, 위로 가린 칸은 위에 맞춘다")
+    func alignsHiddenEdge() {
+        #expect(
+            layout(field: CGRect(x: 0, y: 450, width: 300, height: 80)).anchorToReveal("field", whileTyping: false)
+                == .bottom
+        )
+        #expect(
+            layout(field: CGRect(x: 0, y: 60, width: 300, height: 80)).anchorToReveal("field", whileTyping: false)
+                == .top
+        )
+    }
+
+    @Test("보이는 범위보다 큰 칸은 누를 때 위에, 입력 중에는 아래에 맞춘다")
+    func alignsTallField() {
+        let layout = layout(field: CGRect(x: 0, y: 150, width: 300, height: 600))
+        #expect(layout.anchorToReveal("field", whileTyping: false) == .top)
+        #expect(layout.anchorToReveal("field", whileTyping: true) == .bottom)
+    }
+
+    @Test("위치를 모르면 스크롤하지 않는다")
+    func skipsUnknownField() {
+        #expect(MyFormLayout().anchorToReveal("field", whileTyping: false) == nil)
     }
 }

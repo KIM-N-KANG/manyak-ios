@@ -61,8 +61,14 @@ struct MyFormScrollView<Content: View, Bar: View>: View {
                         layout.focusedField = nil
                     }
                 },
-                frameChanged: { id, frame in layout.fieldFrames[id] = frame },
-                reveal: { reveal($0, with: proxy) }
+                frameChanged: { id, frame in
+                    let previous = layout.fieldFrames[id]
+                    layout.fieldFrames[id] = frame
+                    // 입력으로 줄이 늘어 칸이 커지면 늘어난 위치로 다시 판정합니다. 시스템은 늘어난 칸을 따라가지 않습니다.
+                    guard id == layout.focusedField, let previous, frame.height > previous.height else { return }
+                    reveal(id, with: proxy, whileTyping: true)
+                },
+                reveal: { reveal($0, with: proxy, whileTyping: true) }
             )
         )
     }
@@ -92,10 +98,10 @@ final class MyFormLayout {
     var focusedField: AnyHashable?
 
     /// 칸이 보이는 범위를 벗어났으면 맞출 기준점을 돌려줍니다. 이미 보이면 스크롤하지 않습니다.
-    /// 칸이 보이는 범위보다 크면(큰 글자의 여러 줄 입력) 누를 때는 커서가 있는 위쪽을, 입력하는 동안에는
-    /// 글이 늘어나는 아래쪽을 맞춥니다.
+    /// 칸이 보이는 범위보다 크면(큰 글자의 여러 줄 입력) 누를 때는 커서가 있는 위쪽을, 입력하거나 아래 오류를
+    /// 알릴 때는 아래쪽을 맞춥니다.
     func anchorToReveal(_ id: AnyHashable, whileTyping: Bool) -> UnitPoint? {
-        guard let viewport, let frame = fieldFrames[id] else { return .bottom }
+        guard let viewport, let frame = fieldFrames[id] else { return nil }
         if frame.height > viewport.height { return whileTyping ? .bottom : .top }
         if frame.maxY > viewport.bottom { return .bottom }
         if frame.minY < viewport.top { return .top }

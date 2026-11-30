@@ -240,8 +240,6 @@ struct MyTextField: View {
             return
         }
         if sync.shouldSend(value, current: text) { onChange(value) }
-        // 여러 줄 입력은 줄이 늘어도 시스템이 칸을 따라 스크롤하지 않으므로 칸 끝이 보이게 합니다.
-        if isFocused, !options.isSingleLine { scroller?.reveal(scrollID) }
     }
 }
 
