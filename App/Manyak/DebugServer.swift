@@ -179,7 +179,7 @@
                 + #"{"id":4,"name":"괴담"},{"id":5,"name":"무협"},{"id":6,"name":"타임루프"},{"id":7,"name":"생존"}],"#
                 + #""featuredGenres":[{"id":1,"name":"로맨스"},{"id":2,"name":"판타지"},{"id":3,"name":"미스터리"},"#
                 + #"{"id":4,"name":"괴담"}]}"#,
-            // 표지가 있는 스토리 상세입니다. 막대와 표지가 겹치는 모양을 캡처할 때 `-debugShellRoute storyDetail:debug-cover`로 엽니다.
+            // 표지가 있는 스토리 상세입니다. `-debugServer member -debugShell YES -debugShellRoute storyDetail:debug-cover`로 엽니다.
             "/stories/debug-cover": #"{"id":"debug-cover","thumbnailUrl":"https://dev-cdn.manyak.a"#
                 + #"pp/thumbnails/originals/cca6358a-0ef3-4709-88d1-100b9faeeca8_6af3bd83.webp","title":"0호선","oneL"#
                 + #"ineIntro":"자정을 넘긴 막차가 존재하지 않는 노선 0호선으로 미끄러지고, 살아서 내리려면 안내방송의 규칙을 지켜야 하는 탈출물.","description":"야근"#
