@@ -73,23 +73,13 @@ struct NoticeDetailContent: View {
 }
 
 private struct NoticeNotFound: View {
-    @Environment(\.manyakTheme) private var theme
-
     let onBackToList: () -> Void
 
     var body: some View {
-        VStack(spacing: theme.spacing.component) {
-            Text(NoticeText.notFound)
-                .manyakTextStyle(theme.typography.bodyLargeStrong)
-                .foregroundStyle(theme.colors.text)
-            Text(NoticeText.notFoundDescription)
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(theme.colors.textSubtle)
+        ManyakContentUnavailableView(NoticeText.notFound, icon: .megaphone, description: NoticeText.notFoundDescription)
+        {
             ManyakButton(NoticeText.backToList, role: .neutral, action: onBackToList)
-                .padding(.top, theme.spacing.inline)
         }
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, theme.spacing.gutter)
     }
 }
 

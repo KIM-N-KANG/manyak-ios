@@ -77,11 +77,7 @@ struct NoticeListContent: View {
             case .failed:
                 ManyakLoadFailedView(message: NoticeText.loadFailed, onRetry: onRetry)
             case .loaded where state.notices.isEmpty:
-                Text(NoticeText.empty)
-                    .manyakTextStyle(theme.typography.bodyMedium)
-                    .foregroundStyle(theme.colors.textSubtle)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ManyakContentUnavailableView(NoticeText.empty, icon: .megaphone)
             case .loaded:
                 list
             }

@@ -87,9 +87,7 @@ public struct StorySearchScreen: View {
         case .failed:
             ManyakLoadFailedView(message: HomeText.searchLoadFailed) { store.send(.retry) }
         case .empty:
-            Text(HomeText.searchEmpty)
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(theme.colors.textSubtle)
+            ManyakContentUnavailableView(HomeText.searchEmpty, icon: .search)
         case .grid:
             ScrollView {
                 StoryTileGrid(

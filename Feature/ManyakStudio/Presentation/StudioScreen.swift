@@ -77,13 +77,8 @@ public struct StudioScreen: View {
             .accessibilityLabel(StudioText.loading)
         case .failed:
             ManyakLoadFailedView(message: StoryText.loadFailed) { store.send(.retry) }
-                .padding(.horizontal, theme.spacing.gutter)
         case .empty:
-            Text(StudioText.empty)
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(theme.colors.textSubtle)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, theme.spacing.gutter)
+            ManyakContentUnavailableView(StudioText.empty, icon: .pen)
         case .list:
             list
         }
@@ -138,7 +133,6 @@ public struct StudioScreen: View {
                 }
                 if state.loadFailed && !state.isListLoading {
                     ManyakLoadFailedView(message: StoryText.loadFailed) { store.send(.retry) }
-                        .padding(.horizontal, theme.spacing.gutter)
                         .padding(.vertical, theme.spacing.block)
                 }
             }

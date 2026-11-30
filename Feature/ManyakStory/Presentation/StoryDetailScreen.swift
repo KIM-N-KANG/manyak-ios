@@ -173,11 +173,7 @@ public struct StoryDetailScreen: View {
         case .loading:
             if state.isLoading { StoryDetailSkeleton() }
         case .notFound:
-            Text(StoryDetailText.notFound)
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(theme.colors.text)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, theme.spacing.gutter)
+            ManyakContentUnavailableView(StoryDetailText.notFound, icon: .bookOpen)
         case .failed:
             ManyakLoadFailedView(message: StoryText.loadFailed) { store.send(.retry) }
         case .detail:
