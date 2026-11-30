@@ -36,13 +36,42 @@ public struct ManyakToolbarButton: View {
                 .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
                 .overlay(alignment: .topTrailing) {
                     if showsUnreadDot {
+                        // 아이콘 윤곽과 겹치지 않게 점 중심을 아이콘 오른쪽 위 모서리에 둡니다.
                         Circle()
                             .fill(theme.colors.backgroundDangerBold)
                             .frame(width: theme.sizes.unreadDot, height: theme.sizes.unreadDot)
+                            .offset(x: theme.sizes.unreadDot / 2, y: -theme.sizes.unreadDot / 2)
                             .accessibilityHidden(true)
                     }
                 }
         }
         .accessibilityLabel(accessibilityName)
+    }
+}
+
+/// 시스템 내비게이션 바와 툴바에 두는 글자 버튼입니다. `ToolbarItem` 안에만 둡니다.
+///
+/// 앱 루트가 내려보내는 글자 스타일(번들 글꼴, 고정 행간, 자간)을 풀어 시스템 막대 글자로 보입니다. 앱 행간이 남으면 큰 글자에서
+/// 글자가 시스템 바탕 밖으로 밀립니다. 바탕, 터치 영역, 간격과 큰 글자 처리는 시스템이 줍니다.
+public struct ManyakToolbarTextButton: View {
+    @Environment(\.manyakTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+
+    private let label: String
+    private let action: () -> Void
+
+    public init(_ label: String, action: @escaping () -> Void) {
+        self.label = label
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Text(label)
+                .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
+        }
+        .font(nil)
+        .lineHeight(nil)
+        .tracking(0)
     }
 }

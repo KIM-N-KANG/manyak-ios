@@ -37,7 +37,7 @@ public struct InboxScreen: View {
         .toolbarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(InboxText.readAll) { store.send(.readAll) }
+                ManyakToolbarTextButton(InboxText.readAll) { store.send(.readAll) }
                     .disabled(!store.state.canReadAll)
             }
             // 목록을 바꾸는 동작과 다른 화면으로 가는 동작이라 한 바탕에 묶지 않고 나눕니다.
