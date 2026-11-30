@@ -179,6 +179,89 @@
                 + #"{"id":4,"name":"괴담"},{"id":5,"name":"무협"},{"id":6,"name":"타임루프"},{"id":7,"name":"생존"}],"#
                 + #""featuredGenres":[{"id":1,"name":"로맨스"},{"id":2,"name":"판타지"},{"id":3,"name":"미스터리"},"#
                 + #"{"id":4,"name":"괴담"}]}"#,
+            // 홈 탭 섹션입니다. dev 공개 응답을 줄인 것이라 표지는 dev CDN에서 받습니다. 막대 아래로 스크롤되는 모양을 캡처할 때 씁니다.
+            "/stories/home": #"{"sections":[{"id":"f938c025-8adf-4d8d-b66f-c3fe815495fe","n"#
+                + #"ame":"처음이라면, 이 스토리부터","items":[{"id":"cca6358a-0ef3-4709-88d1-100b9faeeca8","isOriginal":true,""#
+                + #"thumbnailUrlSm":"https://dev-cdn.manyak.app/thumbnails/originals/cca6358a-0ef3-4709-88d1-100b9f"#
+                + #"aeeca8_6af3bd83.webp","title":"0호선","oneLineIntro":"자정을 넘긴 막차가 존재하지 않는 노선 0호선으로 미끄러지고, 살아서 내",""#
+                + #"genres":["탈출물"],"turnCount":347,"likeCount":1},{"id":"8c47cd4a-9b41-4f06-9adf-d5ea80b6fae0","is"#
+                + #"Original":true,"thumbnailUrlSm":"https://cdn.manyak.app/thumbnails/thumb_0057_sm.png","title":""#
+                + #"연애는 대학 가서","oneLineIntro":"'연애는 대학 가서'가 신조인 내신 지킴이 옆자리에, 전교에서 제일 시끄","genres":["학원 로맨스"],"turnC"#
+                + #"ount":89,"likeCount":1},{"id":"4c6243da-ddca-418a-8fbb-b62b175175c7","isOriginal":true,"thumbna"#
+                + #"ilUrlSm":"https://dev-cdn.manyak.app/thumbnails/originals/4c6243da-ddca-418a-8fbb-b62b175175c7_"#
+                + #"19cb9321.webp","title":"대공님, 계약 위반입니다","oneLineIntro":"빚더미 백작가의 장녀가 얼음 대공과 1년짜리 계약 결혼을 맺으며 시작되는"#
+                + #"","genres":["로맨스 판타지"],"turnCount":57,"likeCount":0}]},{"id":"b190e961-ef1d-4797-97c8-c2a3edd73"#
+                + #"c0b","name":"마냑 오리지널 스토리","items":[{"id":"cca6358a-0ef3-4709-88d1-100b9faeeca8","isOriginal":tr"#
+                + #"ue,"thumbnailUrlSm":"https://dev-cdn.manyak.app/thumbnails/originals/cca6358a-0ef3-4709-88d1-10"#
+                + #"0b9faeeca8_6af3bd83.webp","title":"0호선","oneLineIntro":"자정을 넘긴 막차가 존재하지 않는 노선 0호선으로 미끄러지고, 살아서 "#
+                + #"내","genres":["탈출물"],"turnCount":347,"likeCount":1},{"id":"8c47cd4a-9b41-4f06-9adf-d5ea80b6fae0""#
+                + #","isOriginal":true,"thumbnailUrlSm":"https://cdn.manyak.app/thumbnails/thumb_0057_sm.png","titl"#
+                + #"e":"연애는 대학 가서","oneLineIntro":"'연애는 대학 가서'가 신조인 내신 지킴이 옆자리에, 전교에서 제일 시끄","genres":["학원 로맨스"],"t"#
+                + #"urnCount":89,"likeCount":1},{"id":"4c6243da-ddca-418a-8fbb-b62b175175c7","isOriginal":true,"thu"#
+                + #"mbnailUrlSm":"https://dev-cdn.manyak.app/thumbnails/originals/4c6243da-ddca-418a-8fbb-b62b17517"#
+                + #"5c7_19cb9321.webp","title":"대공님, 계약 위반입니다","oneLineIntro":"빚더미 백작가의 장녀가 얼음 대공과 1년짜리 계약 결혼을 맺으며 "#
+                + #"시작되는","genres":["로맨스 판타지"],"turnCount":57,"likeCount":0}]},{"id":"e6e83df9-c572-468d-9efc-51bf8"#
+                + #"f60a96b","name":"설렘과 집착 사이","items":[{"id":"8c47cd4a-9b41-4f06-9adf-d5ea80b6fae0","isOriginal":"#
+                + #"true,"thumbnailUrlSm":"https://cdn.manyak.app/thumbnails/thumb_0057_sm.png","title":"연애는 대학 가서""#
+                + #","oneLineIntro":"'연애는 대학 가서'가 신조인 내신 지킴이 옆자리에, 전교에서 제일 시끄","genres":["학원 로맨스"],"turnCount":89,""#
+                + #"likeCount":1},{"id":"4c6243da-ddca-418a-8fbb-b62b175175c7","isOriginal":true,"thumbnailUrlSm":""#
+                + #"https://dev-cdn.manyak.app/thumbnails/originals/4c6243da-ddca-418a-8fbb-b62b175175c7_19cb9321.w"#
+                + #"ebp","title":"대공님, 계약 위반입니다","oneLineIntro":"빚더미 백작가의 장녀가 얼음 대공과 1년짜리 계약 결혼을 맺으며 시작되는","genres""#
+                + #":["로맨스 판타지"],"turnCount":57,"likeCount":0},{"id":"82993e49-ba7d-5d64-9369-3318b5f6f0ba","isOrig"#
+                + #"inal":true,"thumbnailUrlSm":"https://dev-cdn.manyak.app/thumbnails/originals/82993e49-ba7d-5d64"#
+                + #"-9369-3318b5f6f0ba_99e3928e.webp","title":"그건 반칙이지 말입니다","oneLineIntro":"입대는 의무라지만, 잘생긴 선임 둘 중 "#
+                + #"하나를 고르는 훈련은 받은 적 없","genres":["군대 로맨스"],"turnCount":19,"likeCount":0}]},{"id":"e0c2149c-3e11-40"#
+                + #"f2-8255-4fdf88d9a623","name":"판타지와 미스터리 속으로","items":[{"id":"cca6358a-0ef3-4709-88d1-100b9faeec"#
+                + #"a8","isOriginal":true,"thumbnailUrlSm":"https://dev-cdn.manyak.app/thumbnails/originals/cca6358"#
+                + #"a-0ef3-4709-88d1-100b9faeeca8_6af3bd83.webp","title":"0호선","oneLineIntro":"자정을 넘긴 막차가 존재하지 않는 노"#
+                + #"선 0호선으로 미끄러지고, 살아서 내","genres":["탈출물"],"turnCount":347,"likeCount":1},{"id":"4e1e035f-169f-5f44"#
+                + #"-87eb-87c614bf5978","isOriginal":true,"thumbnailUrlSm":"https://dev-cdn.manyak.app/thumbnails/o"#
+                + #"riginals/4e1e035f-169f-5f44-87eb-87c614bf5978_12c25008.webp","title":"백룸: 미귀환","oneLineIntro":""#
+                + #"문을 닫으면 살 수 있다는데, 아직 문밖에서 일행이 부르고 있다.","genres":["탈출물"],"turnCount":21,"likeCount":1},{"id":"8bb"#
+                + #"87e23-63a4-4d37-b030-268b18c6d7eb","isOriginal":true,"thumbnailUrlSm":"https://cdn.manyak.app/t"#
+                + #"humbnails/thumb_0056_sm.png","title":"유운잔검기","oneLineIntro":"몰살당한 검가의 마지막 생존자가 표국 짐꾼으로 숨어 살며, 십"#
+                + #" 년 전 가","genres":["무협"],"turnCount":27,"likeCount":2}]}]}"#,
+            // 탐색 탭 첫 페이지입니다. 홈 섹션과 같은 방식으로 줄였습니다.
+            "/stories/explore": #"{"items":[{"id":"76e4f3a0-3b00-458b-ba90-a3f6a8620a52","isOr"#
+                + #"iginal":false,"thumbnailUrlSm":"https://dev-cdn.manyak.app/thumbnails/generated/76e4f3a0-3b00-4"#
+                + #"58b-ba90-a3f6a8620a52/썸네일_기본_2fe81177.webp","title":"황태자가 내 소꿉친구를 죽이라 한다","oneLineIntro":"눈으로 본"#
+                + #" 검술을 모두 복제하는 천재 검사와 그녀를 위해 목숨을 건 소꿉","genres":["로맨스판타지","먼치킨"],"turnCount":2,"likeCount":0},{"i"#
+                + #"d":"ce527192-601c-42ac-9f63-83b04cb8e4df","isOriginal":false,"thumbnailUrlSm":"https://cdn.many"#
+                + #"ak.app/thumbnails/thumb_0011_sm.png","title":"무야호~","oneLineIntro":"테스트","genres":["아포칼립스"],"tu"#
+                + #"rnCount":4,"likeCount":0},{"id":"e26a83c8-a920-5e6d-bd24-63543b0082d6","isOriginal":true,"thumb"#
+                + #"nailUrlSm":"https://dev-cdn.manyak.app/thumbnails/originals/e26a83c8-a920-5e6d-bd24-63543b0082d"#
+                + #"6_a893917f.webp","title":"철거 예정인 남자","oneLineIntro":"5년 동안 살던 아파트가 사람의 모습으로 나타나 그 아파트를 부수려는 내","#
+                + #""genres":["인외 로맨스"],"turnCount":0,"likeCount":0},{"id":"d1522fee-684d-46d0-8ff0-ef781908c74c",""#
+                + #"isOriginal":false,"thumbnailUrlSm":"https://dev-cdn.manyak.app/thumbnails/generated/d1522fee-68"#
+                + #"4d-46d0-8ff0-ef781908c74c/썸네일_기본_07955058.webp","title":"나를 죽인 소꿉친구가 이번 생엔 집착한다","oneLineIntro""#
+                + #":"비 오는 날 나를 배신했던 소꿉친구와 스무 살의 봄날 다시 마주쳤다.","genres":["로맨스판타지"],"turnCount":0,"likeCount":0},{"id"#
+                + #"":"4e1e035f-169f-5f44-87eb-87c614bf5978","isOriginal":true,"thumbnailUrlSm":"https://dev-cdn.ma"#
+                + #"nyak.app/thumbnails/originals/4e1e035f-169f-5f44-87eb-87c614bf5978_12c25008.webp","title":"백룸: "#
+                + #"미귀환","oneLineIntro":"문을 닫으면 살 수 있다는데, 아직 문밖에서 일행이 부르고 있다.","genres":["탈출물"],"turnCount":21,"lik"#
+                + #"eCount":1},{"id":"8c47cd4a-9b41-4f06-9adf-d5ea80b6fae0","isOriginal":true,"thumbnailUrlSm":"htt"#
+                + #"ps://cdn.manyak.app/thumbnails/thumb_0057_sm.png","title":"연애는 대학 가서","oneLineIntro":"'연애는 대학 가"#
+                + #"서'가 신조인 내신 지킴이 옆자리에, 전교에서 제일 시끄","genres":["학원 로맨스"],"turnCount":89,"likeCount":1},{"id":"0dc7a"#
+                + #"a5b-40d0-43c1-b38a-db89831ad79e","isOriginal":false,"thumbnailUrlSm":"https://dev-cdn.manyak.ap"#
+                + #"p/thumbnails/generated/0dc7aa5b-40d0-43c1-b38a-db89831ad79e/썸네일_기본_c14b1ec7.webp","title":"지하 1"#
+                + #"3층에서 살아남는 법","oneLineIntro":"존재하지 않던 지하 13층에서 까칠한 동행자와 함께 탈출해야 한다.","genres":["탈출","현대판타지"],"tu"#
+                + #"rnCount":3,"likeCount":0},{"id":"e70c7796-ae93-4c9e-b661-7da745b63e09","isOriginal":false,"thum"#
+                + #"bnailUrlSm":"https://dev-cdn.manyak.app/thumbnails/generated/e70c7796-ae93-4c9e-b661-7da745b63e"#
+                + #"09/썸네일_기본_85cebe25.webp","title":"전생 검성인 걸 소꿉친구에게 들켜버렸다","oneLineIntro":"전생의 원수가 도사린 서울에서 소꿉친구를"#
+                + #" 지키기 위해 밤마다 게이트를 닫","genres":["현대 판타지","로맨스"],"turnCount":6,"likeCount":0},{"id":"82993e49-ba7d"#
+                + #"-5d64-9369-3318b5f6f0ba","isOriginal":true,"thumbnailUrlSm":"https://dev-cdn.manyak.app/thumbna"#
+                + #"ils/originals/82993e49-ba7d-5d64-9369-3318b5f6f0ba_99e3928e.webp","title":"그건 반칙이지 말입니다","oneLi"#
+                + #"neIntro":"입대는 의무라지만, 잘생긴 선임 둘 중 하나를 고르는 훈련은 받은 적 없","genres":["군대 로맨스"],"turnCount":19,"likeCou"#
+                + #"nt":0},{"id":"18bf47f9-1cf6-50a2-bae5-b4fcc531b0ec","isOriginal":true,"thumbnailUrlSm":"https:/"#
+                + #"/dev-cdn.manyak.app/thumbnails/originals/18bf47f9-1cf6-50a2-bae5-b4fcc531b0ec_f270561a.webp","t"#
+                + #"itle":"고려에서 카드 되나요","oneLineIntro":"카드 결제는 한 번도 안 됐는데, 단말기가 뱉은 영수증 한 장이 개경 시","genres":["타임슬립 코"#
+                + #"미디"],"turnCount":0,"likeCount":0},{"id":"cca6358a-0ef3-4709-88d1-100b9faeeca8","isOriginal":tru"#
+                + #"e,"thumbnailUrlSm":"https://dev-cdn.manyak.app/thumbnails/originals/cca6358a-0ef3-4709-88d1-100"#
+                + #"b9faeeca8_6af3bd83.webp","title":"0호선","oneLineIntro":"자정을 넘긴 막차가 존재하지 않는 노선 0호선으로 미끄러지고, 살아서 내"#
+                + #"","genres":["탈출물"],"turnCount":347,"likeCount":1},{"id":"1945b21b-0a5a-46eb-8490-d4703a57997d","#
+                + #""isOriginal":false,"thumbnailUrlSm":"https://dev-cdn.manyak.app/thumbnails/generated/1945b21b-0"#
+                + #"a5a-46eb-8490-d4703a57997d/썸네일_기본_581ac876.webp","title":"설산에서 깨어난 절대자","oneLineIntro":"소꿉친구를 구"#
+                + #"하기 위해 세상이 두려워하는 압도적인 힘을 드러낸다.","genres":["먼치킨"],"turnCount":2,"likeCount":0}],"nextCursor":null"#
+                + #"}"#,
             // 표지가 있는 스토리 상세입니다. `-debugServer member -debugShell YES -debugShellRoute storyDetail:debug-cover`로 엽니다.
             "/stories/debug-cover": #"{"id":"debug-cover","thumbnailUrl":"https://dev-cdn.manyak.a"#
                 + #"pp/thumbnails/originals/cca6358a-0ef3-4709-88d1-100b9faeeca8_6af3bd83.webp","title":"0호선","oneL"#
