@@ -214,22 +214,22 @@ private struct PersonaGenderSelect: View {
         } label: {
             HStack(spacing: theme.spacing.inline) {
                 Text(gender.map(MyText.genderName) ?? MyText.personaGender)
-                    .manyakTextStyle(theme.typography.bodyMedium)
+                    .manyakTextStyle(theme.typography.input)
                     .foregroundStyle(gender == nil ? theme.colors.textSubtle : theme.colors.text)
                 Image(ManyakIcon.chevronDown)
                     .resizable()
                     .renderingMode(.template)
-                    .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
+                    .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.input)
                     .foregroundStyle(theme.colors.textSubtle)
             }
-            .padding(.horizontal, theme.spacing.controlHorizontal)
-            .padding(.vertical, theme.spacing.controlVertical)
+            .padding(.horizontal, theme.spacing.inputHorizontal)
+            .padding(.vertical, theme.spacing.inputVertical)
             .frame(minHeight: theme.sizes.input, maxHeight: .infinity)
-            // 옆 이름 입력창과 같은 캡슐과 바탕입니다.
+            // 옆 이름 입력창과 같은 캡슐, 바탕, 경계입니다.
             .background(theme.colors.backgroundInput, in: theme.shapes.pill)
             .overlay {
                 theme.shapes.pill.strokeBorder(
-                    hasError ? theme.colors.borderDanger : .clear,
+                    hasError ? theme.colors.borderDanger : theme.colors.borderInputSubtle,
                     lineWidth: theme.sizes.inputBorderWidth
                 )
             }

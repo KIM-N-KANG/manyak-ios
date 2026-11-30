@@ -117,7 +117,6 @@ struct MyTextField: View {
         } action: { frame in
             scroller?.frameChanged(scrollID, frame)
         }
-        .id(scrollID)
         .onChange(of: draft) { _, new in edited(new) }
         .onChange(of: text) { _, value in
             if let shown = sync.receive(value, displayed: draft) { draft = shown }
@@ -152,33 +151,38 @@ struct MyTextField: View {
         }
     }
 
-    /// 자리 표시 문구는 시스템 `prompt`가 여러 줄 문구를 세 줄에서 자르므로 같은 칸에 따로 그립니다.
-    private var field: some View {
-        ZStack(alignment: .topLeading) {
-            if draft.isEmpty, let placeholder {
-                Text(placeholder)
-                    .manyakTextStyle(theme.typography.bodyMedium)
-                    // 입력창 바탕 위에서 4.5:1을 넘도록 textSubtlest 대신 textSubtle을 씁니다.
-                    .foregroundStyle(theme.colors.textSubtle)
-                    .lineLimit(options.isSingleLine ? 1 : nil)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityHidden(true)
+    /// 한 줄 입력은 시스템 `prompt`로 자리 표시 문구를 두어 입력 글자와 같은 줄에 맞춥니다. 여러 줄 입력은 시스템
+    /// `prompt`가 문구를 세 줄에서 자르므로 같은 칸에 따로 그립니다. `Text`는 입력창과 줄 높이 계산이 달라 문구가
+    /// 입력 글자보다 위에 놓이므로, 누를 수 없는 같은 입력창으로 그려 줄 위치와 줄바꿈을 입력한 글자와 맞춥니다.
+    @ViewBuilder private var field: some View {
+        if options.isSingleLine {
+            input(prompt: placeholder.map { Text($0).foregroundStyle(theme.colors.textSubtle) })
+        } else {
+            ZStack(alignment: .topLeading) {
+                if draft.isEmpty, let placeholder {
+                    TextField(text: .constant(placeholder), axis: .vertical) { EmptyView() }
+                        .manyakTextStyle(theme.typography.input)
+                        // 입력창 바탕 위에서 4.5:1을 넘도록 textSubtlest 대신 textSubtle을 씁니다.
+                        .foregroundStyle(theme.colors.textSubtle)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                input(prompt: nil)
             }
-            input
         }
     }
 
-    private var input: some View {
-        // 제목은 VoiceOver 이름으로만 쓰고 빈 prompt로 시스템 자리 표시를 비웁니다.
+    private func input(prompt: Text?) -> some View {
+        // 제목은 VoiceOver 이름으로만 씁니다. prompt가 없으면 시스템이 제목을 자리 표시로 보이므로 빈 문구를 줍니다.
         TextField(
             text: $draft,
-            prompt: Text(verbatim: ""),
+            prompt: prompt ?? Text(verbatim: ""),
             axis: options.isSingleLine ? .horizontal : .vertical
         ) {
             Text(label)
         }
         .lineLimit(options.isSingleLine ? 1...1 : max(minimumLines, 1)...Int.max)
-        .manyakTextStyle(theme.typography.bodyMedium)
+        .manyakTextStyle(theme.typography.input)
         .foregroundStyle(theme.colors.text)
         .tint(theme.colors.text)
         .keyboardType(options.keyboardType)
@@ -204,8 +208,8 @@ struct MyTextField: View {
 
     private func decorated(_ content: some View, in shape: some InsettableShape) -> some View {
         content
-            .padding(.horizontal, theme.spacing.controlHorizontal)
-            .padding(.vertical, theme.spacing.controlVertical)
+            .padding(.horizontal, theme.spacing.inputHorizontal)
+            .padding(.vertical, theme.spacing.inputVertical)
             // 옆 조작이 더 높으면 입력 상자도 그 높이까지 늘어납니다.
             .frame(minHeight: theme.sizes.input, maxHeight: accessory == nil ? nil : .infinity)
             .background(theme.colors.backgroundInput, in: shape)
@@ -217,10 +221,11 @@ struct MyTextField: View {
             }
     }
 
+    /// 포커스는 커서로 드러나므로 경계는 평소와 같은 옅은 선이고 오류일 때만 위험색입니다.
     private var borderColor: Color {
         if hasError { return theme.colors.borderDanger }
         if case .error = message { return theme.colors.borderDanger }
-        return isFocused ? theme.colors.borderInput : .clear
+        return theme.colors.borderInputSubtle
     }
 
     private func edited(_ new: String) {
