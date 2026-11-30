@@ -106,7 +106,6 @@ enum MyText {
     static var personaDeleteAction: String { String(localized: "persona_delete_action", bundle: .module) }
     static var personaDeleteTitle: String { String(localized: "persona_delete_title", bundle: .module) }
     static var personaDeleteDescription: String { String(localized: "persona_delete_description", bundle: .module) }
-    static var personaDeleteCancel: String { String(localized: "persona_delete_cancel", bundle: .module) }
     static var personaLimitReached: String { String(localized: "persona_limit_reached", bundle: .module) }
 
     static func personaOptions(_ name: String) -> String {

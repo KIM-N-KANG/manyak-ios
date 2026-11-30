@@ -60,7 +60,6 @@ public struct KeywordScreen: View {
                 set: { if !$0 { store.send(.dismissRemoval) } }
             ),
             message: CreateText.text("create_remove_input_description"),
-            cancelLabel: CreateText.text("create_remove_input_cancel"),
             confirmLabel: CreateText.text("create_remove_input_confirm"),
             isDestructive: true
         ) {

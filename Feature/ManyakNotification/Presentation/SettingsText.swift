@@ -26,7 +26,6 @@ enum SettingsText {
     static var consentTitle: String { String(localized: "notification_consent_title", bundle: .module) }
     static var consentDescription: String { String(localized: "notification_consent_description", bundle: .module) }
     static var consentAccept: String { String(localized: "notification_consent_accept", bundle: .module) }
-    static var consentDecline: String { String(localized: "notification_consent_decline", bundle: .module) }
     static var deviceOffHint: String {
         String(localized: "notification_consent_device_disabled_hint", bundle: .module)
     }
