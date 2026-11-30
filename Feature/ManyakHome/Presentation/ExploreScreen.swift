@@ -77,8 +77,6 @@ public struct ExploreScreen: View {
 
 /// 탐색 헤더의 검색 버튼입니다. 앱이 헤더 오른쪽에 알림 버튼 바로 왼쪽으로 둡니다.
 public struct ExploreSearchButton: View {
-    @Environment(\.manyakTheme) private var theme
-
     private let action: () -> Void
 
     public init(action: @escaping () -> Void) {
@@ -86,13 +84,7 @@ public struct ExploreSearchButton: View {
     }
 
     public var body: some View {
-        Button(action: action) {
-            Image(ManyakIcon.search)
-                .resizable()
-                .frame(width: theme.sizes.tabIcon, height: theme.sizes.tabIcon)
-                .foregroundStyle(theme.colors.text)
-        }
-        .accessibilityLabel(HomeText.searchLabel)
+        ManyakToolbarButton(.search, accessibilityName: HomeText.searchLabel, action: action)
     }
 }
 
