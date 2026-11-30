@@ -101,9 +101,7 @@
 
         private var sheet: some View {
             VStack(alignment: .leading, spacing: theme.spacing.compact) {
-                Text("시트 제목")
-                    .manyakTextStyle(theme.typography.titleLarge)
-                Text("처리 중에는 끌어내리기와 바깥 탭으로 닫지 못해요.")
+                Text("처리 중에는 끌어내리기, 바깥 탭과 닫기 버튼으로 닫지 못해요.")
                 ManyakButton("처리 시작", isInProgress: isLocked, fillsWidth: true) {
                     isLocked = true
                     toast?.show("시트 위 토스트")
@@ -112,9 +110,8 @@
                         isLocked = false
                     }
                 }
-                ManyakSheetCloseButton { isSheetPresented = false }
             }
-            .manyakSheetContent(isLocked: isLocked)
+            .manyakSheetContent(title: "시트 제목", isLocked: isLocked) { isSheetPresented = false }
         }
 
         private var options: some View {
