@@ -54,9 +54,7 @@ public struct ExploreScreen: View {
         case .failed:
             ManyakLoadFailedView(message: StoryText.loadFailed) { store.send(.retry) }
         case .empty:
-            Text(HomeText.storiesEmpty)
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(theme.colors.textSubtle)
+            ManyakContentUnavailableView(HomeText.storiesEmpty, icon: .bookOpen)
         case .grid:
             ScrollView {
                 StoryTileGrid(

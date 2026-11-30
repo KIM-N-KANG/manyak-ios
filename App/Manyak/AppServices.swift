@@ -368,6 +368,8 @@ final class AppServices {
             if let scenario = DebugServer.Scenario.launched {
                 DebugServer.install(scenario, in: configuration)
                 providers.debugIdToken = DebugServer.idToken
+            } else if DebugRequestOverride.isLaunched {
+                DebugRequestOverride.install(in: configuration)
             }
         #endif
         return configuration

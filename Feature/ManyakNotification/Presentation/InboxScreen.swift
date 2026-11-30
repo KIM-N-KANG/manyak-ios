@@ -241,22 +241,11 @@ private struct InboxRow: View {
 }
 
 private struct InboxEmpty: View {
-    @Environment(\.manyakTheme) private var theme
-
     let category: NotificationCategory
 
     var body: some View {
         let text = InboxText.empty(category)
-        VStack(spacing: theme.spacing.inline) {
-            Text(text.title)
-                .manyakTextStyle(theme.typography.bodyLargeStrong)
-                .foregroundStyle(theme.colors.textSubtle)
-            Text(text.description)
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(theme.colors.textSubtlest)
-        }
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, theme.spacing.gutter)
+        ManyakContentUnavailableView(text.title, icon: .bell, description: text.description)
     }
 }
 

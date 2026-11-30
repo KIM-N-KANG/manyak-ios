@@ -464,19 +464,13 @@ struct KeywordLoadFailure: View {
     let onRetry: () -> Void
 
     var body: some View {
-        VStack(spacing: theme.spacing.block) {
-            VStack(spacing: theme.spacing.compact) {
-                Text(CreateText.text("create_tags_load_failed"))
-                    .manyakTextStyle(theme.typography.titleMedium)
-                    .foregroundStyle(theme.colors.textDanger)
-                Text(CreateText.text("create_tags_reload_description"))
-                    .manyakTextStyle(theme.typography.bodyLarge)
-                    .foregroundStyle(theme.colors.text)
-            }
-            .multilineTextAlignment(.center)
+        ManyakContentUnavailableView(
+            CreateText.text("create_tags_load_failed"),
+            icon: .alertTriangle,
+            description: CreateText.text("create_tags_reload_description")
+        ) {
             ManyakButton(CreateText.text("create_tags_reload"), role: .neutral, action: onRetry)
         }
-        .frame(maxWidth: .infinity)
         .padding(.vertical, theme.spacing.section)
     }
 }

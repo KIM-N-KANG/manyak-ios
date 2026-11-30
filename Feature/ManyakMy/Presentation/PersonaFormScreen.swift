@@ -63,20 +63,9 @@ struct PersonaFormContent: View {
                     .manyakAppearsAfterDelay()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed:
-                VStack(spacing: theme.spacing.component) {
-                    Text(MyText.personaListLoadFailed)
-                        .manyakTextStyle(theme.typography.bodyLargeStrong)
-                        .foregroundStyle(theme.colors.text)
-                        .multilineTextAlignment(.center)
-                    ManyakButton(MyText.retry, role: .neutral, action: onRetry)
-                }
-                .padding(.horizontal, theme.spacing.gutter)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ManyakLoadFailedView(message: MyText.personaListLoadFailed, retryTitle: MyText.retry, onRetry: onRetry)
             case .notFound:
-                Text(MyText.personaNotFound)
-                    .manyakTextStyle(theme.typography.bodyLargeStrong)
-                    .foregroundStyle(theme.colors.text)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ManyakContentUnavailableView(MyText.personaNotFound, icon: .personalCard)
             case .ready:
                 form
             }
