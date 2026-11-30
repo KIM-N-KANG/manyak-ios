@@ -65,7 +65,7 @@ struct StoryStartSheet: View {
                     HStack(spacing: theme.spacing.compact) {
                         Image(ManyakIcon.add)
                             .resizable()
-                            .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                            .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
                         Text(StoryDetailText.personaCreate)
                             .manyakTextStyle(theme.typography.bodyLarge)
                         Spacer(minLength: 0)
@@ -164,7 +164,7 @@ private struct SheetRowHeader: View {
             if isExpandable {
                 Image(ManyakIcon.angleDown)
                     .resizable()
-                    .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                    .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLargeStrong)
                     .foregroundStyle(theme.colors.textSubtle)
                     .rotationEffect(.degrees(isExpanded ? 180 : 0))
             }
@@ -199,7 +199,7 @@ private struct ChoiceList: View {
                                 if choice.id == selected {
                                     Image(ManyakIcon.check)
                                         .resizable()
-                                        .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                                        .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
                                         .foregroundStyle(theme.colors.text)
                                 }
                             }

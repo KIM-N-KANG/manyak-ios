@@ -78,21 +78,24 @@ struct StartSettingSection: View {
 /// 라벨 옆 안내 버튼입니다. 누르면 말풍선으로 짧은 설명을 보입니다.
 struct StoryInfoTooltipButton: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isPresented = false
 
     let name: String
     let tooltip: String
 
     var body: some View {
+        let iconSide = theme.typography.bodyLargeStrong.scaled(theme.sizes.iconSmall, for: dynamicTypeSize)
+        let width = max(theme.sizes.minimumTouchTarget, iconSide)
         Button {
             isPresented = true
         } label: {
             Image(ManyakIcon.info)
                 .resizable()
-                .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                .frame(width: iconSide, height: iconSide)
                 .foregroundStyle(theme.colors.textSubtle)
-                .frame(width: theme.sizes.minimumTouchTarget, height: theme.sizes.iconSmall)
-                .contentShape(.rect.inset(by: -(theme.sizes.minimumTouchTarget - theme.sizes.iconSmall) / 2))
+                .frame(width: width, height: iconSide)
+                .contentShape(.rect.inset(by: -max(0, theme.sizes.minimumTouchTarget - iconSide) / 2))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)
@@ -211,7 +214,7 @@ private struct SelectField: View {
             Spacer(minLength: 0)
             Image(ManyakIcon.angleDown)
                 .resizable()
-                .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
                 .foregroundStyle(theme.colors.textSubtle)
         }
         .padding(.horizontal, theme.spacing.controlHorizontal)

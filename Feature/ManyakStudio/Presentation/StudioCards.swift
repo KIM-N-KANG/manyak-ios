@@ -105,7 +105,7 @@ struct StudioMetaChip: View {
         HStack(spacing: theme.spacing.inline) {
             Image(ManyakIcon.calendar)
                 .resizable()
-                .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
             Text(text)
                 .manyakTextStyle(theme.typography.bodyMedium)
                 .fixedSize(horizontal: false, vertical: true)
@@ -315,7 +315,7 @@ struct StudioVisibilityBadge: View {
         HStack(spacing: theme.spacing.hairline) {
             Image(isPublic ? ManyakIcon.globeOutline : ManyakIcon.lockOutline)
                 .resizable()
-                .frame(width: theme.sizes.coverBadgeIconCompact, height: theme.sizes.coverBadgeIconCompact)
+                .manyakIconFrame(theme.sizes.coverBadgeIconCompact, scaledLike: theme.typography.labelSmall)
             Text(isPublic ? StudioText.visibilityPublic : StudioText.visibilityPrivate)
                 .manyakTextStyle(theme.typography.labelSmall)
                 .lineLimit(1)
@@ -324,6 +324,7 @@ struct StudioVisibilityBadge: View {
         .padding(.horizontal, theme.spacing.compact)
         .padding(.vertical, theme.spacing.hairline)
         .frame(minHeight: theme.sizes.storyBadgeCompact)
+        .dynamicTypeSize(...ManyakStoryBadgeScale.coverBadgeMaximum)
         .background(
             isPublic ? theme.colors.backgroundOnImageLight : theme.colors.backgroundOnImage,
             in: theme.shapes.pill

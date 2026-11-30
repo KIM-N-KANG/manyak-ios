@@ -171,7 +171,7 @@ struct StudioCreateButton: View {
             HStack(spacing: theme.spacing.compact) {
                 Image(ManyakIcon.add)
                     .resizable()
-                    .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                    .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.labelLarge)
                 if isExpanded {
                     Text(StudioText.createStoryShort)
                         .manyakTextStyle(theme.typography.labelLarge)
