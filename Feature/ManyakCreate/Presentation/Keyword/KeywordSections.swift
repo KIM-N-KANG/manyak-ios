@@ -43,7 +43,7 @@ struct GenreSection: View {
         HStack(spacing: theme.spacing.compact) {
             Image(ManyakIcon.search)
                 .resizable()
-                .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
                 .foregroundStyle(theme.colors.textSubtle)
                 .accessibilityHidden(true)
             TextField(CreateText.text("create_genre_search_placeholder"), text: $query)
@@ -65,9 +65,9 @@ struct GenreSection: View {
             } label: {
                 Image(ManyakIcon.chevronExpandY)
                     .resizable()
-                    .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                    .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
                     .foregroundStyle(theme.colors.textSubtle)
-                    .frame(width: theme.sizes.minimumTouchTarget, height: theme.sizes.input)
+                    .frame(minWidth: theme.sizes.minimumTouchTarget, minHeight: theme.sizes.input)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -151,7 +151,7 @@ private struct GenreMenuRow: View {
                 if isSelected {
                     Image(ManyakIcon.check)
                         .resizable()
-                        .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                        .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
                         .foregroundStyle(theme.colors.textSubtle)
                 }
             }
@@ -219,7 +219,7 @@ struct KeywordCharacterForm: View {
                         Spacer(minLength: theme.spacing.inline)
                         Image(ManyakIcon.chevronDown)
                             .resizable()
-                            .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                            .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
                             .foregroundStyle(theme.colors.textSubtle)
                     }
                     .padding(.horizontal, theme.spacing.controlHorizontal)
@@ -430,7 +430,7 @@ private struct SupportingHeaderButton: View {
                 if let icon {
                     Image(icon)
                         .resizable()
-                        .frame(width: theme.sizes.iconTiny, height: theme.sizes.iconTiny)
+                        .manyakIconFrame(theme.sizes.iconTiny, scaledLike: theme.typography.labelSmall)
                 }
             }
             .foregroundStyle(theme.colors.textSubtle)

@@ -99,7 +99,7 @@ private struct MyNicknameRow: View {
             Image(ManyakIcon.chevronRight)
                 .resizable()
                 .renderingMode(.template)
-                .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.titleMediumStrong)
                 .foregroundStyle(theme.colors.textSubtlest)
                 .layoutPriority(1)
         }
@@ -186,7 +186,7 @@ private struct MyProviderChip: View {
     var body: some View {
         HStack(spacing: theme.spacing.dense) {
             logo
-                .frame(width: theme.sizes.iconTiny, height: theme.sizes.iconTiny)
+                .manyakIconFrame(theme.sizes.iconTiny, scaledLike: theme.typography.labelSmall)
             Text(label)
                 .manyakTextStyle(theme.typography.labelSmall)
                 .foregroundStyle(theme.colors.textSubtle)

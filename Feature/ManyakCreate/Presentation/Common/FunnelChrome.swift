@@ -156,7 +156,7 @@ struct KeywordAddButton: View {
             HStack(spacing: theme.spacing.inline) {
                 Image(ManyakIcon.add)
                     .resizable()
-                    .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                    .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
                 Text(label)
                     .manyakTextStyle(theme.typography.bodyMedium)
                     .lineLimit(1)

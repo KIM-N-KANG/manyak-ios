@@ -88,7 +88,7 @@ private struct WithdrawalCheckRow: View {
                         theme.shapes.checkbox.fill(theme.colors.brand)
                         Image(ManyakIcon.check)
                             .resizable()
-                            .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                            .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMediumStrong)
                             .foregroundStyle(theme.colors.textInverse)
                     } else {
                         theme.shapes.checkbox.fill(theme.colors.surface)
@@ -98,7 +98,7 @@ private struct WithdrawalCheckRow: View {
                         )
                     }
                 }
-                .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyMediumStrong)
                 VStack(alignment: .leading, spacing: theme.spacing.inline) {
                     Text(text.title)
                         .manyakTextStyle(theme.typography.bodyMediumStrong)

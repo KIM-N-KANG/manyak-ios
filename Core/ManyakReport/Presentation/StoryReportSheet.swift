@@ -136,7 +136,7 @@ private struct StoryReportReasonRow: View {
                         .padding(theme.spacing.inline)
                 }
             }
-            .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+            .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
             .accessibilityHidden(true)
     }
 }
