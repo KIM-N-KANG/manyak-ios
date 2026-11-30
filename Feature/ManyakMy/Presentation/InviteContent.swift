@@ -5,7 +5,6 @@ import SwiftUI
 /// 친구 초대 화면의 본문입니다. 상태만으로 그립니다.
 /// 보상 안내, 내 코드와 이번 달 보상 횟수, 복사와 공유, 받은 코드 등록, 이용 안내 순서입니다.
 struct InviteContent: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.manyakTheme) private var theme
 
     let state: InviteState
@@ -83,10 +82,18 @@ struct InviteContent: View {
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
+                // 한쪽 문구가 큰 글자에서 두 줄이 되어도 두 버튼 높이를 맞춥니다.
                 HStack(spacing: theme.spacing.compact) {
-                    ManyakButton(MyText.inviteCopyCode, role: .neutral, fillsWidth: true, action: onCopy)
-                    ManyakButton(MyText.inviteShare, fillsWidth: true, action: onShare)
+                    ManyakButton(
+                        MyText.inviteCopyCode,
+                        role: .neutral,
+                        fillsWidth: true,
+                        fillsHeight: true,
+                        action: onCopy
+                    )
+                    ManyakButton(MyText.inviteShare, fillsWidth: true, fillsHeight: true, action: onShare)
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 .disabled(state.code == nil)
             }
             .padding(theme.spacing.gutter)
@@ -100,34 +107,32 @@ struct InviteContent: View {
                 .manyakTextStyle(theme.typography.titleMedium)
                 .foregroundStyle(theme.colors.text)
                 .accessibilityAddTraits(.isHeader)
-            HStack(alignment: .top, spacing: theme.spacing.compact) {
-                MyTextField(
-                    label: MyText.inviteCodeLabel,
-                    text: state.redeem.code,
-                    placeholder: MyText.inviteCodePlaceholder,
-                    message: state.redeem.failure.map { .error(MyText.inviteRedeemFailure($0)) },
-                    isEnabled: !state.redeem.isSubmitting,
-                    options: MyTextInput.Options(
-                        autocapitalization: .allCharacters,
-                        autocorrection: .no,
-                        returnKey: .done
-                    ),
-                    limited: InviteCode.sanitized,
-                    onChange: onCodeChange,
-                    onSubmit: onSubmit
+            MyTextField(
+                label: MyText.inviteCodeLabel,
+                text: state.redeem.code,
+                placeholder: MyText.inviteCodePlaceholder,
+                message: state.redeem.failure.map { .error(MyText.inviteRedeemFailure($0)) },
+                isEnabled: !state.redeem.isSubmitting,
+                options: MyTextInput.Options(
+                    autocapitalization: .allCharacters,
+                    autocorrection: .no,
+                    returnKey: .done
+                ),
+                limited: InviteCode.sanitized,
+                onChange: onCodeChange,
+                onSubmit: onSubmit,
+                accessory: AnyView(
+                    ManyakButton(
+                        state.redeem.isSubmitting ? MyText.inviteRedeemSubmitting : MyText.inviteRedeemSubmit,
+                        role: .neutral,
+                        isInProgress: state.redeem.isSubmitting,
+                        fillsHeight: true,
+                        shape: .control,
+                        controlSize: .regular,
+                        action: onSubmit
+                    )
                 )
-                ManyakButton(
-                    state.redeem.isSubmitting ? MyText.inviteRedeemSubmitting : MyText.inviteRedeemSubmit,
-                    role: .neutral,
-                    isInProgress: state.redeem.isSubmitting,
-                    action: onSubmit
-                )
-                // 입력 칸 이름 줄만큼 내려 버튼을 입력 상자 옆에 둡니다.
-                .padding(
-                    .top,
-                    theme.typography.labelLarge.metrics(for: dynamicTypeSize).lineHeight + theme.spacing.compact
-                )
-            }
+            )
         }
     }
 
