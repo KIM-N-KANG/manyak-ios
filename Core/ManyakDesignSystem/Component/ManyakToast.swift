@@ -62,6 +62,15 @@ public final class ManyakToastCenter {
             }
         }
     }
+
+    #if DEBUG
+        /// 확인 화면이 캡처하는 동안 사라지지 않게 띄웁니다. 출시 빌드에는 들어가지 않습니다.
+        public func showPinned(_ message: String) {
+            dismissal?.cancel()
+            lastID += 1
+            current = Toast(id: lastID, message: message)
+        }
+    #endif
 }
 
 extension EnvironmentValues {
