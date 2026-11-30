@@ -61,7 +61,7 @@ struct TabRootScreen: View {
                 onOpenStory: { navigator.push(.storyDetail(storyId: $0)) }
             )
             .tabRootHeader(.explore)
-            // 탐색은 종 버튼 바로 왼쪽에 검색 버튼을 둡니다. 막대 항목은 한 툴바 안에서 적은 순서로 놓입니다.
+            // 탐색은 종 버튼 바로 왼쪽에 검색 버튼을 둡니다. 둘 다 다른 화면으로 가는 아이콘이라 시스템이 한 바탕에 묶습니다.
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     ExploreSearchButton { navigator.push(.storySearch) }

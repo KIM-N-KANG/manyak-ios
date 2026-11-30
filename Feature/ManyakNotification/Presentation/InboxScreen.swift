@@ -37,11 +37,13 @@ public struct InboxScreen: View {
         .toolbarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                ManyakTextButton(InboxText.readAll, tone: .subtle) { store.send(.readAll) }
+                Button(InboxText.readAll) { store.send(.readAll) }
                     .disabled(!store.state.canReadAll)
             }
+            // 목록을 바꾸는 동작과 다른 화면으로 가는 동작이라 한 바탕에 묶지 않고 나눕니다.
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
-                ManyakIconButton(.gear, accessibilityName: InboxText.settings, action: onOpenSettings)
+                ManyakToolbarButton(.gear, accessibilityName: InboxText.settings, action: onOpenSettings)
             }
         }
         .onAppear { store.send(.appeared) }
@@ -284,10 +286,8 @@ private struct InboxSkeleton: View {
     }
 }
 
-/// 홈, 채팅과 제작 탭 루트 헤더 오른쪽의 종 버튼입니다. 안 읽은 알림이 있으면 오른쪽 위에 점을 둡니다.
+/// 탭 루트 내비게이션 바 오른쪽의 종 버튼입니다. 안 읽은 알림이 있으면 아이콘 오른쪽 위에 점을 둡니다.
 public struct NotificationBellButton: View {
-    @Environment(\.manyakTheme) private var theme
-
     private let hasUnread: Bool
     private let action: () -> Void
 
@@ -297,17 +297,12 @@ public struct NotificationBellButton: View {
     }
 
     public var body: some View {
-        ManyakIconButton(.bell, accessibilityName: hasUnread ? InboxText.headerUnread : InboxText.title, action: action)
-            .overlay(alignment: .topTrailing) {
-                if hasUnread {
-                    Circle()
-                        .fill(theme.colors.backgroundDangerBold)
-                        .frame(width: theme.sizes.unreadDot, height: theme.sizes.unreadDot)
-                        .overlay(Circle().stroke(theme.colors.surface, lineWidth: theme.sizes.borderWidth))
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
+        ManyakToolbarButton(
+            .bell,
+            accessibilityName: hasUnread ? InboxText.headerUnread : InboxText.title,
+            showsUnreadDot: hasUnread,
+            action: action
+        )
     }
 }
 
