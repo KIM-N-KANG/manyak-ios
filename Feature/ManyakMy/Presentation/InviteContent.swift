@@ -15,7 +15,7 @@ struct InviteContent: View {
     let onSubmit: () -> Void
 
     var body: some View {
-        ScrollView {
+        MyFormScrollView {
             VStack(alignment: .leading, spacing: theme.spacing.block) {
                 headline
                 myCode
@@ -26,7 +26,6 @@ struct InviteContent: View {
             .padding(.top, theme.spacing.section)
             .padding(.bottom, theme.spacing.screenBottom)
         }
-        .scrollDismissesKeyboard(.interactively)
         .background(theme.colors.surface)
     }
 
@@ -113,11 +112,7 @@ struct InviteContent: View {
                 placeholder: MyText.inviteCodePlaceholder,
                 message: state.redeem.failure.map { .error(MyText.inviteRedeemFailure($0)) },
                 isEnabled: !state.redeem.isSubmitting,
-                options: MyTextInput.Options(
-                    autocapitalization: .allCharacters,
-                    autocorrection: .no,
-                    returnKey: .done
-                ),
+                options: MyTextField.Options(autocapitalization: .characters, disablesAutocorrection: true),
                 limited: InviteCode.sanitized,
                 onChange: onCodeChange,
                 onSubmit: onSubmit,

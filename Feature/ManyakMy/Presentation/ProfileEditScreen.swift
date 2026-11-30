@@ -114,55 +114,45 @@ struct ProfileEditContent: View {
             case .failed:
                 ProfileEditLoadFailed(onRetry: onRetry)
             case .ready:
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(spacing: theme.spacing.block) {
-                            ProfileEditImageButton(
-                                thumbnail: state.imageThumbnail,
-                                url: state.imageURL,
-                                isEnabled: !state.isSubmitting,
-                                action: onOpenPresets
-                            )
-                            MyTextField(
-                                label: MyText.nickname,
-                                text: state.nickname,
-                                counter: MyText.counter(state.nickname.count, NicknameRule.maxLength),
-                                message: nicknameMessage,
-                                isEnabled: !state.isSubmitting,
-                                options: MyTextInput.Options(autocapitalization: .none, autocorrection: .no),
-                                limited: NicknameRule.limited,
-                                onChange: onNicknameChange,
-                                onSubmit: onSubmit
-                            )
-                            .id(Self.nicknameFieldID)
-                        }
-                        .padding(.horizontal, theme.spacing.gutter)
-                        .padding(.top, theme.spacing.section)
-                        .padding(.bottom, theme.spacing.screenBottom)
+                MyFormScrollView {
+                    VStack(spacing: theme.spacing.block) {
+                        ProfileEditImageButton(
+                            thumbnail: state.imageThumbnail,
+                            url: state.imageURL,
+                            isEnabled: !state.isSubmitting,
+                            action: onOpenPresets
+                        )
+                        MyTextField(
+                            label: MyText.nickname,
+                            text: state.nickname,
+                            counter: MyText.counter(state.nickname.count, NicknameRule.maxLength),
+                            message: nicknameMessage,
+                            isEnabled: !state.isSubmitting,
+                            options: MyTextField.Options(autocapitalization: .never, disablesAutocorrection: true),
+                            limited: NicknameRule.limited,
+                            onChange: onNicknameChange,
+                            onSubmit: onSubmit
+                        )
                     }
-                    .scrollDismissesKeyboard(.interactively)
-                    // 큰 글자에서 키보드가 떠 있으면 오류 문구가 가려지므로 오류가 생기면 입력 칸 끝까지 보이게 합니다.
-                    .onChange(of: state.nicknameError) { _, error in
-                        guard error != nil else { return }
-                        withAnimation { proxy.scrollTo(Self.nicknameFieldID, anchor: .bottom) }
-                    }
+                    .padding(.horizontal, theme.spacing.gutter)
+                    .padding(.top, theme.spacing.section)
+                    .padding(.bottom, theme.spacing.screenBottom)
+                } bar: {
+                    ManyakButton(
+                        state.isSubmitting ? MyText.profileEditSubmitting : MyText.profileEditSubmit,
+                        isInProgress: state.isSubmitting,
+                        fillsWidth: true,
+                        action: onSubmit
+                    )
+                    .disabled(!state.canSave && !state.isSubmitting)
+                    .padding(.horizontal, theme.spacing.gutter)
+                    .padding(.vertical, theme.spacing.compact)
                 }
-                ManyakButton(
-                    state.isSubmitting ? MyText.profileEditSubmitting : MyText.profileEditSubmit,
-                    isInProgress: state.isSubmitting,
-                    fillsWidth: true,
-                    action: onSubmit
-                )
-                .disabled(!state.canSave && !state.isSubmitting)
-                .padding(.horizontal, theme.spacing.gutter)
-                .padding(.vertical, theme.spacing.compact)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.colors.surface)
     }
-
-    private static let nicknameFieldID = "nickname"
 
     private var nicknameMessage: MyTextField.Message {
         switch state.nicknameError {

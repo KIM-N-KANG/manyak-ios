@@ -15,33 +15,32 @@ public struct WithdrawalScreen: View {
 
     public var body: some View {
         let state = store.state
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: theme.spacing.block) {
-                    VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                        Text(MyText.withdrawalTitle)
-                            .manyakTextStyle(theme.typography.titleLarge)
-                            .foregroundStyle(theme.colors.text)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(MyText.withdrawalDescription)
-                            .manyakTextStyle(theme.typography.bodyMedium)
-                            .foregroundStyle(theme.colors.textSubtle)
-                    }
-                    VStack(alignment: .leading, spacing: theme.spacing.component) {
-                        ForEach(WithdrawalConfirmation.allCases, id: \.self) { item in
-                            WithdrawalCheckRow(
-                                item: item,
-                                isChecked: state.checked.contains(item),
-                                onToggle: { store.send(.toggle(item)) }
-                            )
-                            .disabled(state.isSubmitting)
-                        }
+        MyFormScrollView {
+            VStack(alignment: .leading, spacing: theme.spacing.block) {
+                VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                    Text(MyText.withdrawalTitle)
+                        .manyakTextStyle(theme.typography.titleLarge)
+                        .foregroundStyle(theme.colors.text)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(MyText.withdrawalDescription)
+                        .manyakTextStyle(theme.typography.bodyMedium)
+                        .foregroundStyle(theme.colors.textSubtle)
+                }
+                VStack(alignment: .leading, spacing: theme.spacing.component) {
+                    ForEach(WithdrawalConfirmation.allCases, id: \.self) { item in
+                        WithdrawalCheckRow(
+                            item: item,
+                            isChecked: state.checked.contains(item),
+                            onToggle: { store.send(.toggle(item)) }
+                        )
+                        .disabled(state.isSubmitting)
                     }
                 }
-                .padding(.horizontal, theme.spacing.gutter)
-                .padding(.top, theme.spacing.section)
-                .padding(.bottom, theme.spacing.screenBottom)
             }
+            .padding(.horizontal, theme.spacing.gutter)
+            .padding(.top, theme.spacing.section)
+            .padding(.bottom, theme.spacing.screenBottom)
+        } bar: {
             ManyakButton(
                 state.isSubmitting ? MyText.withdrawalSubmitting : MyText.withdrawalSubmit,
                 role: .destructive,
