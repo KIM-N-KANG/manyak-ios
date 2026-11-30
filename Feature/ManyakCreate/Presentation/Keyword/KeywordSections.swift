@@ -466,7 +466,6 @@ struct KeywordLoadFailure: View {
     var body: some View {
         ManyakContentUnavailableView(
             CreateText.text("create_tags_load_failed"),
-            icon: .alertTriangle,
             description: CreateText.text("create_tags_reload_description")
         ) {
             ManyakButton(CreateText.text("create_tags_reload"), role: .neutral, action: onRetry)

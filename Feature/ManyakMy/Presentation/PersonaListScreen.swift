@@ -93,7 +93,7 @@ struct PersonaListContentView: View {
             case .failed:
                 ManyakLoadFailedView(message: MyText.personaListLoadFailed, retryTitle: MyText.retry, onRetry: onRetry)
             case .empty:
-                ManyakContentUnavailableView(MyText.personaListEmpty, icon: .personalCard) {
+                ManyakContentUnavailableView(MyText.personaListEmpty) {
                     PersonaAddButton(action: onAdd)
                 }
             case .list(let personas):

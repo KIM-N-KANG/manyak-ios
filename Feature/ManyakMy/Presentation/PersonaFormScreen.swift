@@ -65,7 +65,7 @@ struct PersonaFormContent: View {
             case .failed:
                 ManyakLoadFailedView(message: MyText.personaListLoadFailed, retryTitle: MyText.retry, onRetry: onRetry)
             case .notFound:
-                ManyakContentUnavailableView(MyText.personaNotFound, icon: .personalCard)
+                ManyakContentUnavailableView(MyText.personaNotFound)
             case .ready:
                 form
             }

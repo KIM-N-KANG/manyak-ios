@@ -76,8 +76,7 @@ private struct NoticeNotFound: View {
     let onBackToList: () -> Void
 
     var body: some View {
-        ManyakContentUnavailableView(NoticeText.notFound, icon: .megaphone, description: NoticeText.notFoundDescription)
-        {
+        ManyakContentUnavailableView(NoticeText.notFound, description: NoticeText.notFoundDescription) {
             ManyakButton(NoticeText.backToList, role: .neutral, action: onBackToList)
         }
     }

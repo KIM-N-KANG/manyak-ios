@@ -81,7 +81,7 @@ public struct ManyakCreditHistoryList: View {
                 onRetry: onRetry
             )
         case .loaded(let rows, _, _) where rows.isEmpty:
-            ManyakContentUnavailableView(String(localized: "credit_history_empty", bundle: .module), icon: .form)
+            ManyakContentUnavailableView(String(localized: "credit_history_empty", bundle: .module))
         case .loaded(let rows, let tail, let loadsMoreAtEnd):
             if let onRefresh {
                 rowList(rows, tail: tail, loadsMoreAtEnd: loadsMoreAtEnd)
