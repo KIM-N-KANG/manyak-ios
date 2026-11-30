@@ -474,7 +474,7 @@ struct KeywordLoadFailure: View {
     }
 }
 
-/// 직접 넣는 키워드 입력 시트입니다. 공백뿐이면 오류를 보이고 15자까지 받습니다.
+/// 직접 넣는 키워드 입력 시트입니다. 위쪽 막대에 제목, 닫기, 추가하기를 둡니다. 공백뿐이면 오류를 보이고 15자까지 받습니다.
 struct AddKeywordSheet: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -486,9 +486,6 @@ struct AddKeywordSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.compact) {
-            Text(CreateText.format("create_add_keyword_dialog_title", KeywordText.tabLabel(category)))
-                .manyakTextStyle(theme.typography.titleMedium)
-                .foregroundStyle(theme.colors.text)
             Text(CreateText.text("create_add_keyword_dialog_description"))
                 .manyakTextStyle(theme.typography.bodyMedium)
                 .foregroundStyle(theme.colors.textSubtle)
@@ -527,16 +524,19 @@ struct AddKeywordSheet: View {
                     .manyakTextStyle(theme.typography.bodySmall)
                     .foregroundStyle(theme.colors.textDanger)
             }
-            HStack(spacing: theme.spacing.compact) {
-                Spacer()
-                ManyakTextButton(CreateText.text("create_dialog_close"), tone: .subtle) { dismiss() }
-                ManyakButton(CreateText.text("create_dialog_add"), action: submit)
-            }
-            .padding(.top, theme.spacing.gutter)
         }
-        .padding(theme.spacing.section)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(role: .confirm, action: submit) {
+                    Label(CreateText.text("create_dialog_add"), systemImage: "checkmark")
+                }
+                .tint(theme.colors.brand)
+            }
+        }
         .presentationDetents([.medium])
-        .manyakSheetContent()
+        .manyakSheetContent(
+            title: CreateText.format("create_add_keyword_dialog_title", KeywordText.tabLabel(category))
+        ) { dismiss() }
         .onAppear { isFocused = true }
     }
 

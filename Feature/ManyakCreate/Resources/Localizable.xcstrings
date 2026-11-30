@@ -485,17 +485,6 @@
         }
       }
     },
-    "create_dialog_close": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "닫기"
-          }
-        }
-      }
-    },
     "create_draft_load_failed": {
       "extractionState": "manual",
       "localizations": {
