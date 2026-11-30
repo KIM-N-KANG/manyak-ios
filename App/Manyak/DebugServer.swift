@@ -179,6 +179,35 @@
                 + #"{"id":4,"name":"괴담"},{"id":5,"name":"무협"},{"id":6,"name":"타임루프"},{"id":7,"name":"생존"}],"#
                 + #""featuredGenres":[{"id":1,"name":"로맨스"},{"id":2,"name":"판타지"},{"id":3,"name":"미스터리"},"#
                 + #"{"id":4,"name":"괴담"}]}"#,
+            // 표지가 있는 스토리 상세입니다. `-debugServer member -debugShell YES -debugShellRoute storyDetail:debug-cover`로 엽니다.
+            "/stories/debug-cover": #"{"id":"debug-cover","thumbnailUrl":"https://dev-cdn.manyak.a"#
+                + #"pp/thumbnails/originals/cca6358a-0ef3-4709-88d1-100b9faeeca8_6af3bd83.webp","title":"0호선","oneL"#
+                + #"ineIntro":"자정을 넘긴 막차가 존재하지 않는 노선 0호선으로 미끄러지고, 살아서 내리려면 안내방송의 규칙을 지켜야 하는 탈출물.","description":"야근"#
+                + #"을 끝내고 탄 막차에서 잠들었다. 깨어 보니 시계는 멈췄고, 노선도에는 존재하지 않는 번호 0이 떠 있다.\n\n역을 지날수록 안내방송의 규칙은 늘어나고, 열린 문 너머에"#
+                + #"는 돌아가고 싶은 풍경이 기다린다.\n\n규칙을 어기면 사라지지만, 지키기만 해서는 내릴 수 없는 열차. 살아서 돌아갈 방법을 찾아야 한다.","genres":["탈출물""#
+                + #"],"hashtags":[],"author":{"id":null,"nickname":"마냑","profileImageUrl":"https://api.manyak.app/p"#
+                + #"rofile-presets/manyak-official.png"},"turnCount":347,"likeCount":1,"isOwner":false,"isLiked":fa"#
+                + #"lse,"startSettings":[{"id":"debug-start","name":"멈춘 시계의 열차","prologue":"*밤 열두 시 사십 분, 막차의 빈자리에 "#
+                + #"앉은 뒤로 기억이 끊겼다.*","startSituation":"야근 뒤 탄 막차에서 눈을 뜨니, 노선도에는 존재하지 않는 번호 0이 떠 있다. 휴대전화는 전파를 잡지 못하"#
+                + #"고, 시계는 12시 44분에 멈췄다.\n\n첫 안내방송이 세 규칙을 알렸다. 열차는 아직 달리고, 종착까지 아홉 역이 남았다. 객차에는 나까지 다섯 명. 아직 서로의 이름"#
+                + #"도 모른다.\n\n교복 입은 학생이 표가 있는지 묻는다. 간호사 복장의 여자는 가방을 뒤지고, 청년은 방송을 받아 적는다. 넥타이 차림 회사원만 눈을 감고 있다. 누구도 "#
+                + #"표를 꺼내지 않았다. 내 주머니에도 교통카드뿐이다.\n\n[[https://dev-cdn.manyak.app/scenes/originals/cca6358a-0ef3-470"#
+                + #"9-88d1-100b9faeeca8/03-시작상황1-학생의표질문_b42a8c00.webp]]","suggestedInputs":["*좌석에 앉은 채 주머니와 가방을 뒤져 "#
+                + #"소지품을 무릎 위에 놓는다.* 저도 교통카드뿐이에요. 여기서 말하는 표는 따로 있나요?"],"endings":[{"name":"첫차","requirement":{"minT"#
+                + #"urns":28,"achievementCondition":"승객 다섯 명 모두와 새벽역에서 내린다."},"epilogue":"멈췄던 시계가 다시 간다."}]}],"visi"#
+                + #"bility":"PUBLIC","status":"PUBLISHED","lorebooks":[],"mainEvents":[{"name":"첫 사건과 세 규칙","descri"#
+                + #"ption":"첫 정차 전, 종착까지 아홉 역이 남고 승객 다섯 명과 첫 규칙 세 개가 모두 유지된 상태에서 선택한 시작 설정의 첫 사건을 마주한다.\n\n멈춘 시계의 열"#
+                + #"차에서는 ","keySentence":"정수현이 선택한 시작 설정에서 승객과 정보를 나누거나, 창문 현상에 대응","sortOrder":1},{"name":"내리고 싶은 "#
+                + #"역","description":"첫 사건에 대응한 뒤 맞는 첫 정차에서, 열린 문 너머 승강장이 집 앞 골목처럼 보인다.\n\n전광판의 정차역 이름과 승강장의 역명판이 미"#
+                + #"묘하게 다르다. 처음 함께 ","keySentence":"정수현이 열린 문 밖 풍경과 역 이름을 확인하거나 내리려는 승객에게 대응","sortOrder":2},{"name"#
+                + #"":"새로 탄 승객","description":"중간 정차에서 누군가 열차에 오른다. 처음의 다섯 승객과 구분되는 새 탑승자로, 시작 전에 누군가 사라졌다는 전제를 붙이지"#
+                + #" 않는다.\n\n행색은 평범한 승객인데, 멈","keySentence":"정수현이 새로 탄 승객의 정체를 의심하거나 기록과 답변을 대조해 가려낼 ","sortOrder":"#
+                + #"3}],"characters":[{"name":"오만수","imageUrl":"https://dev-cdn.manyak.app/characters/originals/cca"#
+                + #"6358a-0ef3-4709-88d1-100b9faeeca8/오만수_561c77ff.webp","description":"규칙이 나오기도 전에 자세를 고쳐 앉는 40대 회"#
+                + #"사원. 품속의 낡은 수첩에는 탑승 횟수를 센 표시가 27개다"},{"name":"서지안","imageUrl":"https://dev-cdn.manyak.app/charac"#
+                + #"ters/originals/cca6358a-0ef3-4709-88d1-100b9faeeca8/서지안_3ec18b5c.webp","description":"야간 근무를 마치"#
+                + #"고 귀가하던 간호사. 자신도 겁이 나지만, 비명이 터지면 다친 사람의 맥부터 짚고 짧게 숨 "}],"reachedEndings":[],"createdAt":"2026-08"#
+                + #"-25T06:40:58.719389Z"}"#,
             "/users/me/story-drafts": #"[{"kind":"DRAFT","draftId":"draft-simple","mode":"SIMPLE","#
                 + #""stage":"STORY_DRAFT","version":2,"title":null,"oneLineIntro":"폐교에 남은 마지막 학생이 밤마다 듣는 종소리","#
                 + #""thumbnailUrl":null,"createdAt":"2026-11-29T05:00:00Z"},{"kind":"DRAFT","draftId":"draft-general","#
