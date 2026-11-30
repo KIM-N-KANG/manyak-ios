@@ -423,15 +423,6 @@ struct MyCreditCard: View {
     }
 
     private var chargeButton: some View {
-        Button(action: onCharge) {
-            Text(MyText.creditCharge)
-                .manyakTextStyle(theme.typography.labelLarge)
-                .foregroundStyle(theme.colors.textInverse)
-                .padding(.horizontal, theme.spacing.controlHorizontal)
-                .padding(.vertical, theme.spacing.controlVertical)
-                .frame(minHeight: theme.sizes.input)
-                .background(theme.colors.brand, in: theme.shapes.control)
-        }
-        .buttonStyle(.manyakPressable(theme.shapes.control))
+        ManyakButton(MyText.creditCharge, controlSize: .regular, action: onCharge)
     }
 }

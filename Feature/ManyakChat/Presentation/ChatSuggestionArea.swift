@@ -73,20 +73,9 @@ struct ChatSuggestionArea: View {
             Text(ChatText.choicesError)
                 .manyakTextStyle(theme.typography.bodySmall)
                 .foregroundStyle(theme.colors.textSubtle)
-            Button {
+            ManyakButton(ChatText.retry, role: .neutral, controlSize: .small) {
                 onIntent(.retry)
-            } label: {
-                Text(ChatText.retry)
-                    .manyakTextStyle(theme.typography.labelSmall)
-                    .foregroundStyle(theme.colors.text)
-                    .padding(.horizontal, theme.spacing.component)
-                    .frame(minHeight: theme.sizes.controlSmall)
-                    .background(theme.colors.surfaceRaised, in: theme.shapes.menuItem)
-                    .overlay {
-                        theme.shapes.menuItem.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth)
-                    }
             }
-            .buttonStyle(.manyakPressable(theme.shapes.menuItem))
         }
     }
 

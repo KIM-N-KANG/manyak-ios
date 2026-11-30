@@ -194,28 +194,12 @@ private struct PersonaRow: View {
     }
 }
 
-/// 마지막 행이나 빈 안내 아래 가운데의 "페르소나 추가" 보조 버튼입니다. 일반 제작의 "인물 추가"와 같은 모양입니다.
+/// 마지막 행이나 빈 안내 아래 가운데의 "페르소나 추가" 보조 버튼입니다.
 private struct PersonaAddButton: View {
-    @Environment(\.manyakTheme) private var theme
-
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: theme.spacing.inline) {
-                Image(ManyakIcon.add)
-                    .resizable()
-                    .renderingMode(.template)
-                    .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
-                Text(MyText.personaAdd)
-                    .manyakTextStyle(theme.typography.labelLarge)
-            }
-            .foregroundStyle(theme.colors.text)
-            .padding(.horizontal, theme.spacing.component)
-            .frame(minHeight: theme.sizes.controlCompact)
-            .background(theme.colors.backgroundNeutral, in: theme.shapes.control)
-        }
-        .buttonStyle(.manyakPressable(theme.shapes.control))
-        .frame(maxWidth: .infinity)
+        ManyakButton(MyText.personaAdd, icon: .add, role: .neutral, controlSize: .regular, action: action)
+            .frame(maxWidth: .infinity)
     }
 }
