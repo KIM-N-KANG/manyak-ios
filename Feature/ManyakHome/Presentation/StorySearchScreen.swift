@@ -237,7 +237,7 @@ private struct StorySearchHome: View {
                                     .background(theme.colors.backgroundNeutral, in: theme.shapes.pill)
                                     .expandingHitArea(to: theme.sizes.minimumTouchTarget)
                             }
-                            .buttonStyle(.manyakPressedOverlay(theme.shapes.pill))
+                            .buttonStyle(.manyakPressable(theme.shapes.pill))
                         }
                     }
                 }

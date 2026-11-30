@@ -63,7 +63,7 @@ struct ChatSuggestionArea: View {
                     .frame(minHeight: theme.sizes.input)
                     .background(theme.colors.backgroundNeutral, in: theme.shapes.control)
             }
-            .buttonStyle(.manyakPressedOverlay(theme.shapes.control))
+            .buttonStyle(.manyakPressable(theme.shapes.control))
             .containerRelativeFrame(.horizontal) { width, _ in width * Self.itemWidthRatio }
         }
     }
@@ -86,7 +86,7 @@ struct ChatSuggestionArea: View {
                         theme.shapes.menuItem.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth)
                     }
             }
-            .buttonStyle(.manyakPressedOverlay(theme.shapes.menuItem))
+            .buttonStyle(.manyakPressable(theme.shapes.menuItem))
         }
     }
 

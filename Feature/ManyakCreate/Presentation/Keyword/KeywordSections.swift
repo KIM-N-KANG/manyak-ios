@@ -438,7 +438,7 @@ private struct SupportingHeaderButton: View {
             .frame(minHeight: theme.sizes.controlSmall)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.control))
+        .buttonStyle(.manyakPressable(theme.shapes.control))
         .frame(minHeight: theme.sizes.minimumTouchTarget)
     }
 }

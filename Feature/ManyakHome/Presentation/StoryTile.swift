@@ -36,7 +36,7 @@ struct StoryTile: View {
                 }
             }
         }
-        .buttonStyle(.manyakPressedOverlay(Rectangle()))
+        .buttonStyle(.manyakPressable(Rectangle()))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityLabel(base))
         .accessibilityAddTraits(.isButton)

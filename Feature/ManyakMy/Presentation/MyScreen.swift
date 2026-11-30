@@ -253,7 +253,7 @@ struct MyMenuRow: View {
             Button(action: action) {
                 content
             }
-            .buttonStyle(.manyakPressedOverlay(Rectangle()))
+            .buttonStyle(.manyakPressable(Rectangle()))
             .disabled(isInProgress)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityName)
@@ -432,6 +432,6 @@ struct MyCreditCard: View {
                 .frame(minHeight: theme.sizes.input)
                 .background(theme.colors.brand, in: theme.shapes.control)
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.control))
+        .buttonStyle(.manyakPressable(theme.shapes.control))
     }
 }

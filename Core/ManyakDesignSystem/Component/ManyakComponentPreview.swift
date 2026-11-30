@@ -63,7 +63,7 @@
                     ManyakTextButton("닫기", tone: .subtle) {}
                     ManyakTextButton("다시 시도") {}
                     ManyakIconButton(.close, accessibilityName: "닫기", size: theme.sizes.controlSmall) {}
-                    ManyakIconButton(.more, accessibilityName: "더보기", corner: .control) {}
+                    ManyakIconButton(.more, accessibilityName: "더보기") {}
                 }
             }
         }

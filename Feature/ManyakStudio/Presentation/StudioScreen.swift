@@ -191,7 +191,7 @@ struct StudioCreateButton: View {
             .background(theme.colors.brand, in: theme.shapes.pill)
             .contentShape(theme.shapes.pill)
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.pill))
+        .buttonStyle(.manyakPressable(theme.shapes.pill))
         .animation(
             reduceMotion ? nil : .easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000),
             value: isExpanded

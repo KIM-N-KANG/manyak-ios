@@ -170,7 +170,7 @@ private struct PersonaRow: View {
                 .padding(.leading, theme.spacing.gutter)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.manyakPressedOverlay(Rectangle()))
+            .buttonStyle(.manyakPressable(Rectangle()))
             .accessibilityAddTraits(isExpanded ? .isSelected : [])
             // 탭의 펼침과 겹치지 않도록 버튼의 탭과 함께 인식하는 길게 누르기로 둡니다.
             .simultaneousGesture(
@@ -215,7 +215,7 @@ private struct PersonaAddButton: View {
             .frame(minHeight: theme.sizes.controlCompact)
             .background(theme.colors.backgroundNeutral, in: theme.shapes.control)
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.control))
+        .buttonStyle(.manyakPressable(theme.shapes.control))
         .frame(maxWidth: .infinity)
     }
 }
