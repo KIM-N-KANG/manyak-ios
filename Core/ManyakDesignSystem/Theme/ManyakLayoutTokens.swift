@@ -99,6 +99,8 @@ public struct ManyakSizes: Sendable {
     public let icon: CGFloat
     /// 24pt. 하단 탭 아이콘
     public let tabIcon: CGFloat
+    /// 24pt. 시스템 내비게이션 바와 툴바 안 아이콘. 바탕과 터치 영역은 시스템이 줍니다.
+    public let toolbarIcon: CGFloat
     /// 24pt. 로고 락업의 높이. 폭은 원본 비율 89:32를 따릅니다.
     public let logo: CGFloat
     /// 64pt. 시작 화면의 로고 심벌
@@ -216,6 +218,7 @@ public struct ManyakSizes: Sendable {
         iconSmall: 16,
         icon: 20,
         tabIcon: 24,
+        toolbarIcon: 24,
         logo: 24,
         startupSymbol: 64,
         selectionBorderWidth: 2,
