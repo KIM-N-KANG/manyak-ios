@@ -86,7 +86,6 @@ struct StoryInfoTooltipButton: View {
 
     var body: some View {
         let iconSide = theme.typography.bodyLargeStrong.scaled(theme.sizes.iconSmall, for: dynamicTypeSize)
-        let width = max(theme.sizes.minimumTouchTarget, iconSide)
         Button {
             isPresented = true
         } label: {
@@ -94,7 +93,6 @@ struct StoryInfoTooltipButton: View {
                 .resizable()
                 .frame(width: iconSide, height: iconSide)
                 .foregroundStyle(theme.colors.textSubtle)
-                .frame(width: width, height: iconSide)
                 .contentShape(.rect.inset(by: -max(0, theme.sizes.minimumTouchTarget - iconSide) / 2))
         }
         .buttonStyle(.plain)
@@ -212,7 +210,7 @@ private struct SelectField: View {
                 .foregroundStyle(theme.colors.text)
                 .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
-            Image(ManyakIcon.angleDown)
+            Image(ManyakIcon.chevronExpandY)
                 .resizable()
                 .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
                 .foregroundStyle(theme.colors.textSubtle)
@@ -220,10 +218,7 @@ private struct SelectField: View {
         .padding(.horizontal, theme.spacing.controlHorizontal)
         .padding(.vertical, theme.spacing.controlVertical)
         .frame(minHeight: theme.sizes.control)
-        .background(theme.colors.surfaceRaised, in: theme.shapes.control)
-        .overlay {
-            theme.shapes.control.strokeBorder(theme.colors.borderInput, lineWidth: theme.sizes.inputBorderWidth)
-        }
+        .background(theme.colors.backgroundNeutral, in: theme.shapes.control)
         .contentShape(theme.shapes.control)
     }
 }

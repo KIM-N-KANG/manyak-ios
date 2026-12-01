@@ -20,6 +20,8 @@ public struct ManyakSpacing: Sendable {
     public let inputReveal: CGFloat
     /// 16pt. 화면 좌우 여백
     public let gutter: CGFloat
+    /// 20pt. 시트 내용의 좌우 여백. 시트 위 모서리가 둥글게 크게 깎여 왼쪽 위 제목이 화면 여백 16pt로는 모서리에 붙어 보입니다.
+    public let sheetGutter: CGFloat
     /// 20pt. 읽는 본문 블록의 세로 여백과 블록 안 조각 사이
     public let passage: CGFloat
     /// 24pt. 섹션 사이
@@ -41,6 +43,7 @@ public struct ManyakSpacing: Sendable {
         controlHorizontal: 14,
         inputReveal: 16,
         gutter: 16,
+        sheetGutter: 20,
         passage: 20,
         section: 24,
         block: 32,
@@ -53,32 +56,32 @@ public struct ManyakSpacing: Sendable {
 public struct ManyakShapes: Sendable {
     /// 6pt. 한 변이 20pt 남짓인 체크박스
     public let checkbox: RoundedRectangle
-    /// 10pt. 셀렉트 메뉴 항목과 콘텐츠 안 작은 아이콘 버튼
+    /// 12pt. 셀렉트 메뉴 항목과 콘텐츠 안 작은 아이콘 버튼
     public let menuItem: RoundedRectangle
-    /// 12pt. 작은 썸네일과 작은 아이콘 컨테이너
+    /// 14pt. 작은 썸네일과 작은 아이콘 컨테이너
     public let thumbnail: RoundedRectangle
-    /// 14pt. 버튼, 입력창, 탭
+    /// 18pt. 셀렉트 칸, 입력창, 탭과 앱이 그리는 버튼
     public let control: RoundedRectangle
-    /// 16pt. 카드, 목록 항목, 목록 카드의 표지
+    /// 22pt. 카드, 목록 항목, 목록 카드의 표지
     public let card: RoundedRectangle
-    /// 20pt. 앱이 그리는 떠 있는 판
+    /// 26pt. 앱이 그리는 떠 있는 판
     public let overlay: RoundedRectangle
-    /// 20pt. 여러 줄 입력창. 한 줄 입력창은 `pill`(캡슐)이고 여러 줄은 캡슐이 될 수 없어 큰 둥근 사각형으로 둡니다.
+    /// 22pt. 여러 줄 입력창. 한 줄 입력창은 `pill`(캡슐)이고 여러 줄은 캡슐이 될 수 없어 큰 둥근 사각형으로 둡니다.
     public let textArea: RoundedRectangle
-    /// 24pt. 화면의 주인공으로 크게 놓이는 카드
+    /// 30pt. 화면의 주인공으로 크게 놓이는 카드
     public let featureCard: RoundedRectangle
     /// 배지, 칩, 아바타
     public let pill: Capsule
 
     static let standard = ManyakShapes(
         checkbox: RoundedRectangle(cornerRadius: 6),
-        menuItem: RoundedRectangle(cornerRadius: 10),
-        thumbnail: RoundedRectangle(cornerRadius: 12),
-        control: RoundedRectangle(cornerRadius: 14),
-        card: RoundedRectangle(cornerRadius: 16),
-        overlay: RoundedRectangle(cornerRadius: 20),
-        textArea: RoundedRectangle(cornerRadius: 20),
-        featureCard: RoundedRectangle(cornerRadius: 24),
+        menuItem: RoundedRectangle(cornerRadius: 12),
+        thumbnail: RoundedRectangle(cornerRadius: 14),
+        control: RoundedRectangle(cornerRadius: 18),
+        card: RoundedRectangle(cornerRadius: 22),
+        overlay: RoundedRectangle(cornerRadius: 26),
+        textArea: RoundedRectangle(cornerRadius: 22),
+        featureCard: RoundedRectangle(cornerRadius: 30),
         pill: Capsule()
     )
 }

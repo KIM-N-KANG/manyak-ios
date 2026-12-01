@@ -1,10 +1,12 @@
 import SwiftUI
+import UIKit
 
 extension View {
     /// 시스템 시트의 내용에 붙입니다. 바탕, 모서리, 끌기 표시와 전환은 시스템을 따릅니다.
     ///
     /// 높이 단계는 하나이고 내용 높이에 맞춥니다. 내용이 화면을 넘으면 큰 단계에서 본문만 스크롤합니다.
-    /// 좌우와 아래 여백은 gutter이고 아래는 홈 표시기 위입니다.
+    /// 행을 펼치는 것처럼 내용 높이가 바뀌면 시트 높이도 시스템 애니메이션으로 따라갑니다.
+    /// 좌우 여백은 sheetGutter, 아래 여백은 gutter이고 아래는 홈 표시기 위입니다.
     ///
     /// 제목이나 닫기를 주면 시트 위쪽에 시스템 막대를 두고 제목은 가운데, 닫기는 왼쪽 위의 시스템 닫기 버튼으로
     /// 그립니다. 확인 동작은 내용에 `ToolbarItem(placement: .confirmationAction)`을 붙여 오른쪽 위에 둡니다.
@@ -81,7 +83,8 @@ private struct SheetContent: ViewModifier {
             ScrollView {
                 content
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding([.horizontal, .bottom], theme.spacing.gutter)
+                    .padding(.horizontal, theme.spacing.sheetGutter)
+                    .padding(.bottom, theme.spacing.gutter)
                     .padding(.top, topPadding)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -92,8 +95,7 @@ private struct SheetContent: ViewModifier {
                 contentHeight = height
             }
         )
-        // 화면보다 높은 단계는 시스템이 큰 단계로 줄이므로 그때는 본문만 스크롤됩니다.
-        .presentationDetents(contentHeight.map { [.height($0)] } ?? [.large])
+        .background(SheetHeightDriver(height: contentHeight))
         .presentationDragIndicator(isDismissible ? .visible : .hidden)
         .interactiveDismissDisabled(isLocked || !isDismissible)
     }
@@ -214,4 +216,70 @@ public struct ManyakOptionRow: View {
         .buttonStyle(.manyakPressable(theme.shapes.menuItem))
         .disabled(isInProgress)
     }
+}
+
+/// 시트 높이를 시스템 시트 컨트롤러의 사용자 정의 높이 단계로 맞춥니다. 처음 높이는 바로 쓰고, 그 뒤 바뀐 높이는
+/// 시스템 시트 애니메이션으로 옮깁니다. 화면보다 높으면 큰 단계 높이에서 멈추고 본문만 스크롤됩니다.
+///
+/// SwiftUI의 `presentationDetents`로 높이를 바꾸면 시트가 한 프레임에 바뀌어 안쪽 펼침 애니메이션과 어긋납니다.
+/// `withAnimation`, 선택 단계 옮기기도 iOS 27.2 시뮬레이터 녹화에서 같았으므로 UIKit 시트 컨트롤러의
+/// `animateChanges`로 바꿉니다.
+private struct SheetHeightDriver: UIViewRepresentable {
+    let height: CGFloat?
+
+    func makeUIView(context: Context) -> DriverView { DriverView() }
+
+    func updateUIView(_ view: DriverView, context: Context) {
+        view.height = height
+    }
+
+    final class DriverView: UIView {
+        private static let detentID = UISheetPresentationController.Detent.Identifier("manyak.sheet.content")
+        /// 높이 단계 해석기가 이 뷰 대신 붙잡는 마지막 높이입니다. 닫히는 도중 뷰가 먼저 해제돼도 시트가 큰 단계로 튀지 않습니다.
+        private let applied = AppliedHeight()
+
+        var height: CGFloat? {
+            didSet { apply() }
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            apply()
+        }
+
+        /// SwiftUI가 다른 표시 설정을 바꾸며 단계를 되돌렸을 수 있으므로 높이가 같아도 단계가 남아 있는지 봅니다.
+        private func apply() {
+            guard let height, window != nil, let sheet = sheetController else { return }
+            let hasDetent = sheet.detents.contains { $0.identifier == Self.detentID }
+            guard height != applied.value || !hasDetent else { return }
+            let isResize = hasDetent && applied.value != nil
+            applied.value = height
+            guard !isResize else {
+                sheet.animateChanges { sheet.invalidateDetents() }
+                return
+            }
+            sheet.detents = [
+                .custom(identifier: Self.detentID) { [applied] context in
+                    min(applied.value ?? context.maximumDetentValue, context.maximumDetentValue)
+                }
+            ]
+            sheet.selectedDetentIdentifier = Self.detentID
+        }
+
+        /// 이 뷰를 담은 시트의 컨트롤러입니다. 시트 안에서 다시 띄운 덮개나 시트가 아닌 화면에서는 `nil`이라 바깥 시트를 건드리지 않습니다.
+        private var sheetController: UISheetPresentationController? {
+            guard
+                var root = sequence(first: self as UIResponder, next: { $0.next })
+                    .lazy.compactMap({ $0 as? UIViewController }).first
+            else { return nil }
+            while let parent = root.parent { root = parent }
+            guard root.presentingViewController != nil else { return nil }
+            return root.sheetPresentationController
+        }
+    }
+}
+
+@MainActor
+private final class AppliedHeight {
+    var value: CGFloat?
 }

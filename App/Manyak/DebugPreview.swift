@@ -171,9 +171,8 @@
                 .sheet(isPresented: $isSheetPresented) {
                     Text(verbatim: "시트 위 토스트")
                         .manyakTextStyle(theme.typography.titleLarge)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(maxWidth: .infinity)
                         .manyakSheetContent()
-                        .presentationDetents([.medium])
                 }
                 .task {
                     isSheetPresented = scenario == .sheet

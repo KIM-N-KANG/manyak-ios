@@ -4,6 +4,7 @@ import SwiftUI
 
 /// 채팅 시작 시트입니다. 고른 페르소나와 시작 상황을 한 번 더 보이고 그 자리에서 바꾼 뒤 채팅 하나를 만듭니다.
 ///
+/// 위쪽 막대에 제목과 닫기를 두고 본문은 설명, 페르소나와 시작 상황 카드, "채팅 시작하기" 순서입니다.
 /// 한 번에 한 행만 펼치고 고르면 접힙니다. 만드는 동안 시트를 닫을 수 없고 버튼 자리에 스피너를 둡니다.
 struct StoryStartSheet: View {
     @Environment(\.manyakTheme) private var theme
@@ -13,19 +14,12 @@ struct StoryStartSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.section) {
-            VStack(alignment: .leading, spacing: theme.spacing.compact) {
-                Text(StoryDetailText.sheetTitle)
-                    .manyakTextStyle(theme.typography.titleLarge)
-                    .foregroundStyle(theme.colors.text)
-                    .accessibilityAddTraits(.isHeader)
-                Text(StoryDetailText.sheetDescription)
-                    .manyakTextStyle(theme.typography.bodyLarge)
-                    .foregroundStyle(theme.colors.textSubtle)
-            }
+            Text(StoryDetailText.sheetDescription)
+                .manyakTextStyle(theme.typography.bodyLarge)
+                .foregroundStyle(theme.colors.textSubtle)
             VStack(spacing: 0) {
                 personaRow
                 if let setting = state.selectedStartSetting, let settings = state.detail?.startSettings {
-                    theme.colors.surfaceRaised.frame(height: theme.sizes.borderWidth)
                     startSettingRow(setting, settings: settings)
                 }
             }
@@ -37,7 +31,9 @@ struct StoryStartSheet: View {
         }
         .animation(theme.motion.expand, value: state.expandedSheetRow)
         .allowsHitTesting(!state.isStartingChat)
-        .manyakSheetContent(isLocked: state.isStartingChat)
+        .manyakSheetContent(title: StoryDetailText.sheetTitle, isLocked: state.isStartingChat) {
+            send(.closeStartSheet)
+        }
     }
 
     private var personaRow: some View {
@@ -51,31 +47,34 @@ struct StoryStartSheet: View {
                 isExpandable: true
             ) { send(.toggleSheetRow(.persona)) }
             if state.expandedSheetRow == .persona {
-                ChoiceList(
-                    choices: [(nil, StoryDetailText.personaDefault)] + state.personas.map { ($0.id, $0.name) },
-                    selected: selected?.id,
-                    onSelect: { send(.selectPersona($0)) }
-                )
-                theme.colors.border
-                    .frame(height: theme.sizes.borderWidth)
-                    .padding(.horizontal, theme.spacing.gutter)
-                Button {
-                    send(.createPersona)
-                } label: {
-                    HStack(spacing: theme.spacing.compact) {
-                        Image(ManyakIcon.add)
-                            .resizable()
-                            .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
-                        Text(StoryDetailText.personaCreate)
-                            .manyakTextStyle(theme.typography.bodyLarge)
-                        Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 0) {
+                    ChoiceList(
+                        choices: [(nil, StoryDetailText.personaDefault)] + state.personas.map { ($0.id, $0.name) },
+                        selected: selected?.id,
+                        onSelect: { send(.selectPersona($0)) }
+                    )
+                    theme.colors.border
+                        .frame(height: theme.sizes.borderWidth)
+                        .padding(.horizontal, theme.spacing.gutter)
+                    Button {
+                        send(.createPersona)
+                    } label: {
+                        HStack(spacing: theme.spacing.compact) {
+                            Image(ManyakIcon.add)
+                                .resizable()
+                                .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
+                            Text(StoryDetailText.personaCreate)
+                                .manyakTextStyle(theme.typography.bodyLarge)
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(theme.colors.textSubtle)
+                        .padding(.horizontal, theme.spacing.gutter)
+                        .frame(minHeight: theme.sizes.control)
+                        .contentShape(.rect)
                     }
-                    .foregroundStyle(theme.colors.textSubtle)
-                    .padding(.horizontal, theme.spacing.gutter)
-                    .frame(minHeight: theme.sizes.control)
-                    .contentShape(.rect)
+                    .buttonStyle(.manyakPressable(Rectangle()))
                 }
-                .buttonStyle(.manyakPressable(Rectangle()))
+                .transition(.sheetRowSwap(theme.motion))
             }
         }
     }
@@ -102,6 +101,7 @@ struct StoryStartSheet: View {
                         if let id { send(.selectStartSetting(id: id)) }
                     }
                 )
+                .transition(.sheetRowSwap(theme.motion))
             }
         }
     }
@@ -149,15 +149,18 @@ private struct SheetRowHeader: View {
                     .manyakTextStyle(theme.typography.bodyMedium)
                     .foregroundStyle(theme.colors.textSubtle)
                 if !isExpanded {
-                    Text(value)
-                        .manyakTextStyle(theme.typography.bodyLargeStrong)
-                        .foregroundStyle(theme.colors.text)
-                    if let detail, !detail.isEmpty {
-                        Text(detail)
-                            .manyakTextStyle(theme.typography.bodyMedium)
-                            .foregroundStyle(theme.colors.textSubtle)
-                            .lineLimit(2)
+                    VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                        Text(value)
+                            .manyakTextStyle(theme.typography.bodyLargeStrong)
+                            .foregroundStyle(theme.colors.text)
+                        if let detail, !detail.isEmpty {
+                            Text(detail)
+                                .manyakTextStyle(theme.typography.bodyMedium)
+                                .foregroundStyle(theme.colors.textSubtle)
+                                .lineLimit(2)
+                        }
                     }
+                    .transition(.sheetRowSwap(theme.motion))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -228,5 +231,18 @@ private struct ChoiceList: View {
                 proxy.scrollTo(choices[max(0, index - 2)].id, anchor: .top)
             }
         }
+    }
+}
+
+extension AnyTransition {
+    /// 접힌 값과 펼친 선택지는 행 안의 같은 자리를 번갈아 씁니다. 둘이 겹쳐 보이지 않게 사라지는 쪽이 먼저 흐려지고
+    /// 나타나는 쪽은 그 뒤에 드러납니다.
+    fileprivate static func sheetRowSwap(_ motion: ManyakMotion) -> AnyTransition {
+        let exit = Double(motion.elementExitMillis) / 1000
+        let enter = Double(motion.elementEnterMillis) / 1000
+        return .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: enter).delay(exit)),
+            removal: .opacity.animation(.easeOut(duration: exit))
+        )
     }
 }
