@@ -20,6 +20,8 @@ public struct ManyakSpacing: Sendable {
     public let inputReveal: CGFloat
     /// 16pt. 화면 좌우 여백
     public let gutter: CGFloat
+    /// 20pt. 시트 내용의 좌우 여백. 시트 위 모서리가 둥글게 크게 깎여 왼쪽 위 제목이 화면 여백 16pt로는 모서리에 붙어 보입니다.
+    public let sheetGutter: CGFloat
     /// 20pt. 읽는 본문 블록의 세로 여백과 블록 안 조각 사이
     public let passage: CGFloat
     /// 24pt. 섹션 사이
@@ -41,6 +43,7 @@ public struct ManyakSpacing: Sendable {
         controlHorizontal: 14,
         inputReveal: 16,
         gutter: 16,
+        sheetGutter: 20,
         passage: 20,
         section: 24,
         block: 32,
