@@ -4,6 +4,7 @@ import SwiftUI
 
 /// 채팅 시작 시트입니다. 고른 페르소나와 시작 상황을 한 번 더 보이고 그 자리에서 바꾼 뒤 채팅 하나를 만듭니다.
 ///
+/// 위쪽 막대에 제목과 닫기를 두고 본문은 설명, 페르소나와 시작 상황 카드, "채팅 시작하기" 순서입니다.
 /// 한 번에 한 행만 펼치고 고르면 접힙니다. 만드는 동안 시트를 닫을 수 없고 버튼 자리에 스피너를 둡니다.
 struct StoryStartSheet: View {
     @Environment(\.manyakTheme) private var theme
@@ -13,15 +14,9 @@ struct StoryStartSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.section) {
-            VStack(alignment: .leading, spacing: theme.spacing.compact) {
-                Text(StoryDetailText.sheetTitle)
-                    .manyakTextStyle(theme.typography.titleLarge)
-                    .foregroundStyle(theme.colors.text)
-                    .accessibilityAddTraits(.isHeader)
-                Text(StoryDetailText.sheetDescription)
-                    .manyakTextStyle(theme.typography.bodyLarge)
-                    .foregroundStyle(theme.colors.textSubtle)
-            }
+            Text(StoryDetailText.sheetDescription)
+                .manyakTextStyle(theme.typography.bodyLarge)
+                .foregroundStyle(theme.colors.textSubtle)
             VStack(spacing: 0) {
                 personaRow
                 if let setting = state.selectedStartSetting, let settings = state.detail?.startSettings {
@@ -36,7 +31,9 @@ struct StoryStartSheet: View {
         }
         .animation(theme.motion.expand, value: state.expandedSheetRow)
         .allowsHitTesting(!state.isStartingChat)
-        .manyakSheetContent(isLocked: state.isStartingChat)
+        .manyakSheetContent(title: StoryDetailText.sheetTitle, isLocked: state.isStartingChat) {
+            send(.closeStartSheet)
+        }
     }
 
     private var personaRow: some View {
