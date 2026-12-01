@@ -25,7 +25,6 @@ struct StoryStartSheet: View {
             VStack(spacing: 0) {
                 personaRow
                 if let setting = state.selectedStartSetting, let settings = state.detail?.startSettings {
-                    theme.colors.surfaceRaised.frame(height: theme.sizes.borderWidth)
                     startSettingRow(setting, settings: settings)
                 }
             }
@@ -51,31 +50,34 @@ struct StoryStartSheet: View {
                 isExpandable: true
             ) { send(.toggleSheetRow(.persona)) }
             if state.expandedSheetRow == .persona {
-                ChoiceList(
-                    choices: [(nil, StoryDetailText.personaDefault)] + state.personas.map { ($0.id, $0.name) },
-                    selected: selected?.id,
-                    onSelect: { send(.selectPersona($0)) }
-                )
-                theme.colors.border
-                    .frame(height: theme.sizes.borderWidth)
-                    .padding(.horizontal, theme.spacing.gutter)
-                Button {
-                    send(.createPersona)
-                } label: {
-                    HStack(spacing: theme.spacing.compact) {
-                        Image(ManyakIcon.add)
-                            .resizable()
-                            .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
-                        Text(StoryDetailText.personaCreate)
-                            .manyakTextStyle(theme.typography.bodyLarge)
-                        Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 0) {
+                    ChoiceList(
+                        choices: [(nil, StoryDetailText.personaDefault)] + state.personas.map { ($0.id, $0.name) },
+                        selected: selected?.id,
+                        onSelect: { send(.selectPersona($0)) }
+                    )
+                    theme.colors.border
+                        .frame(height: theme.sizes.borderWidth)
+                        .padding(.horizontal, theme.spacing.gutter)
+                    Button {
+                        send(.createPersona)
+                    } label: {
+                        HStack(spacing: theme.spacing.compact) {
+                            Image(ManyakIcon.add)
+                                .resizable()
+                                .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
+                            Text(StoryDetailText.personaCreate)
+                                .manyakTextStyle(theme.typography.bodyLarge)
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(theme.colors.textSubtle)
+                        .padding(.horizontal, theme.spacing.gutter)
+                        .frame(minHeight: theme.sizes.control)
+                        .contentShape(.rect)
                     }
-                    .foregroundStyle(theme.colors.textSubtle)
-                    .padding(.horizontal, theme.spacing.gutter)
-                    .frame(minHeight: theme.sizes.control)
-                    .contentShape(.rect)
+                    .buttonStyle(.manyakPressable(Rectangle()))
                 }
-                .buttonStyle(.manyakPressable(Rectangle()))
+                .transition(.sheetRowSwap(theme.motion))
             }
         }
     }
@@ -102,6 +104,7 @@ struct StoryStartSheet: View {
                         if let id { send(.selectStartSetting(id: id)) }
                     }
                 )
+                .transition(.sheetRowSwap(theme.motion))
             }
         }
     }
@@ -149,15 +152,18 @@ private struct SheetRowHeader: View {
                     .manyakTextStyle(theme.typography.bodyMedium)
                     .foregroundStyle(theme.colors.textSubtle)
                 if !isExpanded {
-                    Text(value)
-                        .manyakTextStyle(theme.typography.bodyLargeStrong)
-                        .foregroundStyle(theme.colors.text)
-                    if let detail, !detail.isEmpty {
-                        Text(detail)
-                            .manyakTextStyle(theme.typography.bodyMedium)
-                            .foregroundStyle(theme.colors.textSubtle)
-                            .lineLimit(2)
+                    VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                        Text(value)
+                            .manyakTextStyle(theme.typography.bodyLargeStrong)
+                            .foregroundStyle(theme.colors.text)
+                        if let detail, !detail.isEmpty {
+                            Text(detail)
+                                .manyakTextStyle(theme.typography.bodyMedium)
+                                .foregroundStyle(theme.colors.textSubtle)
+                                .lineLimit(2)
+                        }
                     }
+                    .transition(.sheetRowSwap(theme.motion))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -228,5 +234,18 @@ private struct ChoiceList: View {
                 proxy.scrollTo(choices[max(0, index - 2)].id, anchor: .top)
             }
         }
+    }
+}
+
+extension AnyTransition {
+    /// 접힌 값과 펼친 선택지는 행 안의 같은 자리를 번갈아 씁니다. 둘이 겹쳐 보이지 않게 사라지는 쪽이 먼저 흐려지고
+    /// 나타나는 쪽은 그 뒤에 드러납니다.
+    fileprivate static func sheetRowSwap(_ motion: ManyakMotion) -> AnyTransition {
+        let exit = Double(motion.elementExitMillis) / 1000
+        let enter = Double(motion.elementEnterMillis) / 1000
+        return .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: enter).delay(exit)),
+            removal: .opacity.animation(.easeOut(duration: exit))
+        )
     }
 }
