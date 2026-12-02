@@ -180,6 +180,11 @@ struct ChatTurnConfirmationCopy: Equatable {
             message = laterTurnCount > 0 ? ChatText.editLaterTurns(laterTurnCount) : ChatText.responseReplaced
             confirm = ChatText.editConfirm
             isDestructive = laterTurnCount > 0
+        case .fork:
+            title = ChatText.forkConfirmTitle
+            message = ChatText.forkConfirmDescription
+            confirm = ChatText.forkConfirm
+            isDestructive = false
         }
     }
 }
