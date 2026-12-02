@@ -25,6 +25,9 @@ enum AnalyticsCatalog {
         "client_storyOnboarding_chatStartButton_clicked",
         "client_storyOnboarding_createButton_clicked",
         "client_storyOnboarding_completed",
+        "client_invite_codeInput_succeeded",
+        "client_creditCharge_attendanceButton_clicked",
+        "client_withdrawal_completed",
     ]
 }
 

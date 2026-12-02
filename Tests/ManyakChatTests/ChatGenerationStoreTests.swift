@@ -293,6 +293,28 @@ struct ChatGenerationStoreTests {
         )
     }
 
+    @Test("추천 채우기는 실제로 채울 때 한 번만 세고 바꿀지 묻다 취소하면 세지 않는다")
+    func fillCountedOnce() async {
+        let detail = chatDetail(turns: [
+            ChatTurn(id: 4, userInput: "입력", aiOutput: "응답", choices: ["문을 연다"], reachedEnding: nil)
+        ])
+        let (store, _) = await opened(detail)
+        let fillEvent = "client_chat_choiceFillButton_clicked"
+        store.send(.suggestion(.fill(position: 0)))
+        #expect(await waitUntil { store.state.composer.userInput == "문을 연다" })
+        #expect(analytics.names.filter { $0 == fillEvent }.count == 1)
+        store.send(.suggestion(.fill(position: 0)))
+        #expect(await waitUntil { store.state.pendingFill == 0 })
+        store.send(.suggestion(.cancelFill))
+        #expect(await waitUntil { store.state.pendingFill == nil })
+        #expect(analytics.names.filter { $0 == fillEvent }.count == 1)
+        store.send(.suggestion(.fill(position: 0)))
+        #expect(await waitUntil { store.state.pendingFill == 0 })
+        store.send(.suggestion(.confirmFill(position: 0)))
+        #expect(await waitUntil { store.state.pendingFill == nil })
+        #expect(analytics.names.filter { $0 == fillEvent }.count == 2)
+    }
+
     @Test("채운 추천을 보냈다가 실패해 되살리면 다시 보내도 추천 출처를 싣는다")
     func restoredFillKeepsSource() async {
         let detail = chatDetail(turns: [
