@@ -8,6 +8,8 @@ struct ChatSettler: Sendable {
     struct Outcome: Sendable {
         /// 보낸 입력을 되살렸는지입니다.
         var restored = false
+        /// 서버가 이프 부족으로 시작을 거절했습니다. Store가 이프 부족 시트를 엽니다.
+        var creditShort = false
         /// 상세에서 찾은, 아직 따라가지 않은 생성과 그 라운드의 판정 기준입니다. 같은 작업에서 새 라운드로 이어받습니다.
         var next: (generating: GeneratingTurn, context: ChatGenerationContext)?
     }
@@ -47,8 +49,7 @@ struct ChatSettler: Sendable {
         output: MviOutput<ChatRoomEvent, ChatRoomEffect>
     ) -> Outcome {
         output.send(.generation(.cleared(nil, restoring: context.restoring)))
-        output.emit(.creditShortage)
-        return Outcome(restored: context.restoring != nil)
+        return Outcome(restored: context.restoring != nil, creditShort: true)
     }
 
     @MainActor

@@ -22,6 +22,8 @@ struct ChatBackgroundStoreTests {
             choices: FakeChoices(),
             preferences: FakeChatPreferences(choicesEnabled: false),
             trials: nil,
+            credits: StubMemberCredit(),
+            menu: ChatMenuFakes().services,
             analytics: analytics,
             clock: clock
         )
@@ -169,6 +171,8 @@ struct ChatBackgroundStoreTests {
             choices: FakeChoices(),
             preferences: FakeChatPreferences(choicesEnabled: false),
             trials: nil,
+            credits: StubMemberCredit(),
+            menu: ChatMenuFakes().services,
             analytics: analytics,
             clock: clock
         )

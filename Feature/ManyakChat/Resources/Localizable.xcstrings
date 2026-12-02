@@ -221,6 +221,72 @@
         }
       }
     },
+    "chat_room_delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제하기"
+          }
+        }
+      }
+    },
+    "chat_room_delete_dialog_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제하면 목록에서 사라지며 되돌릴 수 없어요"
+          }
+        }
+      }
+    },
+    "chat_room_delete_dialog_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅을 삭제할까요?"
+          }
+        }
+      }
+    },
+    "chat_room_delete_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅 삭제에 실패했어요"
+          }
+        }
+      }
+    },
+    "chat_room_deleted": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅이 삭제되었어요"
+          }
+        }
+      }
+    },
+    "chat_room_deleting": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제 중"
+          }
+        }
+      }
+    },
     "chat_room_ending_badge": {
       "extractionState": "manual",
       "localizations": {
@@ -283,6 +349,83 @@
           "stringUnit": {
             "state": "translated",
             "value": "채팅 메뉴"
+          }
+        }
+      }
+    },
+    "chat_room_menu_credit_balance": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 이프 %@"
+          }
+        }
+      }
+    },
+    "chat_room_menu_credit_charge": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이프 충전"
+          }
+        }
+      }
+    },
+    "chat_room_menu_credit_history": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이프 내역"
+          }
+        }
+      }
+    },
+    "chat_room_menu_credit_history_refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새로고침"
+          }
+        }
+      }
+    },
+    "chat_room_menu_credit_history_refreshing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새로고침 중"
+          }
+        }
+      }
+    },
+    "chat_room_new_chat": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 채팅 시작하기"
+          }
+        }
+      }
+    },
+    "chat_room_new_chat_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅을 시작하지 못했어요"
           }
         }
       }
@@ -393,6 +536,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "맨 아래로 이동"
+          }
+        }
+      }
+    },
+    "chat_room_share": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공유하기"
+          }
+        }
+      }
+    },
+    "chat_room_share_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공유 링크 생성에 실패했어요"
+          }
+        }
+      }
+    },
+    "chat_room_share_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」에 제 선택을 좀 섞어봤어요.\n\n%2$ld턴 뒤에 어떻게 됐냐면요… 👀\n\n링크: %3$@"
+          }
+        }
+      }
+    },
+    "chat_room_share_message_prologue": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」에 들어와 봤어요.\n\n어떤 이야기냐면요… 👀\n\n링크: %2$@"
           }
         }
       }

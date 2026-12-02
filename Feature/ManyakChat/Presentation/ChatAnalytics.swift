@@ -74,6 +74,27 @@ extension AnalyticsEvent {
             ["chat_id": .string(chatId), "turn_number": .int(turnNumber)]
         )
     }
+
+    /// 메뉴의 공유하기입니다. 턴 번호는 지금 확정 턴 수입니다.
+    static func chatShareButtonClicked(chatId: String, turnNumber: Int) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_chat_shareButton_clicked",
+            ["chat_id": .string(chatId), "turn_number": .int(turnNumber)]
+        )
+    }
+
+    /// 채팅 턴의 이프 부족 시트입니다. 간편 제작도 같은 이름을 쓰고 `trigger`로 가릅니다.
+    static var chatShortageShown: AnalyticsEvent {
+        AnalyticsEvent("client_creditShortageDialog_shown", ["trigger": .string("chat_turn")])
+    }
+
+    static var chatShortageChargeClicked: AnalyticsEvent {
+        AnalyticsEvent("client_creditShortageDialog_chargeButton_clicked", ["trigger": .string("chat_turn")])
+    }
+
+    static var chatShortageAttendanceClicked: AnalyticsEvent {
+        AnalyticsEvent("client_creditShortageDialog_attendanceButton_clicked", ["trigger": .string("chat_turn")])
+    }
 }
 
 extension ChatInputBlock.Kind {

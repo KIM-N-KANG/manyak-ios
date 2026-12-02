@@ -253,6 +253,8 @@ extension ChatRoomStore {
                     output: output
                 )
                 if outcome.restored, restoredFilled == nil { restoredFilled = context.filled }
+                // 뒤이은 취소가 시트를 건너뛰지 않게 판정한 자리에서 엽니다. 복귀는 402였는지 알 수 없습니다.
+                if outcome.creditShort { await self?.openCreditShortage() }
                 // 다음 라운드의 진행 블록은 확인 단계가 결과와 함께 열었습니다.
                 guard let next = outcome.next else { break }
                 (step, context) = (.follow(first: nil, knownGenerationId: next.generating.generationId), next.context)

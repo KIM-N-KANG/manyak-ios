@@ -87,6 +87,8 @@ struct ChatAnchorItemTests {
             choices: FakeChoices(),
             preferences: FakeChatPreferences(choicesEnabled: false),
             trials: nil,
+            credits: StubMemberCredit(),
+            menu: ChatMenuFakes().services,
             analytics: AnalyticsLog(),
             clock: ManualClock()
         )
