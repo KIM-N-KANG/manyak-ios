@@ -10,9 +10,9 @@ import ManyakNetwork
 public final class CreationProgressRepository: CreationProgressAccess, UserScopedStore {
     public nonisolated let storeName = "creation-progress"
 
-    private let records: CreationRecordStore
+    let records: CreationRecordStore
     private let serverDrafts: any ServerDraftList
-    private let currentOwnerId: @MainActor () -> String?
+    let currentOwnerId: @MainActor () -> String?
     private var serverCache: (ownerId: String, cards: [ServerDraftCard])?
     private var subscribers: [UUID: AsyncStream<CreationProgressChange>.Continuation] = [:]
 
