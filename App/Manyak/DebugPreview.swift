@@ -117,6 +117,7 @@
                     onResume: { _ in },
                     onOpenStory: { _ in },
                     onOpenSubmission: { _ in },
+                    onEditStory: { _ in },
                     onOpenHome: {}
                 )
                 .tabRootHeader(.studio)

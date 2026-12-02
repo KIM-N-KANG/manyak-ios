@@ -22,6 +22,22 @@ enum StudioText {
     static var visibilityPrivate: String { text("studio_story_visibility_private") }
     static var submissionFallbackTitle: String { text("studio_submission_fallback_title") }
     static var editStory: String { text("studio_edit_story") }
+    static var kindStory: String { text("studio_card_kind_story") }
+    static var kindProgress: String { text("studio_card_kind_progress") }
+    static var more: String { text("studio_story_more") }
+    static var submissionMore: String { text("studio_submission_more") }
+    static var delete: String { text("studio_story_delete") }
+    static var deleting: String { text("delete_in_progress") }
+    static var storyDeleteTitle: String { text("studio_delete_dialog_title") }
+    static var storyDeleteDescription: String { text("studio_delete_dialog_description") }
+    static var draftDeleteTitle: String { text("studio_progress_delete_dialog_title") }
+    static var draftDeleteDescription: String { text("studio_progress_delete_dialog_description") }
+    static var submissionCancel: String { text("studio_submission_cancel") }
+    static var submissionCanceling: String { text("studio_submission_cancel_in_progress") }
+    static var submissionCancelTitle: String { text("studio_submission_cancel_title") }
+    static var submissionCancelDescription: String { text("studio_submission_cancel_description") }
+    static var submissionDeleteTitle: String { text("studio_submission_delete_title") }
+    static var submissionDeleteDescription: String { text("studio_submission_delete_description") }
     static var tutorialCompleting: String { text("studio_tutorial_completing") }
     static var tutorialOriginals: String { text("studio_tutorial_originals") }
     static var tutorialClose: String { text("studio_tutorial_close") }
@@ -75,6 +91,10 @@ enum StudioText {
         switch message {
         case .draftLimit: draftLimit
         case .refreshFailed: StoryText.refreshFailed
+        case .storyDeleted: text("studio_story_deleted")
+        case .deleteFailed: text("studio_story_delete_failed")
+        case .submissionCanceled: text("studio_submission_canceled")
+        case .submissionCancelFailed: text("studio_submission_cancel_failed")
         case .completionFailed(.failed): completionFailed
         case .completionFailed(.contentRejected):
             DomainError.server(status: 422, code: "CONTENT_REJECTED", requestId: nil).userMessage
