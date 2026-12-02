@@ -4,6 +4,20 @@ extension AnalyticsEvent {
     static let createViewed = AnalyticsEvent("client_storyCreate_viewed")
     static let storyGenerationRequested = AnalyticsEvent("client_storyCreate_storyGeneration_requested")
 
+    static func storyCompletionRequested(creationId: Int64) -> AnalyticsEvent {
+        AnalyticsEvent("client_storyCreate_storyCompletion_requested", ["creation_id": .string(String(creationId))])
+    }
+
+    /// 완성 요청을 기기에 남기지 못해 실패를 알렸습니다. `stage`는 `story`입니다.
+    static func completeErrorShown(stage: String) -> AnalyticsEvent {
+        AnalyticsEvent("client_storyCreate_completeError_shown", ["stage": .string(stage)])
+    }
+
+    /// 서버가 완성 스토리 ID를 확정했습니다. 원 응답과 복구 조회 가운데 처음 기록한 쪽만 보냅니다.
+    static func storyCreateCompleted(storyId: String) -> AnalyticsEvent {
+        AnalyticsEvent("client_storyCreate_completed", ["story_id": .string(storyId)])
+    }
+
     static func createStepViewed(name: String, number: Int) -> AnalyticsEvent {
         AnalyticsEvent("client_storyCreate_step_viewed", ["step_name": .string(name), "step_number": .int(number)])
     }

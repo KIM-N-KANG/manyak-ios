@@ -78,6 +78,7 @@ public struct AdditionalInfoScreen: View {
                 switch effect {
                 case .returnToStoryline: onReturnToStoryline()
                 case .complete(let draftId): onComplete(draftId)
+                case .completionFailed: toast?.show(CreateText.text("create_completion_error"))
                 case .draftNotice(let notice): toast?.show(notice.text)
                 case .close: onClose()
                 }
@@ -239,7 +240,11 @@ public struct AdditionalInfoScreen: View {
                 ManyakButton(CreateText.text("create_cta_reselect_storyline"), role: .neutral, fillsWidth: true) {
                     store.send(.reselect)
                 }
-                ManyakButton(CreateText.text("create_cta_complete_story"), fillsWidth: true) {
+                ManyakButton(
+                    CreateText.text("create_cta_complete_story"),
+                    isInProgress: state.isSubmitting,
+                    fillsWidth: true
+                ) {
                     store.send(.complete)
                 }
             }

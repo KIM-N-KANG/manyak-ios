@@ -17,16 +17,22 @@ struct AdditionalInfoStoreTests {
     private let policy = FakePolicy()
     private let trials = FakeTrials()
     private let clock = ManualClock()
+    private let completions = FakeCompletionRequests()
+    private let owner = OwnerBox("a")
     private let database: CreationRecordStore
     private let repository: CreationProgressRepository
 
     init() throws {
         let opened = try CreationDatabase.inMemory()
         database = CreationRecordStore(open: { opened })
+        let owner = owner
         repository = CreationProgressRepository(
             records: database,
             serverDrafts: FakeServerDrafts(),
-            currentOwnerId: { "a" }
+            completionRequests: completions,
+            trials: trials,
+            analytics: analytics,
+            currentOwnerId: { owner.value }
         )
     }
 
@@ -147,6 +153,51 @@ struct AdditionalInfoStoreTests {
         #expect(await waitUntil { effects.received == [.complete(draftId: "d1")] })
     }
 
+    @Test("완성하면 고른 추천 뒤에 비어 있지 않은 입력을 실은 요청을 기기에 남겨 보내고 세션을 비운 뒤 제작 탭으로 돌아간다")
+    func submitsCompletion() async throws {
+        let (store, effects) = await openedStore()
+        store.send(.toggleRecommendation("반전 결말"))
+        store.send(.editInput(id: 0, text: "  서울이 배경 "))
+        store.send(.addInput)
+        store.send(.selectArtStyle("ANIME"))
+        store.send(.setPublic(false))
+        store.send(.complete)
+
+        #expect(await waitUntil { effects.received == [.complete(draftId: "d1")] })
+        #expect(await waitUntil { completions.completions.waitingCount == 1 })
+        let sent = try #require(completions.sentCommands.first)
+        #expect(sent.simpleCreationId == 42)
+        #expect(sent.storylineId == 2)
+        #expect(sent.additionalInfos == ["반전 결말", "서울이 배경"])
+        #expect(sent.artStyle == "ANIME")
+        #expect(sent.visibility == "PRIVATE")
+        #expect(sent.draftId == "d1")
+        #expect(try await database.completionRequests(ownerId: "a").map(\.requestId) == [sent.requestId])
+        #expect(sessions.storylines(draftId: "d1") == nil)
+        #expect(analytics.names.contains("client_storyCreate_storyCompletion_requested"))
+    }
+
+    @Test("요청을 기기에 남기지 못하면 보내지 않고 입력을 둔 채 알리며, 다시 누르면 같은 요청 ID로 보낸다")
+    func keepsInputWhenSubmissionFails() async throws {
+        let (store, effects) = await openedStore()
+        store.send(.selectArtStyle("ANIME"))
+        _ = await waitUntil { store.state.artStyle == "ANIME" }
+        owner.value = nil
+        store.send(.complete)
+
+        #expect(await waitUntil { effects.received == [.completionFailed] })
+        #expect(!store.state.isSubmitting)
+        #expect(completions.sentCommands.isEmpty)
+        #expect(analytics.names.contains("client_storyCreate_completeError_shown"))
+        let first = try #require(sessions.storylines(draftId: "d1")?.completion)
+
+        owner.value = "a"
+        store.send(.complete)
+        #expect(await waitUntil { effects.received.last == .complete(draftId: "d1") })
+        #expect(await waitUntil { completions.completions.waitingCount == 1 })
+        #expect(completions.sentCommands.map(\.requestId) == [first.requestId])
+    }
+
     @Test("화풍 목록을 받지 못하면 실패로 두고 다시 불러오면 목록을 받는다")
     func retriesArtStyles() async {
         artStyles.fails = true
@@ -201,17 +252,19 @@ struct AdditionalInfoStoreTests {
     @Test("세션이 비었으면 기기 기록에서 채우고 없는 추천 선택은 버리며 탭 순번은 범위 안으로 맞춘다")
     func restoresFromRecord() async {
         _ = await repository.saveResult(
-            draftId: "d1",
-            generation: Fixture.generation,
-            command: Fixture.command,
-            progress: CreationProgress(
-                selectedStorylineIndex: 1,
-                activeStorylineIndex: 9,
-                additionalInfoInputs: ["저장된 입력"],
-                selectedRecommendations: ["첫 추천", "사라진 추천"],
-                artStyle: "WEBTOON",
-                visibility: "PRIVATE"
+            StorylineSessionResult(
+                generation: Fixture.generation,
+                command: Fixture.command,
+                progress: CreationProgress(
+                    selectedStorylineIndex: 1,
+                    activeStorylineIndex: 9,
+                    additionalInfoInputs: ["저장된 입력"],
+                    selectedRecommendations: ["첫 추천", "사라진 추천"],
+                    artStyle: "WEBTOON",
+                    visibility: "PRIVATE"
+                )
             ),
+            draftId: "d1",
             serverDraftVersion: 7
         )
         let (store, _) = makeStore()
@@ -385,6 +438,9 @@ final class FakePolicy: CreditPolicyAccess {
 @Observable
 final class FakeTrials: TrialsAccess {
     var trials: Trials?
+    private(set) var refreshCalls = 0
 
-    func refresh() async throws(CancellationError) {}
+    func refresh() async throws(CancellationError) {
+        refreshCalls += 1
+    }
 }

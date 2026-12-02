@@ -39,6 +39,8 @@ public struct AdditionalInfoState: Equatable, Sendable {
     public var showsArtStyleRequired = false
     public var isReselectConfirmationPresented = false
     public var draftSave = DraftSaveState()
+    /// 완성 요청을 기기에 남기는 중입니다.
+    public var isSubmitting = false
 
     public var canAddInput: Bool { inputs.count < Self.maxInputCount }
 
@@ -46,6 +48,12 @@ public struct AdditionalInfoState: Equatable, Sendable {
     public var hasAdditionalInfo: Bool {
         !selectedRecommendations.isEmpty
             || inputs.contains { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    /// 완성 요청에 싣는 추가 정보입니다. 고른 추천을 고른 순서대로, 그 뒤에 비어 있지 않은 자유 입력을 입력 순서대로 둡니다.
+    var completionInfos: [String] {
+        selectedRecommendations
+            + inputs.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
 
     /// 진행 기록에 남기는 공개 범위 값입니다. 공개면 키를 빼고 비공개만 적습니다.
@@ -88,6 +96,7 @@ public enum AdditionalInfoEvent: Sendable {
     case artStyleRequired
     case reselectConfirmationChanged(Bool)
     case draftSaveChanged(DraftSaveState)
+    case submittingChanged(Bool)
 }
 
 enum AdditionalInfoReducer {
@@ -109,6 +118,30 @@ enum AdditionalInfoReducer {
             state.isPublic = restore.isPublic
         case .artStylesChanged(let artStyles):
             state.artStyles = artStyles
+        case .recommendationToggled, .inputAdded, .inputEdited, .inputRemoved:
+            state = reduceInputs(state, event)
+        case .artStyleSelected(let code):
+            state.artStyle = code
+            state.showsArtStyleRequired = false
+        case .visibilityChanged(let isPublic):
+            state.isPublic = isPublic
+        case .artStyleRequired:
+            state.showsArtStyleRequired = true
+        case .reselectConfirmationChanged(let isPresented):
+            state.isReselectConfirmationPresented = isPresented
+        case .draftSaveChanged(let draftSave):
+            state.draftSave = draftSave
+        case .submittingChanged(let isSubmitting):
+            state.isSubmitting = isSubmitting
+        }
+        return state
+    }
+
+    /// 추천 선택과 자유 입력 행의 변경입니다.
+    private static func reduceInputs(_ state: AdditionalInfoState, _ event: AdditionalInfoEvent) -> AdditionalInfoState
+    {
+        var state = state
+        switch event {
         case .recommendationToggled(let text):
             if let index = state.selectedRecommendations.firstIndex(of: text) {
                 state.selectedRecommendations.remove(at: index)
@@ -124,17 +157,8 @@ enum AdditionalInfoReducer {
             state.inputs[index].text = String(text.prefix(AdditionalInfoState.maxInputLength))
         case .inputRemoved(let id):
             state.inputs.removeAll { $0.id == id }
-        case .artStyleSelected(let code):
-            state.artStyle = code
-            state.showsArtStyleRequired = false
-        case .visibilityChanged(let isPublic):
-            state.isPublic = isPublic
-        case .artStyleRequired:
-            state.showsArtStyleRequired = true
-        case .reselectConfirmationChanged(let isPresented):
-            state.isReselectConfirmationPresented = isPresented
-        case .draftSaveChanged(let draftSave):
-            state.draftSave = draftSave
+        default:
+            break
         }
         return state
     }

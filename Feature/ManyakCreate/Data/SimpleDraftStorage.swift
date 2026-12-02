@@ -52,20 +52,15 @@ extension CreationProgressRepository: SimpleDraftStorage {
         serverDraftVersion: Int64?
     ) async -> DraftSaveResult {
         guard let version = serverDraftVersion else {
-            let saved = await saveResult(
-                draftId: draftId,
-                generation: result.generation,
-                command: result.command,
-                progress: result.progress,
-                serverDraftVersion: nil
-            )
+            let saved = await saveResult(result, draftId: draftId, serverDraftVersion: nil)
             return saved ? .saved(serverDraftVersion: nil) : .failed(.general)
         }
         guard let ownerId = currentOwnerId() else { return .failed(.general) }
         let payload = StoryDraftPayload(
             generation: result.generation,
             command: result.command,
-            progress: result.progress
+            progress: result.progress,
+            completion: result.completion
         )
         let saved = await put(
             draftId: draftId,
@@ -110,6 +105,7 @@ extension CreationProgressRepository: SimpleDraftStorage {
                         generation,
                         command: payload.generationRequest,
                         progress: payload.progress(in: generation),
+                        completion: payload.completion(for: generation),
                         serverDraftVersion: detail.version
                     )
                 )

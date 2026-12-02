@@ -108,9 +108,18 @@ public final class CreationRecordStore: CreationDataRemoval {
     }
 
     /// 완성 요청 행을 넣고 그 초안의 편집 행을 같은 트랜잭션에서 지웁니다. 저장이 실패하면 둘 다 그대로입니다.
+    /// 편집 행이 있으면 처음 저장한 시각을 그 행에서 잇습니다.
     func submitCompletion(_ request: StoryCompletionRequestRecord, removingDraftId draftId: String) async throws {
         try requireOwner(request.ownerId)
         try await write { db in
+            var request = request
+            if let createdAt = try Int64.fetchOne(
+                db,
+                sql: "SELECT createdAt FROM pending_story_creation WHERE draftId = ? AND ownerId = ?",
+                arguments: [draftId, request.ownerId]
+            ) {
+                request.createdAt = createdAt
+            }
             try request.insert(db)
             try db.execute(
                 sql: "DELETE FROM pending_story_creation WHERE draftId = ? AND ownerId = ?",
