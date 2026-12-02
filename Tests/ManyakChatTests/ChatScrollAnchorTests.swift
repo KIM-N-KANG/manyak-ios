@@ -78,6 +78,15 @@ struct ChatScrollAnchorTests {
         #expect(!frame(offset: -110, content: 300).canScrollDown)
     }
 
+    @Test("보이는 영역 아래에 빈 공간만 남았으면 내려갈 본문이 없다")
+    func hasContentBelow() {
+        // 보이는 영역 아래 끝은 1000 + 110 + 600 = 1710입니다.
+        #expect(frame(offset: 1000).hasContentBelow(pad: 200))
+        #expect(!frame(offset: 1000).hasContentBelow(pad: 300))
+        #expect(!frame(offset: 1000).hasContentBelow(pad: 289.5))
+        #expect(frame(offset: -110).hasContentBelow(pad: 0))
+    }
+
     @Test("내용 끝 빈 공간 가운데 보이는 높이만 센다")
     func visiblePadHeight() {
         // 끝에서 보이는 아래 끝은 1290 + 110 + 600 = 2000이고 빈 공간 300은 1700부터입니다.

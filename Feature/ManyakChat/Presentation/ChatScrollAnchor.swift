@@ -71,9 +71,14 @@ struct ChatScrollFrame: Equatable {
         max(-topInset, contentHeight - visibleHeight - topInset)
     }
 
-    /// 아래로 더 내릴 수 있는지입니다. 맨 아래로 이동 버튼을 보입니다. 반올림 차이는 끝으로 봅니다.
+    /// 아래로 더 내릴 수 있는지입니다. 반올림 차이는 끝으로 봅니다.
     var canScrollDown: Bool {
         maxOffsetY - offsetY > 1
+    }
+
+    /// 보이는 영역 아래에 빈 공간이 아닌 내용이 남았는지입니다. 맨 아래로 이동 버튼을 보입니다. 반올림 차이는 끝으로 봅니다.
+    func hasContentBelow(pad: CGFloat) -> Bool {
+        contentHeight - pad - visibleBottom > 1
     }
 
     /// 내용 끝의 빈 공간 가운데 지금 보이는 높이입니다.
@@ -89,4 +94,27 @@ struct ChatScrollFrame: Equatable {
         let offset = min(max(previous.visibleBottom - topInset - visibleHeight, -topInset), maxOffsetY)
         return offset + topInset
     }
+}
+
+extension ChatRoomState {
+    /// 대화 영역 맨 위에 붙일 진행 항목입니다. 생성과 이어받기 중에만 있고, 재생성은 사용자 입력을 둔 그 턴입니다.
+    var anchorItemId: String? {
+        // 토큰마다 불리므로 대화 목록을 다시 만들지 않고 `transcript`와 같은 규칙으로 ID만 고릅니다.
+        guard let generation else { return nil }
+        if case .regenerate(let id) = generation.kind, let turn = detail?.turns.first(where: { $0.id == id }) {
+            return ChatTranscriptItem.regenerating(turn, generation).id
+        }
+        return ChatTranscriptItem.generation(generation).id
+    }
+
+    /// 대화 영역이 맨 위에 붙일 생성입니다. 같은 항목이라도 새로 시작한 생성이면 다른 값입니다.
+    var transcriptAnchor: ChatTranscriptAnchor? {
+        anchorItemId.map { ChatTranscriptAnchor(item: $0, serial: generationSerial) }
+    }
+}
+
+/// 대화 영역이 맨 위에 붙일 진행 항목과 그 생성의 순번입니다.
+struct ChatTranscriptAnchor: Equatable {
+    let item: String
+    let serial: Int
 }

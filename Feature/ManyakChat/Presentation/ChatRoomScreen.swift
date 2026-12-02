@@ -115,7 +115,8 @@ public struct ChatRoomScreen: View {
         case .room:
             ChatTranscript(
                 items: state.transcript,
-                anchorItem: state.anchorItemId,
+                anchor: state.transcriptAnchor,
+                keepsSpaceAfterGeneration: state.lastGenerationConfirmed,
                 isLocked: state.isGenerating,
                 onOpenImage: { url, isCharacter in store.send(.openImage(url, isCharacter: isCharacter)) },
                 onSuggestion: { store.send(.suggestion($0)) }
