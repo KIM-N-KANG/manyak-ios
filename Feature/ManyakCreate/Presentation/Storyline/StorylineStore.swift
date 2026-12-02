@@ -227,13 +227,18 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
             recoveryTarget = command
             beginGenerating()
             updateRecovery()
-        case .result(let generation, let command, let progress, let version):
+        case .result(let generation, let command, let progress, let completion, let version):
             sessions.serverDraftVersion = version
             lastCommand = command
             let progress = progress.clampingActiveIndex(to: generation)
             // 기록을 읽는 사이 위의 추가 정보 단계가 같은 기록으로 세션을 채우고 바꿨으면 그 진행을 지킵니다.
             if result == nil {
-                result = StorylineSessionResult(generation: generation, command: command, progress: progress)
+                result = StorylineSessionResult(
+                    generation: generation,
+                    command: command,
+                    progress: progress,
+                    completion: completion
+                )
                 sessions.markStorylinesSaved(draftId: draftId)
             }
             guard let shown = result else { return }
@@ -332,16 +337,11 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         desiredRatings = [:]
         syncedRatings = [:]
         let progress = (result?.progress ?? CreationProgress()).forNewStorylines()
-        result = StorylineSessionResult(generation: generation, command: command, progress: progress)
+        let created = StorylineSessionResult(generation: generation, command: command, progress: progress)
+        result = created
         output.send(.generated(generation, activeIndex: 0))
         // 결과는 기기에 남긴 것으로 봅니다. 서버 초안은 다음 사용자 저장이나 편집 뒤 백그라운드 저장에서 씁니다.
-        if await records.saveResult(
-            draftId: draftId,
-            generation: generation,
-            command: command,
-            progress: progress,
-            serverDraftVersion: sessions.serverDraftVersion
-        ) {
+        if await records.saveResult(created, draftId: draftId, serverDraftVersion: sessions.serverDraftVersion) {
             sessions.markStorylinesSaved(draftId: draftId)
         }
     }
@@ -362,13 +362,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
 
     private func restoreRecord() async {
         if let result {
-            _ = await records.saveResult(
-                draftId: draftId,
-                generation: result.generation,
-                command: result.command,
-                progress: result.progress,
-                serverDraftVersion: sessions.serverDraftVersion
-            )
+            _ = await records.saveResult(result, draftId: draftId, serverDraftVersion: sessions.serverDraftVersion)
         } else {
             _ = await records.removeDraftRecord(draftId: draftId)
         }

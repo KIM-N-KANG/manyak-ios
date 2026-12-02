@@ -27,10 +27,12 @@ struct SimpleDraftStorageTests {
     @Test("서버 카드로 열면 같은 ID의 기기 기록을 새 ID의 기기 초안으로 떼어 두고 서버 초안을 읽는다")
     func serverCardDetachesDeviceRecord() async {
         _ = await repository.saveResult(
+            StorylineSessionResult(
+                generation: DraftFixture.generation,
+                command: DraftFixture.command,
+                progress: CreationProgress()
+            ),
             draftId: "d1",
-            generation: DraftFixture.generation,
-            command: DraftFixture.command,
-            progress: CreationProgress(),
             serverDraftVersion: 2
         )
         server.details["d1"] = ServerDraftDetail(version: 5, content: .keyword(DraftFixture.keywords))
@@ -166,10 +168,12 @@ struct SimpleDraftStorageTests {
     func savesStorylinesOnServer() async {
         let progress = CreationProgress(selectedStorylineIndex: 1, additionalInfoInputs: ["입력"])
         _ = await repository.saveResult(
+            StorylineSessionResult(
+                generation: DraftFixture.generation,
+                command: DraftFixture.command,
+                progress: progress
+            ),
             draftId: "d1",
-            generation: DraftFixture.generation,
-            command: DraftFixture.command,
-            progress: progress,
             serverDraftVersion: 0
         )
         let result = StorylineSessionResult(
@@ -340,10 +344,12 @@ struct SimpleDraftSaveStoreTests {
     /// 서버 세션의 결과 기록으로 연 스토리라인 단계입니다.
     private func resumedStoryline() async -> (StorylineStore, CreateCollectedEffects<StorylineEffect>) {
         _ = await repository.saveResult(
+            StorylineSessionResult(
+                generation: DraftFixture.generation,
+                command: DraftFixture.command,
+                progress: CreationProgress()
+            ),
             draftId: "d1",
-            generation: DraftFixture.generation,
-            command: DraftFixture.command,
-            progress: CreationProgress(),
             serverDraftVersion: 0
         )
         let (store, effects) = storylineStore(resume: .device)

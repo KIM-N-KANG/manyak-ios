@@ -15,12 +15,15 @@
     /// - `reselect`: 입력이 있는 채 다시 선택하기를 눌러 확인 알림창이 뜬 상태.
     /// - `artStylesLoading`, `artStylesFailed`: 화풍 목록을 받는 중, 받지 못함.
     /// - `restore`: 세션이 비어 기기 기록에서 채운 상태.
+    /// - `submitting`, `submitFailed`: `filled`에서 완성을 눌러 요청을 남기는 중, 남기지 못해 안내가 보이는 상태.
+    ///   요청은 남기거나 보내지 않습니다.
     ///
     /// 보조: `-additionalInfoCost free|paid|unknown`(기본 free). `-draftSave saved|saving|conflict|failed`를 주면
     /// 1초 뒤 임시 저장을 눌러 그 결과를 보입니다.
     public struct AdditionalInfoPreview: View {
         private enum Scenario: String {
             case empty, filled, full, required, reselect, artStylesLoading, artStylesFailed, restore
+            case submitting, submitFailed
         }
 
         @State private var store: AdditionalInfoStore
@@ -34,6 +37,7 @@
             let sessions = SimpleCreationSessions()
             sessions.open(draftId: PreviewData.draftId)
             let records = PreviewDraftRecords()
+            records.holdsSubmission = scenario == .submitting
             let result = StorylineSessionResult(
                 generation: PreviewData.generation,
                 command: PreviewData.command,
@@ -69,7 +73,7 @@
 
         private static func progress(for scenario: Scenario) -> CreationProgress {
             switch scenario {
-            case .filled:
+            case .filled, .submitting, .submitFailed:
                 CreationProgress(
                     selectedStorylineIndex: 0,
                     additionalInfoInputs: ["배경은 비 오는 서울로 해줘", "", "마지막은 열린 결말로 마무리해줘"],
@@ -97,7 +101,7 @@
             .task {
                 try? await Task.sleep(for: .seconds(1))
                 switch scenario {
-                case .required: store.send(.complete)
+                case .required, .submitting, .submitFailed: store.send(.complete)
                 case .reselect: store.send(.reselect)
                 default: break
                 }

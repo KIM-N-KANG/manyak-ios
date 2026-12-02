@@ -250,8 +250,8 @@ struct RouteScreen: View {
                     clock: services.clock
                 ),
                 onReturnToStoryline: navigator.pop,
-                // 완성 요청의 기록과 전송은 아직 연결하지 않았습니다. 입력은 간편 제작 세션에 남아 있습니다.
-                onComplete: { _ in },
+                // 완성 요청을 남긴 뒤 제작 탭 루트로 돌아가 완성 중 카드를 봅니다.
+                onComplete: { _ in navigator.returnToRoot(.studio, .createMethod) },
                 onClose: { navigator.returnToRoot(.studio, .createMethod) }
             )
         default:

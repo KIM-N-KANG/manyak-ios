@@ -5,10 +5,12 @@
     ///
     /// 실행 인자 `-draftSave`로 임시 저장의 결과를 고릅니다. `saved`(기본), `saving`(끝나지 않음), `conflict`, `failed`.
     @MainActor
-    final class PreviewDraftRecords: SimpleDraftRecords {
+    final class PreviewDraftRecords: AdditionalInfoRecords {
         var record: StorylineRecord?
         /// 카드로 열었을 때 읽은 초안입니다. 없으면 `record`를 씁니다.
         var opening: SimpleDraftOpening?
+        /// 완성 요청을 남기는 중에 머뭅니다. 아니면 남기지 못한 것으로 끝납니다.
+        var holdsSubmission = false
 
         func storylineRecord(draftId: String) async -> StorylineRecord? { record }
 
@@ -18,13 +20,19 @@
             serverDraftVersion: Int64?
         ) async -> Bool { true }
 
-        func saveResult(
-            draftId: String,
-            generation: StorylineGeneration,
-            command: StorylineGenerationCommand,
-            progress: CreationProgress,
+        func saveResult(_ result: StorylineSessionResult, draftId: String, serverDraftVersion: Int64?) async -> Bool {
+            true
+        }
+
+        /// 실제 완성 요청을 남기거나 보내지 않습니다.
+        func submitCompletion(
+            _ result: StorylineSessionResult,
+            command: StoryCompletionCommand,
             serverDraftVersion: Int64?
-        ) async -> Bool { true }
+        ) async -> Bool {
+            try? await Task.sleep(for: holdsSubmission ? .seconds(3600) : .milliseconds(300))
+            return false
+        }
 
         func removeDraftRecord(draftId: String) async -> Bool { true }
 
