@@ -231,6 +231,7 @@ final class FakeKeywordCatalog: KeywordCatalogSource {
     private struct State {
         var failsTags = false
         var failsSearch = false
+        var failsAll = false
         var queries: [String] = []
     }
 
@@ -242,6 +243,11 @@ final class FakeKeywordCatalog: KeywordCatalogSource {
     var failsSearch: Bool {
         get { state.withLock { $0.failsSearch } }
         set { state.withLock { $0.failsSearch = newValue } }
+    }
+    /// 빈 검색어의 카탈로그 요청까지 실패합니다.
+    var failsAll: Bool {
+        get { state.withLock { $0.failsAll } }
+        set { state.withLock { $0.failsAll = newValue } }
     }
     var queries: [String] { state.withLock { $0.queries } }
 
@@ -261,7 +267,7 @@ final class FakeKeywordCatalog: KeywordCatalogSource {
     func genres(query: String) async throws(CancellationError) -> DomainResult<GenreCatalog> {
         let fails = state.withLock { state in
             if !query.isEmpty { state.queries.append(query) }
-            return state.failsSearch && !query.isEmpty
+            return state.failsAll || (state.failsSearch && !query.isEmpty)
         }
         if fails { return .failure(.network) }
         let found = query.isEmpty ? Self.genres : Self.genres.filter { $0.name.hasPrefix(query) }

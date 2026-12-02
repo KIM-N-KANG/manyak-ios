@@ -96,11 +96,7 @@ protocol ServerDraftList: Sendable {
 }
 
 struct StoryDraftAPI: ServerDraftList {
-    private let client: AuthorizedHTTPClient
-
-    init(client: AuthorizedHTTPClient) {
-        self.client = client
-    }
+    let client: AuthorizedHTTPClient
 
     func draftCards() async throws(CancellationError) -> DomainResult<[ServerDraftCard]> {
         try await client.send(HTTPRequest(.get, "users/me/story-drafts"), decoding: [DraftCardDTO].self)

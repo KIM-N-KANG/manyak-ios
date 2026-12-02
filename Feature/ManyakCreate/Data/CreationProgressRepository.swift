@@ -67,9 +67,11 @@ public final class CreationProgressRepository: CreationProgressAccess, UserScope
         guard let ownerId = currentOwnerId() else { return [] }
         let pending = (try? await records.pendingCreations(ownerId: ownerId)) ?? []
         let requests = (try? await records.completionRequests(ownerId: ownerId)) ?? []
+        let accepted = await acceptedGeneralDraftIds(ownerId: ownerId)
         // 기다리는 동안 회원이 바뀌었으면 이전 회원의 카드를 내지 않습니다.
         guard currentOwnerId() == ownerId else { return [] }
-        let server = serverCache?.ownerId == ownerId ? serverCache?.cards ?? [] : []
+        let server = (serverCache?.ownerId == ownerId ? serverCache?.cards ?? [] : [])
+            .filter { !accepted.contains($0.draftId) }
         return CreationDraftMerge.drafts(pending: pending, requests: requests, server: server)
     }
 

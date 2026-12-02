@@ -1,3 +1,4 @@
+import ManyakCreate
 import UIKit
 import UserNotifications
 
@@ -11,6 +12,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        // 지난 실행이 종료로 남긴 일반 제작 이미지 임시 파일을 폼을 열기 전에 지웁니다.
+        GeneralImageFiles.clearDirectory()
         // 알림을 눌러 앱이 처음 시작될 때도 응답을 받도록 실행이 끝나기 전에 위임 객체를 둡니다.
         UNUserNotificationCenter.current().delegate = services.notificationResponder
         // 세션 판정과 종료 요청은 화면 수명과 관계없이 앱 수명 동안 돕니다.

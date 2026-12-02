@@ -266,6 +266,19 @@ struct RouteScreen: View {
                 onComplete: { _ in navigator.returnToRoot(.studio, .createMethod) },
                 onClose: { navigator.returnToRoot(.studio, .createMethod) }
             )
+        case .generalCreate(let draftId, let resume):
+            GeneralCreateScreen(
+                store: GeneralCreateStore(
+                    draftId: draftId,
+                    resume: resume,
+                    client: services.authorizedClient,
+                    catalog: SimpleCreationAPI(client: services.httpClient),
+                    progress: services.creationProgress,
+                    analytics: services.analytics,
+                    clock: services.clock
+                ),
+                onClose: { navigator.returnToRoot(.studio, .createMethod) }
+            )
         default:
             RoutePlaceholder()
         }

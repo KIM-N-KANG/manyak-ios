@@ -128,8 +128,20 @@ public struct KeywordScreen: View {
     private func categoryContent(_ state: KeywordState) -> some View {
         switch state.activeCategory {
         case .genre:
-            GenreSection(state: state, focusedField: $focusedField) { store.send($0) }
-                .padding([.horizontal, .top], theme.spacing.gutter)
+            GenreSection(
+                state: state,
+                focusedField: $focusedField,
+                searchField: .genreSearch,
+                actions: GenreSearchActions(
+                    toggle: { store.send(.toggleGenre($0)) },
+                    search: { store.send(.searchGenres($0)) },
+                    setMenu: { store.send(.setGenreMenu(isOpen: $0)) },
+                    retry: { store.send(.retryGenres) }
+                )
+            ) {
+                KeywordSectionLabel(text: CreateText.text("create_section_genre"), isRequired: true)
+            }
+            .padding([.horizontal, .top], theme.spacing.gutter)
         case .protagonist:
             KeywordCharacterForm(
                 target: .protagonist,
