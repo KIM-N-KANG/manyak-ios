@@ -30,6 +30,7 @@
         case consent
         case chatRoom
         case storyline
+        case additionalInfo
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -56,6 +57,8 @@
             case .chatRoom: ChatRoomPreview()
             // 상태는 `-storylineScenario`로 고릅니다.
             case .storyline: StorylinePreview()
+            // 상태는 `-additionalInfoScenario`로 고릅니다.
+            case .additionalInfo: AdditionalInfoPreview()
             }
         }
     }

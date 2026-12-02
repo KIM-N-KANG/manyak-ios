@@ -219,6 +219,23 @@ struct RouteScreen: View {
                 onRestartAtKeyword: { navigator.replaceTop(.createKeyword(draftId: $0, resume: false)) },
                 onClose: { navigator.returnToRoot(.studio, .createMethod) }
             )
+        case .createAdditionalInfo(let draftId, let storylineIndex):
+            AdditionalInfoScreen(
+                store: AdditionalInfoStore(
+                    draftId: draftId,
+                    storylineIndex: storylineIndex,
+                    progress: services.creationProgress,
+                    artStyles: SimpleCreationAPI(client: services.httpClient),
+                    sessions: services.creationSessions,
+                    policy: services.creditPolicy,
+                    trials: services.trials,
+                    analytics: services.analytics
+                ),
+                onReturnToStoryline: navigator.pop,
+                // 완성 요청의 기록과 전송은 아직 연결하지 않았습니다. 입력은 간편 제작 세션에 남아 있습니다.
+                onComplete: { _ in },
+                onClose: { navigator.returnToRoot(.studio, .createMethod) }
+            )
         default:
             RoutePlaceholder()
         }

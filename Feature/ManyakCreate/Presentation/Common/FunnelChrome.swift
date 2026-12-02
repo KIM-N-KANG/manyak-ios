@@ -125,19 +125,23 @@ struct FunnelFooter: View {
 }
 
 /// 키워드 칩입니다. 선택 변화가 반응이라 눌림 덮개가 없습니다. 상한에 닿으면 고르지 않은 칩을 흐리게 막습니다.
+/// 폭을 채우는 칩(추가 정보 추천)은 문구를 여러 줄로 다 보입니다.
 struct KeywordChip: View {
     @Environment(\.manyakTheme) private var theme
 
     let label: String
     let isSelected: Bool
     let isEnabled: Bool
+    var fillsWidth = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(label)
                 .manyakTextStyle(theme.typography.bodyMedium)
-                .lineLimit(1)
+                .lineLimit(fillsWidth ? nil : 1)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
                 .foregroundStyle(
                     isSelected ? theme.colors.textBrand : isEnabled ? theme.colors.text : theme.colors.textDisabled
                 )
