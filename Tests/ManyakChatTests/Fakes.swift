@@ -26,6 +26,19 @@ final class FakeChatDetails: ChatDetailSource {
     }
 }
 
+/// 모델 목록 대역입니다. 따로 정하지 않으면 바로 빈 목록을 돌려줍니다.
+final class FakeChatModels: ChatModelSource {
+    private let result: Mutex<DomainResult<[ChatModel]>>
+
+    init(_ result: DomainResult<[ChatModel]> = .success([])) {
+        self.result = Mutex(result)
+    }
+
+    func chatModels() async throws(CancellationError) -> DomainResult<[ChatModel]> {
+        result.withLock { $0 }
+    }
+}
+
 func chatDetail(
     turns: [ChatTurn] = [],
     prologue: String = "프롤로그",

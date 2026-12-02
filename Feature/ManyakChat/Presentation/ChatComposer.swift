@@ -2,7 +2,10 @@ import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
 
-/// 채팅방 아래의 입력 영역입니다. 블럭 입력은 칸마다 상자가 따로이고 일반 입력은 입력칸과 툴바를 한 테두리로 감쌉니다.
+/// 채팅방 아래의 입력 영역입니다. 메시지 앱처럼 입력칸은 유리 캡슐이고 전송은 원형 버튼입니다.
+///
+/// 블럭 입력은 칸마다 캡슐이 따로이고 그 아래 줄에 작성 버튼과 전송 버튼을 둡니다. 일반 입력은 작성 버튼 줄 아래에
+/// 입력칸과 전송 버튼을 나란히 둡니다.
 ///
 /// 입력칸은 화면 안의 글자를 기준으로 그리고 바뀔 때마다 Store에 알립니다. Store가 내용을 통째로 바꾸면(`revision`)
 /// 그때만 Store의 글자를 받아 한글 조합 중인 글자를 덮어쓰지 않습니다. 키보드의 줄바꿈은 줄바꿈이고 전송은 버튼으로만 합니다.
@@ -13,6 +16,8 @@ struct ChatComposer: View {
     @State private var plainText = ""
     @State private var plainSelection: TextSelection?
     @State private var appliedRevision: Int?
+    /// 블럭 목록 내용의 높이입니다. 최대 높이까지만 목록을 키우고 넘치면 목록 안에서 스크롤합니다.
+    @State private var blockListHeight: CGFloat = 0
     @FocusState private var focus: ChatComposerFocus?
 
     let draft: ChatComposerDraft
@@ -21,6 +26,10 @@ struct ChatComposer: View {
     let randomSendAvailability: Bool?
     /// 블럭 목록과 일반 입력칸의 최대 높이입니다. 넘으면 그 안에서 스크롤합니다.
     let maxInputHeight: CGFloat
+    /// 늘 때마다 입력칸의 초점을 뺍니다.
+    var endEditingRequest = 0
+    /// 입력칸 초점이 생기거나 사라졌습니다.
+    var onEditingChange: (Bool) -> Void = { _ in }
     let onIntent: (ChatComposerIntent) -> Void
     let onSend: () -> Void
 
@@ -31,6 +40,9 @@ struct ChatComposer: View {
             case .plain: plainComposer
             }
         }
+        .padding(.vertical, theme.spacing.compact)
+        .onChange(of: endEditingRequest) { focus = nil }
+        .onChange(of: focus != nil) { _, editing in onEditingChange(editing) }
         .onChange(of: draft.revision, initial: true) { _, revision in
             guard appliedRevision != revision else { return }
             appliedRevision = revision
@@ -52,7 +64,7 @@ struct ChatComposer: View {
     // MARK: 블럭 입력
 
     private var blockComposer: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: theme.spacing.compact) {
             if !draft.blocks.isEmpty {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -69,11 +81,14 @@ struct ChatComposer: View {
                                 ? .easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000) : nil,
                             value: draft.blocks.map(\.id)
                         )
+                        // 목록은 화면 폭을 다 쓰고 여백을 안쪽에 둬 유리 둘레의 그림자가 스크롤 영역 끝에서 잘리지 않게 합니다.
                         .padding(.horizontal, theme.spacing.gutter)
+                        .padding(.vertical, theme.spacing.inline)
+                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { blockListHeight = $0 }
                     }
                     .scrollBounceBehavior(.basedOnSize)
-                    .frame(maxHeight: maxInputHeight)
-                    .fixedSize(horizontal: false, vertical: true)
+                    // 스크롤 영역의 이상 높이는 최대 높이를 넘을 수 있어 잰 내용 높이로 직접 정합니다.
+                    .frame(height: min(blockListHeight, maxInputHeight))
                     .onChange(of: draft.blocks.last?.id) { old, new in
                         // 새 칸이 생기면 목록 끝까지 따라 내려갑니다.
                         guard let new, let old, new > old else { return }
@@ -82,11 +97,12 @@ struct ChatComposer: View {
                         }
                     }
                 }
-                .padding(.bottom, theme.spacing.compact)
             }
-            toolbar
-                .padding(.horizontal, theme.spacing.gutter)
-                .padding(.bottom, theme.spacing.gutter)
+            HStack(spacing: theme.spacing.compact) {
+                chipRow
+                sendButton
+            }
+            .padding(.horizontal, theme.spacing.gutter)
         }
     }
 
@@ -118,7 +134,7 @@ struct ChatComposer: View {
                     }
                 }
             }
-            .composerField(isFocused: focus == .block(block.id))
+            .composerField()
             ManyakIconButton(
                 .close,
                 accessibilityName: ChatText.removeBlock,
@@ -173,39 +189,33 @@ struct ChatComposer: View {
 
     // MARK: 일반 입력
 
+    // 유리 묶음(`GlassEffectContainer`)은 스크롤 영역의 잘림을 무시하고 그려 쓰지 않습니다.
     private var plainComposer: some View {
-        VStack(spacing: 0) {
-            ComposerTextField(
-                text: Binding(
-                    get: { plainText },
-                    set: { text in
-                        plainText = text
-                        onIntent(.editPlain(text))
-                    }
-                ),
-                selection: $plainSelection,
-                prompt: ChatText.plainPlaceholder,
-                lineLimit: plainMaxLines,
-                tint: theme.colors.text,
-                isLocked: isLocked,
-                focus: $focus,
-                focusValue: .plain
-            )
-            .padding(.horizontal, theme.spacing.controlHorizontal)
-            .padding(.top, theme.spacing.controlVertical)
-            .lockedTapTarget(isLocked) { onIntent(.lockedInputTapped) }
-            toolbar
-                .padding(theme.spacing.controlVertical)
-        }
-        .background(theme.colors.surfaceRaised, in: theme.shapes.card)
-        .overlay {
-            theme.shapes.card.strokeBorder(
-                focus == .plain ? theme.colors.borderInput : theme.colors.border,
-                lineWidth: theme.sizes.inputBorderWidth
-            )
+        VStack(alignment: .leading, spacing: theme.spacing.compact) {
+            chipRow
+            HStack(alignment: .bottom, spacing: theme.spacing.compact) {
+                ComposerTextField(
+                    text: Binding(
+                        get: { plainText },
+                        set: { text in
+                            plainText = text
+                            onIntent(.editPlain(text))
+                        }
+                    ),
+                    selection: $plainSelection,
+                    prompt: ChatText.plainPlaceholder,
+                    lineLimit: plainMaxLines,
+                    tint: theme.colors.text,
+                    isLocked: isLocked,
+                    focus: $focus,
+                    focusValue: .plain
+                )
+                .composerField()
+                .lockedTapTarget(isLocked) { onIntent(.lockedInputTapped) }
+                sendButton
+            }
         }
         .padding(.horizontal, theme.spacing.gutter)
-        .padding(.bottom, theme.spacing.gutter)
     }
 
     /// 일반 입력칸이 자랄 수 있는 줄 수입니다. 최대 높이를 본문 글자 한 줄 높이로 나눠 잡고 넘치면 칸 안에서 스크롤합니다.
@@ -229,24 +239,18 @@ struct ChatComposer: View {
         onIntent(.situationInserted)
     }
 
-    // MARK: 툴바
+    // MARK: 작성 버튼과 전송
 
-    /// 칩과 전송 버튼입니다. 한 줄에 들어가지 않으면(큰 글자) 전송 버튼을 다음 줄 오른쪽으로 내립니다.
-    private var toolbar: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: theme.spacing.inline) {
-                chips
-                Spacer(minLength: theme.spacing.inline)
-                sendButton
-            }
-            VStack(alignment: .trailing, spacing: theme.spacing.inline) {
-                HStack(spacing: theme.spacing.inline) {
-                    chips
-                    Spacer(minLength: 0)
-                }
-                sendButton
-            }
+    /// 작성 버튼 줄입니다. 큰 글자에서 한 줄에 들어가지 않으면 줄을 바꾸지 않고 옆으로 밀어 봅니다.
+    private var chipRow: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: theme.spacing.compact) { chips }
+                // 유리 둘레의 그림자가 스크롤 영역 위아래에서 잘리지 않을 만큼 띄웁니다.
+                .padding(.vertical, theme.spacing.inline)
         }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .padding(.vertical, -theme.spacing.inline)
     }
 
     @ViewBuilder
@@ -383,19 +387,16 @@ private struct ChatComposerChip: View {
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
-                .padding(.horizontal, theme.spacing.component)
-                .frame(minHeight: theme.sizes.controlSmall)
-                .background(
-                    isEnabled ? theme.colors.backgroundNeutral : theme.colors.backgroundDisabled,
-                    in: theme.shapes.menuItem
-                )
-                .overlay { theme.shapes.menuItem.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth) }
         }
-        .buttonStyle(.manyakPressable(theme.shapes.menuItem))
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
+        .controlSize(.small)
     }
 }
 
 /// 전송 버튼입니다. 입력이 있으면 위쪽 화살표, 비었으면 추천 무작위 전송, 생성 중이면 진행 표시입니다.
+///
+/// 메시지 앱처럼 강조색 유리 원이고 한 줄 입력칸과 높이가 같습니다. 큰 글자에서는 아이콘이 커진 만큼 함께 커집니다.
 struct ChatSendButton: View {
     enum Kind: Equatable {
         case send
@@ -411,15 +412,14 @@ struct ChatSendButton: View {
     let action: () -> Void
 
     var body: some View {
-        // 아이콘이 글자를 따라 커진 만큼만 바탕을 넓혀 안쪽 여백을 유지합니다.
         let iconGrowth =
             theme.typography.bodyMedium.scaled(theme.sizes.iconSmall, for: dynamicTypeSize) - theme.sizes.iconSmall
-        let side = theme.sizes.controlSmall + iconGrowth
+        let side = theme.sizes.input + iconGrowth
         Button(action: action) {
             ZStack {
                 switch kind {
                 case .spinner:
-                    ManyakProgressView(controlSize: .small, tint: \.textInverse)
+                    ManyakProgressView(controlSize: .small, tint: \.textSubtle)
                 case .send, .random:
                     Image(kind == .send ? ManyakIcon.arrowUp : ManyakIcon.playFilled)
                         .resizable()
@@ -428,12 +428,13 @@ struct ChatSendButton: View {
                 }
             }
             .frame(width: side, height: side)
-            .background(
-                isEnabled || kind == .spinner ? theme.colors.brand : theme.colors.backgroundDisabled,
-                in: theme.shapes.menuItem
-            )
+            .contentShape(Circle())
         }
-        .buttonStyle(.manyakPressable(theme.shapes.menuItem))
+        .buttonStyle(.plain)
+        .glassEffect(
+            isEnabled ? .regular.tint(theme.colors.brand).interactive() : .regular,
+            in: Circle()
+        )
         .disabled(!isEnabled)
         .accessibilityLabel(accessibilityName)
     }
@@ -448,9 +449,9 @@ struct ChatSendButton: View {
 }
 
 extension View {
-    /// 입력칸 상자입니다. 초점이 있으면 테두리를 진하게 합니다.
-    fileprivate func composerField(isFocused: Bool) -> some View {
-        modifier(ComposerField(isFocused: isFocused))
+    /// 입력칸의 유리 캡슐입니다. 여러 줄로 자라면 둥근 사각형이 됩니다.
+    fileprivate func composerField() -> some View {
+        modifier(ComposerField())
     }
 
     /// 잠긴 입력칸을 누르면 생성 중 안내를 띄우도록 위에 투명한 층을 둡니다.
@@ -468,19 +469,11 @@ extension View {
 private struct ComposerField: ViewModifier {
     @Environment(\.manyakTheme) private var theme
 
-    let isFocused: Bool
-
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, theme.spacing.controlHorizontal)
             .padding(.vertical, theme.spacing.controlVertical)
             .frame(maxWidth: .infinity, minHeight: theme.sizes.input, alignment: .leading)
-            .background(theme.colors.surfaceRaised, in: theme.shapes.control)
-            .overlay {
-                theme.shapes.control.strokeBorder(
-                    isFocused ? theme.colors.borderInput : theme.colors.border,
-                    lineWidth: theme.sizes.inputBorderWidth
-                )
-            }
+            .glassEffect(.regular, in: theme.shapes.textArea)
     }
 }
