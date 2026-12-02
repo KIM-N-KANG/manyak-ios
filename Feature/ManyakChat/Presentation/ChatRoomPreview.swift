@@ -84,13 +84,14 @@
 
         private func openViewerIfRequested() async {
             guard let target = UserDefaults.standard.string(forKey: "debugChatImageViewer") else { return }
-            let (marker, isCharacter) =
+            let marker: (String, Bool)? =
                 switch target {
                 case "scene": (PreviewRoom.sceneImage, false)
                 case "character": (PreviewRoom.characterImage, true)
-                default: (PreviewRoom.streamedImage, true)
+                case "streamed": (PreviewRoom.streamedImage, true)
+                default: nil
                 }
-            guard let url = URL(string: marker) else { return }
+            guard let (string, isCharacter) = marker, let url = URL(string: string) else { return }
             while !store.state.showsImage(url) {
                 do {
                     try await Task.sleep(for: .milliseconds(100))
@@ -263,7 +264,7 @@
                 (index == 0 ? "" : index.isMultiple(of: 5) ? "\n\n" : " ") + "어둠 속에서 무언가 움직였다."
             }
             // 이미지는 세 번째 조각 뒤에 도착하고, 확정 본문에는 같은 자리에 저장 마커로 남습니다.
-            let imageAfter = images ? min(3, pieces.count) : nil
+            let imageAfter = images && pieces.count > 3 ? 3 : nil
             for (index, piece) in pieces.enumerated() {
                 do {
                     try await Task.sleep(for: .milliseconds(150))
