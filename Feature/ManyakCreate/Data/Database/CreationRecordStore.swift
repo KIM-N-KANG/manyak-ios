@@ -64,6 +64,21 @@ public final class CreationRecordStore: CreationDataRemoval {
         try await write { db in try Self.upsert(record, db: db) }
     }
 
+    /// 같은 초안 ID의 행을 새 ID로 옮기고 서버 연결을 끊어 기기 초안으로 남깁니다. 옮긴 행이 있으면 `true`입니다.
+    func detachPendingCreation(draftId: String, ownerId: String, newDraftId: String) async throws -> Bool {
+        try requireOwner(ownerId)
+        return try await write { db in
+            try db.execute(
+                sql: """
+                    UPDATE pending_story_creation SET draftId = ?, serverDraftVersion = NULL
+                    WHERE draftId = ? AND ownerId = ?
+                    """,
+                arguments: [newDraftId, draftId, ownerId]
+            )
+            return db.changesCount > 0
+        }
+    }
+
     func deletePendingCreation(draftId: String, ownerId: String) async throws {
         try requireOwner(ownerId)
         try await write { db in

@@ -8,6 +8,11 @@ extension AnalyticsEvent {
         AnalyticsEvent("client_storyCreate_step_viewed", ["step_name": .string(name), "step_number": .int(number)])
     }
 
+    /// 임시 저장 버튼과 백그라운드 저장이 실제로 쓴 때만 보냅니다. `step`은 `keyword`, `storyline-select`, `additional-info`입니다.
+    static func createDraftSaved(step: String) -> AnalyticsEvent {
+        AnalyticsEvent("client_storyCreate_draftSaved", ["step": .string(step)])
+    }
+
     static func createExitClicked(stepName: String, stepNumber: Int) -> AnalyticsEvent {
         AnalyticsEvent(
             "client_storyCreate_exitButton_clicked",

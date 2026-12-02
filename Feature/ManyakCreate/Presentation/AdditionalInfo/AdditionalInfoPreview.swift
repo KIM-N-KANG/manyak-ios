@@ -16,7 +16,8 @@
     /// - `artStylesLoading`, `artStylesFailed`: 화풍 목록을 받는 중, 받지 못함.
     /// - `restore`: 세션이 비어 기기 기록에서 채운 상태.
     ///
-    /// 보조: `-additionalInfoCost free|paid|unknown`(기본 free).
+    /// 보조: `-additionalInfoCost free|paid|unknown`(기본 free). `-draftSave saved|saving|conflict|failed`를 주면
+    /// 1초 뒤 임시 저장을 눌러 그 결과를 보입니다.
     public struct AdditionalInfoPreview: View {
         private enum Scenario: String {
             case empty, filled, full, required, reselect, artStylesLoading, artStylesFailed, restore
@@ -32,7 +33,7 @@
             self.scenario = scenario
             let sessions = SimpleCreationSessions()
             sessions.open(draftId: PreviewData.draftId)
-            let records = PreviewRecords()
+            let records = PreviewDraftRecords()
             let result = StorylineSessionResult(
                 generation: PreviewData.generation,
                 command: PreviewData.command,
@@ -60,7 +61,8 @@
                     sessions: sessions,
                     policy: PreviewPolicy(cost == "unknown" ? nil : PreviewData.policy),
                     trials: PreviewTrials(isFree: cost == "free"),
-                    analytics: PreviewAnalytics()
+                    analytics: PreviewAnalytics(),
+                    clock: SystemClock()
                 )
             )
         }
@@ -99,6 +101,7 @@
                 case .reselect: store.send(.reselect)
                 default: break
                 }
+                if UserDefaults.standard.string(forKey: "draftSave") != nil { store.send(.saveDraft) }
             }
         }
     }
@@ -147,28 +150,6 @@
         static func url(_ code: String) -> URL? {
             URL(string: "https://cdn.manyak.app/art-styles/\(code).webp")
         }
-    }
-
-    @MainActor
-    private final class PreviewRecords: StorylineRecords {
-        var record: StorylineRecord?
-
-        func storylineRecord(draftId: String) async -> StorylineRecord? { record }
-        func saveGenerating(
-            draftId: String,
-            command: StorylineGenerationCommand,
-            serverDraftVersion: Int64?
-        ) async
-            -> Bool
-        { true }
-        func saveResult(
-            draftId: String,
-            generation: StorylineGeneration,
-            command: StorylineGenerationCommand,
-            progress: CreationProgress,
-            serverDraftVersion: Int64?
-        ) async -> Bool { true }
-        func removeDraftRecord(draftId: String) async -> Bool { true }
     }
 
     private struct PreviewArtStyles: ArtStyleCatalogSource {

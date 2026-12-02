@@ -32,6 +32,12 @@ public enum KeywordIntent: Sendable {
     case dismissRemoval
     case toggleCollapse(id: Int)
     case generate
+    case retryLoad
+    case saveDraft
+    /// 앱이 백그라운드로 갔습니다. 바뀐 입력이 있으면 알리지 않고 저장합니다.
+    case enteredBackground
+    /// 저장 충돌 확인의 선택입니다. `true`면 지금 입력으로 덮어씁니다.
+    case resolveDraftConflict(overwrite: Bool)
     case close
 }
 
@@ -59,10 +65,18 @@ public enum KeywordEvent: Sendable {
     case generationStarted
     /// 스토리라인 단계가 내용 거절로 돌려보낸 선택 입력입니다.
     case rejectedInputRestored(KeywordDraftSnapshot)
+    /// 카드로 연 초안의 입력입니다. 저장한 입력의 기준이 됩니다.
+    case draftRestored(KeywordDraftSnapshot)
+    case draftLoadChanged(KeywordState.DraftLoad)
+    case draftSaved(KeywordDraftSnapshot)
+    case draftSaveChanged(DraftSaveState)
 }
 
 public enum KeywordEffect: Equatable, Sendable {
     case openStoryline(draftId: String)
+    case draftNotice(DraftSaveNotice)
+    /// 카드로 연 초안을 찾지 못해 빈 입력으로 시작합니다.
+    case draftNotFound
     case close
 }
 
@@ -79,25 +93,56 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
         case tags
         case catalog
         case genreSearch
+        case draft
+        case draftSave(Int)
+        case draftSaveLock
     }
 
     private let draftId: String
+    private let resume: SimpleDraftResume?
+    private let drafts: any SimpleDraftStorage
     private let catalog: any KeywordCatalogSource
     private let sessions: SimpleCreationSessions
     private let analytics: any AnalyticsTracking
     private let clock: any AppClock
     private var hasAppeared = false
+    private var saveCount = 0
     /// 검색어별 성공 결과입니다. 먼저 받은 것부터 지웁니다. 실패는 담지 않습니다.
     private var genreCache: [(query: String, results: [Genre])] = []
 
-    public init(
+    /// `resume`은 제작 탭 카드로 이어서 연 경우의 출처이고, 새 제작이나 앞 단계에서 돌아왔으면 `nil`입니다.
+    public convenience init(
         draftId: String,
+        resume: SimpleDraftResume?,
         catalog: any KeywordCatalogSource,
+        progress: CreationProgressRepository,
+        sessions: SimpleCreationSessions,
+        analytics: any AnalyticsTracking,
+        clock: any AppClock
+    ) {
+        self.init(
+            draftId: draftId,
+            resume: resume,
+            catalog: catalog,
+            drafts: progress,
+            sessions: sessions,
+            analytics: analytics,
+            clock: clock
+        )
+    }
+
+    init(
+        draftId: String,
+        resume: SimpleDraftResume?,
+        catalog: any KeywordCatalogSource,
+        drafts: any SimpleDraftStorage,
         sessions: SimpleCreationSessions,
         analytics: any AnalyticsTracking,
         clock: any AppClock
     ) {
         self.draftId = draftId
+        self.resume = resume
+        self.drafts = drafts
         self.catalog = catalog
         self.sessions = sessions
         self.analytics = analytics
@@ -121,6 +166,8 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
             loadTags()
         case .generate:
             await generate()
+        case .retryLoad, .saveDraft, .enteredBackground, .resolveDraftConflict:
+            await handleDraft(intent)
         case .close:
             analytics.track(.createExitClicked(stepName: "keyword", stepNumber: 1))
             emit(.close)
@@ -131,11 +178,38 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
         }
     }
 
+    private func handleDraft(_ intent: KeywordIntent) async {
+        switch intent {
+        case .retryLoad:
+            guard state.draftLoad == .failed, let resume else { return }
+            loadDraft(resume)
+        case .saveDraft:
+            await awaitDispatchedEvents()
+            guard state.canSaveDraft else { return }
+            saveDraft(notify: true)
+        case .enteredBackground:
+            await awaitDispatchedEvents()
+            guard state.draftLoad == .ready, !state.isGenerating, state.hasUnsavedChanges else { return }
+            saveDraft(notify: false)
+        case .resolveDraftConflict(let overwrite):
+            await awaitDispatchedEvents()
+            guard let version = state.draftSave.conflictVersion else { return }
+            dispatch(.draftSaveChanged(DraftSaveState()))
+            if overwrite { saveDraft(notify: true, overwriting: version) }
+        default:
+            break
+        }
+    }
+
     private func appeared() {
         guard !hasAppeared else { return }
         hasAppeared = true
-        if let rejected = sessions.takeRejectedKeywords(draftId: draftId) {
-            dispatch(.rejectedInputRestored(rejected))
+        if let returning = sessions.takeReturningKeywords(draftId: draftId) {
+            dispatch(
+                returning.rejected ? .rejectedInputRestored(returning.snapshot) : .draftRestored(returning.snapshot)
+            )
+        } else if let resume {
+            loadDraft(resume)
         }
         analytics.track(.createViewed)
         analytics.track(.createStepViewed(name: "keyword", number: 1))
@@ -247,6 +321,74 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
         for genre in state.catalog?.genres ?? [] { names[genre.id] = genre.name }
         sessions.requestGeneration(command, draftId: draftId, tagNames: names)
         emit(.openStoryline(draftId: draftId))
+    }
+
+    // MARK: 초안
+
+    /// 카드로 연 초안을 읽습니다. 키워드 단계를 지난 초안이면 스토리라인 단계로 넘깁니다.
+    private func loadDraft(_ resume: SimpleDraftResume) {
+        dispatch(.draftLoadChanged(.loading))
+        let (drafts, draftId) = (drafts, draftId)
+        launch(Work.draft) { [weak self] output throws(CancellationError) in
+            let opening = await drafts.openDraft(draftId: draftId, from: resume)
+            await self?.finishLoad(opening, output: output)
+        }
+    }
+
+    private func finishLoad(_ opening: SimpleDraftOpening, output: MviOutput<KeywordEvent, KeywordEffect>) {
+        switch opening {
+        case .keyword(let snapshot, let version):
+            sessions.serverDraftVersion = version
+            output.send(.draftRestored(snapshot))
+        case .storyline(let record):
+            switch record {
+            case .generating(_, let version):
+                sessions.serverDraftVersion = version
+            case .result(let generation, let command, let progress, let version):
+                sessions.serverDraftVersion = version
+                sessions.updateStorylines(
+                    StorylineSessionResult(generation: generation, command: command, progress: progress),
+                    draftId: draftId
+                )
+                sessions.markStorylinesSaved(draftId: draftId)
+            }
+            output.emit(.openStoryline(draftId: draftId))
+        case .notFound(let version):
+            sessions.serverDraftVersion = version ?? 0
+            output.send(.draftLoadChanged(.ready))
+            output.emit(.draftNotFound)
+        case .failed:
+            output.send(.draftLoadChanged(.failed))
+        }
+    }
+
+    /// 사용자가 누른 저장만 버튼을 잠그고 결과를 알립니다. 백그라운드 저장은 실패와 충돌도 알리지 않습니다.
+    private func saveDraft(notify: Bool, overwriting: Int64? = nil) {
+        if notify { dispatch(.draftSaveChanged(DraftSaveState(status: .saving))) }
+        saveCount += 1
+        let snapshot = state.snapshot
+        let (sessions, drafts, draftId, clock, analytics) = (sessions, drafts, draftId, clock, analytics)
+        launch(Work.draftSave(saveCount)) { [weak self] output throws(CancellationError) in
+            let result = await sessions.saveKeywords(
+                snapshot,
+                draftId: draftId,
+                storage: drafts,
+                overwriting: overwriting
+            )
+            if case .saved = result {
+                analytics.track(.createDraftSaved(step: "keyword"))
+                await output.send(.draftSaved(snapshot))
+            }
+            guard notify else { return }
+            let (next, notice) = DraftSaveState.after(result)
+            await output.send(.draftSaveChanged(next))
+            if let notice { await output.emit(.draftNotice(notice)) }
+            guard next.status == .saved else { return }
+            _ = await self?.launch(Work.draftSaveLock, policy: .restart) { output throws(CancellationError) in
+                try await clock.sleep(for: DraftSaveState.lockDuration)
+                await output.send(.draftSaveChanged(DraftSaveState()))
+            }
+        }
     }
 
     // MARK: 목록

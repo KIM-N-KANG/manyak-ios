@@ -3,8 +3,10 @@ import Foundation
 /// 스토리라인 단계의 화면 상태입니다.
 public struct StorylineState: Equatable, Sendable {
     public enum Phase: Equatable, Sendable {
-        /// 기기 기록을 읽는 중입니다. 단계 화면을 그리지 않습니다.
+        /// 기기 기록이나 서버 초안을 읽는 중입니다. 단계 화면을 그리지 않습니다.
         case restoring
+        /// 카드로 연 초안을 읽지 못했습니다. 헤더 아래에 오류와 다시 시도를 둡니다.
+        case loadFailed
         case generating
         /// 결과, 또는 결과 없는 실패입니다.
         case loaded
@@ -30,6 +32,7 @@ public struct StorylineState: Equatable, Sendable {
     /// 보낸 요청이 있어 선택한 키워드를 보일 수 있습니다.
     public var hasKeywords = false
     public var keywordsSheet: KeywordsSheet?
+    public var draftSave = DraftSaveState()
     /// 키워드 단계로 돌아가는 중입니다. 떠나는 화면이 바뀌어 보이지 않게 상태를 더 바꾸지 않습니다.
     var isLeaving = false
 
@@ -99,6 +102,12 @@ enum StorylineReducer {
             state.ratings[id] = rating
         case .keywordsSheetChanged(let sheet):
             state.keywordsSheet = sheet
+        case .loadFailed:
+            state.phase = .loadFailed
+        case .restoreRetried:
+            state.phase = .restoring
+        case .draftSaveChanged(let draftSave):
+            state.draftSave = draftSave
         case .leaving:
             state.isLeaving = true
         }
