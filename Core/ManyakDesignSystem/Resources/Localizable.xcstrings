@@ -265,6 +265,28 @@
         }
       }
     },
+    "create_tutorial_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 만들기 안내"
+          }
+        }
+      }
+    },
+    "create_tutorial_speaker": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마냑"
+          }
+        }
+      }
+    },
     "credit_balance_label": {
       "extractionState": "manual",
       "localizations": {
