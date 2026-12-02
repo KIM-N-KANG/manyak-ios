@@ -74,6 +74,8 @@
                 "openMissingNotice": .noticeDetail(noticeId: "gone"),
                 "openCreditCharge": .creditCharge(initialTab: .freeCharge),
                 "openCreditHistory": .creditCharge(initialTab: .history),
+                "openCreateMethod": .createMethod,
+                "openCreateKeyword": .createKeyword(draftId: "debug-draft", resume: false),
             ]
             return routes[step].map { .stack([$0]) }
         }

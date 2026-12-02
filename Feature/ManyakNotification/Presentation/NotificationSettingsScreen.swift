@@ -123,6 +123,7 @@ struct NotificationSettingsContent: View {
                         ManyakIconButton(
                             .externalLink,
                             accessibilityName: SettingsText.privacyPolicy,
+                            scaledLike: theme.typography.bodyLarge,
                             tint: \.textSubtle,
                             action: onOpenPrivacy
                         )
@@ -171,41 +172,44 @@ extension View {
     }
 }
 
-/// 광고 알림 재질문 시트입니다. 끌어내리기와 바깥 탭은 닫기와 같은 거절이고 저장 중에는 닫히지 않습니다.
-public struct MarketingConsentSheet: View {
-    @Environment(\.manyakTheme) private var theme
-
-    private let isSubmitting: Bool
-    private let onAccept: () -> Void
-    private let onDecline: () -> Void
-
-    public init(isSubmitting: Bool, onAccept: @escaping () -> Void, onDecline: @escaping () -> Void) {
-        self.isSubmitting = isSubmitting
-        self.onAccept = onAccept
-        self.onDecline = onDecline
+extension View {
+    /// 광고 알림 재질문 알림창입니다. `isAsking`이 `true`인 동안 띄우고 취소는 거절, 받기는 동의입니다.
+    ///
+    /// 받기를 누르면 저장하는 동안 알림창이 내려가 있고, 저장에 실패해 다시 묻는 차례가 되면 다시 뜹니다.
+    /// - Parameter attempt: 묻는 차례의 번호입니다. 바뀌면 `isAsking`이 그대로 `true`여도 알림창을 다시 띄웁니다.
+    public func marketingConsentAlert(
+        isAsking: Bool,
+        attempt: Int,
+        onAccept: @escaping () -> Void,
+        onDecline: @escaping () -> Void
+    ) -> some View {
+        modifier(MarketingConsentAlert(isAsking: isAsking, attempt: attempt, onAccept: onAccept, onDecline: onDecline))
     }
+}
 
-    public var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.block) {
-            VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                Text(SettingsText.consentTitle)
-                    .manyakTextStyle(theme.typography.titleLarge)
-                    .foregroundStyle(theme.colors.text)
-                    .accessibilityAddTraits(.isHeader)
-                Text(SettingsText.consentDescription)
-                    .manyakTextStyle(theme.typography.bodyLarge)
-                    .foregroundStyle(theme.colors.textSubtle)
+private struct MarketingConsentAlert: ViewModifier {
+    let isAsking: Bool
+    let attempt: Int
+    let onAccept: () -> Void
+    let onDecline: () -> Void
+
+    // 알림창은 버튼을 누르면 스스로 내려가며 바인딩을 끕니다. 그 끄기를 거절로 읽지 않도록 표시 상태를 따로 둡니다.
+    @State private var isPresented = false
+
+    func body(content: Content) -> some View {
+        content
+            .manyakConfirmationAlert(
+                SettingsText.consentTitle,
+                isPresented: $isPresented,
+                message: SettingsText.consentDescription,
+                confirmLabel: SettingsText.consentAccept,
+                onCancel: onDecline,
+                onConfirm: onAccept
+            )
+            // 저장이 곧바로 실패하면 묻는 중이 바뀌지 않은 것처럼 보이므로 차례 번호도 함께 봅니다.
+            .onChange(of: isAsking ? attempt : nil, initial: true) { _, asking in
+                isPresented = asking != nil
             }
-            VStack(spacing: theme.spacing.inline) {
-                ManyakButton(SettingsText.consentAccept, isInProgress: isSubmitting, fillsWidth: true, action: onAccept)
-                    .disabled(isSubmitting)
-                ManyakTextButton(SettingsText.consentDecline, tone: .subtle, fillsWidth: true, action: onDecline)
-                    .disabled(isSubmitting)
-            }
-        }
-        .padding(.horizontal, theme.spacing.gutter)
-        .padding(.vertical, theme.spacing.block)
-        .manyakSheetContent(isLocked: isSubmitting, isDismissible: true)
     }
 }
 

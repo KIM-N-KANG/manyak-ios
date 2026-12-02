@@ -52,7 +52,6 @@ public struct PersonaListScreen: View {
                 set: { if !$0 { store.send(.cancelDelete) } }
             ),
             message: MyText.personaDeleteDescription,
-            cancelLabel: MyText.personaDeleteCancel,
             confirmLabel: MyText.personaDeleteAction,
             isDestructive: true,
             onConfirm: { store.state.deleteTarget.map { store.send(.confirmDelete($0)) } }
@@ -91,27 +90,10 @@ struct PersonaListContentView: View {
                     .manyakAppearsAfterDelay()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed:
-                VStack(spacing: theme.spacing.component) {
-                    Text(MyText.personaListLoadFailed)
-                        .manyakTextStyle(theme.typography.bodyLargeStrong)
-                        .foregroundStyle(theme.colors.text)
-                        .multilineTextAlignment(.center)
-                    ManyakButton(MyText.retry, role: .neutral, action: onRetry)
-                }
-                .padding(.horizontal, theme.spacing.gutter)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ManyakLoadFailedView(message: MyText.personaListLoadFailed, retryTitle: MyText.retry, onRetry: onRetry)
             case .empty:
-                ScrollView {
-                    VStack(spacing: theme.spacing.section) {
-                        Text(MyText.personaListEmpty)
-                            .manyakTextStyle(theme.typography.bodyMedium)
-                            .foregroundStyle(theme.colors.textSubtle)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                        PersonaAddButton(action: onAdd)
-                    }
-                    .padding(.horizontal, theme.spacing.gutter)
-                    .padding(.vertical, theme.spacing.block)
+                ManyakContentUnavailableView(MyText.personaListEmpty) {
+                    PersonaAddButton(action: onAdd)
                 }
             case .list(let personas):
                 ScrollView {
@@ -170,7 +152,7 @@ private struct PersonaRow: View {
                 .padding(.leading, theme.spacing.gutter)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.manyakPressedOverlay(Rectangle()))
+            .buttonStyle(.manyakPressable(Rectangle()))
             .accessibilityAddTraits(isExpanded ? .isSelected : [])
             // 탭의 펼침과 겹치지 않도록 버튼의 탭과 함께 인식하는 길게 누르기로 둡니다.
             .simultaneousGesture(
@@ -185,6 +167,7 @@ private struct PersonaRow: View {
                 accessibilityName: MyText.personaOptions(persona.name),
                 size: theme.sizes.controlSmall,
                 iconSize: theme.sizes.icon,
+                scaledLike: theme.typography.bodyLargeStrong,
                 tint: \.textSubtle,
                 action: onOptions
             )
@@ -194,28 +177,12 @@ private struct PersonaRow: View {
     }
 }
 
-/// 마지막 행이나 빈 안내 아래 가운데의 "페르소나 추가" 보조 버튼입니다. 일반 제작의 "인물 추가"와 같은 모양입니다.
+/// 마지막 행이나 빈 안내 아래 가운데의 "페르소나 추가" 보조 버튼입니다.
 private struct PersonaAddButton: View {
-    @Environment(\.manyakTheme) private var theme
-
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: theme.spacing.inline) {
-                Image(ManyakIcon.add)
-                    .resizable()
-                    .renderingMode(.template)
-                    .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
-                Text(MyText.personaAdd)
-                    .manyakTextStyle(theme.typography.labelLarge)
-            }
-            .foregroundStyle(theme.colors.text)
-            .padding(.horizontal, theme.spacing.component)
-            .frame(minHeight: theme.sizes.controlCompact)
-            .background(theme.colors.backgroundNeutral, in: theme.shapes.control)
-        }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.control))
-        .frame(maxWidth: .infinity)
+        ManyakButton(MyText.personaAdd, icon: .add, role: .neutral, controlSize: .regular, action: action)
+            .frame(maxWidth: .infinity)
     }
 }

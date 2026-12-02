@@ -77,13 +77,8 @@ public struct StudioScreen: View {
             .accessibilityLabel(StudioText.loading)
         case .failed:
             ManyakLoadFailedView(message: StoryText.loadFailed) { store.send(.retry) }
-                .padding(.horizontal, theme.spacing.gutter)
         case .empty:
-            Text(StudioText.empty)
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(theme.colors.textSubtle)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, theme.spacing.gutter)
+            ManyakContentUnavailableView(StudioText.empty)
         case .list:
             list
         }
@@ -138,7 +133,6 @@ public struct StudioScreen: View {
                 }
                 if state.loadFailed && !state.isListLoading {
                     ManyakLoadFailedView(message: StoryText.loadFailed) { store.send(.retry) }
-                        .padding(.horizontal, theme.spacing.gutter)
                         .padding(.vertical, theme.spacing.block)
                 }
             }
@@ -177,7 +171,7 @@ struct StudioCreateButton: View {
             HStack(spacing: theme.spacing.compact) {
                 Image(ManyakIcon.add)
                     .resizable()
-                    .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                    .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.labelLarge)
                 if isExpanded {
                     Text(StudioText.createStoryShort)
                         .manyakTextStyle(theme.typography.labelLarge)
@@ -191,7 +185,7 @@ struct StudioCreateButton: View {
             .background(theme.colors.brand, in: theme.shapes.pill)
             .contentShape(theme.shapes.pill)
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.pill))
+        .buttonStyle(.manyakPressable(theme.shapes.pill))
         .animation(
             reduceMotion ? nil : .easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000),
             value: isExpanded

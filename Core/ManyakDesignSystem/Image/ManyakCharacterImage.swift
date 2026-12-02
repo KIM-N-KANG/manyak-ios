@@ -38,7 +38,7 @@ public struct ManyakCharacterImage: View {
                     }
                     .aspectRatio(Self.aspectRatio, contentMode: .fit)
             }
-            .buttonStyle(.manyakPressedOverlay(theme.shapes.overlay))
+            .buttonStyle(.manyakPressable(theme.shapes.overlay))
             .accessibilityLabel(openName)
         }
     }

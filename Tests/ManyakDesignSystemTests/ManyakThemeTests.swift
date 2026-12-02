@@ -53,6 +53,20 @@ struct ManyakThemeTests {
         }
     }
 
+    @Test("아이콘 길이는 기본 글자 크기에서 그대로이고 큰 글자에서는 옆 글자와 같은 비율로 커진다")
+    func scalesLengthLikeText() {
+        let sizes = theme.sizes
+        for style in allStyles {
+            #expect(style.scaled(sizes.icon, for: .large) == sizes.icon)
+            for size in [DynamicTypeSize.xxxLarge, .accessibility5] {
+                let textRatio = style.metrics(for: size).size / style.size
+                #expect(abs(style.scaled(sizes.icon, for: size) / sizes.icon - textRatio) < 0.05)
+                #expect(style.scaled(sizes.icon, for: size) > sizes.icon)
+            }
+            #expect(style.scaled(sizes.icon, for: .xSmall) <= sizes.icon)
+        }
+    }
+
     @Test("읽는 본문 두 역할만 MaruBuri와 -2% 자간을 쓴다")
     func readingStylesUseMaruBuri() {
         let reading = [theme.typography.bodyReading, theme.typography.bodyReadingSmall]

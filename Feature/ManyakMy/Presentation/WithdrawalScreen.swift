@@ -15,33 +15,32 @@ public struct WithdrawalScreen: View {
 
     public var body: some View {
         let state = store.state
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: theme.spacing.block) {
-                    VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                        Text(MyText.withdrawalTitle)
-                            .manyakTextStyle(theme.typography.titleLarge)
-                            .foregroundStyle(theme.colors.text)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(MyText.withdrawalDescription)
-                            .manyakTextStyle(theme.typography.bodyMedium)
-                            .foregroundStyle(theme.colors.textSubtle)
-                    }
-                    VStack(alignment: .leading, spacing: theme.spacing.component) {
-                        ForEach(WithdrawalConfirmation.allCases, id: \.self) { item in
-                            WithdrawalCheckRow(
-                                item: item,
-                                isChecked: state.checked.contains(item),
-                                onToggle: { store.send(.toggle(item)) }
-                            )
-                            .disabled(state.isSubmitting)
-                        }
+        MyFormScrollView {
+            VStack(alignment: .leading, spacing: theme.spacing.block) {
+                VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                    Text(MyText.withdrawalTitle)
+                        .manyakTextStyle(theme.typography.titleLarge)
+                        .foregroundStyle(theme.colors.text)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(MyText.withdrawalDescription)
+                        .manyakTextStyle(theme.typography.bodyMedium)
+                        .foregroundStyle(theme.colors.textSubtle)
+                }
+                VStack(alignment: .leading, spacing: theme.spacing.component) {
+                    ForEach(WithdrawalConfirmation.allCases, id: \.self) { item in
+                        WithdrawalCheckRow(
+                            item: item,
+                            isChecked: state.checked.contains(item),
+                            onToggle: { store.send(.toggle(item)) }
+                        )
+                        .disabled(state.isSubmitting)
                     }
                 }
-                .padding(.horizontal, theme.spacing.gutter)
-                .padding(.top, theme.spacing.section)
-                .padding(.bottom, theme.spacing.screenBottom)
             }
+            .padding(.horizontal, theme.spacing.gutter)
+            .padding(.top, theme.spacing.section)
+            .padding(.bottom, theme.spacing.screenBottom)
+        } bar: {
             ManyakButton(
                 state.isSubmitting ? MyText.withdrawalSubmitting : MyText.withdrawalSubmit,
                 role: .destructive,
@@ -88,7 +87,7 @@ private struct WithdrawalCheckRow: View {
                         theme.shapes.checkbox.fill(theme.colors.brand)
                         Image(ManyakIcon.check)
                             .resizable()
-                            .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                            .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMediumStrong)
                             .foregroundStyle(theme.colors.textInverse)
                     } else {
                         theme.shapes.checkbox.fill(theme.colors.surface)
@@ -98,7 +97,7 @@ private struct WithdrawalCheckRow: View {
                         )
                     }
                 }
-                .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyMediumStrong)
                 VStack(alignment: .leading, spacing: theme.spacing.inline) {
                     Text(text.title)
                         .manyakTextStyle(theme.typography.bodyMediumStrong)
@@ -113,7 +112,7 @@ private struct WithdrawalCheckRow: View {
             .background(theme.colors.surfaceRaised, in: theme.shapes.card)
             .contentShape(theme.shapes.card)
         }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.card))
+        .buttonStyle(.manyakPressable(theme.shapes.card))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isChecked ? [.isButton, .isSelected] : .isButton)
     }

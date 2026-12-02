@@ -59,6 +59,15 @@ public struct TabNavigation: Equatable, Sendable {
         setStack(stack, for: tab)
     }
 
+    /// `tab`의 맨 위 화면을 `route`로 바꿉니다. 간편 제작의 키워드에서 스토리라인으로 넘어갈 때 씁니다.
+    /// 스택이 비어 있으면 쌓기만 합니다.
+    public mutating func replaceTop(with route: Route, in tab: MainTab) {
+        var stack = stack(for: tab)
+        if !stack.isEmpty { stack.removeLast() }
+        if stack.last != route { stack.append(route) }
+        setStack(stack, for: tab)
+    }
+
     /// `tab`에서 한 화면 돌아갑니다. 탭 루트에서는 변화가 없습니다.
     public mutating func pop(in tab: MainTab) {
         var stack = stack(for: tab)

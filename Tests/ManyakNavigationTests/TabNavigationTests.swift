@@ -226,4 +226,12 @@ struct TabNavigationTests {
         #expect(navigation.rootReturnCount(for: .studio) == 2)
         #expect(navigation.rootReturnCount(for: .home) == 0)
     }
+
+    @Test("맨 위 화면을 바꾸면 아래 화면은 그대로다")
+    func replaceTop() {
+        var navigation = TabNavigation(selectedTab: .studio)
+        navigation.push([.createMethod, .createKeyword(draftId: "d", resume: false)], in: .studio)
+        navigation.replaceTop(with: .createStoryline(draftId: "d", resume: false), in: .studio)
+        #expect(navigation.stack(for: .studio) == [.createMethod, .createStoryline(draftId: "d", resume: false)])
+    }
 }

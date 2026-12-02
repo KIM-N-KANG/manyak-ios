@@ -253,7 +253,7 @@ struct MyMenuRow: View {
             Button(action: action) {
                 content
             }
-            .buttonStyle(.manyakPressedOverlay(Rectangle()))
+            .buttonStyle(.manyakPressable(Rectangle()))
             .disabled(isInProgress)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityName)
@@ -283,7 +283,7 @@ struct MyMenuRow: View {
             Image(icon)
                 .resizable()
                 .renderingMode(.template)
-                .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
                 .foregroundStyle(contentColor)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: theme.spacing.compact) {
@@ -315,7 +315,7 @@ struct MyMenuRow: View {
                 Image(ManyakIcon.chevronRight)
                     .resizable()
                     .renderingMode(.template)
-                    .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                    .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
                     .foregroundStyle(theme.colors.textSubtlest)
             }
         }
@@ -423,15 +423,6 @@ struct MyCreditCard: View {
     }
 
     private var chargeButton: some View {
-        Button(action: onCharge) {
-            Text(MyText.creditCharge)
-                .manyakTextStyle(theme.typography.labelLarge)
-                .foregroundStyle(theme.colors.textInverse)
-                .padding(.horizontal, theme.spacing.controlHorizontal)
-                .padding(.vertical, theme.spacing.controlVertical)
-                .frame(minHeight: theme.sizes.input)
-                .background(theme.colors.brand, in: theme.shapes.control)
-        }
-        .buttonStyle(.manyakPressedOverlay(theme.shapes.control))
+        ManyakButton(MyText.creditCharge, controlSize: .regular, action: onCharge)
     }
 }

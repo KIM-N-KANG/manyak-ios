@@ -152,6 +152,8 @@ struct ChatRoomHeader: View {
                 accessibilityName: ChatText.back,
                 size: theme.sizes.minimumTouchTarget,
                 iconSize: theme.sizes.tabIcon,
+                // 내비게이션 바 자리라 시스템 막대 버튼처럼 크기를 고정합니다.
+                scaledLike: nil,
                 action: onBack
             )
             Text(title ?? "")

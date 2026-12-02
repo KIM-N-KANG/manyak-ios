@@ -114,55 +114,45 @@ struct ProfileEditContent: View {
             case .failed:
                 ProfileEditLoadFailed(onRetry: onRetry)
             case .ready:
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(spacing: theme.spacing.block) {
-                            ProfileEditImageButton(
-                                thumbnail: state.imageThumbnail,
-                                url: state.imageURL,
-                                isEnabled: !state.isSubmitting,
-                                action: onOpenPresets
-                            )
-                            MyTextField(
-                                label: MyText.nickname,
-                                text: state.nickname,
-                                counter: MyText.counter(state.nickname.count, NicknameRule.maxLength),
-                                message: nicknameMessage,
-                                isEnabled: !state.isSubmitting,
-                                options: MyTextInput.Options(autocapitalization: .none, autocorrection: .no),
-                                limited: NicknameRule.limited,
-                                onChange: onNicknameChange,
-                                onSubmit: onSubmit
-                            )
-                            .id(Self.nicknameFieldID)
-                        }
-                        .padding(.horizontal, theme.spacing.gutter)
-                        .padding(.top, theme.spacing.section)
-                        .padding(.bottom, theme.spacing.screenBottom)
+                MyFormScrollView {
+                    VStack(spacing: theme.spacing.block) {
+                        ProfileEditImageButton(
+                            thumbnail: state.imageThumbnail,
+                            url: state.imageURL,
+                            isEnabled: !state.isSubmitting,
+                            action: onOpenPresets
+                        )
+                        MyTextField(
+                            label: MyText.nickname,
+                            text: state.nickname,
+                            counter: MyText.counter(state.nickname.count, NicknameRule.maxLength),
+                            message: nicknameMessage,
+                            isEnabled: !state.isSubmitting,
+                            options: MyTextField.Options(autocapitalization: .never, disablesAutocorrection: true),
+                            limited: NicknameRule.limited,
+                            onChange: onNicknameChange,
+                            onSubmit: onSubmit
+                        )
                     }
-                    .scrollDismissesKeyboard(.interactively)
-                    // 큰 글자에서 키보드가 떠 있으면 오류 문구가 가려지므로 오류가 생기면 입력 칸 끝까지 보이게 합니다.
-                    .onChange(of: state.nicknameError) { _, error in
-                        guard error != nil else { return }
-                        withAnimation { proxy.scrollTo(Self.nicknameFieldID, anchor: .bottom) }
-                    }
+                    .padding(.horizontal, theme.spacing.gutter)
+                    .padding(.top, theme.spacing.section)
+                    .padding(.bottom, theme.spacing.screenBottom)
+                } bar: {
+                    ManyakButton(
+                        state.isSubmitting ? MyText.profileEditSubmitting : MyText.profileEditSubmit,
+                        isInProgress: state.isSubmitting,
+                        fillsWidth: true,
+                        action: onSubmit
+                    )
+                    .disabled(!state.canSave && !state.isSubmitting)
+                    .padding(.horizontal, theme.spacing.gutter)
+                    .padding(.vertical, theme.spacing.compact)
                 }
-                ManyakButton(
-                    state.isSubmitting ? MyText.profileEditSubmitting : MyText.profileEditSubmit,
-                    isInProgress: state.isSubmitting,
-                    fillsWidth: true,
-                    action: onSubmit
-                )
-                .disabled(!state.canSave && !state.isSubmitting)
-                .padding(.horizontal, theme.spacing.gutter)
-                .padding(.vertical, theme.spacing.compact)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.colors.surface)
     }
-
-    private static let nicknameFieldID = "nickname"
 
     private var nicknameMessage: MyTextField.Message {
         switch state.nicknameError {
@@ -201,7 +191,7 @@ private struct ProfileEditImageButton: View {
                         }
                 }
         }
-        .buttonStyle(.manyakPressedOverlay(Circle()))
+        .buttonStyle(.manyakPressable(Circle()))
         .disabled(!isEnabled)
         .accessibilityLabel(MyText.profileImageButton)
         .frame(maxWidth: .infinity)
@@ -258,19 +248,9 @@ private struct ProfileEditSkeleton: View {
 
 /// 프로필 조회 실패 자리입니다. 남은 영역 가운데에 안내와 "다시 시도하기"를 둡니다.
 private struct ProfileEditLoadFailed: View {
-    @Environment(\.manyakTheme) private var theme
-
     let onRetry: () -> Void
 
     var body: some View {
-        VStack(spacing: theme.spacing.component) {
-            Text(MyText.profileLoadFailed)
-                .manyakTextStyle(theme.typography.bodyLargeStrong)
-                .foregroundStyle(theme.colors.text)
-                .multilineTextAlignment(.center)
-            ManyakButton(MyText.retry, role: .neutral, action: onRetry)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, theme.spacing.gutter)
+        ManyakLoadFailedView(message: MyText.profileLoadFailed, retryTitle: MyText.retry, onRetry: onRetry)
     }
 }

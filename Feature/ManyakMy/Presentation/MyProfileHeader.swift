@@ -22,7 +22,7 @@ struct MyProfileHeader: View {
                 Button(action: onEdit) {
                     MyProfileHeaderLayout(profile: profile, layer: .row, onLink: onLink)
                 }
-                .buttonStyle(.manyakPressedOverlay(Rectangle()))
+                .buttonStyle(.manyakPressable(Rectangle()))
                 .accessibilityLabel(profile.nickname)
                 .accessibilityHint(MyText.profileEditAction)
                 // 칩 층이 위에 그려져도 VoiceOver는 닉네임을 먼저 읽습니다.
@@ -99,7 +99,7 @@ private struct MyNicknameRow: View {
             Image(ManyakIcon.chevronRight)
                 .resizable()
                 .renderingMode(.template)
-                .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.titleMediumStrong)
                 .foregroundStyle(theme.colors.textSubtlest)
                 .layoutPriority(1)
         }
@@ -170,7 +170,7 @@ private struct MyLinkedAccountRow: View {
                                 )
                         }
                 }
-                .buttonStyle(.manyakPressedOverlay(Capsule()))
+                .buttonStyle(.manyakPressable(Capsule()))
                 .accessibilityLabel(MyText.linkButton(provider))
             }
         }
@@ -186,13 +186,15 @@ private struct MyProviderChip: View {
     var body: some View {
         HStack(spacing: theme.spacing.dense) {
             logo
-                .frame(width: theme.sizes.iconTiny, height: theme.sizes.iconTiny)
+                .manyakIconFrame(theme.sizes.iconTiny, scaledLike: theme.typography.labelSmall)
             Text(label)
                 .manyakTextStyle(theme.typography.labelSmall)
                 .foregroundStyle(theme.colors.textSubtle)
-                .lineLimit(1)
+                // 접근성 크기에서 커진 로고 옆 "연동하기"가 말줄임으로 사라지지 않게 줄을 바꿉니다.
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, theme.spacing.compact)
+        .padding(.vertical, theme.spacing.hairline)
         .frame(minHeight: theme.sizes.accountChip)
     }
 

@@ -124,11 +124,7 @@ public struct StoryOnboardingScreen: View {
                 ManyakLoadFailedView(message: StoryText.loadFailed) { store.send(.retry) }
                     .transition(.opacity)
             case .empty:
-                Text(StoryOnboardingText.empty)
-                    .manyakTextStyle(theme.typography.bodyLargeStrong)
-                    .foregroundStyle(theme.colors.text)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, theme.spacing.gutter)
+                ManyakContentUnavailableView(StoryOnboardingText.empty)
                     .transition(.opacity)
             case .ready:
                 StoryOnboardingCarouselFrame { metrics in

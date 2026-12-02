@@ -87,9 +87,7 @@ public struct StorySearchScreen: View {
         case .failed:
             ManyakLoadFailedView(message: HomeText.searchLoadFailed) { store.send(.retry) }
         case .empty:
-            Text(HomeText.searchEmpty)
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(theme.colors.textSubtle)
+            ManyakContentUnavailableView(HomeText.searchEmpty)
         case .grid:
             ScrollView {
                 StoryTileGrid(
@@ -237,7 +235,7 @@ private struct StorySearchHome: View {
                                     .background(theme.colors.backgroundNeutral, in: theme.shapes.pill)
                                     .expandingHitArea(to: theme.sizes.minimumTouchTarget)
                             }
-                            .buttonStyle(.manyakPressedOverlay(theme.shapes.pill))
+                            .buttonStyle(.manyakPressable(theme.shapes.pill))
                         }
                     }
                 }
@@ -282,9 +280,9 @@ private struct RecentSearchChip: View {
             Button(action: onRemove) {
                 Image(ManyakIcon.close)
                     .resizable()
-                    .frame(width: theme.sizes.chipCloseIcon, height: theme.sizes.chipCloseIcon)
+                    .manyakIconFrame(theme.sizes.chipCloseIcon, scaledLike: theme.typography.bodyMedium)
                     .foregroundStyle(theme.colors.textSubtle)
-                    .frame(width: theme.sizes.minimumTouchTarget, height: theme.sizes.input)
+                    .frame(minWidth: theme.sizes.minimumTouchTarget, minHeight: theme.sizes.input)
                     .expandingHitArea(to: theme.sizes.minimumTouchTarget)
             }
             .buttonStyle(.plain)

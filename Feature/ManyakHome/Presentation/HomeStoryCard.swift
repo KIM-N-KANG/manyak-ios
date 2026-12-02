@@ -38,7 +38,7 @@ struct HomeStoryCard: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .contentShape(.rect)
         }
-        .buttonStyle(.manyakPressedOverlay(Rectangle()))
+        .buttonStyle(.manyakPressable(Rectangle()))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityLabel(story))
         .accessibilityAddTraits(.isButton)

@@ -78,7 +78,9 @@ public struct ManyakColors: Sendable {
     public let backgroundNeutralPressed: Color
     /// 시트처럼 떠 있는 표면 위의 보조 채움. 다크에서 `backgroundNeutral`은 `surfaceRaised`와 같아 묻힙니다.
     public let backgroundNeutralRaised: Color
-    /// 눌린 동안 요소 위에 덮는 색. 알파가 곧 눌림 농도입니다.
+    /// 입력창 바탕. 화면 바탕과 시트 바탕 어디에 놓여도 보이는 연한 단색입니다.
+    public let backgroundInput: Color
+    /// 고른 항목 채움처럼 바탕 위에 한 겹 더하는 옅은 색. Android의 눌림 색이며 iOS 눌림은 시스템이 그립니다.
     public let overlayPressed: Color
     public let imageViewerScrim: Color
     /// 표지 아래에 붙는 검은 글 영역. 그림 위라 라이트와 다크가 같습니다.
@@ -106,6 +108,8 @@ public struct ManyakColors: Sendable {
     /// 바탕과 같은 색으로 떠 있는 안내 카드의 경계. 딤 위에서 카드가 묻히는 다크에만 보입니다.
     public let borderOverlay: Color
     public let borderInput: Color
+    /// 폼 입력창의 옅은 경계. 평소와 포커스 때 같고 시트와 다크 바탕에서도 칸의 끝을 보입니다.
+    public let borderInputSubtle: Color
     public let borderBrand: Color
     public let borderDanger: Color
     public let borderWarning: Color
@@ -139,6 +143,7 @@ extension ManyakColors {
         backgroundNeutral: .token(Palette.gray100, Palette.gray900),
         backgroundNeutralPressed: .token(Palette.gray150, Palette.gray750),
         backgroundNeutralRaised: .token(Palette.gray100, Palette.gray850),
+        backgroundInput: .token(Palette.gray150, Palette.gray800),
         // 라이트는 순백 위에서 gray100 근처가 되는 검정 6%, 다크는 한 단계 밝아지는 정도가 비슷한 흰색 8%
         overlayPressed: .token(Palette.black, Palette.white, lightAlpha: 0x0F / 255, darkAlpha: 0x14 / 255),
         imageViewerScrim: .token(Palette.black, Palette.black, lightAlpha: 0.92, darkAlpha: 0.92),
@@ -163,6 +168,7 @@ extension ManyakColors {
         borderStrong: .token(Palette.gray250, Palette.gray800),
         borderOverlay: .token(Palette.black, Palette.gray850, lightAlpha: 0),
         borderInput: .token(Palette.gray400, Palette.gray650),
+        borderInputSubtle: .token(Palette.black, Palette.white, lightAlpha: 0.1, darkAlpha: 0.14),
         borderBrand: .token(Palette.green700, Palette.green400),
         borderDanger: .token(Palette.red700, Palette.red400),
         borderWarning: .token(Palette.amber700, Palette.amber400),

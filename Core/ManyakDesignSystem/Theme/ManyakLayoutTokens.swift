@@ -16,8 +16,12 @@ public struct ManyakSpacing: Sendable {
     public let component: CGFloat
     /// 14pt. 입력, 칩, 메뉴 항목의 가로 안쪽
     public let controlHorizontal: CGFloat
+    /// 16pt. 키보드가 올라와 폼 입력 칸을 스크롤해 보일 때 칸 위아래에 남기는 여백
+    public let inputReveal: CGFloat
     /// 16pt. 화면 좌우 여백
     public let gutter: CGFloat
+    /// 20pt. 시트 내용의 좌우 여백. 시트 위 모서리가 둥글게 크게 깎여 왼쪽 위 제목이 화면 여백 16pt로는 모서리에 붙어 보입니다.
+    public let sheetGutter: CGFloat
     /// 20pt. 읽는 본문 블록의 세로 여백과 블록 안 조각 사이
     public let passage: CGFloat
     /// 24pt. 섹션 사이
@@ -37,7 +41,9 @@ public struct ManyakSpacing: Sendable {
         controlVertical: 10,
         component: 12,
         controlHorizontal: 14,
+        inputReveal: 16,
         gutter: 16,
+        sheetGutter: 20,
         passage: 20,
         section: 24,
         block: 32,
@@ -50,29 +56,32 @@ public struct ManyakSpacing: Sendable {
 public struct ManyakShapes: Sendable {
     /// 6pt. 한 변이 20pt 남짓인 체크박스
     public let checkbox: RoundedRectangle
-    /// 10pt. 셀렉트 메뉴 항목과 콘텐츠 안 작은 아이콘 버튼
+    /// 12pt. 셀렉트 메뉴 항목과 콘텐츠 안 작은 아이콘 버튼
     public let menuItem: RoundedRectangle
-    /// 12pt. 작은 썸네일과 작은 아이콘 컨테이너
+    /// 14pt. 작은 썸네일과 작은 아이콘 컨테이너
     public let thumbnail: RoundedRectangle
-    /// 14pt. 버튼, 입력창, 탭
+    /// 18pt. 셀렉트 칸, 입력창, 탭과 앱이 그리는 버튼
     public let control: RoundedRectangle
-    /// 16pt. 카드, 목록 항목, 목록 카드의 표지
+    /// 22pt. 카드, 목록 항목, 목록 카드의 표지
     public let card: RoundedRectangle
-    /// 20pt. 앱이 그리는 떠 있는 판
+    /// 26pt. 앱이 그리는 떠 있는 판
     public let overlay: RoundedRectangle
-    /// 24pt. 화면의 주인공으로 크게 놓이는 카드
+    /// 22pt. 여러 줄 입력창. 한 줄 입력창은 `pill`(캡슐)이고 여러 줄은 캡슐이 될 수 없어 큰 둥근 사각형으로 둡니다.
+    public let textArea: RoundedRectangle
+    /// 30pt. 화면의 주인공으로 크게 놓이는 카드
     public let featureCard: RoundedRectangle
     /// 배지, 칩, 아바타
     public let pill: Capsule
 
     static let standard = ManyakShapes(
         checkbox: RoundedRectangle(cornerRadius: 6),
-        menuItem: RoundedRectangle(cornerRadius: 10),
-        thumbnail: RoundedRectangle(cornerRadius: 12),
-        control: RoundedRectangle(cornerRadius: 14),
-        card: RoundedRectangle(cornerRadius: 16),
-        overlay: RoundedRectangle(cornerRadius: 20),
-        featureCard: RoundedRectangle(cornerRadius: 24),
+        menuItem: RoundedRectangle(cornerRadius: 12),
+        thumbnail: RoundedRectangle(cornerRadius: 14),
+        control: RoundedRectangle(cornerRadius: 18),
+        card: RoundedRectangle(cornerRadius: 22),
+        overlay: RoundedRectangle(cornerRadius: 26),
+        textArea: RoundedRectangle(cornerRadius: 22),
+        featureCard: RoundedRectangle(cornerRadius: 30),
         pill: Capsule()
     )
 }
@@ -99,6 +108,8 @@ public struct ManyakSizes: Sendable {
     public let icon: CGFloat
     /// 24pt. 하단 탭 아이콘
     public let tabIcon: CGFloat
+    /// 24pt. 시스템 내비게이션 바와 툴바 안 아이콘. 바탕과 터치 영역은 시스템이 줍니다.
+    public let toolbarIcon: CGFloat
     /// 24pt. 로고 락업의 높이. 폭은 원본 비율 89:32를 따릅니다.
     public let logo: CGFloat
     /// 64pt. 시작 화면의 로고 심벌
@@ -119,6 +130,13 @@ public struct ManyakSizes: Sendable {
     public let mascotAvatar: CGFloat
     /// 128pt. 제작 탭의 스토리, 초안, 검수 제출본 표지 폭
     public let studioCoverWidth: CGFloat
+    /// 제작 단계 표시 막대의 높이입니다.
+    public let stepIndicatorHeight: CGFloat
+    /// 제작 방식 카드의 높이 범위입니다. 667pt와 924pt 화면에서 두 카드가 나눠 갖는 높이입니다.
+    public let createMethodCardMinHeight: CGFloat
+    public let createMethodCardMaxHeight: CGFloat
+    /// 키워드 칩 골격의 칸 폭입니다.
+    public let keywordSkeletonChipWidths: [CGFloat]
     /// 8pt. 헤더 공지 버튼 아이콘 위의 안 읽음 점
     public let unreadDot: CGFloat
     /// 6pt. 목록 제목 끝의 안 읽음 점
@@ -209,6 +227,7 @@ public struct ManyakSizes: Sendable {
         iconSmall: 16,
         icon: 20,
         tabIcon: 24,
+        toolbarIcon: 24,
         logo: 24,
         startupSymbol: 64,
         selectionBorderWidth: 2,
@@ -219,6 +238,10 @@ public struct ManyakSizes: Sendable {
         tourStepDot: 6,
         mascotAvatar: 48,
         studioCoverWidth: 128,
+        stepIndicatorHeight: 3,
+        createMethodCardMinHeight: 289.5,
+        createMethodCardMaxHeight: 402,
+        keywordSkeletonChipWidths: [64, 80, 56, 72, 64, 88, 56, 72],
         unreadDot: 8,
         unreadDotInline: 6,
         menuMaxHeight: 240,

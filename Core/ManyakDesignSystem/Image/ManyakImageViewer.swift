@@ -63,6 +63,8 @@ struct ManyakImageViewer: View {
             ManyakIconButton(
                 .close,
                 accessibilityName: String(localized: "image_viewer_close", bundle: .module),
+                // 사진 위에 떠 있는 닫기라 시스템 막대 버튼처럼 크기를 고정합니다.
+                scaledLike: nil,
                 tint: \.textInverse,
                 action: onClose
             )

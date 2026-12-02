@@ -48,7 +48,7 @@ private struct StoryReportSheetPresenter: ViewModifier {
     }
 }
 
-/// 신고 시트의 내용입니다. 제목, 설명, 사유, 선택 상세, 신고하기와 닫기 순서입니다.
+/// 신고 시트의 내용입니다. 위쪽 막대에 제목, 닫기, 신고하기를 두고 본문은 설명, 사유, 선택 상세 순서입니다.
 struct StoryReportSheet: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -58,17 +58,11 @@ struct StoryReportSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: theme.spacing.compact) {
-                Text(String(localized: "story_report_title", bundle: .module))
-                    .manyakTextStyle(theme.typography.titleLarge)
-                    .foregroundStyle(theme.colors.text)
-                    .accessibilityAddTraits(.isHeader)
-                Text(String(localized: "story_report_description", bundle: .module))
-                    .manyakTextStyle(theme.typography.bodyLarge)
-                    .foregroundStyle(theme.colors.textSubtle)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.bottom, theme.spacing.block)
+            Text(String(localized: "story_report_description", bundle: .module))
+                .manyakTextStyle(theme.typography.bodyLarge)
+                .foregroundStyle(theme.colors.textSubtle)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, theme.spacing.block)
             VStack(spacing: 0) {
                 ForEach(StoryReportReason.allCases, id: \.self) { reason in
                     StoryReportReasonRow(reason: reason, isSelected: form.reason == reason) {
@@ -83,18 +77,25 @@ struct StoryReportSheet: View {
                 detailLength: form.detailLength,
                 isEnabled: !form.isSending
             ) { send(.changeDetail($0)) }
-            .padding(.bottom, theme.spacing.block)
-            ManyakButton(
-                String(localized: "story_report_submit", bundle: .module),
-                role: .destructive,
-                isInProgress: form.isSending,
-                fillsWidth: true
-            ) { send(.submit) }
-            .disabled(!canSubmit)
-            ManyakSheetCloseButton { send(.close) }
-                .disabled(form.isSending)
         }
-        .manyakSheetContent(isLocked: form.isSending)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                if form.isSending {
+                    ManyakProgressView(controlSize: .regular)
+                } else {
+                    // 체크 표시는 시스템 확인 버튼 그대로 두고 읽는 이름만 신고하기로 둡니다.
+                    // 신고는 되돌릴 수 없는 확인이라 위험 색으로 칠합니다.
+                    Button(role: .confirm) { send(.submit) }
+                        .accessibilityLabel(String(localized: "story_report_submit", bundle: .module))
+                        .tint(theme.colors.backgroundDangerBold)
+                        .disabled(!canSubmit)
+                }
+            }
+        }
+        .manyakSheetContent(
+            title: String(localized: "story_report_title", bundle: .module),
+            isLocked: form.isSending
+        ) { send(.close) }
         .onAppear { send(.sheetAppeared) }
     }
 }
@@ -136,7 +137,7 @@ private struct StoryReportReasonRow: View {
                         .padding(theme.spacing.inline)
                 }
             }
-            .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+            .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
             .accessibilityHidden(true)
     }
 }

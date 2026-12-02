@@ -96,9 +96,7 @@ public struct HomeScreen<Footer: View>: View {
         case .failed:
             ManyakLoadFailedView(message: StoryText.loadFailed) { store.send(.retry) }
         default:
-            Text(HomeText.storiesEmpty)
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(theme.colors.textSubtle)
+            ManyakContentUnavailableView(HomeText.storiesEmpty)
         }
     }
 }

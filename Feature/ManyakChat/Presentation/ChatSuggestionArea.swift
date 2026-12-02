@@ -45,6 +45,7 @@ struct ChatSuggestionArea: View {
                 accessibilityName: ChatText.suggestionFill,
                 size: theme.sizes.controlSmall,
                 iconSize: theme.sizes.iconSmall,
+                scaledLike: theme.typography.bodyReadingSmall,
                 tint: \.textSubtle
             ) {
                 onIntent(.fill(position: position))
@@ -63,7 +64,7 @@ struct ChatSuggestionArea: View {
                     .frame(minHeight: theme.sizes.input)
                     .background(theme.colors.backgroundNeutral, in: theme.shapes.control)
             }
-            .buttonStyle(.manyakPressedOverlay(theme.shapes.control))
+            .buttonStyle(.manyakPressable(theme.shapes.control))
             .containerRelativeFrame(.horizontal) { width, _ in width * Self.itemWidthRatio }
         }
     }
@@ -73,20 +74,9 @@ struct ChatSuggestionArea: View {
             Text(ChatText.choicesError)
                 .manyakTextStyle(theme.typography.bodySmall)
                 .foregroundStyle(theme.colors.textSubtle)
-            Button {
+            ManyakButton(ChatText.retry, role: .neutral, controlSize: .small) {
                 onIntent(.retry)
-            } label: {
-                Text(ChatText.retry)
-                    .manyakTextStyle(theme.typography.labelSmall)
-                    .foregroundStyle(theme.colors.text)
-                    .padding(.horizontal, theme.spacing.component)
-                    .frame(minHeight: theme.sizes.controlSmall)
-                    .background(theme.colors.surfaceRaised, in: theme.shapes.menuItem)
-                    .overlay {
-                        theme.shapes.menuItem.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth)
-                    }
             }
-            .buttonStyle(.manyakPressedOverlay(theme.shapes.menuItem))
         }
     }
 

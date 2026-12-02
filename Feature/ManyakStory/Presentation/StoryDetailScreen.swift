@@ -7,20 +7,17 @@ import SwiftUI
 
 /// 스토리 상세입니다. 표지와 제목, 소개와 장르, 엔딩 이력, 주요 내용, 시작 상황, 주변 인물, 작성자와 제작일을 보입니다.
 ///
-/// 헤더는 시스템 내비게이션 바를 두고 히어로를 지나는 동안 바탕만 투명에서 surface로 바꿉니다. 표지가 있으면 그동안
-/// 막대 버튼을 그림 위 색으로 둡니다. 본문 제목이 막대 뒤로 가려지면 같은 제목을 막대에 보입니다.
+/// 헤더는 시스템 내비게이션 바와 스크롤 가장자리 효과를 그대로 씁니다. 표지는 막대 아래까지 채우고 막대 버튼은 시스템
+/// 바탕이 읽히게 합니다. 본문 제목이 막대 뒤로 가려지면 같은 제목을 막대 제목으로 보입니다.
 public struct StoryDetailScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
     @State private var store: StoryDetailStore
-    /// 본문의 세로 스크롤 위치입니다.
-    @State private var scrollOffset: CGFloat = 0
     /// 본문 제목 아래 끝의 스크롤 내용 좌표입니다.
     @State private var titleBottom: CGFloat = .infinity
-    @State private var heroHeight: CGFloat = 0
     /// 상태 바와 내비게이션 바를 합친 높이입니다.
     @State private var barHeight: CGFloat = 0
-    /// 표지 그림을 받지 못한 주소입니다. 받지 못한 표지는 뷰어로 열지 않고 막대 버튼도 밝히지 않습니다.
+    /// 표지 그림을 받지 못한 주소입니다. 받지 못한 표지는 뷰어로 열지 않습니다.
     @State private var failedCoverURL: URL?
 
     /// 메타 블록 위 끝의 화면 좌표입니다. 하단 바 바탕을 메타 색으로 바꾸는 데 씁니다.
@@ -57,42 +54,15 @@ public struct StoryDetailScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(theme.colors.surface)
             .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.top) { barHeight = $0 }
-            .overlay(alignment: .top) {
-                // 막대 바탕입니다. 시스템 막대 바탕은 숨기고 스크롤 진행률로 surface를 덮습니다.
-                theme.colors.surface
-                    .opacity(headerProgress(state))
-                    .frame(height: barHeight)
-                    .ignoresSafeArea(edges: .top)
-                    .allowsHitTesting(false)
-            }
+            // 제목이 본문에 보이는 동안에는 막대 제목을 비워 같은 제목을 두 번 보이지 않습니다.
+            .navigationTitle(showsBarTitle(state) ? state.detail?.title ?? "" : "")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-            .toolbarColorScheme(isOverCover(state) ? .dark : nil, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(state.detail?.title ?? "")
-                        .manyakTextStyle(theme.typography.bodyLargeStrong)
-                        .foregroundStyle(theme.colors.text)
-                        .lineLimit(1)
-                        .opacity(showsBarTitle(state) ? 1 : 0)
-                        .animation(
-                            .easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000),
-                            value: showsBarTitle(state)
-                        )
-                        .accessibilityHidden(!showsBarTitle(state))
-                }
-            }
             .toolbar {
                 if state.detail != nil {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button {
+                        ManyakToolbarButton(.moreHorizontal, accessibilityName: StoryDetailText.options) {
                             store.send(.openOptions)
-                        } label: {
-                            Image(ManyakIcon.moreHorizontal)
-                                .resizable()
-                                .frame(width: theme.sizes.tabIcon, height: theme.sizes.tabIcon)
                         }
-                        .accessibilityLabel(StoryDetailText.options)
                     }
                 }
             }
@@ -151,7 +121,6 @@ public struct StoryDetailScreen: View {
                     set: { if !$0 { store.send(.cancelDelete) } }
                 ),
                 message: StoryDetailText.deleteDescription,
-                cancelLabel: StoryDetailText.deleteCancel,
                 confirmLabel: StoryDetailText.delete,
                 isDestructive: true,
                 onConfirm: { store.send(.confirmDelete) }
@@ -203,11 +172,7 @@ public struct StoryDetailScreen: View {
         case .loading:
             if state.isLoading { StoryDetailSkeleton() }
         case .notFound:
-            Text(StoryDetailText.notFound)
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(theme.colors.text)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, theme.spacing.gutter)
+            ManyakContentUnavailableView(StoryDetailText.notFound)
         case .failed:
             ManyakLoadFailedView(message: StoryText.loadFailed) { store.send(.retry) }
         case .detail:
@@ -225,20 +190,13 @@ public struct StoryDetailScreen: View {
                         onOpenThumbnail: { store.send(.openThumbnail) },
                         onOpenImage: { store.send(.openImage($0)) },
                         onSelectStartSetting: { store.send(.selectStartSetting(id: $0)) },
-                        onHeroHeight: { heroHeight = $0 },
                         onTitleBottom: { titleBottom = $0 },
                         onMetaTop: { metaTop = $0 }
                     )
                 }
+                // 표지는 상태 바와 막대 아래까지 채웁니다. 막대 위 가장자리 효과는 앱 루트가 지정한 soft 모양입니다.
                 .ignoresSafeArea(edges: .top)
                 .defaultScrollAnchor(Self.debugInitialAnchor)
-                // 막대 바탕은 진행률로 직접 덮으므로 시스템의 위쪽 흐림을 끕니다. 켜 두면 표지 위가 뿌옇게 가려집니다.
-                .scrollEdgeEffectHidden(true, for: .top)
-                .onScrollGeometryChange(for: CGFloat.self) {
-                    $0.contentOffset.y + $0.contentInsets.top
-                } action: {
-                    scrollOffset = $1
-                }
             }
         }
     }
@@ -251,20 +209,6 @@ public struct StoryDetailScreen: View {
         #else
             return nil
         #endif
-    }
-
-    /// 히어로를 지나는 동안 0에서 1로 오릅니다. 본문이 없으면 처음부터 1입니다.
-    private func headerProgress(_ state: StoryDetailState) -> Double {
-        guard state.detail != nil else { return 1 }
-        let distance = heroHeight - barHeight
-        guard distance > 0 else { return 1 }
-        return min(1, max(0, scrollOffset / distance))
-    }
-
-    /// 표지 위에 막대가 걸쳐 있는 동안 막대 버튼을 밝게 둡니다.
-    private func isOverCover(_ state: StoryDetailState) -> Bool {
-        guard let url = state.detail?.coverURL, url != failedCoverURL else { return false }
-        return headerProgress(state) < 0.5
     }
 
     /// 본문 제목 아래 끝이 막대 아래 끝까지 올라가 가려지면 막대에 같은 제목을 보입니다.
@@ -289,14 +233,12 @@ private struct StoryDetailBody: View {
     let onOpenThumbnail: () -> Void
     let onOpenImage: (URL) -> Void
     let onSelectStartSetting: (String) -> Void
-    let onHeroHeight: (CGFloat) -> Void
     let onTitleBottom: (CGFloat) -> Void
     let onMetaTop: (CGFloat) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             StoryDetailHero(detail: detail, coverFailed: coverFailed, onFailure: onCoverFailed, onOpen: onOpenThumbnail)
-                .onGeometryChange(for: CGFloat.self, of: \.size.height, action: onHeroHeight)
             titleBlock
                 .padding(.horizontal, theme.spacing.gutter)
                 .padding(.top, theme.spacing.gutter)

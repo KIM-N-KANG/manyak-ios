@@ -77,11 +77,7 @@ struct NoticeListContent: View {
             case .failed:
                 ManyakLoadFailedView(message: NoticeText.loadFailed, onRetry: onRetry)
             case .loaded where state.notices.isEmpty:
-                Text(NoticeText.empty)
-                    .manyakTextStyle(theme.typography.bodyMedium)
-                    .foregroundStyle(theme.colors.textSubtle)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ManyakContentUnavailableView(NoticeText.empty)
             case .loaded:
                 list
             }
@@ -138,7 +134,7 @@ private struct NoticeRow: View {
             .padding(.vertical, theme.spacing.component)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.manyakPressedOverlay(Rectangle()))
+        .buttonStyle(.manyakPressable(Rectangle()))
         .accessibilityElement(children: .combine)
     }
 }

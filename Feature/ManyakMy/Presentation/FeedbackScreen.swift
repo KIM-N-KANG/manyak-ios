@@ -13,67 +13,64 @@ public struct FeedbackScreen: View {
 
     public var body: some View {
         let state = store.state
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: theme.spacing.block) {
-                    VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                        Text(MyText.feedbackTitle)
-                            .manyakTextStyle(theme.typography.titleLarge)
-                            .foregroundStyle(theme.colors.text)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(MyText.feedbackDescription)
-                            .manyakTextStyle(theme.typography.bodyMedium)
-                            .foregroundStyle(theme.colors.textSubtle)
-                    }
-                    MyTextField(
-                        label: MyText.feedbackBodyLabel,
-                        text: state.body,
-                        placeholder: MyText.feedbackBodyPlaceholder,
-                        counter: MyText.counter(state.body.utf16.count, FeedbackRule.bodyMaxLength),
-                        isEnabled: !state.isSubmitting,
-                        options: MyTextInput.Options(isSingleLine: false, returnKey: .default),
-                        limited: FeedbackStore.limitedBody,
-                        onChange: { store.send(.bodyChanged($0)) },
-                        hasError: state.errors.body,
-                        minimumLines: 5
-                    )
-                    MyTextField(
-                        label: MyText.feedbackEmailLabel,
-                        text: state.email,
-                        placeholder: MyText.feedbackEmailPlaceholder,
-                        message: state.errors.email
-                            ? .error(MyText.feedbackErrorEmail) : .hint(MyText.feedbackEmailDescription),
-                        isEnabled: !state.isSubmitting,
-                        options: MyTextInput.Options(
-                            keyboardType: .emailAddress,
-                            autocapitalization: .none,
-                            autocorrection: .no,
-                            textContentType: .emailAddress
-                        ),
-                        limited: FeedbackStore.limitedEmail,
-                        onChange: { store.send(.emailChanged($0)) }
-                    )
+        MyFormScrollView {
+            VStack(alignment: .leading, spacing: theme.spacing.block) {
+                VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                    Text(MyText.feedbackTitle)
+                        .manyakTextStyle(theme.typography.titleLarge)
+                        .foregroundStyle(theme.colors.text)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(MyText.feedbackDescription)
+                        .manyakTextStyle(theme.typography.bodyMedium)
+                        .foregroundStyle(theme.colors.textSubtle)
                 }
-                .padding(.horizontal, theme.spacing.gutter)
-                .padding(.top, theme.spacing.section)
-                .padding(.bottom, theme.spacing.screenBottom)
+                MyTextField(
+                    label: MyText.feedbackBodyLabel,
+                    text: state.body,
+                    placeholder: MyText.feedbackBodyPlaceholder,
+                    counter: MyText.counter(state.body.utf16.count, FeedbackRule.bodyMaxLength),
+                    isEnabled: !state.isSubmitting,
+                    options: MyTextField.Options(isSingleLine: false),
+                    limited: FeedbackStore.limitedBody,
+                    onChange: { store.send(.bodyChanged($0)) },
+                    hasError: state.errors.body,
+                    minimumLines: 5
+                )
+                MyTextField(
+                    label: MyText.feedbackEmailLabel,
+                    text: state.email,
+                    placeholder: MyText.feedbackEmailPlaceholder,
+                    message: state.errors.email
+                        ? .error(MyText.feedbackErrorEmail) : .hint(MyText.feedbackEmailDescription),
+                    isEnabled: !state.isSubmitting,
+                    options: MyTextField.Options(
+                        keyboardType: .emailAddress,
+                        autocapitalization: .never,
+                        disablesAutocorrection: true,
+                        textContentType: .emailAddress
+                    ),
+                    limited: FeedbackStore.limitedEmail,
+                    onChange: { store.send(.emailChanged($0)) }
+                )
             }
-            .scrollDismissesKeyboard(.interactively)
-            // 빈 본문 오류는 보내기 버튼 바로 위에 둡니다. 본문 칸은 테두리만 위험색으로 바꿉니다.
-            if state.errors.body {
-                Text(MyText.feedbackErrorEmpty)
-                    .manyakTextStyle(theme.typography.bodySmall)
-                    .foregroundStyle(theme.colors.textDanger)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, theme.spacing.gutter)
-                    .padding(.top, theme.spacing.compact)
-            }
-            ManyakButton(
-                state.isSubmitting ? MyText.feedbackSubmitting : MyText.feedbackSubmit,
-                isInProgress: state.isSubmitting,
-                fillsWidth: true
-            ) {
-                store.send(.submit)
+            .padding(.horizontal, theme.spacing.gutter)
+            .padding(.top, theme.spacing.section)
+            .padding(.bottom, theme.spacing.screenBottom)
+        } bar: {
+            VStack(alignment: .leading, spacing: theme.spacing.compact) {
+                // 빈 본문 오류는 보내기 버튼 바로 위에 둡니다. 본문 칸은 테두리만 위험색으로 바꿉니다.
+                if state.errors.body {
+                    Text(MyText.feedbackErrorEmpty)
+                        .manyakTextStyle(theme.typography.bodySmall)
+                        .foregroundStyle(theme.colors.textDanger)
+                }
+                ManyakButton(
+                    state.isSubmitting ? MyText.feedbackSubmitting : MyText.feedbackSubmit,
+                    isInProgress: state.isSubmitting,
+                    fillsWidth: true
+                ) {
+                    store.send(.submit)
+                }
             }
             .padding(.horizontal, theme.spacing.gutter)
             .padding(.vertical, theme.spacing.compact)

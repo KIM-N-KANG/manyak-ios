@@ -128,28 +128,85 @@ extension ManyakSkeletonBlock where S == Capsule {
     }
 }
 
-/// 최초 로드 실패 자리입니다. 도메인의 실패 문구와 중립 버튼 "다시 시도"를 남은 영역 가운데에 둡니다.
-public struct ManyakLoadFailedView: View {
+/// 시스템 빈 화면 부품(`ContentUnavailableView`)에 글자 토큰을 입힌 상태 화면입니다.
+///
+/// 남은 영역 가운데에 제목, 설명과 동작을 차례로 둡니다. 아이콘은 두지 않습니다. 빈 목록, 못 찾음, 불러오기 실패처럼
+/// 화면이나 영역 전체를 대신하는 자리에 씁니다.
+public struct ManyakContentUnavailableView<Actions: View>: View {
     @Environment(\.manyakTheme) private var theme
+    // 동작 위 여백을 글자 크기에 맞춰 키웁니다.
+    @ScaledMetric(relativeTo: .body) private var actionsGapScale: CGFloat = 1
 
+    private let title: String
+    private let description: String?
+    private let actions: Actions
+
+    public init(
+        _ title: String,
+        description: String? = nil,
+        @ViewBuilder actions: () -> Actions
+    ) {
+        self.title = title
+        self.description = description
+        self.actions = actions()
+    }
+
+    public var body: some View {
+        // 시스템 부품은 넘쳐도 스스로 스크롤하지 않습니다. 남은 높이에 들어가면 가운데에 두고,
+        // 큰 글자나 작은 화면에서 넘칠 때만 스크롤해 동작 버튼에 닿게 합니다.
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }
+        }
+    }
+
+    private var content: some View {
+        ContentUnavailableView {
+            Text(title)
+                .manyakTextStyle(theme.typography.titleLarge)
+                .foregroundStyle(theme.colors.text)
+        } description: {
+            if let description {
+                Text(description)
+                    .manyakTextStyle(theme.typography.bodyLarge)
+                    .foregroundStyle(theme.colors.textSubtle)
+            }
+        } actions: {
+            // 시스템 부품은 설명이 없으면 제목과 동작 사이를 거의 띄우지 않습니다.
+            // 설명이 있을 때와 비슷한 간격이 되게 이때만 위 여백을 더합니다.
+            actions
+                .padding(.top, description == nil ? theme.spacing.section * actionsGapScale : 0)
+        }
+    }
+}
+
+extension ManyakContentUnavailableView where Actions == EmptyView {
+    public init(_ title: String, description: String? = nil) {
+        self.init(title, description: description) { EmptyView() }
+    }
+}
+
+/// 최초 로드 실패 자리입니다. 도메인의 실패 문구를 제목으로, 공용 중립 버튼 "다시 시도"를 동작으로 둡니다.
+public struct ManyakLoadFailedView: View {
     private let message: String
+    private let retryTitle: String?
     private let onRetry: () -> Void
 
-    public init(message: String, onRetry: @escaping () -> Void) {
+    /// `retryTitle`이 없으면 공용 문구 "다시 시도"를 씁니다.
+    public init(message: String, retryTitle: String? = nil, onRetry: @escaping () -> Void) {
         self.message = message
+        self.retryTitle = retryTitle
         self.onRetry = onRetry
     }
 
     public var body: some View {
-        VStack(spacing: theme.spacing.component) {
-            Text(message)
-                .manyakTextStyle(theme.typography.bodyLargeStrong)
-                .foregroundStyle(theme.colors.text)
-                .multilineTextAlignment(.center)
-            ManyakButton(String(localized: "common_retry", bundle: .module), role: .neutral, action: onRetry)
+        ManyakContentUnavailableView(message) {
+            ManyakButton(
+                retryTitle ?? String(localized: "common_retry", bundle: .module),
+                role: .neutral,
+                action: onRetry
+            )
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, theme.spacing.gutter)
     }
 }
 

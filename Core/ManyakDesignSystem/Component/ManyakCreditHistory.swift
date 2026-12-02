@@ -81,13 +81,7 @@ public struct ManyakCreditHistoryList: View {
                 onRetry: onRetry
             )
         case .loaded(let rows, _, _) where rows.isEmpty:
-            Text(String(localized: "credit_history_empty", bundle: .module))
-                .manyakTextStyle(theme.typography.bodyLargeStrong)
-                .foregroundStyle(theme.colors.textSubtle)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, theme.spacing.gutter)
-                .padding(.top, theme.spacing.block)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            ManyakContentUnavailableView(String(localized: "credit_history_empty", bundle: .module))
         case .loaded(let rows, let tail, let loadsMoreAtEnd):
             if let onRefresh {
                 rowList(rows, tail: tail, loadsMoreAtEnd: loadsMoreAtEnd)

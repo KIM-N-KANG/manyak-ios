@@ -1,0 +1,3856 @@
+{
+  "sourceLanguage": "ko",
+  "strings": {
+    "create_add_character": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인물 추가"
+          }
+        }
+      }
+    },
+    "create_add_info": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정보 추가"
+          }
+        }
+      }
+    },
+    "create_add_keyword": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키워드 추가"
+          }
+        }
+      }
+    },
+    "create_add_keyword_dialog_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원하는 키워드를 입력해주세요"
+          }
+        }
+      }
+    },
+    "create_add_keyword_dialog_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 키워드 추가"
+          }
+        }
+      }
+    },
+    "create_add_keyword_error_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키워드를 입력해주세요"
+          }
+        }
+      }
+    },
+    "create_add_keyword_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키워드"
+          }
+        }
+      }
+    },
+    "create_add_keyword_placeholder_genre": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 타임루프, 영지물, 먼치킨"
+          }
+        }
+      }
+    },
+    "create_add_keyword_placeholder_protagonist": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 사랑에 서툰, 타인을 믿지 못하는"
+          }
+        }
+      }
+    },
+    "create_add_keyword_placeholder_supporting_character": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 상냥해서 더 위험한, 어딘가 망가진"
+          }
+        }
+      }
+    },
+    "create_additional_collapse": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "접기"
+          }
+        }
+      }
+    },
+    "create_additional_delete_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가 정보 %1$ld 삭제"
+          }
+        }
+      }
+    },
+    "create_additional_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력한 정보는 스토리를 완성하는 데 반영돼요"
+          }
+        }
+      }
+    },
+    "create_additional_expand": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "더보기"
+          }
+        }
+      }
+    },
+    "create_additional_input_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가 정보 %1$ld"
+          }
+        }
+      }
+    },
+    "create_additional_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가 정보"
+          }
+        }
+      }
+    },
+    "create_additional_max_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(최대 %1$ld개)"
+          }
+        }
+      }
+    },
+    "create_additional_placeholders_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 배경은 현대의 서울로 해줘"
+          }
+        }
+      }
+    },
+    "create_additional_placeholders_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 시대 배경은 1990년대로 잡아줘"
+          }
+        }
+      }
+    },
+    "create_additional_placeholders_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 주요 무대는 오래된 서점으로 해줘"
+          }
+        }
+      }
+    },
+    "create_additional_placeholders_3": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 계절 배경은 겨울로 해줘"
+          }
+        }
+      }
+    },
+    "create_additional_placeholders_4": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 전체적으로 밝고 유쾌한 분위기로 그려줘"
+          }
+        }
+      }
+    },
+    "create_additional_placeholders_5": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 초반에 큰 오해로 갈등이 시작되게 해줘"
+          }
+        }
+      }
+    },
+    "create_additional_placeholders_6": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 잔잔하게 시작해서 후반에 몰아쳐줘"
+          }
+        }
+      }
+    },
+    "create_additional_placeholders_7": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 비 오는 날 우연히 마주치는 장면을 넣어줘"
+          }
+        }
+      }
+    },
+    "create_additional_placeholders_8": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 마지막은 반전이 있는 결말로 마무리해줘"
+          }
+        }
+      }
+    },
+    "create_additional_placeholders_9": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 잔인하거나 무서운 묘사는 빼줘"
+          }
+        }
+      }
+    },
+    "create_additional_recommended_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추천 추가 정보"
+          }
+        }
+      }
+    },
+    "create_additional_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리라인에 더하고 싶은\n정보를 자유롭게 입력해주세요"
+          }
+        }
+      }
+    },
+    "create_art_style_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지 스타일"
+          }
+        }
+      }
+    },
+    "create_art_style_load_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지 스타일 목록을 불러오지 못했어요"
+          }
+        }
+      }
+    },
+    "create_character_random_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비워두면 랜덤으로 설정해요"
+          }
+        }
+      }
+    },
+    "create_close_funnel": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "만들기 닫기"
+          }
+        }
+      }
+    },
+    "create_completion_credit_cost_amount": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 이프"
+          }
+        }
+      }
+    },
+    "create_completion_credit_cost_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 완성 비용"
+          }
+        }
+      }
+    },
+    "create_completion_error": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리를 완성하지 못했어요"
+          }
+        }
+      }
+    },
+    "create_cta_complete_story": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 완성하기"
+          }
+        }
+      }
+    },
+    "create_cta_generate_storylines": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리라인 만들기"
+          }
+        }
+      }
+    },
+    "create_cta_next": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음"
+          }
+        }
+      }
+    },
+    "create_cta_previous": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전"
+          }
+        }
+      }
+    },
+    "create_cta_regenerate": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 만들기"
+          }
+        }
+      }
+    },
+    "create_cta_reselect_storyline": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 선택하기"
+          }
+        }
+      }
+    },
+    "create_cta_select_storyline": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택하기"
+          }
+        }
+      }
+    },
+    "create_dialog_add": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가하기"
+          }
+        }
+      }
+    },
+    "create_draft_load_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작성 내용을 불러오지 못했어요"
+          }
+        }
+      }
+    },
+    "create_draft_save": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "임시 저장"
+          }
+        }
+      }
+    },
+    "create_draft_saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "임시 저장했어요"
+          }
+        }
+      }
+    },
+    "create_error_duplicate_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 사용한 이름이에요"
+          }
+        }
+      }
+    },
+    "create_error_duplicate_name_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인물 이름이 겹치지 않게 해주세요"
+          }
+        }
+      }
+    },
+    "create_error_select_art_style": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지 스타일을 선택해주세요"
+          }
+        }
+      }
+    },
+    "create_error_select_keyword": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키워드를 하나 이상 선택해주세요"
+          }
+        }
+      }
+    },
+    "create_exit_warning_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 나가면 만들고 있는 내용이 사라져요"
+          }
+        }
+      }
+    },
+    "create_exit_warning_leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그만 만들기"
+          }
+        }
+      }
+    },
+    "create_exit_warning_stay": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "닫기"
+          }
+        }
+      }
+    },
+    "create_exit_warning_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리를 그만 만들까요?"
+          }
+        }
+      }
+    },
+    "create_feature_random_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택하지 않으면 랜덤으로 설정해요"
+          }
+        }
+      }
+    },
+    "create_gender_female": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "여성"
+          }
+        }
+      }
+    },
+    "create_gender_male": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "남성"
+          }
+        }
+      }
+    },
+    "create_gender_random": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "랜덤 성별"
+          }
+        }
+      }
+    },
+    "create_genre_close_list": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장르 목록 닫기"
+          }
+        }
+      }
+    },
+    "create_genre_legacy_notice": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전 직접 입력 장르는 사용할 수 없어요. 제공 장르를 다시 선택해 주세요."
+          }
+        }
+      }
+    },
+    "create_genre_open_list": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장르 목록 열기"
+          }
+        }
+      }
+    },
+    "create_genre_search_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검색 결과가 없어요"
+          }
+        }
+      }
+    },
+    "create_genre_search_loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장르를 불러오고 있어요"
+          }
+        }
+      }
+    },
+    "create_genre_search_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장르 검색 및 선택"
+          }
+        }
+      }
+    },
+    "create_genre_search_retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장르를 불러오지 못했어요. 다시 시도"
+          }
+        }
+      }
+    },
+    "create_keyword_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 키워드로 AI가 스토리라인을 생성해요"
+          }
+        }
+      }
+    },
+    "create_keyword_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "만들고 싶은 스토리의\n키워드를 선택해주세요"
+          }
+        }
+      }
+    },
+    "create_loading_hint_elapsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$ld초 지남"
+          }
+        }
+      }
+    },
+    "create_method_art_character_avatars_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나"
+          }
+        }
+      }
+    },
+    "create_method_art_character_avatars_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "역"
+          }
+        }
+      }
+    },
+    "create_method_art_character_names_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "막차 승객"
+          }
+        }
+      }
+    },
+    "create_method_art_character_names_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "얼굴 없는 역무원"
+          }
+        }
+      }
+    },
+    "create_method_art_characters_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인물"
+          }
+        }
+      }
+    },
+    "create_method_art_genre_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장르"
+          }
+        }
+      }
+    },
+    "create_method_art_genres_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "괴담"
+          }
+        }
+      }
+    },
+    "create_method_art_genres_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로맨스"
+          }
+        }
+      }
+    },
+    "create_method_art_genres_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미스터리"
+          }
+        }
+      }
+    },
+    "create_method_art_genres_3": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무협"
+          }
+        }
+      }
+    },
+    "create_method_art_genres_4": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "타임루프"
+          }
+        }
+      }
+    },
+    "create_method_art_genres_5": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "생존"
+          }
+        }
+      }
+    },
+    "create_method_art_intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "막차에서 내린 곳은 존재하지 않는 역이었다"
+          }
+        }
+      }
+    },
+    "create_method_art_intro_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한 줄 소개"
+          }
+        }
+      }
+    },
+    "create_method_art_picked_genres_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "괴담"
+          }
+        }
+      }
+    },
+    "create_method_art_picked_genres_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미스터리"
+          }
+        }
+      }
+    },
+    "create_method_art_picked_genres_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "생존"
+          }
+        }
+      }
+    },
+    "create_method_art_storylines_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "막차 안내 방송이 노선도에 없는 역을 불렀다. 문이 열렸고, 내린 사람은 나 하나뿐이었다."
+          }
+        }
+      }
+    },
+    "create_method_art_storylines_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "매일 같은 칸에 타던 여자가 오늘 처음으로 말을 걸었다. \"이번 역에서 내리면 안 돼요.\""
+          }
+        }
+      }
+    },
+    "create_method_art_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "노선도에 없는 역"
+          }
+        }
+      }
+    },
+    "create_method_art_title_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제목"
+          }
+        }
+      }
+    },
+    "create_name_placeholder_protagonist": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 서지우"
+          }
+        }
+      }
+    },
+    "create_name_placeholders_supporting_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 한도윤"
+          }
+        }
+      }
+    },
+    "create_name_placeholders_supporting_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 이서연"
+          }
+        }
+      }
+    },
+    "create_name_placeholders_supporting_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 박시우"
+          }
+        }
+      }
+    },
+    "create_name_placeholders_supporting_3": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 정하린"
+          }
+        }
+      }
+    },
+    "create_name_placeholders_supporting_4": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 최은우"
+          }
+        }
+      }
+    },
+    "create_remove_input_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제하기"
+          }
+        }
+      }
+    },
+    "create_remove_input_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제하면 작성한 내용이 사라져요"
+          }
+        }
+      }
+    },
+    "create_remove_input_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작성한 내용을 삭제할까요?"
+          }
+        }
+      }
+    },
+    "create_reselect_warning_cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "닫기"
+          }
+        }
+      }
+    },
+    "create_reselect_warning_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 선택하기"
+          }
+        }
+      }
+    },
+    "create_reselect_warning_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력한 추가 정보는 모두 사라져요"
+          }
+        }
+      }
+    },
+    "create_reselect_warning_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리라인을 바꿀까요?"
+          }
+        }
+      }
+    },
+    "create_saved_exit_warning_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "만들던 내용은 제작 탭의 이어서 만들기에서 계속할 수 있어요"
+          }
+        }
+      }
+    },
+    "create_saved_exit_warning_leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나가기"
+          }
+        }
+      }
+    },
+    "create_saved_exit_warning_stay": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "닫기"
+          }
+        }
+      }
+    },
+    "create_saved_exit_warning_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 만들기를 그만둘까요?"
+          }
+        }
+      }
+    },
+    "create_section_basic_info": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본 정보"
+          }
+        }
+      }
+    },
+    "create_section_collapse": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "접기"
+          }
+        }
+      }
+    },
+    "create_section_expand": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "펼치기"
+          }
+        }
+      }
+    },
+    "create_section_feature": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "특징 (최대 3개)"
+          }
+        }
+      }
+    },
+    "create_section_genre": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장르 (최대 3개)"
+          }
+        }
+      }
+    },
+    "create_selected_keywords_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 키워드들을 이용해서 스토리라인 세 개를 만들었어요"
+          }
+        }
+      }
+    },
+    "create_selected_keywords_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 키워드들이에요"
+          }
+        }
+      }
+    },
+    "create_step_additional_info": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가 정보 입력"
+          }
+        }
+      }
+    },
+    "create_step_keyword": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키워드 선택"
+          }
+        }
+      }
+    },
+    "create_step_progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 단계 (%2$ld/%3$ld)"
+          }
+        }
+      }
+    },
+    "create_step_storyline": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리라인 선택"
+          }
+        }
+      }
+    },
+    "create_storyline_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 스토리라인이 스토리의 기본 흐름이 돼요"
+          }
+        }
+      }
+    },
+    "create_storyline_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "생성된 스토리라인이 없어요"
+          }
+        }
+      }
+    },
+    "create_storyline_error_generate": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리라인을 만들지 못했어요"
+          }
+        }
+      }
+    },
+    "create_storyline_error_regenerate": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리라인을 다시 만들지 못했어요"
+          }
+        }
+      }
+    },
+    "create_storyline_loading_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키워드를 바탕으로 스토리라인을 구상하고 있어요"
+          }
+        }
+      }
+    },
+    "create_storyline_loading_hint_delayed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리라인을 잡는 데 시간이 조금 더 걸리고 있어요"
+          }
+        }
+      }
+    },
+    "create_storyline_loading_hint_long": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장면 흐름을 다시 맞춰보고 있어요"
+          }
+        }
+      }
+    },
+    "create_storyline_loading_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리라인 생성 중"
+          }
+        }
+      }
+    },
+    "create_storyline_loading_phrases_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 키워드 살펴보는 중..."
+          }
+        }
+      }
+    },
+    "create_storyline_loading_phrases_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이야기의 뼈대 잡는 중..."
+          }
+        }
+      }
+    },
+    "create_storyline_loading_phrases_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장면 순서 엮는 중..."
+          }
+        }
+      }
+    },
+    "create_storyline_loading_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리라인을 만들고 있어요\n잠시만 기다려 주세요"
+          }
+        }
+      }
+    },
+    "create_storyline_rating_bad": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 스토리라인 싫어요"
+          }
+        }
+      }
+    },
+    "create_storyline_rating_good": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 스토리라인 좋아요"
+          }
+        }
+      }
+    },
+    "create_storyline_rating_sync_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "평가 저장에 실패했어요"
+          }
+        }
+      }
+    },
+    "create_storyline_tab_labels_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "첫 번째"
+          }
+        }
+      }
+    },
+    "create_storyline_tab_labels_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "두 번째"
+          }
+        }
+      }
+    },
+    "create_storyline_tab_labels_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "세 번째"
+          }
+        }
+      }
+    },
+    "create_storyline_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마음에 드는\n스토리라인을 선택해주세요"
+          }
+        }
+      }
+    },
+    "create_storyline_view_keywords": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 키워드 보기"
+          }
+        }
+      }
+    },
+    "create_supporting_character_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$ld/%2$ld"
+          }
+        }
+      }
+    },
+    "create_supporting_character_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주변 인물 %1$ld"
+          }
+        }
+      }
+    },
+    "create_supporting_delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제"
+          }
+        }
+      }
+    },
+    "create_supporting_delete_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 삭제"
+          }
+        }
+      }
+    },
+    "create_supporting_empty_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주변 인물이 랜덤으로 생성돼요"
+          }
+        }
+      }
+    },
+    "create_tab_genre": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장르"
+          }
+        }
+      }
+    },
+    "create_tab_protagonist": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주인공 (나)"
+          }
+        }
+      }
+    },
+    "create_tab_supporting_character": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주변 인물"
+          }
+        }
+      }
+    },
+    "create_tags_load_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키워드를 불러오지 못했어요"
+          }
+        }
+      }
+    },
+    "create_tags_reload": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 불러오기"
+          }
+        }
+      }
+    },
+    "create_tags_reload_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아래 버튼으로 다시 시도해주세요"
+          }
+        }
+      }
+    },
+    "create_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 간편 제작"
+          }
+        }
+      }
+    },
+    "create_tutorial_additional_info": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마지막이에요!\n원하는 설정을 더하면 완성돼요."
+          }
+        }
+      }
+    },
+    "create_tutorial_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "확인"
+          }
+        }
+      }
+    },
+    "create_tutorial_intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "반가워요! 키워드로 스토리 만들고\n스토리 속 등장인물과 대화해 보세요."
+          }
+        }
+      }
+    },
+    "create_tutorial_keyword": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장르와 인물을 골라 주세요.\n내가 주인공인 1인칭 스토리예요."
+          }
+        }
+      }
+    },
+    "create_tutorial_skip": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "건너뛰기"
+          }
+        }
+      }
+    },
+    "create_tutorial_start": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작하기"
+          }
+        }
+      }
+    },
+    "create_tutorial_storyline": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 만든 스토리라인 3개예요.\n마음에 드는 하나를 골라 주세요."
+          }
+        }
+      }
+    },
+    "create_tutorial_storyline_genre_fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장르"
+          }
+        }
+      }
+    },
+    "create_unsaved_input_warning_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 나가면 입력한 내용이 사라져요"
+          }
+        }
+      }
+    },
+    "create_unsaved_warning_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 나가면 임시 저장한 뒤에 만든 내용은 사라져요"
+          }
+        }
+      }
+    },
+    "create_unsaved_warning_leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나가기"
+          }
+        }
+      }
+    },
+    "create_unsaved_warning_stay": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "닫기"
+          }
+        }
+      }
+    },
+    "create_unsaved_warning_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "임시 저장하지 않은 내용이 있어요"
+          }
+        }
+      }
+    },
+    "general_add": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가"
+          }
+        }
+      }
+    },
+    "general_add_ending": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "엔딩 추가"
+          }
+        }
+      }
+    },
+    "general_add_event": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사건 추가"
+          }
+        }
+      }
+    },
+    "general_basic_info": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본 정보"
+          }
+        }
+      }
+    },
+    "general_character_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인물 소개"
+          }
+        }
+      }
+    },
+    "general_character_description_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 상세에서 이름 아래에 보이는 소개 글이에요. 어떤 인물인지 한 문장으로 적어주세요"
+          }
+        }
+      }
+    },
+    "general_character_description_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 유실물 보관소를 지키는 무뚝뚝한 관리인. 맡긴 것 없이는 아무것도 내주지 않는다."
+          }
+        }
+      }
+    },
+    "general_character_fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주변 인물 %1$ld"
+          }
+        }
+      }
+    },
+    "general_character_image": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지"
+          }
+        }
+      }
+    },
+    "general_character_image_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 이미지를 바탕으로 상황에 맞게 인물의 모습이 실시간으로 바뀌어요"
+          }
+        }
+      }
+    },
+    "general_character_image_ratio_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:3 비율의 이미지를 추천해요"
+          }
+        }
+      }
+    },
+    "general_condition": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "달성 조건"
+          }
+        }
+      }
+    },
+    "general_condition_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI가 채팅 흐름을 보고 이 엔딩에 도달했는지 판단하는 기준이에요. 어떤 상황이 되면 도달하는지 적어주세요"
+          }
+        }
+      }
+    },
+    "general_condition_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: {username}이(가) 보관소에서 동생의 기억을 되찾고, 그 대가로 무언가를 맡긴 뒤 첫차에 오르면 이 엔딩에 도달한다."
+          }
+        }
+      }
+    },
+    "general_cover": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "커버 이미지"
+          }
+        }
+      }
+    },
+    "general_cover_ratio_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3:4 비율의 이미지를 추천해요"
+          }
+        }
+      }
+    },
+    "general_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주요 내용"
+          }
+        }
+      }
+    },
+    "general_description_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 상세의 주요 내용에 보이는 글이에요. 한 줄 소개보다 자세한 줄거리와 볼거리를 적어주세요"
+          }
+        }
+      }
+    },
+    "general_description_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예:\n막차에서 잘못 내린 주인공은 노선도에 없는 유실역에 홀로 남는다.\n\n역의 유실물 보관소에는 세상에서 잃어버린 물건과 기억이 모두 모이고, 무언가를 되찾으려면 자신의 무언가를 맡겨야 한다.\n\n첫차가 오기 전, 주인공은 보관소에서 잊고 지낸 동생의 기억을 발견한다."
+          }
+        }
+      }
+    },
+    "general_editor_acceptance_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "등록은 접수됐지만 기기에 접수 상태를 저장하지 못했어요. 다시 시도해 주세요"
+          }
+        }
+      }
+    },
+    "general_editor_chat_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅을 시작하지 못했어요"
+          }
+        }
+      }
+    },
+    "general_editor_draft_conflict_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 내용으로 저장하면 다른 곳에서 저장한 내용은 사라져요"
+          }
+        }
+      }
+    },
+    "general_editor_draft_conflict_save": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장하기"
+          }
+        }
+      }
+    },
+    "general_editor_draft_conflict_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 곳에서 먼저 저장한 내용이 있어요"
+          }
+        }
+      }
+    },
+    "general_editor_draft_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작성 내용을 저장하지 못했어요"
+          }
+        }
+      }
+    },
+    "general_editor_draft_limit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "임시 저장은 5개까지 할 수 있어요"
+          }
+        }
+      }
+    },
+    "general_editor_draft_not_found": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "만들던 스토리를 찾지 못했어요"
+          }
+        }
+      }
+    },
+    "general_editor_draft_too_large": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내용이 길어서 임시 저장하지 못했어요"
+          }
+        }
+      }
+    },
+    "general_editor_edit_exit_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 나가면 수정한 내용이 사라져요"
+          }
+        }
+      }
+    },
+    "general_editor_edit_exit_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장하지 않은 내용이 있어요"
+          }
+        }
+      }
+    },
+    "general_editor_edit_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 수정"
+          }
+        }
+      }
+    },
+    "general_editor_exit_close": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "닫기"
+          }
+        }
+      }
+    },
+    "general_editor_exit_edited_submission": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 나가면 등록을 요청한 뒤에 고친 내용은 사라져요"
+          }
+        }
+      }
+    },
+    "general_editor_exit_edited_submission_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "등록하지 않은 수정 내용이 있어요"
+          }
+        }
+      }
+    },
+    "general_editor_exit_leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나가기"
+          }
+        }
+      }
+    },
+    "general_editor_exit_submitted": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "등록을 요청한 내용은 제작 탭에서 확인할 수 있어요"
+          }
+        }
+      }
+    },
+    "general_editor_exit_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 만들기를 그만둘까요?"
+          }
+        }
+      }
+    },
+    "general_editor_failed_create": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검토 중 문제가 생겼어요. 다시 등록해 주세요"
+          }
+        }
+      }
+    },
+    "general_editor_failed_edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검토 중 문제가 생겼어요. 다시 저장해 주세요"
+          }
+        }
+      }
+    },
+    "general_editor_failed_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검토를 마치지 못했어요"
+          }
+        }
+      }
+    },
+    "general_editor_image_create": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "표시된 이미지를 바꿔 다시 등록해 주세요"
+          }
+        }
+      }
+    },
+    "general_editor_image_edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "표시된 이미지를 바꿔 다시 저장해 주세요"
+          }
+        }
+      }
+    },
+    "general_editor_image_error": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지를 확인하지 못했어요. 다른 이미지로 바꿔 주세요"
+          }
+        }
+      }
+    },
+    "general_editor_image_invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지 형식이나 크기를 확인해 주세요"
+          }
+        }
+      }
+    },
+    "general_editor_image_unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지를 읽을 수 없어요. 다른 이미지로 바꿔 주세요"
+          }
+        }
+      }
+    },
+    "general_editor_images_too_large": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지 크기나 장수를 줄여 주세요"
+          }
+        }
+      }
+    },
+    "general_editor_load_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리를 불러오지 못했어요"
+          }
+        }
+      }
+    },
+    "general_editor_pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 검토 중이에요"
+          }
+        }
+      }
+    },
+    "general_editor_register": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "등록하기"
+          }
+        }
+      }
+    },
+    "general_editor_register_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리를 등록하지 못했어요"
+          }
+        }
+      }
+    },
+    "general_editor_rejected_create": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "표시된 곳을 고쳐 다시 등록해 주세요"
+          }
+        }
+      }
+    },
+    "general_editor_rejected_edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "표시된 곳을 고쳐 다시 저장해 주세요"
+          }
+        }
+      }
+    },
+    "general_editor_rejected_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검토를 통과하지 못했어요"
+          }
+        }
+      }
+    },
+    "general_editor_rejected_toast": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리가 검토를 통과하지 못했어요"
+          }
+        }
+      }
+    },
+    "general_editor_reviewing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리를 검토하고 있어요"
+          }
+        }
+      }
+    },
+    "general_editor_save": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장하기"
+          }
+        }
+      }
+    },
+    "general_editor_submit_unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "등록 결과를 확인하지 못했어요. 제작 탭에서 확인해 주세요"
+          }
+        }
+      }
+    },
+    "general_editor_tab_reason": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "general_editor_timeout_create": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검토가 늦어지고 있어요. 끝나면 제작 탭에 추가돼요"
+          }
+        }
+      }
+    },
+    "general_editor_timeout_edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검토가 늦어지고 있어요. 끝나면 스토리에 반영돼요"
+          }
+        }
+      }
+    },
+    "general_editor_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 일반 제작"
+          }
+        }
+      }
+    },
+    "general_editor_unknown_issue": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "등록할 수 없는 내용이 있어요"
+          }
+        }
+      }
+    },
+    "general_editor_update_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리를 수정하지 못했어요"
+          }
+        }
+      }
+    },
+    "general_editor_update_pending_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검토가 끝나면 다시 수정할 수 있어요"
+          }
+        }
+      }
+    },
+    "general_editor_update_pending_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수정 내용을 검토하고 있어요"
+          }
+        }
+      }
+    },
+    "general_editor_updated": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리를 수정했어요"
+          }
+        }
+      }
+    },
+    "general_editor_upload_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지를 올리지 못했어요"
+          }
+        }
+      }
+    },
+    "general_editor_upload_not_found": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "올린 이미지를 찾지 못했어요. 이미지를 다시 올려 주세요"
+          }
+        }
+      }
+    },
+    "general_ending": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "엔딩"
+          }
+        }
+      }
+    },
+    "general_ending_fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "엔딩 %1$ld"
+          }
+        }
+      }
+    },
+    "general_ending_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 시작 상황에서 스토리가 끝나는 결말이에요. 엔딩이 없으면 채팅이 끝나지 않고 계속 이어져요"
+          }
+        }
+      }
+    },
+    "general_ending_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "엔딩 이름"
+          }
+        }
+      }
+    },
+    "general_ending_name_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "엔딩에 도달했을 때 채팅과 스토리 상세에 보이는 이름이에요"
+          }
+        }
+      }
+    },
+    "general_ending_name_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 첫차"
+          }
+        }
+      }
+    },
+    "general_epilogue": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에필로그"
+          }
+        }
+      }
+    },
+    "general_epilogue_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "엔딩에 도달했을 때 AI가 마지막 장면을 쓰는 방향이에요. 어떤 분위기로 마무리할지 적어주세요"
+          }
+        }
+      }
+    },
+    "general_epilogue_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: {username}이(가) 실제로 한 선택을 되짚어, 되찾은 기억과 맡기고 온 것을 나란히 비추며 새벽빛이 드는 첫차 안에서 잔잔하게 마무리한다."
+          }
+        }
+      }
+    },
+    "general_error_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "항목 수를 확인해 주세요"
+          }
+        }
+      }
+    },
+    "general_error_gender": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "성별을 선택해 주세요"
+          }
+        }
+      }
+    },
+    "general_error_genre_invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제공되는 장르를 선택해 주세요"
+          }
+        }
+      }
+    },
+    "general_error_genres": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장르를 1개 이상 선택해 주세요"
+          }
+        }
+      }
+    },
+    "general_error_long": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@은 %2$ld자 이내로 입력해 주세요"
+          }
+        }
+      }
+    },
+    "general_error_name_token": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{username}을 쓰려면 이름을 입력해 주세요"
+          }
+        }
+      }
+    },
+    "general_error_required": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@를 입력해 주세요"
+          }
+        }
+      }
+    },
+    "general_error_required_final": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@을 입력해 주세요"
+          }
+        }
+      }
+    },
+    "general_error_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@는 2자 이상 입력해 주세요"
+          }
+        }
+      }
+    },
+    "general_error_short_final": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@은 2자 이상 입력해 주세요"
+          }
+        }
+      }
+    },
+    "general_error_suggestions": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추천 입력을 모두 채워 주세요"
+          }
+        }
+      }
+    },
+    "general_error_turns": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최소 턴 수는 0부터 50까지 입력해 주세요"
+          }
+        }
+      }
+    },
+    "general_event_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사건 설명"
+          }
+        }
+      }
+    },
+    "general_event_description_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI가 이 사건을 장면으로 풀어낼 때 참고하는 내용이에요. 무슨 일이 벌어지고 어떤 방향으로 풀릴 수 있는지 적어주세요"
+          }
+        }
+      }
+    },
+    "general_event_description_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예:\n보관소 장부에는 맡겨진 물건과 기억의 주인이 모두 적혀 있다.\n도하람은 대가 없이는 장부를 보여 주지 않는다.\n{username}이(가) 무언가를 맡기면 동생의 기억이 있는 자리를 알게 되고, 몰래 훔쳐보면 도하람의 신뢰를 잃는다."
+          }
+        }
+      }
+    },
+    "general_event_fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주요 사건 %1$ld"
+          }
+        }
+      }
+    },
+    "general_event_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사건 이름"
+          }
+        }
+      }
+    },
+    "general_event_name_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅과 스토리 상세에는 보이지 않고, AI가 사건을 구분할 때 쓰는 이름이에요"
+          }
+        }
+      }
+    },
+    "general_event_name_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 도하람의 장부"
+          }
+        }
+      }
+    },
+    "general_events": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주요 사건"
+          }
+        }
+      }
+    },
+    "general_events_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅이 엔딩을 향하도록 이야기의 방향을 잡아 주는 사건이에요. 모든 시작 상황에 함께 쓰이며, 주인공(나)이 겪을 큰 위기나 전환점을 적어주세요"
+          }
+        }
+      }
+    },
+    "general_feature": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "특징"
+          }
+        }
+      }
+    },
+    "general_gender": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "성별"
+          }
+        }
+      }
+    },
+    "general_genres": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장르"
+          }
+        }
+      }
+    },
+    "general_genres_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 목록과 상세에 보이는 장르예요"
+          }
+        }
+      }
+    },
+    "general_genres_max": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(최대 %1$ld개)"
+          }
+        }
+      }
+    },
+    "general_image_add": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지 추가"
+          }
+        }
+      }
+    },
+    "general_image_change": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지 변경"
+          }
+        }
+      }
+    },
+    "general_image_close": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "닫기"
+          }
+        }
+      }
+    },
+    "general_image_crop_apply": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자르기"
+          }
+        }
+      }
+    },
+    "general_image_crop_preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자를 이미지 미리보기"
+          }
+        }
+      }
+    },
+    "general_image_crop_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지 자르기"
+          }
+        }
+      }
+    },
+    "general_image_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(JPG, PNG, WEBP / 최대 5MB)"
+          }
+        }
+      }
+    },
+    "general_image_invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지 형식이나 크기를 확인해 주세요. JPG, PNG, WebP 파일을 5MB 이하로 선택해 주세요."
+          }
+        }
+      }
+    },
+    "general_image_remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제"
+          }
+        }
+      }
+    },
+    "general_image_zoom": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "확대"
+          }
+        }
+      }
+    },
+    "general_intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한 줄 소개"
+          }
+        }
+      }
+    },
+    "general_intro_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 상세에 보이는 소개 글이에요. 스토리의 핵심을 한 문장으로 적어주세요"
+          }
+        }
+      }
+    },
+    "general_intro_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 막차에서 내린 곳은 존재하지 않는 역이었다."
+          }
+        }
+      }
+    },
+    "general_item_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$ld/%2$ld"
+          }
+        }
+      }
+    },
+    "general_items": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "항목"
+          }
+        }
+      }
+    },
+    "general_key_sentence": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키 문장"
+          }
+        }
+      }
+    },
+    "general_key_sentence_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주인공(나)의 행동이 이 사건과 관련되는지 AI가 판단하는 기준 문장이에요. 할 법한 행동을 한 문장으로 적어주세요"
+          }
+        }
+      }
+    },
+    "general_key_sentence_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: {username}이(가) 도하람에게 장부를 보여 달라고 하거나 장부를 몰래 살펴보려 한다."
+          }
+        }
+      }
+    },
+    "general_method_general": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일반 제작"
+          }
+        }
+      }
+    },
+    "general_method_general_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 설정, 엔딩 등 스토리에 필요한 내용을 직접 입력해요"
+          }
+        }
+      }
+    },
+    "general_method_simple": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "간편 제작"
+          }
+        }
+      }
+    },
+    "general_method_simple_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키워드만 고르면 AI가 이미지까지 담긴 스토리를 완성해드려요"
+          }
+        }
+      }
+    },
+    "general_method_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 제작"
+          }
+        }
+      }
+    },
+    "general_min_turns": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최소 턴 수"
+          }
+        }
+      }
+    },
+    "general_min_turns_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 턴 수를 넘기기 전에는 엔딩에 도달하지 않아요"
+          }
+        }
+      }
+    },
+    "general_min_turns_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 20"
+          }
+        }
+      }
+    },
+    "general_min_turns_unit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "턴"
+          }
+        }
+      }
+    },
+    "general_moderation_notice": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "노골적인 성적 표현, 지나치게 잔혹한 묘사, 혐오를 부추기는 내용은 등록할 수 없어요. 이런 내용을 올리면 이용이 제한될 수 있어요"
+          }
+        }
+      }
+    },
+    "general_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이름"
+          }
+        }
+      }
+    },
+    "general_next": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음"
+          }
+        }
+      }
+    },
+    "general_previous": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전"
+          }
+        }
+      }
+    },
+    "general_progression": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전개 방식"
+          }
+        }
+      }
+    },
+    "general_progression_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리의 진행 속도와 중요한 사건이 일어나는 조건을 정해요. 갈등을 천천히 쌓을지, 사건을 빠르게 이어갈지와 함께 원하는 말투와 분위기도 적어주세요"
+          }
+        }
+      }
+    },
+    "general_progression_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예:\n역무실, 보관소, 개찰구 순서로 한 곳씩 탐색하며 단서를 모은다.\n첫차 시각이 다가올수록 사건의 속도를 높인다.\n보관소의 진실은 {username}이(가) 무언가를 맡긴 뒤에야 드러난다.\n\n# 문체 톤\n새벽 역의 적막이 느껴지는 잔잔하고 쓸쓸한 문체로 쓴다."
+          }
+        }
+      }
+    },
+    "general_prologue": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프롤로그"
+          }
+        }
+      }
+    },
+    "general_prologue_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅을 시작하면 첫 화면에 보이는 도입 글이에요. {username}을 쓰면 사용자의 페르소나 이름으로 바뀌어요"
+          }
+        }
+      }
+    },
+    "general_prologue_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예:\n*막차 문이 닫히는 소리에 {username}은(는) 잠에서 깼다.*\n\n안내 방송: {username} 님, 종점입니다.\n\n*방송이 끝나자 승강장에는 {username}만 남았다. 역명판에는 처음 보는 이름이 적혀 있었다. 유실역.*"
+          }
+        }
+      }
+    },
+    "general_protagonist_basic_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 속에서 기본으로 쓰이는 이름과 성별이에요. {username}을 넣은 곳은 이 이름으로 바뀌고, 페르소나로 플레이할 때는 페르소나 이름으로 바뀌어요"
+          }
+        }
+      }
+    },
+    "general_protagonist_feature_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내가 어떤 사람인지에 따라 주변 인물들의 반응이 달라져요"
+          }
+        }
+      }
+    },
+    "general_protagonist_feature_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예:\n## 역할\n막차에서 잘못 내려 유실역에 남겨진 회사원이다.\n\n## 배경\n몇 해 전 동생과 크게 다툰 뒤로 연락을 끊고 지냈다.\n\n## 성격\n겁이 많지만 한번 정한 일은 끝까지 해내는 편이다."
+          }
+        }
+      }
+    },
+    "general_protagonist_name_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 윤해솔"
+          }
+        }
+      }
+    },
+    "general_ratio": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "분량 배분"
+          }
+        }
+      }
+    },
+    "general_ratio_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI가 응답할 때 장면 묘사와 인물 대사를 어떤 비율로 쓸지 정해요"
+          }
+        }
+      }
+    },
+    "general_ratio_description_part": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "묘사 %1$ld"
+          }
+        }
+      }
+    },
+    "general_ratio_dialogue_part": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대사 %1$ld"
+          }
+        }
+      }
+    },
+    "general_ratio_value": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "묘사 %1$ld : 대사 %2$ld"
+          }
+        }
+      }
+    },
+    "general_register": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "등록하기"
+          }
+        }
+      }
+    },
+    "general_remove_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 삭제"
+          }
+        }
+      }
+    },
+    "general_situation": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상황 설명"
+          }
+        }
+      }
+    },
+    "general_situation_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI가 첫 장면을 이어 쓰는 출발점이에요. 주인공(나)이 마주한 상황과 주변 인물들이 하고 있는 일을 적어주세요"
+          }
+        }
+      }
+    },
+    "general_situation_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예:\n텅 빈 승강장 끝, 유실물 보관소 창구에만 불이 켜져 있다. 첫차까지 남은 시간은 네 시간이다.\n\n창구 안의 관리인 도하람이 주인공을 보고 말없이 장부를 덮는다."
+          }
+        }
+      }
+    },
+    "general_start_fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작 상황 %1$ld"
+          }
+        }
+      }
+    },
+    "general_start_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상황 이름"
+          }
+        }
+      }
+    },
+    "general_start_name_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 상세에서 시작 상황을 고를 때 보이는 이름이에요"
+          }
+        }
+      }
+    },
+    "general_start_name_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 불 꺼진 승강장"
+          }
+        }
+      }
+    },
+    "general_suggested_input": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추천 입력"
+          }
+        }
+      }
+    },
+    "general_suggested_input_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅 첫 화면에서 누르면 바로 보내지는 입력이에요. 주인공(나)이 할 수 있는 행동이나 말을 세 가지 적어주세요"
+          }
+        }
+      }
+    },
+    "general_suggested_input_placeholders_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: *창구로 다가가 유리창을 가볍게 두드린다.* 실례합니다, 저 {username}인데요. 여기가 어디예요?"
+          }
+        }
+      }
+    },
+    "general_suggested_input_placeholders_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: *승강장을 따라 걸으며 출구 계단을 찾는다.* 누구 없어요? 여기 사람 있어요!"
+          }
+        }
+      }
+    },
+    "general_suggested_input_placeholders_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: *휴대전화를 꺼내 시간과 전파를 확인한다.* 전파가 하나도 안 잡히네…"
+          }
+        }
+      }
+    },
+    "general_suggested_number": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추천 입력 %1$ld"
+          }
+        }
+      }
+    },
+    "general_supporting_basic_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 이름과 성별로 스토리에 등장해요"
+          }
+        }
+      }
+    },
+    "general_supporting_feature_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인물의 성격이 대화와 행동에 드러나요"
+          }
+        }
+      }
+    },
+    "general_supporting_feature_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예:\n### 성격\n말수가 적고 무뚝뚝하지만 일에는 꼼꼼하다.\n\n### 말투\n짧고 건조한 반말을 쓴다.\n\n### 동기\n보관소에 맡겨진 자신의 이름을 되찾고 싶어 한다.\n\n### 주인공을 대하는 태도\n처음에는 경계하지만, {username}이(가) 무언가를 맡기면 조금씩 돕는다."
+          }
+        }
+      }
+    },
+    "general_supporting_name_placeholders_0": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 도하람"
+          }
+        }
+      }
+    },
+    "general_supporting_name_placeholders_1": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 서은결"
+          }
+        }
+      }
+    },
+    "general_supporting_name_placeholders_2": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 강태오"
+          }
+        }
+      }
+    },
+    "general_supporting_name_placeholders_3": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 민소율"
+          }
+        }
+      }
+    },
+    "general_supporting_name_placeholders_4": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 한시원"
+          }
+        }
+      }
+    },
+    "general_tab_events": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주요 사건"
+          }
+        }
+      }
+    },
+    "general_tab_profile": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 프로필"
+          }
+        }
+      }
+    },
+    "general_tab_protagonist": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주인공(나)"
+          }
+        }
+      }
+    },
+    "general_tab_publish": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "등록"
+          }
+        }
+      }
+    },
+    "general_tab_settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 설정"
+          }
+        }
+      }
+    },
+    "general_tab_start": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작 상황 설정"
+          }
+        }
+      }
+    },
+    "general_tab_supporting": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주변 인물"
+          }
+        }
+      }
+    },
+    "general_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제목"
+          }
+        }
+      }
+    },
+    "general_title_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 목록과 상세에 보이는 제목이에요. 스토리의 특징이 드러나게 지어주세요"
+          }
+        }
+      }
+    },
+    "general_title_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 노선도에 없는 역"
+          }
+        }
+      }
+    },
+    "general_visibility": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공개"
+          }
+        }
+      }
+    },
+    "general_visibility_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "누구나 스토리를 찾아보고 플레이할 수 있어요"
+          }
+        }
+      }
+    },
+    "general_world": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "세계관"
+          }
+        }
+      }
+    },
+    "general_world_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시대와 장소, 사회의 모습처럼 스토리의 배경이 되는 설정이에요. 마법이 작동하는 원리나 기술의 수준 등 이 세계만의 특징과 법칙을 적어주세요"
+          }
+        }
+      }
+    },
+    "general_world_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예:\n유실역은 막차가 끊긴 뒤에만 불이 켜지는, 노선도에 없는 역이다.\n세상에서 잃어버린 물건과 기억은 모두 이 역의 유실물 보관소로 모인다.\n무언가를 되찾으려면 대신 자신의 무언가 하나를 맡겨야 한다."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
