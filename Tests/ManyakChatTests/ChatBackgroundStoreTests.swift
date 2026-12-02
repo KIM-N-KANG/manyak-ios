@@ -105,6 +105,7 @@ struct ChatBackgroundStoreTests {
         #expect(await waitUntil { details.calls.waitingCount == 1 })
         await pause(store)
         #expect(await waitUntil { details.calls.waitingCount == 0 })
+        await store.awaitDispatchedEvents()
         #expect(store.state.generationProgress?.settling?.result == .rejected(status: 409))
         store.send(.leftBackground)
         #expect(await waitUntil { details.calls.waitingCount == 1 })

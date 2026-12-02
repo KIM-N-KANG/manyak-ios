@@ -173,10 +173,12 @@ struct ChatReconnectStoreTests {
         #expect(await waitUntil { details.calls.waitingCount == 1 })
         details.calls.resolve(.success(chatDetail(turns: [turn(1)], generating: generating("other"))))
         #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        // 스트림 호출은 확인 단계가 앞서 보낸 Event가 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(streams.requests.last == .reconnect(generationId: "other"))
-        #expect(effects.received == [.streamFailed])
         #expect(store.state.composer.userInput == "문을 연다")
         #expect(store.state.isGenerating)
+        #expect(await waitUntil { effects.received == [.streamFailed] })
     }
 
     @Test("재연결을 기다리는 동안 방을 떠나면 더 붙지 않고 실패를 알리거나 기록하지 않는다")
