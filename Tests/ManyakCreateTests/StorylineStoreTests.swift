@@ -197,6 +197,8 @@ struct StorylineStoreTests {
         store.send(.appeared)
         #expect(await waitUntil { effects.received == [.restartAtKeyword(draftId: "d1", notFound: false)] })
         #expect(await row() == nil)
+        // 만들기만 하고 아직 보이지 않은 키워드 단계는 거절된 선택을 꺼내지 않습니다.
+        _ = KeywordStore(draftId: "d1", catalog: catalog, sessions: sessions, analytics: analytics, clock: clock)
 
         let keyword = KeywordStore(
             draftId: "d1",
@@ -205,6 +207,7 @@ struct StorylineStoreTests {
             analytics: analytics,
             clock: clock
         )
+        keyword.send(.appeared)
         #expect(await waitUntil { keyword.state.contentRejected })
         #expect(keyword.state.genres == [1])
         #expect(keyword.state.protagonist.name == "서린")
@@ -213,6 +216,80 @@ struct StorylineStoreTests {
         #expect(keyword.state.supporting.map(\.character.selectedTagIds) == [[201]])
         #expect(keyword.state.footerError == .contentRejected)
         #expect(sessions.takeRejectedKeywords(draftId: "d1") == nil)
+    }
+
+    @Test("기기 기록을 쓰지 못하면 보내지 않고 실패로 보이며 키워드는 볼 수 있다")
+    func recordFailureDoesNotSend() async {
+        let ownerless = CreationProgressRepository(
+            records: database,
+            serverDrafts: FakeServerDrafts(),
+            currentOwnerId: { nil }
+        )
+        sessions.requestGeneration(Fixture.command, draftId: "d1", tagNames: [1: "로맨스", 101: "다정한", 201: "수상한"])
+        let store = StorylineStore(
+            draftId: "d1",
+            resume: false,
+            requests: requests,
+            records: ownerless,
+            catalog: catalog,
+            sessions: sessions,
+            analytics: analytics,
+            clock: clock
+        )
+        store.send(.appeared)
+        #expect(await waitUntil { store.state.hasGenerationError })
+        #expect(requests.generated.isEmpty)
+        #expect(store.state.hasKeywords)
+        store.send(.showKeywords)
+        #expect(await waitUntil { if case .loaded = store.state.keywordsSheet { true } else { false } })
+    }
+
+    @Test("생성 중에 다시 만들기를 거듭 눌러도 요청은 하나만 보낸다")
+    func regenerateWhileGeneratingIsIgnored() async {
+        let (store, _) = await generatedStore()
+        requests.holdsGenerate = true
+        store.send(.regenerate)
+        store.send(.regenerate)
+        store.send(.regenerate)
+        #expect(await waitUntil { requests.generated.count == 2 })
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(requests.generated.count == 2)
+        #expect(store.state.phase == .generating)
+    }
+
+    @Test("다시 만들기가 거절되면 이전 결과로 기록을 되돌리고 다시 만들기의 키워드로 키워드 단계를 연다")
+    func regenerateRejection() async {
+        let (store, effects) = await generatedStore()
+        requests.generateResults = [.failure(.server(status: 422, code: "CONTENT_REJECTED", requestId: nil))]
+        store.send(.regenerate)
+        #expect(await waitUntil { effects.received == [.restartAtKeyword(draftId: "d1", notFound: false)] })
+        #expect(sessions.storylines == nil)
+        #expect(sessions.takeRejectedKeywords(draftId: "d1")?.selectedGenreTagIds == [1])
+        let previous = StorylineRecord.result(
+            Fixture.generation,
+            command: Fixture.command,
+            progress: CreationProgress(),
+            serverDraftVersion: 0
+        )
+        #expect(await eventually { await repository.storylineRecord(draftId: "d1") == previous })
+    }
+
+    @Test(
+        "복구 조회가 404이거나 스토리 완성 결과면 실패로 보이고 기록을 지운다",
+        arguments: [
+            DomainResult<CreationRequestStatus>.failure(.server(status: 404, code: nil, requestId: nil)),
+            .success(.story(id: "s1", title: "제목")),
+        ]
+    )
+    func recoveryUnexpected(_ status: DomainResult<CreationRequestStatus>) async {
+        _ = await repository.saveGenerating(draftId: "d1", command: Fixture.command, serverDraftVersion: nil)
+        requests.statusResults = [status]
+        let (store, _) = makeStore(resume: true)
+        store.send(.appeared)
+        store.send(.visibilityChanged(isVisible: true, isForeground: true))
+        #expect(await waitUntil { store.state.hasGenerationError })
+        #expect(store.state.hasKeywords)
+        #expect(await eventually { await row() == nil })
     }
 
     @Test("생성 중 기록으로 이어 가면 복구 조회하고 FAILED면 실패로 보이고 기록을 지운다")

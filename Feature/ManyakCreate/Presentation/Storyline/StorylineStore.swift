@@ -224,7 +224,8 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         launch(Work.generate) { [weak self] output throws(CancellationError) in
             // 응답을 잃어도 이어 가도록 보내기 전에 기록합니다. 기록하지 못하면 보내지 않습니다.
             guard await records.saveGenerating(draftId: draftId, command: command, serverDraftVersion: version) else {
-                await self?.failGeneration(output: output, keepsRecord: false)
+                // 쓰지 못한 기록은 그 전 상태 그대로라 건드리지 않습니다.
+                await self?.failGeneration(output: output, keepsRecord: true)
                 return
             }
             let response = try await requests.generate(command)
@@ -251,6 +252,8 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         _ response: DomainResult<StorylineGeneration>,
         output: MviOutput<StorylineEvent, StorylineEffect>
     ) async {
+        // 취소된 작업의 늦은 응답이 그 뒤 시작한 생성의 상태를 덮지 않게 합니다.
+        guard !Task.isCancelled else { return }
         switch response {
         case .success(let generation):
             await succeed(generation, command: command, output: output)
@@ -273,6 +276,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         command: StorylineGenerationCommand,
         output: MviOutput<StorylineEvent, StorylineEffect>
     ) async {
+        guard !Task.isCancelled else { return }
         isGenerating = false
         recoveryTarget = nil
         cancel(Work.delayHints)
@@ -293,6 +297,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
     /// 실패를 보입니다. 기록을 남기지 않으면 이전 결과가 있을 때 그 결과로 되돌리고 없으면 지웁니다.
     /// 복구 조회 안에서도 부르므로 복구 작업을 취소하지 않습니다. 조회는 이 뒤에 스스로 끝납니다.
     private func failGeneration(output: MviOutput<StorylineEvent, StorylineEffect>, keepsRecord: Bool) async {
+        guard !Task.isCancelled else { return }
         isGenerating = false
         recoveryTarget = nil
         cancel(Work.delayHints)
@@ -425,6 +430,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         response: DomainResult<Void>,
         output: MviOutput<StorylineEvent, StorylineEffect>
     ) {
+        guard !Task.isCancelled else { return }
         switch response {
         case .success:
             syncedRatings[id] = sent
@@ -438,8 +444,9 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
 
     // MARK: 선택한 키워드
 
+    /// 마지막으로 보낸 요청의 키워드입니다. 첫 생성이 실패해 결과가 없어도 보입니다.
     private func showKeywords() {
-        guard let command = result?.command else { return }
+        guard let command = lastCommand else { return }
         let ids = command.genreTagIds + ([command.protagonist] + command.supportingCharacters).flatMap(\.featureTagIds)
         if ids.allSatisfy({ sessions.tagNames[$0] != nil }) {
             dispatch(.keywordsSheetChanged(.loaded(Self.keywordGroups(command, names: sessions.tagNames))))

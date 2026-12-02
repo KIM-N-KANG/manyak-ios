@@ -104,9 +104,6 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
         self.clock = clock
         super.init(initialState: KeywordState())
         sessions.open(draftId: draftId)
-        if let rejected = sessions.takeRejectedKeywords(draftId: draftId) {
-            dispatch(.rejectedInputRestored(rejected))
-        }
     }
 
     public override func handle(_ intent: KeywordIntent) async {
@@ -137,6 +134,9 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
     private func appeared() {
         guard !hasAppeared else { return }
         hasAppeared = true
+        if let rejected = sessions.takeRejectedKeywords(draftId: draftId) {
+            dispatch(.rejectedInputRestored(rejected))
+        }
         analytics.track(.createViewed)
         analytics.track(.createStepViewed(name: "keyword", number: 1))
         loadTags()

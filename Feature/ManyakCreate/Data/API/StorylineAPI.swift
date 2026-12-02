@@ -2,17 +2,11 @@ import Foundation
 import ManyakCommon
 import ManyakNetwork
 
-/// 스토리라인 생성, 복구 조회와 평가 요청입니다.
-public protocol StorylineRequests: Sendable {
-    func generate(
-        _ command: StorylineGenerationCommand
-    ) async throws(CancellationError) -> DomainResult<StorylineGeneration>
-    func creationStatus(requestId: String) async throws(CancellationError) -> DomainResult<CreationRequestStatus>
-    /// `nil`은 평가를 지웁니다.
-    func rate(storylineId: Int64, rating: StorylineRating?) async throws(CancellationError) -> DomainResult<Void>
-}
-
 public struct StorylineAPI: StorylineRequests {
+    /// 서버가 AI 응답을 90초까지 기다린 뒤 502로 답하므로 세션 기본값 60초로는 서버가 만드는 중에 끊깁니다.
+    /// 서버의 502를 받을 수 있게 그보다 넉넉히 둡니다.
+    static let generationTimeout = Duration.seconds(120)
+
     private let client: AuthorizedHTTPClient
 
     public init(client: AuthorizedHTTPClient) {
@@ -23,7 +17,12 @@ public struct StorylineAPI: StorylineRequests {
         _ command: StorylineGenerationCommand
     ) async throws(CancellationError) -> DomainResult<StorylineGeneration> {
         try await client.send(
-            HTTPRequest(.post, "stories/simple/storylines", body: GenerationRequestDTO(command)),
+            HTTPRequest(
+                .post,
+                "stories/simple/storylines",
+                body: GenerationRequestDTO(command),
+                timeout: Self.generationTimeout
+            ),
             decoding: StorylineGeneration.self
         )
     }

@@ -159,7 +159,7 @@ private struct StorylineResultView: View {
             selection: Binding(get: { state.activeIndex }, set: { onIntent(.selectTab($0)) })
         ) {
             ForEach(0..<state.tabCount, id: \.self) { index in
-                Text(CreateText.text(key: "create_storyline_tab_labels_\(index)")).tag(index)
+                Text(tabLabel(index)).tag(index)
             }
         }
         .pickerStyle(.segmented)
@@ -167,6 +167,12 @@ private struct StorylineResultView: View {
         .padding(.horizontal, theme.spacing.gutter)
         .padding(.vertical, theme.spacing.compact)
         .background(theme.colors.surface)
+    }
+
+    /// 서버가 기대보다 많이 주면 문구가 없는 탭은 순번으로 둡니다.
+    private func tabLabel(_ index: Int) -> String {
+        index < StorylineState.expectedStorylineCount
+            ? CreateText.text(key: "create_storyline_tab_labels_\(index)") : (index + 1).formatted()
     }
 
     @ViewBuilder

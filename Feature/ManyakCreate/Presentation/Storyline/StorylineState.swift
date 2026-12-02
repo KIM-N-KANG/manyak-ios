@@ -27,7 +27,7 @@ public struct StorylineState: Equatable, Sendable {
     public var ratings: [Int64: StorylineRating] = [:]
     /// 지난 지연 힌트 수입니다. 15초에 하나, 30초에 둘입니다.
     public var delayHints = 0
-    /// 결과를 만든 요청이 있어 선택한 키워드를 보일 수 있습니다.
+    /// 보낸 요청이 있어 선택한 키워드를 보일 수 있습니다.
     public var hasKeywords = false
     public var keywordsSheet: KeywordsSheet?
     /// 키워드 단계로 돌아가는 중입니다. 떠나는 화면이 바뀌어 보이지 않게 상태를 더 바꾸지 않습니다.
@@ -93,7 +93,6 @@ enum StorylineReducer {
             state.activeIndex = activeIndex
             state.hasGenerationError = true
             state.delayHints = 0
-            state.hasKeywords = previous != nil
         case .tabSelected(let index):
             if state.storylines.indices.contains(index) { state.activeIndex = index }
         case .ratingChanged(let id, let rating):
