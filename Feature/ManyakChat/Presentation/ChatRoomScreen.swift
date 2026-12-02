@@ -37,6 +37,10 @@ public struct ChatRoomScreen: View {
     @State private var failureCount = 0
     /// 공유 시트에 넘길 글입니다. 공유 시트가 닫히면 비웁니다.
     @State private var shareMessage: ChatShareMessage?
+    /// 투어가 가리키는 입력 영역 버튼의 자리입니다.
+    @State private var tourTargets = ChatTourTargets()
+    /// 투어 덮개의 표시입니다. Store의 투어를 따라가되 덮개가 시트처럼 올라오지 않게 모션 없이 바꿉니다.
+    @State private var isTourPresented = false
     private let onNavigate: (ChatRoomDestination) -> Void
     #if DEBUG
         @MainActor private static var debugChatSendUsed = false
@@ -73,7 +77,11 @@ public struct ChatRoomScreen: View {
                     }
                 }
             }
-            .toolbarVisibility(headerHidden && state.content == .room ? .hidden : .visible, for: .navigationBar)
+            // 투어 중에는 숨겨 둔 내비게이션 바도 보입니다.
+            .toolbarVisibility(
+                headerHidden && state.content == .room && state.tour == nil ? .hidden : .visible,
+                for: .navigationBar
+            )
             .animation(
                 reduceMotion ? nil : .easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000),
                 value: headerHidden
@@ -229,7 +237,8 @@ public struct ChatRoomScreen: View {
             }
             // 삭제 요청 중에 떠나면 성공해도 채팅 탭으로 가지 못하므로 방 전체 조작과 뒤로 조작을 막고 진행을 보입니다.
             .navigationBarBackButtonHidden(state.menu.isDeleting)
-            .manyakBlocksInteractivePop(state.menu.isDeleting)
+            // 투어는 건너뛰기, 다음, 완료로만 끝나고 방을 떠나지 않습니다. 시스템 뒤로 버튼은 덮개가 덮어 누를 수 없습니다.
+            .manyakBlocksInteractivePop(state.menu.isDeleting || state.tour != nil)
             .overlay {
                 if state.menu.isDeleting {
                     ZStack {
@@ -242,6 +251,21 @@ public struct ChatRoomScreen: View {
                 }
             }
             .manyakImageViewer(url: state.imageViewerURL) { store.send(.closeImageViewer) }
+            // 덮개는 내비게이션 바와 상태 바까지 덮어야 해서 화면 안 덮개가 아니라 전체 화면 표시로 그립니다. 뒤 화면은 터치와
+            // VoiceOver에서 빠집니다.
+            .onChange(of: state.tour != nil, initial: true) { _, isOpen in
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { isTourPresented = isOpen }
+            }
+            .fullScreenCover(isPresented: Binding(get: { isTourPresented }, set: { _ in })) {
+                Group {
+                    if let tour = store.state.tour {
+                        ChatTourOverlay(tour: tour, targets: tourTargets) { store.send(.tour($0)) }
+                    }
+                }
+                .presentationBackground(.clear)
+            }
             .onChange(of: state.detail != nil) { _, hasDetail in
                 #if DEBUG
                     // 화면 누르기 도구 없이 실제 전송을 확인하도록 `-debugChatSend "<입력>"`이 방을 연 뒤 한 번 보냅니다.
@@ -393,6 +417,7 @@ public struct ChatRoomScreen: View {
                     onSettings: { store.send(.settings(.openSettings)) },
                     onSend: { store.send(.send) }
                 )
+                .environment(\.chatTourTargets, tourTargets)
             }
         }
     }

@@ -213,6 +213,7 @@ struct ChatReconnectStoreTests {
         details.calls.resolve(.success(chatDetail(turns: [turn(1)], generating: generating("g9", input: "보낸 입력"))))
         #expect(await waitUntil { streams.calls.waitingCount == 1 })
         #expect(streams.requests == [.reconnect(generationId: "g9")])
+        await store.awaitDispatchedEvents()
         #expect(store.state.isGenerating)
         #expect(store.state.transcript.map(\.id).suffix(2) == ["turn-1", "generation"])
     }

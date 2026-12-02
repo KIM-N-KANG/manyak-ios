@@ -26,6 +26,8 @@ public enum ChatRoomIntent: Sendable {
     case send
     case suggestion(ChatSuggestionIntent)
     case turn(ChatTurnIntent)
+    /// 첫 채팅 투어입니다.
+    case tour(ChatTourIntent)
     /// 앱이 백그라운드로 갔습니다. 진행 중인 생성 작업을 끊고 복귀에 쓸 값을 남깁니다.
     case enteredBackground
     /// 앱이 백그라운드를 벗어났습니다. 끊은 생성이 있으면 남긴 값으로 다시 확인합니다.
@@ -69,6 +71,7 @@ public enum ChatRoomEvent: Sendable {
     case menu(ChatMenuEvent)
     case shortage(CreditShortageEvent)
     case report(StoryReportEvent)
+    case tour(ChatTourEvent)
 }
 
 public enum ChatGenerationEvent: Sendable {
@@ -160,38 +163,26 @@ public struct ChatRoomState: Equatable, Sendable {
     /// 이프 부족 시트입니다. 화면 테마와 글자 크기가 바뀌어도 유지합니다.
     public internal(set) var shortage = CreditShortageState()
     public internal(set) var report = StoryReportState()
+    /// 열린 첫 채팅 투어입니다.
+    public internal(set) var tour: ChatTourState?
+    /// 턴이 없는 방의 처음 추천 위에 사용 안내를 보입니다. 진입 때 기기 기록으로 정하고 이 방에서는 바꾸지 않습니다.
+    var showsChoicesHint = false
 
-    init(inputMode: ChatInputMode = .block, choicesEnabled: Bool = true, realtimeImageEnabled: Bool = false) {
+    init(
+        inputMode: ChatInputMode = .block,
+        choicesEnabled: Bool = true,
+        realtimeImageEnabled: Bool = false,
+        showsChoicesHint: Bool = false
+    ) {
         composer = ChatComposerDraft(mode: inputMode)
         self.choicesEnabled = choicesEnabled
         self.realtimeImageEnabled = realtimeImageEnabled
+        self.showsChoicesHint = showsChoicesHint
     }
 
     /// 생성과 이어받기 중입니다. 입력, 전송과 턴 조작을 잠그고 설정은 그대로 둡니다.
     public var isGenerating: Bool {
         generation != nil
-    }
-
-    /// 지금 보일 추천입니다. 턴이 없으면 처음 추천을 설정과 관계없이 쓰고, 턴이 있으면 추천이 켜져 있을 때 마지막 턴의 추천입니다.
-    var suggestions: ChatSuggestions {
-        guard let detail else { return ChatSuggestions(items: [], sourceTurnId: nil) }
-        guard let last = detail.turns.last else {
-            return ChatSuggestions(items: detail.suggestedInputs, sourceTurnId: nil)
-        }
-        return ChatSuggestions(items: choicesEnabled ? last.choices : [], sourceTurnId: last.id)
-    }
-
-    /// 마지막 턴의 추천 진행 상태입니다. 추천이 꺼져 있거나 대상이 마지막 턴이 아니면 보이지 않습니다.
-    var visibleChoicesProgress: ChatChoicesProgress? {
-        guard choicesEnabled, let progress = choicesProgress, progress.turnId == detail?.turns.last?.id else {
-            return nil
-        }
-        return progress
-    }
-
-    /// 입력이 비었을 때 무작위로 보낼 추천이 있는지입니다. 추천이 꺼져 있으면 `nil`이라 전송 버튼은 무작위 전송이 아닙니다.
-    var randomSendAvailability: Bool? {
-        choicesEnabled ? suggestions.hasCandidate : nil
     }
 
     var content: ChatRoomContent {
@@ -237,6 +228,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         /// 응답 설정 저장입니다. 앞 저장을 끊지 않도록 요청마다 따로 둡니다.
         case settingsSave(Int)
         case imageGuide
+        case tour
     }
 
     public let chatId: String
@@ -265,6 +257,8 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
     /// 실시간 이미지 안내를 기다립니다. 저장하지 않아 방을 떠나면 사라집니다.
     var imageGuidePending = false
     var settingsSaveSerial = 0
+    /// 이 기기에서 첫 채팅 투어를 연 적이 없습니다. 진입 때 한 번 읽고 투어를 열면 내립니다.
+    var tourUnseen: Bool
 
     /// - Parameters:
     ///   - trials: 턴을 마친 뒤 체험 사용량을 다시 읽습니다. 비용 계산에도 씁니다.
@@ -303,12 +297,14 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         report = StoryReportController(source: .chat, submitter: menu.reports, analytics: analytics)
         self.analytics = analytics
         self.clock = clock
+        tourUnseen = !preferences.tourSeen
         // 기기 설정은 진입할 때 한 번 읽고 그 뒤로는 화면 상태가 기준입니다.
         super.init(
             initialState: ChatRoomState(
                 inputMode: preferences.inputMode,
                 choicesEnabled: preferences.choicesEnabled,
-                realtimeImageEnabled: preferences.realtimeImageEnabled
+                realtimeImageEnabled: preferences.realtimeImageEnabled,
+                showsChoicesHint: !preferences.choicesHintSeen
             )
         )
     }
@@ -327,7 +323,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             load()
         case .settings(let intent):
             await handleSettings(intent)
-        case .menu, .shortage, .report, .dismissForExternalEntry:
+        case .menu, .shortage, .report, .dismissForExternalEntry, .tour:
             await handleOverlays(intent)
         case .openImage(let url, let isCharacter):
             await openImage(url, isCharacter: isCharacter)
@@ -442,6 +438,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             case .success(let detail):
                 await output.send(.loaded(detail))
                 await self?.loaded()
+                await self?.prepareFirstChatGuides()
             case .failure:
                 analytics.track(.chatLoadErrorShown(chatId: chatId))
                 await output.send(.loadFailed)
@@ -511,6 +508,8 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             state.shortage = state.shortage.reduced(event)
         case .report(let event):
             state.report = state.report.reduced(event)
+        case .tour(let event):
+            reduceTour(&state, event)
         }
         return state
     }

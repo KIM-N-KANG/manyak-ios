@@ -93,26 +93,54 @@ final class FakeChatPreferences: ChatDevicePreferences {
         var choices: Bool
         var image: Bool
         var completedTurns: Int
+        var tourSeen: Bool
+        var hintSeen: Bool
+        var tourMarks = 0
+        var hintMarks = 0
     }
 
     private let values: Mutex<Values>
 
-    /// - Parameter completedTurns: 기기에 이미 쌓인 정상 이어쓰기 수입니다. `nil`이면 기록을 읽거나 저장하지 못합니다.
+    /// - Parameters:
+    ///   - completedTurns: 기기에 이미 쌓인 정상 이어쓰기 수입니다. `nil`이면 기록을 읽거나 저장하지 못합니다.
+    ///   - tourSeen: 기본은 본 기기라 투어와 안내를 다루지 않는 테스트에 투어가 끼어들지 않습니다.
     init(
         inputMode: ChatInputMode = .block,
         choicesEnabled: Bool = true,
         realtimeImageEnabled: Bool = false,
-        completedTurns: Int? = 0
+        completedTurns: Int? = 0,
+        tourSeen: Bool = true,
+        choicesHintSeen: Bool = true
     ) {
         values = Mutex(
             Values(
                 mode: inputMode,
                 choices: choicesEnabled,
                 image: realtimeImageEnabled,
-                completedTurns: completedTurns ?? -1
+                completedTurns: completedTurns ?? -1,
+                tourSeen: tourSeen,
+                hintSeen: choicesHintSeen
             )
         )
     }
+
+    var tourSeen: Bool { values.withLock { $0.tourSeen } }
+    func markTourSeen() {
+        values.withLock {
+            $0.tourSeen = true
+            $0.tourMarks += 1
+        }
+    }
+    var choicesHintSeen: Bool { values.withLock { $0.hintSeen } }
+    func markChoicesHintSeen() {
+        values.withLock {
+            $0.hintSeen = true
+            $0.hintMarks += 1
+        }
+    }
+    /// 기록한 횟수입니다.
+    var tourMarks: Int { values.withLock { $0.tourMarks } }
+    var hintMarks: Int { values.withLock { $0.hintMarks } }
 
     var inputMode: ChatInputMode { values.withLock { $0.mode } }
     func setInputMode(_ mode: ChatInputMode) { values.withLock { $0.mode = mode } }
