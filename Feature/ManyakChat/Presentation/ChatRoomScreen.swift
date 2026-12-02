@@ -37,6 +37,8 @@ public struct ChatRoomScreen: View {
     @State private var failureCount = 0
     /// 공유 시트에 넘길 글입니다. 공유 시트가 닫히면 비웁니다.
     @State private var shareMessage: ChatShareMessage?
+    /// 메뉴 시트에서 누른 항목입니다. 시트가 다 닫힌 뒤 보내고 비웁니다.
+    @State private var menuChoice: ChatMenuIntent?
     private let onNavigate: (ChatRoomDestination) -> Void
     #if DEBUG
         @MainActor private static var debugChatSendUsed = false
@@ -68,12 +70,9 @@ public struct ChatRoomScreen: View {
                         ToolbarSpacer(.fixed, placement: .topBarTrailing)
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        ChatRoomMenu(
-                            balance: store.credits.memberCredit?.balance,
-                            hasStory: state.detail?.hasStory == true,
-                            menu: state.menu,
-                            isForking: state.isForking
-                        ) { store.send(.menu($0)) }
+                        ManyakToolbarButton(.moreHorizontal, accessibilityName: ChatText.menu) {
+                            store.send(.menu(.open))
+                        }
                         .disabled(state.menu.isDeleting)
                     }
                 }
@@ -153,6 +152,31 @@ public struct ChatRoomScreen: View {
             }
             .sheet(
                 isPresented: Binding(
+                    get: { store.state.menu.isPresented },
+                    set: { if !$0 { store.send(.menu(.close)) } }
+                ),
+                onDismiss: {
+                    // 닫히는 중에는 다른 시트와 알림창을 띄울 수 없어 다 닫힌 뒤 항목을 보냅니다.
+                    guard let choice = menuChoice else { return }
+                    menuChoice = nil
+                    store.send(.menu(choice))
+                },
+                content: {
+                    ChatMenuSheet(
+                        balance: store.credits.memberCredit?.balance,
+                        hasStory: store.state.detail?.hasStory == true,
+                        menu: store.state.menu,
+                        isForking: store.state.isForking
+                    ) { choice in
+                        menuChoice = choice
+                        store.send(.menu(.close))
+                    }
+                    .manyakSheetContent()
+                    .presentationBackground(theme.colors.surfaceRaised)
+                }
+            )
+            .sheet(
+                isPresented: Binding(
                     get: { store.state.menu.history != nil },
                     set: { if !$0 { store.send(.menu(.closeHistory)) } }
                 )
@@ -210,6 +234,7 @@ public struct ChatRoomScreen: View {
             .storyReportSheet(state.report) { store.send(.report($0)) }
             .manyakOnExternalEntry {
                 shareMessage = nil
+                menuChoice = nil
                 store.send(.dismissForExternalEntry)
             }
             .background {
@@ -304,13 +329,14 @@ public struct ChatRoomScreen: View {
                         Self.debugChatSendUsed = true
                         store.send(.settings(sheet == "response" ? .openResponse : .openSettings))
                     }
-                    // `-debugChatMenu <history|shortage|delete|deleting|report>`는 메뉴 항목을 누른 뒤의 화면을 엽니다.
-                    // 시스템 메뉴 자체는 화면을 눌러야 열려 이 인자로는 열지 않습니다.
+                    // `-debugChatMenu <open|history|shortage|delete|deleting|report>`는 메뉴 시트를 열거나
+                    // 메뉴 항목을 누른 뒤의 화면을 엽니다.
                     if hasDetail, !Self.debugChatSendUsed,
                         let item = UserDefaults.standard.string(forKey: "debugChatMenu")
                     {
                         Self.debugChatSendUsed = true
                         switch item {
+                        case "open": store.send(.menu(.open))
                         case "history": store.send(.menu(.openHistory))
                         case "shortage": store.send(.shortage(.open))
                         case "delete": store.send(.menu(.delete))

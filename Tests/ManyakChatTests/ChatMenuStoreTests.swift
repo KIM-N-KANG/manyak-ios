@@ -75,6 +75,56 @@ struct ChatMenuStoreTests {
         #expect(!store.state.shortage.isPresented)
     }
 
+    // MARK: 메뉴 시트
+
+    @Test("메뉴 시트는 열고 닫으며, 열린 동안에는 다른 시트가 떠 있는 것으로 본다")
+    func menuSheet() async {
+        let menu = ChatMenuFakes()
+        let (store, _) = await opened(menu: menu)
+        store.send(.menu(.open))
+        #expect(await waitUntil { store.state.menu.isPresented })
+        // 실시간 이미지 안내는 이 값을 보고 메뉴 시트 위에 겹쳐 뜨지 않습니다.
+        #expect(store.state.hasOtherPresentation)
+
+        store.send(.menu(.close))
+        #expect(await waitUntil { !store.state.menu.isPresented })
+        #expect(!store.state.hasOtherPresentation)
+    }
+
+    @Test("삭제 중에는 메뉴 시트를 열지 않는다")
+    func menuSheetWhileDeleting() async {
+        let menu = ChatMenuFakes()
+        let (store, _) = await opened(menu: menu)
+        store.send(.menu(.confirmDelete))
+        #expect(await waitUntil { menu.actions.deletes.waitingCount == 1 && store.state.menu.isDeleting })
+        store.send(.menu(.open))
+        store.send(.menu(.openHistory))
+        #expect(await waitUntil { store.state.menu.history != nil })
+        #expect(!store.state.menu.isPresented)
+    }
+
+    @Test("서버 402와 외부 진입은 열린 메뉴 시트를 닫는다")
+    func menuSheetClosedByOthers() async {
+        let menu = ChatMenuFakes()
+        let (store, _) = await opened(menu: menu)
+        let id = store.state.composer.blocks.last?.id ?? 0
+        store.send(.composer(.editBlock(id: id, text: "문을 연다")))
+        store.send(.send)
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        // 생성 중에도 메뉴 시트를 열 수 있어 402가 그 위로 옵니다.
+        store.send(.menu(.open))
+        #expect(await waitUntil { store.state.menu.isPresented })
+        streams.calls.resolve(.success(.rejected(status: 402, error: .server(status: 402, code: nil, requestId: nil))))
+        #expect(await waitUntil { store.state.shortage.isPresented && !store.state.menu.isPresented })
+
+        store.send(.shortage(.close))
+        #expect(await waitUntil { !store.state.shortage.isPresented })
+        store.send(.menu(.open))
+        #expect(await waitUntil { store.state.menu.isPresented })
+        store.send(.dismissForExternalEntry)
+        #expect(await waitUntil { !store.state.menu.isPresented })
+    }
+
     // MARK: 이프 내역
 
     @Test("내역은 열 때마다 첫 페이지부터 읽고 닫으면 읽던 조회를 버린다")

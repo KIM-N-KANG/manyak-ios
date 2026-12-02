@@ -3,8 +3,14 @@ import ManyakAnalytics
 import ManyakCommon
 import ManyakReport
 
-/// 헤더 더보기 메뉴와 메뉴의 이프 내역 조작입니다.
+/// 헤더 더보기 메뉴 시트와 메뉴의 이프 내역 조작입니다.
+///
+/// 시트의 항목은 화면이 시트를 닫은 뒤에 보냅니다. 그래서 항목이 띄우는 시트나 알림창이 메뉴 시트와 겹치지 않습니다.
 public enum ChatMenuIntent: Sendable {
+    /// 메뉴 시트를 엽니다. 삭제 중이거나 방이 열리기 전에는 열지 않습니다.
+    case open
+    /// 메뉴 시트를 닫습니다. 항목을 눌러도 먼저 이것으로 닫습니다.
+    case close
     /// 이프 내역 시트를 엽니다. 열 때마다 첫 페이지부터 읽습니다.
     case openHistory
     case history(CreditHistoryIntent)
@@ -24,6 +30,7 @@ public enum ChatMenuIntent: Sendable {
 }
 
 public enum ChatMenuEvent: Sendable {
+    case presentedChanged(Bool)
     case historyOpened
     case history(CreditHistoryEvent)
     case historyClosed
@@ -33,8 +40,10 @@ public enum ChatMenuEvent: Sendable {
     case deleteChanged(inProgress: Bool)
 }
 
-/// 메뉴가 연 화면과 진행 중인 메뉴 요청입니다. 메뉴 자체는 시스템 메뉴라 상태가 없습니다.
+/// 메뉴 시트, 메뉴가 연 화면과 진행 중인 메뉴 요청입니다.
 public struct ChatMenuState: Equatable, Sendable {
+    /// 메뉴 시트가 열려 있습니다.
+    public internal(set) var isPresented = false
     /// 이프 내역 시트입니다. `nil`이면 닫혀 있습니다.
     public internal(set) var history: CreditHistoryState?
     /// 내역 새로고침을 누른 수입니다. 늘 때마다 목록을 맨 위로 올립니다.
@@ -48,6 +57,8 @@ public struct ChatMenuState: Equatable, Sendable {
     static func reduced(_ state: ChatMenuState, _ event: ChatMenuEvent) -> ChatMenuState {
         var state = state
         switch event {
+        case .presentedChanged(let presented):
+            state.isPresented = presented
         case .historyOpened:
             state.history = CreditHistoryState()
         case .history(let event):
@@ -124,17 +135,8 @@ extension ChatRoomStore {
     private func handleMenu(_ intent: ChatMenuIntent) async {
         await awaitDispatchedEvents()
         switch intent {
-        case .openHistory:
-            guard state.menu.history == nil else { return }
-            dispatch(.menu(.historyOpened))
-            history(.load, state: CreditHistoryState())
-        case .history(let intent):
-            guard let current = state.menu.history else { return }
-            history(intent, state: current)
-        case .closeHistory:
-            guard let current = state.menu.history else { return }
-            history(.leave, state: current)
-            dispatch(.menu(.historyClosed))
+        case .open, .close, .openHistory, .history, .closeHistory:
+            handleMenuSheets(intent)
         case .charge:
             emit(.openCreditCharge)
         case .newChat:
@@ -152,6 +154,31 @@ extension ChatRoomStore {
             delete()
         case .cancelDelete:
             dispatch(.menu(.deleteConfirmationChanged(false)))
+        }
+    }
+
+    /// 메뉴 시트와 이프 내역 시트입니다. 삭제 중이거나 방이 열리기 전에는 메뉴 시트를 열지 않습니다.
+    private func handleMenuSheets(_ intent: ChatMenuIntent) {
+        switch intent {
+        case .open:
+            guard state.content == .room, !state.menu.isPresented, !state.menu.isDeleting else { return }
+            dispatch(.menu(.presentedChanged(true)))
+        case .close:
+            guard state.menu.isPresented else { return }
+            dispatch(.menu(.presentedChanged(false)))
+        case .openHistory:
+            guard state.menu.history == nil else { return }
+            dispatch(.menu(.historyOpened))
+            history(.load, state: CreditHistoryState())
+        case .history(let intent):
+            guard let current = state.menu.history else { return }
+            history(intent, state: current)
+        case .closeHistory:
+            guard let current = state.menu.history else { return }
+            history(.leave, state: current)
+            dispatch(.menu(.historyClosed))
+        default:
+            break
         }
     }
 
@@ -249,8 +276,9 @@ extension ChatRoomStore {
     func openCreditShortage() {
         guard !state.shortage.isPresented else { return }
         analytics.track(.chatShortageShown)
-        // 생성 중에도 설정 시트를 열 수 있어 402가 그 위로 오면 설정 시트를 걷고 엽니다.
+        // 생성 중에도 설정 시트와 메뉴 시트를 열 수 있어 402가 그 위로 오면 그 시트를 걷고 엽니다.
         if state.settings.sheet != nil { dispatch(.settings(.sheetChanged(nil))) }
+        if state.menu.isPresented { dispatch(.menu(.presentedChanged(false))) }
         shortageController.handle(.open, state: state.shortage, store: self) { _ throws(CancellationError) in false }
     }
 
@@ -262,6 +290,7 @@ extension ChatRoomStore {
             false
         }
         report.handle(.dismissForExternalEntry, state: state.report, store: self) { .report($0) }
+        if state.menu.isPresented { dispatch(.menu(.presentedChanged(false))) }
         if let current = state.menu.history {
             history(.leave, state: current)
             dispatch(.menu(.historyClosed))
