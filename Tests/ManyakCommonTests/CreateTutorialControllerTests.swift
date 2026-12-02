@@ -130,6 +130,16 @@ struct CreateTutorialControllerTests {
         #expect(reports == [.stepViewed(.completing), .completed(toOriginals: toOriginals)])
     }
 
+    @Test("화면 조건이 없는 동안에는 기록을 읽지 않아 그 뒤 다른 화면에서 마친 단계를 이어 받는다")
+    func readsOnFirstScreen() async {
+        let progress = FakeTutorialProgress(finished: nil)
+        let controller = CreateTutorialController(progress: progress, clock: clock) { [log] in log.append($0) }
+        await controller.drive(screen: nil)
+        progress.finished = "additional-info"
+        await open(controller, at: .completing)
+        #expect(controller.stage == .completing)
+    }
+
     @Test("기록 저장소가 없으면 열지 않는다")
     func withoutProgressNeverOpens() async {
         let controller = CreateTutorialController(progress: nil, clock: clock) { _ in }
@@ -150,11 +160,16 @@ private final class ReportLog: Sendable {
 }
 
 private final class FakeTutorialProgress: CreateTutorialProgress {
-    let finished: String?
+    private let stored: Mutex<String?>
     private let log = Mutex<[String]>([])
 
     init(finished: String?) {
-        self.finished = finished
+        stored = Mutex(finished)
+    }
+
+    var finished: String? {
+        get { stored.withLock { $0 } }
+        set { stored.withLock { $0 = newValue } }
     }
 
     var recorded: [String] { log.withLock { $0 } }

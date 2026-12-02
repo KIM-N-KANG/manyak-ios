@@ -10,11 +10,11 @@ struct ManyakTalkingMascot: View {
 
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { context in
-            let millis = reduceMotion ? 0 : Int(context.date.timeIntervalSince(start) * 1000)
+            let millis = Int(context.date.timeIntervalSince(start) * 1000)
             Canvas { canvas, size in
                 MascotDrawing.draw(
-                    MascotTalk.pose(at: millis),
-                    eyeOpenness: MascotTalk.blinkOpenness(at: millis),
+                    reduceMotion ? MascotPose() : MascotTalk.pose(at: millis),
+                    eyeOpenness: reduceMotion ? 1 : MascotTalk.blinkOpenness(at: millis),
                     in: &canvas,
                     width: size.width,
                     color: theme.colors.brand

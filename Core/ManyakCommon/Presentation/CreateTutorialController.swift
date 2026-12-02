@@ -17,7 +17,8 @@ public final class CreateTutorialController {
     @ObservationIgnored private let progress: (any CreateTutorialProgress)?
     @ObservationIgnored private let clock: any AppClock
     @ObservationIgnored private let report: (CreateTutorialReport) -> Void
-    /// 다음에 받을 단계입니다. 처음 판정할 때 한 번 읽고 마칠 때마다 메모리에서 바로 바꿉니다.
+    /// 다음에 받을 단계입니다. 화면 조건을 처음 받을 때 한 번 읽고 마칠 때마다 메모리에서 바로 바꿉니다.
+    /// 제작 탭 Store는 앱이 켜져 있는 동안 살아 있으므로, 조건이 없는 동안 읽으면 그 뒤 간편 제작에서 마친 단계를 놓칩니다.
     @ObservationIgnored private var next: CreateTutorialStage?
     @ObservationIgnored private var hasLoaded = false
 
@@ -35,7 +36,7 @@ public final class CreateTutorialController {
     /// 화면 조건이 이 단계를 받을 수 있으면 잠시 기다린 뒤 엽니다. 부른 작업이 취소되면(화면 조건이 바뀌었거나 화면이
     /// 숨겨짐) 열지 않습니다. 이미 열려 있으면 아무것도 하지 않습니다.
     public func drive(screen: CreateTutorialStage?) async {
-        guard stage == nil else { return }
+        guard stage == nil, screen != nil else { return }
         if !hasLoaded {
             hasLoaded = true
             next = progress.flatMap { CreateTutorialStage.next(after: $0.finished) }
