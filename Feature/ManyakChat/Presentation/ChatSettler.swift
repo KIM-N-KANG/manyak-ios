@@ -8,8 +8,8 @@ struct ChatSettler: Sendable {
     struct Outcome: Sendable {
         /// 보낸 입력을 되살렸는지입니다.
         var restored = false
-        /// 상세에서 찾은, 아직 따라가지 않은 생성입니다. 같은 작업에서 새 라운드로 이어받습니다.
-        var next: (generating: GeneratingTurn, detail: ChatDetail)?
+        /// 상세에서 찾은, 아직 따라가지 않은 생성과 그 라운드의 판정 기준입니다. 같은 작업에서 새 라운드로 이어받습니다.
+        var next: (generating: GeneratingTurn, context: ChatGenerationContext)?
     }
 
     /// 확정용 상세를 다시 읽는 간격입니다. 즉시, 1초, 2초, 4초입니다.
@@ -62,8 +62,8 @@ struct ChatSettler: Sendable {
         }
     }
 
-    /// 아직 따라가지 않은 생성이 진행 중입니다. 거절된 요청이면 보낸 입력을 되살린 뒤 그 생성을 이어받습니다.
-    /// 결과를 모르는 요청이면 그 생성이 보낸 요청일 수 있어 입력을 되살리지 않습니다.
+    /// 아직 따라가지 않은 생성이 진행 중입니다. 끝난 방식대로 이번 요청을 마무리한 뒤 그 생성을 이어받습니다.
+    /// 결과를 모르는 이어쓰기는 진행 중인 생성이 보낸 입력과 같으면 그 요청으로 보고 판정 기준을 그대로 넘깁니다.
     private func resume(
         _ generating: GeneratingTurn,
         in detail: ChatDetail,
@@ -71,9 +71,24 @@ struct ChatSettler: Sendable {
         context: ChatGenerationContext,
         output: MviOutput<ChatRoomEvent, ChatRoomEffect>
     ) async -> Outcome {
-        let restoring: ChatComposerDraft? = if case .rejected = result { context.restoring } else { nil }
-        await output.send(.generation(.cleared(detail, restoring: restoring)))
-        return Outcome(restored: restoring != nil, next: (generating, detail))
+        let resuming = ChatGenerationContext(resuming: generating, in: detail)
+        switch result {
+        case .completed:
+            await confirm(detail, output: output)
+            return Outcome(next: (generating, resuming))
+        case .failed:
+            let outcome = await fail(detail, context: context, output: output)
+            return Outcome(restored: outcome.restored, next: (generating, resuming))
+        case .rejected:
+            await output.send(.generation(.cleared(detail, restoring: context.restoring)))
+            return Outcome(restored: context.restoring != nil, next: (generating, resuming))
+        case .unknown:
+            await output.send(.generation(.cleared(detail, restoring: nil)))
+            let isSent =
+                context.kind == .continue && generating.kind == .continue
+                && generating.userInput == context.restoring?.userInput
+            return Outcome(next: (generating, isSent ? context : resuming))
+        }
     }
 
     /// 결과를 모르면 상세로 가립니다. 이어쓰기는 확정 턴이 늘었으면 완료, 재생성은 확정 본문을 그대로 보이고,

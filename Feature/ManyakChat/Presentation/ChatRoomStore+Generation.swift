@@ -173,9 +173,7 @@ extension ChatRoomStore {
                 guard let next = outcome.next else { break }
                 let view = ChatGenerationView(resuming: next.generating, realtimeImage: realtimeImage)
                 await output.send(.generation(.started(view)))
-                round = (
-                    nil, next.generating.generationId, ChatGenerationContext(resuming: next.generating, in: next.detail)
-                )
+                round = (nil, next.generating.generationId, next.context)
             }
             await self?.settled(restoringFilled: restoredFilled)
         }

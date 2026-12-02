@@ -168,11 +168,13 @@ public struct ChatRoomState: Equatable, Sendable {
         guard let detail else { return [] }
         var items: [ChatTranscriptItem] = [.aiNotice]
         if !detail.prologue.isBlank { items.append(.prologue(detail.prologue)) }
+        var placed = false
         for turn in detail.turns {
             switch generation?.kind {
             case .regenerate(let id) where id == turn.id:
                 // 재생성은 사용자 입력을 두고 그 턴의 응답 자리에 진행 블록을 둡니다.
                 if let generation { items.append(.regenerating(turn, generation)) }
+                placed = true
             case .edit(let id) where id == turn.id:
                 // 입력 수정은 고친 턴 자리에 진행 블록을 두고 그 뒤 턴은 화면에서만 숨깁니다.
                 if let generation { items.append(.generation(generation)) }
@@ -182,7 +184,8 @@ public struct ChatRoomState: Equatable, Sendable {
             }
         }
         if let generation {
-            if generation.kind == .continue { items.append(.generation(generation)) }
+            // 대상 턴을 목록에서 찾지 못한 재생성과 입력 수정도 진행 블록이 보이도록 끝에 둡니다.
+            if !placed { items.append(.generation(generation)) }
         } else if suggestions.hasCandidate || visibleChoicesProgress != nil {
             items.append(.suggestions(suggestions, progress: visibleChoicesProgress))
         }
@@ -375,7 +378,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             case .debugPreviewGeneration(let view):
                 var empty = view
                 empty.pieces = []
-                dispatch(.generation(.started(empty)))
+                dispatch(.generation(.started(empty, clearsComposer: empty.kind == .continue)))
                 for piece in view.pieces {
                     switch piece {
                     case .text(let text): dispatch(.generation(.tokenAppended(text)))

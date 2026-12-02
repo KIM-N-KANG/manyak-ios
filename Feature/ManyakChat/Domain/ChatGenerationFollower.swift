@@ -3,7 +3,7 @@ import ManyakCommon
 import Synchronization
 
 /// 생성 하나를 끝까지 따라간 결과입니다.
-public enum ChatFollowResult: Equatable, Sendable {
+enum ChatFollowResult: Equatable, Sendable {
     case completed
     /// 서버가 `error`로 끝냈습니다.
     case failed
@@ -15,7 +15,7 @@ public enum ChatFollowResult: Equatable, Sendable {
 
 /// 한 라운드의 생성 따라가기입니다. 첫 연결(또는 아는 생성 ID)에서 시작해 끝 이벤트까지 받고,
 /// 끊기면 첫 재연결 포함 최대 4회를 즉시, 1초, 2초, 4초 뒤에 다시 붙습니다.
-public struct ChatGenerationFollower: Sendable {
+struct ChatGenerationFollower: Sendable {
     /// 재연결 차례마다 기다리는 시간입니다. 첫 재연결은 즉시입니다.
     static let reconnectDelays: [Duration] = [.zero, .seconds(1), .seconds(2), .seconds(4)]
 
@@ -24,23 +24,11 @@ public struct ChatGenerationFollower: Sendable {
     let details: any ChatDetailSource
     let clock: any AppClock
 
-    public init(
-        chatId: String,
-        streams: any ChatGenerationStreaming,
-        details: any ChatDetailSource,
-        clock: any AppClock
-    ) {
-        self.chatId = chatId
-        self.streams = streams
-        self.details = details
-        self.clock = clock
-    }
-
     /// - Parameters:
     ///   - first: 첫 연결 요청입니다. `nil`이면 아는 생성 ID나 상세로 이어받기부터 시작합니다.
     ///   - knownGenerationId: 이미 아는 생성 ID입니다.
     /// - Returns: 결과와 마지막으로 따라간 생성 ID입니다. 확인 단계가 같은 생성인지 가리는 데 씁니다.
-    public func follow(
+    func follow(
         first: ChatStreamRequest?,
         knownGenerationId: String?,
         onEvent: @escaping @Sendable (ChatStreamEvent) async -> Void

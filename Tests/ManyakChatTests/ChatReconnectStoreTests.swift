@@ -142,6 +142,63 @@ struct ChatReconnectStoreTests {
         #expect(store.state.composer.userInput == "문을 연다")
     }
 
+    @Test("응답 전 네트워크 실패 뒤 상세에 보낸 입력의 생성이 진행 중이면 이어받고, 그 생성이 실패하면 입력을 되살린다")
+    func unreachableResumesSentGeneration() async {
+        let (store, effects) = await opened(chatDetail(turns: [turn(1)]))
+        await send(store, "문을 연다")
+        streams.calls.resolve(.success(.unreachable))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)], generating: generating("g1", input: "문을 연다"))))
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        #expect(streams.requests.last == .reconnect(generationId: "g1"))
+        // 서버가 받았을 수 있는 요청이라 이어받는 동안에는 입력을 되살리지 않습니다.
+        #expect(!store.state.composer.hasInput)
+        streams.calls.resolve(.success(.failed))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)])))
+        #expect(await waitUntil { effects.received == [.streamFailed] })
+        #expect(store.state.composer.userInput == "문을 연다")
+    }
+
+    @Test("명시적 실패 뒤 상세에 다른 생성이 진행 중이면 입력을 되살리고 실패를 알린 뒤 그 생성을 이어받는다")
+    func failedThenResumesOtherGeneration() async {
+        let (store, effects) = await opened(chatDetail(turns: [turn(1)]))
+        await send(store, "문을 연다")
+        await streams.emit(.started(generationId: "g1"))
+        streams.calls.resolve(.success(.failed))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)], generating: generating("other"))))
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        #expect(streams.requests.last == .reconnect(generationId: "other"))
+        #expect(effects.received == [.streamFailed])
+        #expect(store.state.composer.userInput == "문을 연다")
+        #expect(store.state.isGenerating)
+    }
+
+    @Test("재연결을 기다리는 동안 방을 떠나면 더 붙지 않고 실패를 알리거나 기록하지 않는다")
+    func leavingDuringReconnectWait() async {
+        var store: ChatRoomStore? = makeStore()
+        store?.send(.appeared)
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)])))
+        #expect(await waitUntil { store?.state.content == .room })
+        if let id = store?.state.composer.blocks.last?.id { store?.send(.composer(.editBlock(id: id, text: "문"))) }
+        #expect(await waitUntil { store?.state.composer.hasInput == true })
+        store?.send(.send)
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        await streams.emit(.started(generationId: "g1"))
+        streams.calls.resolve(.success(.dropped))
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        streams.calls.resolve(.success(.dropped))
+        #expect(await waitUntil { clock.pendingSleepCount == 1 })
+        store = nil
+        #expect(await waitUntil { clock.pendingSleepCount == 0 })
+        clock.advance(by: .seconds(8))
+        #expect(streams.requests.count == 2)
+        #expect(details.calls.waitingCount == 0)
+        #expect(!analytics.names.contains("client_chat_streamError_shown"))
+    }
+
     @Test("진입한 방에 생성 중인 턴이 있으면 보내지 않고 그 생성에 곧바로 붙는다")
     func resumesOnEntry() async {
         let store = makeStore()
@@ -167,6 +224,9 @@ struct ChatReconnectStoreTests {
         var state = store.state
         state.generation = regenerate
         #expect(state.transcript.map(\.id).suffix(3) == ["turn-1", "turn-2", "turn-3"])
+        // 대상 턴을 목록에서 찾지 못해도 진행 블록은 끝에 보입니다.
+        state.generation = ChatGenerationView(kind: .regenerate(turnId: 99), userInput: nil, realtimeImage: false)
+        #expect(state.transcript.map(\.id).suffix(2) == ["turn-3", "generation"])
     }
 }
 
