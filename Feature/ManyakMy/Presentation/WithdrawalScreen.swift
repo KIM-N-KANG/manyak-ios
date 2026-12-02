@@ -70,7 +70,7 @@ public struct WithdrawalScreen: View {
     }
 }
 
-/// 체크박스와 확인 문장, 그 아래 설명입니다. 행 전체가 토글입니다.
+/// 원형 체크와 확인 문장, 그 아래 설명입니다. 카드 전체가 토글입니다.
 private struct WithdrawalCheckRow: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -82,22 +82,7 @@ private struct WithdrawalCheckRow: View {
         let text = MyText.withdrawalConfirmation(item)
         Button(action: onToggle) {
             HStack(alignment: .top, spacing: theme.spacing.component) {
-                ZStack {
-                    if isChecked {
-                        theme.shapes.checkbox.fill(theme.colors.brand)
-                        Image(ManyakIcon.check)
-                            .resizable()
-                            .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMediumStrong)
-                            .foregroundStyle(theme.colors.textInverse)
-                    } else {
-                        theme.shapes.checkbox.fill(theme.colors.surface)
-                        theme.shapes.checkbox.strokeBorder(
-                            theme.colors.border,
-                            lineWidth: theme.sizes.selectionBorderWidth
-                        )
-                    }
-                }
-                .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyMediumStrong)
+                ManyakCheckMark(isOn: isChecked, scaledLike: theme.typography.bodyMediumStrong)
                 VStack(alignment: .leading, spacing: theme.spacing.inline) {
                     Text(text.title)
                         .manyakTextStyle(theme.typography.bodyMediumStrong)
@@ -112,8 +97,13 @@ private struct WithdrawalCheckRow: View {
             .background(theme.colors.surfaceRaised, in: theme.shapes.card)
             .contentShape(theme.shapes.card)
         }
-        .buttonStyle(.manyakPressable(theme.shapes.card))
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isChecked ? [.isButton, .isSelected] : .isButton)
+        .buttonStyle(.plain)
+        // 직접 그린 토글이라 VoiceOver에는 시스템 토글로 켜짐과 꺼짐을 알립니다.
+        .accessibilityRepresentation {
+            Toggle(isOn: Binding(get: { isChecked }, set: { _ in onToggle() })) {
+                Text(text.title)
+                Text(text.detail)
+            }
+        }
     }
 }

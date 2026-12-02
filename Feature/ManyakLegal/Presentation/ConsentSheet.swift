@@ -155,7 +155,7 @@ private struct ConsentForm: View {
     }
 }
 
-/// 항목 한 줄입니다. 체크박스만이 아니라 줄 전체가 토글이고 오른쪽 "보기"는 줄과 별개의 버튼입니다.
+/// 항목 한 줄입니다. 원형 체크만이 아니라 줄 전체가 토글이고 오른쪽 "보기"는 줄과 별개의 버튼입니다.
 private struct ConsentRow: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -181,7 +181,7 @@ private struct ConsentRow: View {
                     }
                 }
             }
-            .toggleStyle(ConsentCheckboxStyle())
+            .toggleStyle(ConsentCheckStyle())
             if let document {
                 ViewDocumentButton(document: document) { onOpenDocument(document) }
             }
@@ -189,21 +189,27 @@ private struct ConsentRow: View {
     }
 }
 
-/// 체크박스와 이름을 한 줄로 그리는 토글입니다. 선택 표시가 반응을 맡으므로 눌림 덮개를 두지 않습니다.
-private struct ConsentCheckboxStyle: ToggleStyle {
+/// 원형 체크와 이름을 한 줄로 그리는 토글입니다. 줄 전체를 누를 수 있고 눌림은 시스템 `.plain`이 줍니다.
+private struct ConsentCheckStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button {
             configuration.isOn.toggle()
         } label: {
-            ConsentCheckboxRow(isOn: configuration.isOn) {
+            ConsentCheckRow(isOn: configuration.isOn) {
                 configuration.label
             }
         }
-        .buttonStyle(UnhighlightedButtonStyle())
+        .buttonStyle(.plain)
+        // 직접 그린 토글이라 VoiceOver에는 시스템 토글로 켜짐과 꺼짐을 알립니다.
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) {
+                configuration.label
+            }
+        }
     }
 }
 
-private struct ConsentCheckboxRow<Label: View>: View {
+private struct ConsentCheckRow<Label: View>: View {
     @Environment(\.manyakTheme) private var theme
 
     let isOn: Bool
@@ -211,30 +217,12 @@ private struct ConsentCheckboxRow<Label: View>: View {
 
     var body: some View {
         HStack(spacing: theme.spacing.component) {
-            ZStack {
-                if isOn {
-                    theme.shapes.checkbox.fill(theme.colors.brand)
-                    Image(ManyakIcon.check)
-                        .resizable()
-                        .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
-                        .foregroundStyle(theme.colors.textInverse)
-                } else {
-                    theme.shapes.checkbox.fill(theme.colors.surface)
-                    theme.shapes.checkbox.strokeBorder(theme.colors.border, lineWidth: theme.sizes.selectionBorderWidth)
-                }
-            }
-            .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
+            ManyakCheckMark(isOn: isOn, scaledLike: theme.typography.bodyLarge)
             label
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: theme.sizes.control)
         .contentShape(Rectangle())
-    }
-}
-
-private struct UnhighlightedButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
     }
 }
 
@@ -247,12 +235,17 @@ private struct ViewDocumentButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text("consent_view_document", bundle: .module)
-                .underline()
-                .manyakTextStyle(theme.typography.labelSmall)
-                .foregroundStyle(isEnabled ? theme.colors.textSubtle : theme.colors.textDisabled)
-                .padding(.horizontal, theme.spacing.compact)
-                .frame(minHeight: theme.sizes.minimumTouchTarget)
+            HStack(spacing: theme.spacing.hairline) {
+                Text("consent_view_document", bundle: .module)
+                    .manyakTextStyle(theme.typography.labelSmall)
+                Image(ManyakIcon.chevronRight)
+                    .resizable()
+                    .renderingMode(.template)
+                    .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.labelSmall)
+            }
+            .foregroundStyle(isEnabled ? theme.colors.textSubtle : theme.colors.textDisabled)
+            .padding(.leading, theme.spacing.compact)
+            .frame(minHeight: theme.sizes.minimumTouchTarget)
         }
         .buttonStyle(.manyakPressable(theme.shapes.menuItem))
         .accessibilityLabel(
