@@ -79,15 +79,38 @@ struct ChatImageViewerStoreTests {
         #expect(store.state.imageViewerURL == nil)
     }
 
-    @Test("끊겨 처음부터 다시 받으면 비운 진행 조각의 뷰어를 닫는다")
-    func streamedImageClosesWhenRestarted() async throws {
-        let (store, _) = try await viewingStreamedImage()
+    @Test("끊겨 처음부터 다시 받는 동안은 비운 진행 조각의 뷰어를 닫지 않고, 그 뒤 실패로 끝나면 닫는다")
+    func streamedImageStaysOpenWhileRestarting() async throws {
+        let (store, url) = try await viewingStreamedImage()
         streams.calls.resolve(.success(.dropped))
         #expect(await waitUntil { streams.calls.waitingCount == 1 })
         await streams.emit(.started(generationId: "g1"))
         #expect(await waitUntil { store.state.generation?.pieces == [] })
+        #expect(store.state.imageViewerURL == url)
+        streams.calls.resolve(.success(.failed))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)])))
+        #expect(await waitUntil { !store.state.isGenerating })
         #expect(store.state.imageViewerURL == nil)
-        #expect(store.state.isGenerating)
+    }
+
+    @Test("다시 읽은 상세에서 그림이 사라지면 뷰어를 닫고, 남아 있으면 둔다")
+    func reloadedDetailClosesMissingImage() throws {
+        let url = try #require(URL(string: Self.image))
+        let withImage = chatDetail(prologue: "[[\(Self.image)]]\n\n서린: 안녕")
+        var state = ChatRoomState()
+        state.detail = withImage
+        state.imageViewerURL = url
+        #expect(ChatRoomStore.reduce(state, .loaded(withImage)).imageViewerURL == url)
+        #expect(ChatRoomStore.reduce(state, .loaded(chatDetail())).imageViewerURL == nil)
+    }
+
+    @Test("그림을 지운 Event 뒤에 늦게 반영된 뷰어 열기는 닫는다")
+    func lateOpenAfterRemovalCloses() throws {
+        let url = try #require(URL(string: Self.image))
+        var state = ChatRoomState()
+        state.detail = chatDetail()
+        #expect(ChatRoomStore.reduce(state, .imageViewerChanged(url)).imageViewerURL == nil)
     }
 
     @Test("보이지 않는 그림은 진행 중이어도 뷰어로 열지 않고 세지 않는다")

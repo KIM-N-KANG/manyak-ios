@@ -439,16 +439,19 @@ public enum ChatStreamPiece: Equatable, Sendable {
 }
 
 extension ChatRoomState {
-    /// 확정 본문이나 진행 조각에 이 그림이 있는지입니다. 뷰어는 화면에 그린 그림만 엽니다.
+    /// 확정 본문이나 진행 조각에 이 그림이 있는지입니다. 뷰어는 본문에 있는 그림만 엽니다.
+    /// 재생성과 입력 수정이 잠시 숨긴 턴의 그림도 본문에 있는 것으로 봅니다.
     func showsImage(_ url: URL) -> Bool {
         generation?.imageURLs.contains(url) == true || detail?.contains(imageURL: url) == true
     }
 
-    /// 다시 읽은 상세나 처음부터 다시 받는 진행 조각에서 그림이 사라지면 그 뷰어도 닫습니다.
-    /// 글자 조각마다 본문 전체를 다시 나누지 않도록 상세나 진행 이미지가 바뀌었을 때만 봅니다.
+    /// 상세가 바뀌거나 생성이 끝난 뒤 본문에 그 그림이 없으면 뷰어를 닫습니다. 뷰어를 연 Event가 그림을 지운 Event보다
+    /// 늦게 반영된 경우도 여기서 닫습니다. 다시 연결해 진행 조각을 처음부터 받는 동안은 같은 그림이 곧 다시 오므로
+    /// 닫지 않고, 글자 조각마다 본문 전체를 다시 나누지도 않습니다.
     mutating func closeViewerIfImageGone(since previous: ChatRoomState) {
         guard let url = imageViewerURL,
-            detail != previous.detail || generation?.imageURLs != previous.generation?.imageURLs,
+            url != previous.imageViewerURL || detail != previous.detail
+                || (generation == nil) != (previous.generation == nil),
             !showsImage(url)
         else { return }
         imageViewerURL = nil
