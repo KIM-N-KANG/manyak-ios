@@ -17,17 +17,22 @@ public struct AdditionalInfoScreen: View {
     @State private var removingInputs: Set<Int> = []
     private let onReturnToStoryline: () -> Void
     private let onComplete: (String) -> Void
+    private let onOpenCreditCharge: () -> Void
     private let onClose: () -> Void
 
+    /// - Parameter onOpenCreditCharge: 이프 부족 시트에서 초안을 남기고 떠났습니다. 퍼널을 걷고 제작 탭 루트 위에
+    ///   이프 충전을 엽니다.
     public init(
         store: AdditionalInfoStore,
         onReturnToStoryline: @escaping () -> Void,
         onComplete: @escaping (String) -> Void,
+        onOpenCreditCharge: @escaping () -> Void,
         onClose: @escaping () -> Void
     ) {
         _store = State(wrappedValue: store)
         self.onReturnToStoryline = onReturnToStoryline
         self.onComplete = onComplete
+        self.onOpenCreditCharge = onOpenCreditCharge
         self.onClose = onClose
     }
 
@@ -56,7 +61,7 @@ public struct AdditionalInfoScreen: View {
                 store.send(.saveDraft)
             }
         ) { store.send(.close) }
-        .funnelDraftConflictAlert(isPresented: state.draftSave.conflictVersion != nil) {
+        .funnelDraftConflictAlert(isPresented: state.draftSave.conflictVersion != nil && !state.shortage.isPresented) {
             store.send(.resolveDraftConflict(overwrite: $0))
         }
         .onEnterBackground { store.send(.enteredBackground) }
@@ -72,6 +77,18 @@ public struct AdditionalInfoScreen: View {
         ) {
             store.send(.confirmReselect)
         }
+        .manyakCreditShortageSheet(
+            ManyakCreditShortageSheetModel(
+                isPresented: state.shortage.isPresented,
+                showsAttendance: state.shortage.sheet?.showsAttendance ?? false,
+                isClaimingAttendance: state.shortage.sheet?.phase == .claimingAttendance,
+                isCharging: state.shortage.sheet?.phase == .charging
+            ),
+            onCharge: { store.send(.shortage(.charge)) },
+            onClaimAttendance: { store.send(.shortage(.claimAttendance)) },
+            onClose: { store.send(.shortage(.close)) }
+        )
+        .manyakOnExternalEntry { store.send(.dismissForExternalEntry) }
         .onAppear { store.send(.appeared) }
         .task {
             for await effect in store.effects() {
@@ -81,6 +98,8 @@ public struct AdditionalInfoScreen: View {
                 case .completionFailed: toast?.show(CreateText.text("create_completion_error"))
                 case .draftNotice(let notice): toast?.show(notice.text)
                 case .close: onClose()
+                case .openCreditCharge: onOpenCreditCharge()
+                case .attendance(let outcome): toast?.show(outcome.message)
                 }
             }
         }

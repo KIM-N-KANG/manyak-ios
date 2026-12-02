@@ -258,12 +258,19 @@ struct RouteScreen: View {
                     sessions: services.creationSessions,
                     policy: services.creditPolicy,
                     trials: services.trials,
+                    members: services.memberProfiles,
+                    attendance: CreditAPI(client: services.authorizedClient),
                     analytics: services.analytics,
                     clock: services.clock
                 ),
                 onReturnToStoryline: navigator.pop,
                 // 완성 요청을 남긴 뒤 제작 탭 루트로 돌아가 완성 중 카드를 봅니다.
                 onComplete: { _ in navigator.returnToRoot(.studio, .createMethod) },
+                // 충전에서 뒤로 가면 초안 카드가 있는 제작 탭 루트로 돌아오게 퍼널을 걷고 그 위에 충전을 엽니다.
+                onOpenCreditCharge: {
+                    navigator.returnToRoot(.studio, .createMethod)
+                    navigator.push(.creditCharge(initialTab: .freeCharge))
+                },
                 onClose: { navigator.returnToRoot(.studio, .createMethod) }
             )
         case .generalCreate(let draftId, let resume):
