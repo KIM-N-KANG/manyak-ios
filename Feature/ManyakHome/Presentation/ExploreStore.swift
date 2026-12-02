@@ -93,12 +93,12 @@ public final class ExploreStore: MviStore<ExploreIntent, ExploreEvent, ExploreSt
     private let pages: any ExploreStoryPages
     private let analytics: any AnalyticsTracking
     private var handledEntry: Int?
-    private var impressions: StoryImpressions
+    private var impressions: AnalyticsImpressions
 
     public init(pages: any ExploreStoryPages, analytics: any AnalyticsTracking, clock: any AppClock) {
         self.pages = pages
         self.analytics = analytics
-        impressions = StoryImpressions(clock: clock)
+        impressions = AnalyticsImpressions(clock: clock)
         super.init(initialState: ExploreState())
     }
 
