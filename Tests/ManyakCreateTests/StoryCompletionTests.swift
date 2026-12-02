@@ -235,12 +235,15 @@ struct StoryCompletionTests {
         )
     }
 
-    @Test("그 밖의 실패는 복구 조회로 판정하고 서버에 없으면 실패로 되돌린다")
-    func otherFailureChecksThenReturnsDraft() async throws {
+    @Test(
+        "이프 부족을 포함한 그 밖의 실패는 복구 조회로 판정하고 서버에 없으면 사유 없는 일반 실패로 되돌린다",
+        arguments: [(502, "BAD_GATEWAY"), (402, "INSUFFICIENT_CREDIT")]
+    )
+    func otherFailureChecksThenReturnsDraft(_ status: Int, _ code: String) async throws {
         let changes = ChangeLog(repository.changes())
         #expect(try await submit())
         #expect(await waitUntil { requests.completions.waitingCount == 1 })
-        requests.completions.resolve(.failure(.server(status: 502, code: "BAD_GATEWAY", requestId: nil)))
+        requests.completions.resolve(.failure(.server(status: status, code: code, requestId: nil)))
         #expect(await waitUntil { requests.statuses.waitingCount == 1 })
         requests.statuses.resolve(.failure(.server(status: 404, code: "NOT_FOUND", requestId: nil)))
 

@@ -16,6 +16,8 @@ struct AdditionalInfoStoreTests {
     private let artStyles = FakeArtStyles()
     private let policy = FakePolicy()
     private let trials = FakeTrials()
+    private let members = FakeMemberCredit()
+    private let attendance = FakeAttendanceClaimer()
     private let clock = ManualClock()
     private let completions = FakeCompletionRequests()
     private let owner = OwnerBox("a")
@@ -46,6 +48,8 @@ struct AdditionalInfoStoreTests {
             sessions: sessions,
             policy: policy,
             trials: trials,
+            members: members,
+            attendance: attendance,
             analytics: analytics,
             clock: clock
         )
@@ -331,22 +335,28 @@ struct AdditionalInfoStoreTests {
         let (store, _) = await openedStore()
         #expect(store.completionCost == nil)
 
-        policy.policy = CreditPolicy(
-            signupReward: 0,
-            inviteReward: 0,
-            inviteMonthlyCap: 0,
-            attendanceReward: 0,
-            storyCreationCost: 1_500,
-            chatImageCost: 0
-        )
+        policy.policy = Self.policy
         #expect(store.completionCost == StoryCompletionCost(price: 1_500, isFree: false))
-        trials.trials = Trials(
+        trials.trials = Self.trials(storyCreationUsed: 0)
+        #expect(store.completionCost == StoryCompletionCost(price: 1_500, isFree: true))
+    }
+
+    private static let policy = CreditPolicy(
+        signupReward: 0,
+        inviteReward: 0,
+        inviteMonthlyCap: 0,
+        attendanceReward: 0,
+        storyCreationCost: 1_500,
+        chatImageCost: 0
+    )
+
+    private static func trials(storyCreationUsed: Int) -> Trials {
+        Trials(
             chatTurn: .init(used: 0, limit: 0),
             chatImage: .init(used: 0, limit: 0),
-            storyCreation: .init(used: 0, limit: 1),
+            storyCreation: .init(used: storyCreationUsed, limit: 1),
             storylineGeneration: .init(used: 0, limit: 0)
         )
-        #expect(store.completionCost == StoryCompletionCost(price: 1_500, isFree: true))
     }
 
     @Test("스토리라인 단계가 다시 열려 고르면 추가 정보 단계가 바꾼 화풍과 공개 범위를 지킨다")

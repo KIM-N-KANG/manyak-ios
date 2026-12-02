@@ -227,6 +227,26 @@ struct TabNavigationTests {
         #expect(navigation.rootReturnCount(for: .home) == 0)
     }
 
+    @Test("간편 제작에서 충전으로 떠나면 퍼널을 걷고 제작 탭 루트 위에 충전 하나만 쌓아 뒤로 가면 다시 읽은 루트다")
+    func chargeFromSimpleCreation() {
+        var navigation = TabNavigation(selectedTab: .studio)
+        navigation.push(
+            [
+                .createMethod, .createStoryline(draftId: "d", resume: nil),
+                .createAdditionalInfo(draftId: "d", storylineIndex: 0),
+            ],
+            in: .studio
+        )
+
+        navigation.returnToRoot(of: .studio, removingFrom: .createMethod, in: .studio)
+        navigation.push([.creditCharge(initialTab: .freeCharge)], in: .studio)
+
+        #expect(navigation.stack(for: .studio) == [.creditCharge(initialTab: .freeCharge)])
+        #expect(navigation.rootReturnCount(for: .studio) == 1)
+        navigation.pop(in: .studio)
+        #expect(navigation.stack(for: .studio).isEmpty)
+    }
+
     @Test("맨 위 화면을 바꾸면 아래 화면은 그대로다")
     func replaceTop() {
         var navigation = TabNavigation(selectedTab: .studio)
