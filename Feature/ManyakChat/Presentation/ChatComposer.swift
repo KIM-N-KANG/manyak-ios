@@ -140,7 +140,7 @@ struct ChatComposer: View {
                     }
                 }
             }
-            .composerField()
+            .chatInputField()
             ManyakIconButton(
                 .close,
                 accessibilityName: ChatText.removeBlock,
@@ -220,7 +220,7 @@ struct ChatComposer: View {
                     focus: $focus,
                     focusValue: .plain
                 )
-                .composerField()
+                .chatInputField()
                 .lockedTapTarget(isLocked) { onIntent(.lockedInputTapped) }
                 sendButton
             }
@@ -482,8 +482,8 @@ struct ChatSendButton: View {
 }
 
 extension View {
-    /// 입력칸의 유리 캡슐입니다. 여러 줄로 자라면 둥근 사각형이 됩니다.
-    fileprivate func composerField() -> some View {
+    /// 입력칸의 유리 캡슐입니다. 여러 줄로 자라면 둥근 사각형이 됩니다. 입력 수정 편집기도 같은 입력칸을 씁니다.
+    func chatInputField() -> some View {
         modifier(ComposerField())
     }
 

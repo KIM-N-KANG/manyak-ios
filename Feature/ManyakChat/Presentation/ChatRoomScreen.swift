@@ -27,6 +27,8 @@ public struct ChatRoomScreen: View {
     @State private var headerHidden = false
     /// 입력칸에 초점이 있습니다.
     @State private var isEditing = false
+    /// 입력 수정 편집기에 초점이 있습니다.
+    @State private var isEditorFocused = false
     /// 늘 때마다 입력칸의 초점을 뺍니다.
     @State private var endEditingRequest = 0
     /// 실패를 알릴 때마다 늘려 햅틱을 줍니다.
@@ -80,7 +82,7 @@ public struct ChatRoomScreen: View {
             .sensoryFeedback(.error, trigger: failureCount)
             // 입력 중에 방이 실패로 바뀌면 입력 영역이 초점을 알리지 못한 채 사라집니다.
             .onChange(of: state.content == .room) { _, isRoom in
-                if !isRoom { isEditing = false }
+                if !isRoom { (isEditing, isEditorFocused) = (false, false) }
             }
             .onAppear { store.send(.appeared) }
             .task {
@@ -129,17 +131,7 @@ public struct ChatRoomScreen: View {
             ) {
                 if let position = store.state.pendingFill { store.send(.suggestion(.confirmFill(position: position))) }
             }
-            .manyakConfirmationAlert(
-                ChatText.regenerateConfirmTitle,
-                isPresented: Binding(
-                    get: { store.state.pendingTurnConfirmation != nil },
-                    set: { if !$0 { store.send(.turn(.cancelConfirmation)) } }
-                ),
-                message: ChatText.responseReplaced,
-                confirmLabel: ChatText.regenerateConfirm
-            ) {
-                if let confirmation = store.state.pendingTurnConfirmation { store.send(.turn(.confirm(confirmation))) }
-            }
+            .chatTurnConfirmationAlert(store.state.pendingTurnConfirmation) { store.send(.turn($0)) }
             .manyakConfirmationAlert(
                 ChatText.deleteTitle,
                 isPresented: Binding(
@@ -317,11 +309,14 @@ public struct ChatRoomScreen: View {
                 keepsSpaceAfterGeneration: state.lastGenerationConfirmed,
                 isLocked: state.isGenerating,
                 regenerableTurnId: state.regenerableTurnId,
-                onRegenerate: { store.send(.turn(.regenerate(turnId: $0))) },
+                editing: state.editing,
+                endEditingRequest: endEditingRequest,
+                onEditorFocusChange: { isEditorFocused = $0 },
+                onTurn: { store.send(.turn($0)) },
                 onOpenImage: { url, isCharacter in store.send(.openImage(url, isCharacter: isCharacter)) },
                 onSuggestion: { store.send(.suggestion($0)) },
                 onEmptyTap: {
-                    if isEditing {
+                    if isEditing || isEditorFocused {
                         endEditingRequest += 1
                     } else {
                         headerHidden.toggle()

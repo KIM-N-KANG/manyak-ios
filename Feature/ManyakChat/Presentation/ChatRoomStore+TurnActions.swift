@@ -6,6 +6,13 @@ import ManyakCommon
 public enum ChatTurnIntent: Sendable {
     /// 마지막 턴 응답 아래의 다시 생성 버튼입니다. 이프가 모자란 것을 알면 확인 없이 이프 부족을 알립니다.
     case regenerate(turnId: Int64)
+    /// 사용자 입력의 입력 수정 버튼입니다. 그 턴 자리에 원래 입력을 채운 편집기를 엽니다.
+    case edit(turnId: Int64)
+    case editDraft(String)
+    /// 편집기의 취소입니다. 요청 없이 원래 입력을 보입니다.
+    case cancelEdit
+    /// 편집기의 보내기입니다. 보낼 수 있으면 확인 창을 엽니다.
+    case submitEdit
     /// 확인 창의 확정입니다. 확인창이 닫히며 보내는 취소와 순서가 바뀌어도 되도록 대상을 싣습니다.
     case confirm(ChatTurnConfirmation)
     case cancelConfirmation
@@ -15,6 +22,20 @@ public enum ChatTurnIntent: Sendable {
 public enum ChatTurnConfirmation: Equatable, Sendable {
     /// 마지막 턴의 응답을 다시 만듭니다. 사용자 입력은 그대로 둡니다.
     case regenerate(turnId: Int64)
+    /// 고친 입력(앞뒤 공백을 뺌)으로 그 턴부터 새 턴 하나를 만듭니다. 뒤에 이어진 턴 수만큼 사라진다고 알립니다.
+    case edit(turnId: Int64, userInput: String, laterTurnCount: Int)
+}
+
+/// 사용자 입력을 그 자리에서 고치는 중인 턴과 고치던 입력입니다.
+public struct ChatTurnEditing: Equatable, Sendable {
+    let turnId: Int64
+    var draft: String
+
+    /// 공백만 있거나 원래 입력과 같으면 보내지 않습니다. 생성 중인지는 부르는 쪽이 따로 봅니다.
+    func canSubmit(original: String) -> Bool {
+        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed != original.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 }
 
 extension ChatRoomStore {
@@ -22,6 +43,14 @@ extension ChatRoomStore {
         switch intent {
         case .regenerate(let turnId):
             await requestRegenerate(turnId: turnId)
+        case .edit(let turnId):
+            await openEditor(turnId: turnId)
+        case .editDraft(let text):
+            dispatch(.editDraftChanged(text))
+        case .cancelEdit:
+            dispatch(.editingChanged(nil))
+        case .submitEdit:
+            await submitEdit()
         case .confirm(let confirmation):
             await confirmTurn(confirmation)
         case .cancelConfirmation:
@@ -49,6 +78,21 @@ extension ChatRoomStore {
         switch confirmation {
         case .regenerate(let turnId):
             regenerate(turnId: turnId)
+        case .edit(let turnId, let userInput, _):
+            edit(turnId: turnId, userInput: userInput)
+        }
+    }
+
+    nonisolated static func reduceTurn(_ state: inout ChatRoomState, _ event: ChatRoomEvent) {
+        switch event {
+        case .turnConfirmationChanged(let confirmation):
+            state.pendingTurnConfirmation = confirmation
+        case .editingChanged(let editing):
+            state.editing = editing
+        case .editDraftChanged(let text):
+            state.editing?.draft = text
+        default:
+            break
         }
     }
 
@@ -74,6 +118,54 @@ extension ChatRoomStore {
         )
     }
 
+    // MARK: 입력 수정
+
+    /// 클릭은 편집기를 여는 순간 셉니다. 다른 턴을 고치던 중이면 그 편집을 버리고 이 턴을 엽니다.
+    private func openEditor(turnId: Int64) async {
+        await awaitDispatchedEvents()
+        guard !state.isGenerating, !isRunning(Work.generation), let detail = state.detail,
+            let index = detail.turns.firstIndex(where: { $0.id == turnId }), !detail.turns[index].userInput.isBlank
+        else { return }
+        analytics.track(.chatEditButtonClicked(chatId: chatId, turnNumber: index + 1))
+        dispatch(.editingChanged(ChatTurnEditing(turnId: turnId, draft: detail.turns[index].userInput)))
+    }
+
+    private func submitEdit() async {
+        await awaitDispatchedEvents()
+        guard let editing = state.editing, let detail = state.detail,
+            let index = detail.turns.firstIndex(where: { $0.id == editing.turnId }),
+            editing.canSubmit(original: detail.turns[index].userInput), canConfirmGeneration()
+        else { return }
+        let confirmation = ChatTurnConfirmation.edit(
+            turnId: editing.turnId,
+            userInput: editing.draft.trimmingCharacters(in: .whitespacesAndNewlines),
+            laterTurnCount: detail.turns.count - 1 - index
+        )
+        dispatch(.turnConfirmationChanged(confirmation))
+    }
+
+    /// 고친 턴 자리에 진행 블록을 두고 뒤 턴은 숨깁니다. 편집은 남겨 실패와 거절에 고치던 입력을 다시 보입니다.
+    private func edit(turnId: Int64, userInput: String) {
+        guard let detail = state.detail, let index = detail.turns.firstIndex(where: { $0.id == turnId }),
+            !state.isGenerating, !isRunning(Work.generation)
+        else { return }
+        cancel(Work.choices)
+        let realtimeImage = state.realtimeImageEnabled
+        let kind = ChatGenerationView.Kind.edit(turnId: turnId)
+        let context = ChatGenerationContext(
+            kind: kind,
+            baseTurnCount: detail.turns.count,
+            restoring: nil,
+            filled: nil,
+            turnNumber: index + 1
+        )
+        startGeneration(
+            ChatGenerationView(kind: kind, userInput: userInput, realtimeImage: realtimeImage),
+            first: .edit(turnId: turnId, userInput: userInput, realtimeImage: realtimeImage),
+            context: context
+        )
+    }
+
     // MARK: 확인 전 점검
 
     /// 이프를 쓰는 생성의 확인 창을 열어도 되는지입니다. 생성 중이면 버리고, 이프가 확실히 모자라면 확인 없이
@@ -92,5 +184,14 @@ extension ChatRoomStore {
     private var isKnownCreditShort: Bool {
         guard let balance = credits.memberCredit?.balance, let required = nextTurnCost.applied else { return false }
         return balance < required
+    }
+}
+
+extension ChatRoomState {
+    /// 고치던 턴이 상세에서 사라졌으면 편집을 비웁니다. 수정이 끝나면 서버가 그 턴을 새 턴으로 바꾸므로 여기서 함께 비워집니다.
+    /// 방 오류로 상세가 없을 때는 판정하지 않습니다.
+    mutating func dropEditingIfTargetGone() {
+        guard let editing, let detail, !detail.turns.contains(where: { $0.id == editing.turnId }) else { return }
+        self.editing = nil
     }
 }

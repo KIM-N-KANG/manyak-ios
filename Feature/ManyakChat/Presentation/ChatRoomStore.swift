@@ -63,6 +63,8 @@ public enum ChatRoomEvent: Sendable {
     case suggestionFilled(String)
     case fillConfirmationChanged(position: Int?)
     case turnConfirmationChanged(ChatTurnConfirmation?)
+    case editingChanged(ChatTurnEditing?)
+    case editDraftChanged(String)
     case menu(ChatMenuEvent)
     case shortage(CreditShortageEvent)
     case report(StoryReportEvent)
@@ -136,6 +138,8 @@ public struct ChatRoomState: Equatable, Sendable {
     var pendingFill: Int?
     /// 확인 창을 띄운 턴 조작입니다.
     var pendingTurnConfirmation: ChatTurnConfirmation?
+    /// 사용자 입력을 그 자리에서 고치는 중인 턴입니다. 수정이 끝나 대상 턴이 상세에서 사라질 때만 비웁니다.
+    var editing: ChatTurnEditing?
     /// 시작한 생성의 수입니다. 앞 생성이 끝나자마자 같은 자리에서 다음 생성을 이어받아도 새 생성으로 알아봅니다.
     var generationSerial = 0
     /// 마지막으로 끝난 생성이 응답을 확정했습니다. 실패, 거절과 크레딧 부족이면 거짓입니다.
@@ -206,35 +210,6 @@ public struct ChatRoomState: Equatable, Sendable {
     var selectedModel: ChatModel? {
         guard let code = settings.model else { return nil }
         return models.first { $0.code == code }
-    }
-
-    /// 대화 영역에 그릴 항목입니다. AI 생성 안내, 프롤로그, 턴 순서입니다.
-    var transcript: [ChatTranscriptItem] {
-        guard let detail else { return [] }
-        var items: [ChatTranscriptItem] = [.aiNotice]
-        if !detail.prologue.isBlank { items.append(.prologue(detail.prologue)) }
-        var placed = false
-        for turn in detail.turns {
-            switch generation?.kind {
-            case .regenerate(let id) where id == turn.id:
-                // 재생성은 사용자 입력을 두고 그 턴의 응답 자리에 진행 블록을 둡니다.
-                if let generation { items.append(.regenerating(turn, generation)) }
-                placed = true
-            case .edit(let id) where id == turn.id:
-                // 입력 수정은 고친 턴 자리에 진행 블록을 두고 그 뒤 턴은 화면에서만 숨깁니다.
-                if let generation { items.append(.generation(generation)) }
-                return items
-            default:
-                items.append(.turn(turn))
-            }
-        }
-        if let generation {
-            // 대상 턴을 목록에서 찾지 못한 재생성과 입력 수정도 진행 블록이 보이도록 끝에 둡니다.
-            if !placed { items.append(.generation(generation)) }
-        } else if suggestions.hasCandidate || visibleChoicesProgress != nil {
-            items.append(.suggestions(suggestions, progress: visibleChoicesProgress))
-        }
-        return items
     }
 }
 
@@ -490,6 +465,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
     public override nonisolated static func reduce(_ state: ChatRoomState, _ event: ChatRoomEvent) -> ChatRoomState {
         var reduced = reduced(state, event)
         reduced.closeViewerIfImageGone(since: state)
+        reduced.dropEditingIfTargetGone()
         return reduced
     }
 
@@ -520,8 +496,8 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             reduceGeneration(&state, event)
         case .choicesProgressChanged, .choicesLoaded, .suggestionFilled, .fillConfirmationChanged:
             reduceSuggestions(&state, event)
-        case .turnConfirmationChanged(let confirmation):
-            state.pendingTurnConfirmation = confirmation
+        case .turnConfirmationChanged, .editingChanged, .editDraftChanged:
+            reduceTurn(&state, event)
         case .menu(let event):
             state.menu = ChatMenuState.reduced(state.menu, event)
         case .shortage(let event):

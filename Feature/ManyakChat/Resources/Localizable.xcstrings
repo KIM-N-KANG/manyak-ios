@@ -430,6 +430,83 @@
         }
       }
     },
+    "chat_room_edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력 수정"
+          }
+        }
+      }
+    },
+    "chat_room_edit_cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "취소"
+          }
+        }
+      }
+    },
+    "chat_room_edit_confirm_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수정하기"
+          }
+        }
+      }
+    },
+    "chat_room_edit_confirm_later_turns": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수정하면 이후 대화 %lld턴이 사라지며 되돌릴 수 없어요"
+          }
+        }
+      }
+    },
+    "chat_room_edit_confirm_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력을 수정할까요?"
+          }
+        }
+      }
+    },
+    "chat_room_edit_field": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "고칠 입력"
+          }
+        }
+      }
+    },
+    "chat_room_edit_submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보내기"
+          }
+        }
+      }
+    },
     "chat_room_ending_badge": {
       "extractionState": "manual",
       "localizations": {
