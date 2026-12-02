@@ -157,7 +157,8 @@ struct InviteContent: View {
 
 /// 시스템 공유 버튼입니다. 모양은 옆의 채움 버튼과 같은 시스템 스타일이고 제목은 메일 같은 앱의 제목 칸에 들어갑니다.
 ///
-/// 시스템 공유 버튼은 누름을 알려 주지 않아 분석 기록은 같은 누름을 함께 받아 보냅니다.
+/// 시스템 공유 버튼은 누름을 알려 주지 않아 버튼 스타일에서 실행을 받아 분석을 기록합니다.
+/// 손가락 탭뿐 아니라 VoiceOver, 스위치 제어와 키보드로 누를 때도 같은 경로를 지납니다.
 private struct InviteShareButton: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -172,9 +173,22 @@ private struct InviteShareButton: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(TrackingProminentStyle(onTrigger: onTap))
         .tint(theme.colors.brand)
         .controlSize(.large)
-        .simultaneousGesture(TapGesture().onEnded(onTap))
+    }
+}
+
+private struct TrackingProminentStyle: PrimitiveButtonStyle {
+    let onTrigger: () -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button(role: configuration.role) {
+            onTrigger()
+            configuration.trigger()
+        } label: {
+            configuration.label
+        }
+        .buttonStyle(.borderedProminent)
     }
 }

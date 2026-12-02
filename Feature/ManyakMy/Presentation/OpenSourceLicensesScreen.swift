@@ -4,6 +4,7 @@ import SwiftUI
 /// 오픈소스 라이선스 화면입니다. 시스템 목록에 라이선스 종류별 섹션을 두고, 원문은 펼침 행으로 한 번에 하나만 펼칩니다.
 /// 원문이 없는 항목은 주소를 앱 밖 브라우저로 여는 링크 행입니다.
 public struct OpenSourceLicensesScreen: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.manyakTheme) private var theme
     /// 펼친 항목의 이름입니다. 화면 상태라 Store를 두지 않습니다.
     @State private var expanded: String?
@@ -55,7 +56,12 @@ public struct OpenSourceLicensesScreen: View {
             .tint(theme.colors.textSubtlest)
         } else if let link = item.url.flatMap(URL.init(string:)) {
             Link(destination: link) {
-                HStack(spacing: theme.spacing.compact) {
+                // 접근성 글자 크기에서는 이름이 몇 글자씩 꺾이지 않게 안내를 이름 아래로 내립니다.
+                let layout =
+                    dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.inline))
+                    : AnyLayout(HStackLayout(spacing: theme.spacing.compact))
+                layout {
                     name(item.name)
                     Text(MyText.openSourceExpand)
                         .manyakTextStyle(theme.typography.bodyMedium)

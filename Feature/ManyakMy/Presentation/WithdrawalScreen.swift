@@ -70,7 +70,7 @@ public struct WithdrawalScreen: View {
     }
 }
 
-/// 원형 체크와 확인 문장, 그 아래 설명입니다. 카드 전체가 토글입니다.
+/// 원형 체크와 확인 문장, 그 아래 설명입니다. 카드 전체가 토글이고 체크 표시가 반응을 맡아 눌림 표시를 두지 않습니다.
 private struct WithdrawalCheckRow: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -97,7 +97,7 @@ private struct WithdrawalCheckRow: View {
             .background(theme.colors.surfaceRaised, in: theme.shapes.card)
             .contentShape(theme.shapes.card)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(UnhighlightedButtonStyle())
         // 직접 그린 토글이라 VoiceOver에는 시스템 토글로 켜짐과 꺼짐을 알립니다.
         .accessibilityRepresentation {
             Toggle(isOn: Binding(get: { isChecked }, set: { _ in onToggle() })) {
@@ -105,5 +105,11 @@ private struct WithdrawalCheckRow: View {
                 Text(text.detail)
             }
         }
+    }
+}
+
+private struct UnhighlightedButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
     }
 }

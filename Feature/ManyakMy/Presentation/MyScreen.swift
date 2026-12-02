@@ -117,74 +117,76 @@ struct MyContent: View {
 
     var body: some View {
         List {
-            Section {
-                MyProfileHeader(
-                    model: state.header,
-                    onEdit: { onNavigate(.profileEdit) },
-                    onRetry: onRetryProfile,
-                    onLink: onLink
-                )
-                .myBareListRow(theme)
+            Group {
+                Section {
+                    MyProfileHeader(
+                        model: state.header,
+                        onEdit: { onNavigate(.profileEdit) },
+                        onRetry: onRetryProfile,
+                        onLink: onLink
+                    )
+                    .myBareListRow(theme)
+                }
+                // 프로필 머리와 이프 묶음은 한 덩어리로 보이게 사이를 좁힙니다.
+                .listSectionSpacing(.compact)
+                Section {
+                    MyCreditCard(balance: state.profile?.creditBalance, onCharge: onCharge)
+                        .listRowBackground(theme.colors.surfaceRaised)
+                }
+                MySection(MyText.sectionPersona) {
+                    MyMenuRow(MyText.personaManage, icon: .personalCard) { onNavigate(.personaList) }
+                }
+                MySection(MyText.sectionEvent) {
+                    MyInviteMenuRow(inviteReward: state.inputs.inviteReward, layout: .listRow) { onNavigate(.invite) }
+                }
+                MySection(MyText.sectionDisplay) {
+                    themeRow
+                }
+                MySection(MyText.sectionNotification) {
+                    MyMenuRow(MyText.notificationSettings, icon: .bell) { onNavigate(.notificationSettings) }
+                    MyMenuRow(
+                        MyText.notices,
+                        icon: .megaphone,
+                        badge: hasNewNotice ? MyText.noticeNewBadge : nil
+                    ) { onNavigate(.noticeList) }
+                }
+                MySection(MyText.sectionEtc) {
+                    MyMenuRow(MyText.feedback, icon: .mailbox) { onNavigate(.feedback) }
+                    MyMenuRow(MyText.openSourceLicense, icon: .bookOpen) { onNavigate(.openSourceLicenses) }
+                    MyMenuRow(
+                        MyText.appVersion,
+                        icon: .programming,
+                        trailingText: state.appVersion ?? MyText.appVersionUnknown
+                    )
+                }
+                MySection(MyText.sectionAccount) {
+                    MyMenuRow(
+                        MyText.logout,
+                        icon: .logout,
+                        trailing: .none,
+                        isInProgress: state.isLoggingOut,
+                        action: onLogout
+                    )
+                    MyMenuRow(MyText.withdrawal, icon: .userX, tone: .danger) { onNavigate(.withdrawal) }
+                }
+                // 푸터는 위쪽 구분선과 여백을 직접 가지므로 목록의 섹션 간격은 좁힙니다.
+                .listSectionSpacing(.compact)
+                Section {
+                    ManyakBusinessInfoFooter(
+                        onOpenTerms: { onNavigate(.legal(.terms)) },
+                        onOpenPrivacy: { onNavigate(.legal(.privacy)) }
+                    )
+                    .myBareListRow(theme)
+                }
             }
-            // 프로필 머리와 이프 묶음은 한 덩어리로 보이게 사이를 좁힙니다.
-            .listSectionSpacing(.compact)
-            Section {
-                MyCreditCard(balance: state.profile?.creditBalance, onCharge: onCharge)
-                    .listRowBackground(theme.colors.surfaceRaised)
-            }
-            MySection(MyText.sectionPersona) {
-                MyMenuRow(MyText.personaManage, icon: .personalCard) { onNavigate(.personaList) }
-            }
-            MySection(MyText.sectionEvent) {
-                MyInviteMenuRow(inviteReward: state.inputs.inviteReward, layout: .listRow) { onNavigate(.invite) }
-            }
-            MySection(MyText.sectionDisplay) {
-                themeRow
-            }
-            MySection(MyText.sectionNotification) {
-                MyMenuRow(MyText.notificationSettings, icon: .bell) { onNavigate(.notificationSettings) }
-                MyMenuRow(
-                    MyText.notices,
-                    icon: .megaphone,
-                    badge: hasNewNotice ? MyText.noticeNewBadge : nil
-                ) { onNavigate(.noticeList) }
-            }
-            MySection(MyText.sectionEtc) {
-                MyMenuRow(MyText.feedback, icon: .mailbox) { onNavigate(.feedback) }
-                MyMenuRow(MyText.openSourceLicense, icon: .bookOpen) { onNavigate(.openSourceLicenses) }
-                MyMenuRow(
-                    MyText.appVersion,
-                    icon: .programming,
-                    trailingText: state.appVersion ?? MyText.appVersionUnknown
-                )
-            }
-            MySection(MyText.sectionAccount) {
-                MyMenuRow(
-                    MyText.logout,
-                    icon: .logout,
-                    trailing: .none,
-                    isInProgress: state.isLoggingOut,
-                    action: onLogout
-                )
-                MyMenuRow(MyText.withdrawal, icon: .userX, tone: .danger) { onNavigate(.withdrawal) }
-            }
-            // 푸터는 위쪽 구분선과 여백을 직접 가지므로 목록의 섹션 간격은 좁힙니다.
-            .listSectionSpacing(.compact)
-            Section {
-                ManyakBusinessInfoFooter(
-                    onOpenTerms: { onNavigate(.legal(.terms)) },
-                    onOpenPrivacy: { onNavigate(.legal(.privacy)) }
-                )
-                .myBareListRow(theme)
-            }
+            // 로그아웃은 되돌리지 않으므로 정리가 끝나 루트가 바뀔 때까지 다른 이동도 받지 않습니다. 스크롤은 둡니다.
+            .disabled(state.isLoggingOut)
         }
         .listStyle(.insetGrouped)
         // 프로필 머리가 제목 바로 아래 오도록 첫 섹션 위의 기본 여백을 없앱니다. 머리는 자기 여백을 가집니다.
         .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(theme.colors.surface)
-        // 로그아웃은 되돌리지 않으므로 정리가 끝나 루트가 바뀔 때까지 다른 이동도 받지 않습니다.
-        .disabled(state.isLoggingOut)
     }
 
     /// 행을 누르면 세 값이 담긴 시스템 메뉴가 열리고 지금 값에 체크가 붙습니다.
