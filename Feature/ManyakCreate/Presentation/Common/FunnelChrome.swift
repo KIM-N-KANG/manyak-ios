@@ -38,23 +38,15 @@ struct FunnelDraftSave {
 }
 
 extension View {
-    /// 간편 제작 화면의 헤더입니다. 뒤로 버튼 없이 가운데 제목과 오른쪽 임시 저장, 닫기를 둡니다.
-    func funnelHeader(title: String, draftSave: FunnelDraftSave, onClose: @escaping () -> Void) -> some View {
-        modifier(FunnelHeader(title: title, draftSave: draftSave, onClose: onClose))
-    }
-}
-
-extension View {
-    /// 간편 제작 화면의 시스템 내비게이션 바입니다. 뒤로 버튼 없이 가운데 제목과 오른쪽 임시 저장, 닫기를 둡니다.
-    /// 제목과 버튼의 글꼴, 바탕과 터치 영역은 시스템이 줍니다.
+    /// 간편 제작 화면의 시스템 내비게이션 바입니다. 뒤로 버튼 없이 왼쪽 제목과 오른쪽 임시 저장, 닫기를 둡니다.
+    /// 버튼의 바탕과 터치 영역은 시스템이 줍니다.
     func funnelNavigationBar(
         title: String,
         draftSave: FunnelDraftSave,
         onClose: @escaping () -> Void
     ) -> some View {
-        navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .navigationBarBackButtonHidden(true)
+        navigationBarBackButtonHidden(true)
+            .createLeadingTitle(title)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     FunnelDraftSaveButton(draftSave: draftSave)
@@ -67,6 +59,18 @@ extension View {
                         action: onClose
                     )
                 }
+            }
+    }
+
+    /// 제작 화면의 막대 제목입니다. 가운데가 아니라 왼쪽에 두고, 시스템 뒤로 버튼이 있으면 그 옆에 둡니다.
+    func createLeadingTitle(_ title: String) -> some View {
+        toolbarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    CreateBarTitle(title: title)
+                }
+                // 제목은 버튼이 아니라 시스템이 조작 요소에 두르는 바탕을 두지 않습니다.
+                .sharedBackgroundVisibility(.hidden)
             }
     }
 
@@ -95,7 +99,27 @@ extension View {
     }
 }
 
-/// 임시 저장 버튼입니다. 요청 중에는 같은 폭에 진행 표시를 겹쳐, 버튼 폭에 따라 정렬이 바뀌는 시스템 제목이 흔들리지 않게 합니다.
+/// 막대 왼쪽 제목입니다. 다른 화면의 시스템 막대 제목과 같은 글꼴과 세로 위치가 되도록 앱 글자 스타일을 풀고
+/// 시스템 막대 글꼴에 제목 굵기만 줍니다. 앱 글꼴은 행간 안에서 글자가 위로 치우쳐 버튼보다 높아 보입니다.
+private struct CreateBarTitle: View {
+    @Environment(\.manyakTheme) private var theme
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(nil)
+            .lineHeight(nil)
+            .tracking(0)
+            .fontWeight(.semibold)
+            .foregroundStyle(theme.colors.text)
+            .lineLimit(1)
+            // 막대가 앞쪽 항목에 주는 폭은 글자 폭보다 좁아 그대로 두면 말줄임되므로 글자 폭을 그대로 씁니다.
+            .fixedSize()
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// 임시 저장 버튼입니다. 요청 중에는 같은 폭에 진행 표시를 겹쳐, 버튼 폭이 바뀌어 막대 항목이 흔들리지 않게 합니다.
 private struct FunnelDraftSaveButton: View {
     @Environment(\.manyakTheme) private var theme
     let draftSave: FunnelDraftSave
@@ -114,40 +138,6 @@ private struct FunnelDraftSaveButton: View {
         .lineHeight(nil)
         .tracking(0)
         .disabled(!draftSave.isEnabled)
-    }
-}
-
-private struct FunnelHeader: ViewModifier {
-    @Environment(\.manyakTheme) private var theme
-    let title: String
-    let draftSave: FunnelDraftSave
-    let onClose: () -> Void
-
-    func body(content: Content) -> some View {
-        content
-            .navigationBarBackButtonHidden(true)
-            .toolbarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(title)
-                        .manyakTextStyle(theme.typography.bodyLargeStrong)
-                        .foregroundStyle(theme.colors.text)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    FunnelDraftSaveButton(draftSave: draftSave)
-                }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: onClose) {
-                        Image(ManyakIcon.close)
-                            .resizable()
-                            .frame(width: theme.sizes.toolbarIcon, height: theme.sizes.toolbarIcon)
-                            .foregroundStyle(theme.colors.text)
-                    }
-                    .accessibilityLabel(CreateText.text("create_close_funnel"))
-                }
-            }
     }
 }
 
@@ -186,12 +176,11 @@ struct FunnelFooter: View {
         .padding(.horizontal, theme.spacing.gutter)
         .padding(.top, error == nil ? 0 : theme.spacing.compact)
         .padding(.bottom, theme.spacing.gutter)
-        .background(theme.colors.surface)
     }
 }
 
 /// 키워드 칩입니다. 선택 변화가 반응이라 눌림 덮개가 없습니다. 상한에 닿으면 고르지 않은 칩을 흐리게 막습니다.
-/// 폭을 채우는 칩(추가 정보 추천)은 문구를 여러 줄로 다 보입니다.
+/// 한 줄 칩은 캡슐이고, 폭을 채우는 칩(추가 정보 추천)은 문구를 여러 줄로 다 보이도록 둥근 사각형입니다.
 struct KeywordChip: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -203,36 +192,41 @@ struct KeywordChip: View {
 
     var body: some View {
         Button(action: action) {
-            Text(label)
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .lineLimit(fillsWidth ? nil : 1)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
-                .foregroundStyle(
-                    isSelected ? theme.colors.textBrand : isEnabled ? theme.colors.text : theme.colors.textDisabled
-                )
-                .padding(.horizontal, theme.spacing.controlHorizontal)
-                .padding(.vertical, theme.spacing.controlVertical)
-                .frame(minHeight: theme.sizes.input)
-                .background(
-                    isSelected ? theme.colors.backgroundBrandSubtle : theme.colors.surfaceRaised,
-                    in: theme.shapes.control
-                )
-                .overlay {
-                    theme.shapes.control.strokeBorder(
-                        isSelected ? theme.colors.borderBrand : theme.colors.border,
-                        lineWidth: theme.sizes.borderWidth
-                    )
-                }
-                .contentShape(theme.shapes.control)
+            if fillsWidth {
+                chip(in: theme.shapes.control)
+            } else {
+                chip(in: theme.shapes.pill)
+            }
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
+
+    private func chip(in shape: some InsettableShape) -> some View {
+        Text(label)
+            .manyakTextStyle(theme.typography.bodyMedium)
+            .lineLimit(fillsWidth ? nil : 1)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
+            .foregroundStyle(
+                isSelected ? theme.colors.textBrand : isEnabled ? theme.colors.text : theme.colors.textDisabled
+            )
+            .padding(.horizontal, theme.spacing.controlHorizontal)
+            .padding(.vertical, theme.spacing.controlVertical)
+            .frame(minHeight: theme.sizes.input)
+            .background(isSelected ? theme.colors.backgroundBrandSubtle : theme.colors.surfaceRaised, in: shape)
+            .overlay {
+                shape.strokeBorder(
+                    isSelected ? theme.colors.borderBrand : theme.colors.border,
+                    lineWidth: theme.sizes.borderWidth
+                )
+            }
+            .contentShape(shape)
+    }
 }
 
-/// "키워드 추가", "인물 추가" 버튼입니다. 키워드 칩 모양에 채움과 `+` 아이콘을 둡니다.
+/// "키워드 추가", "인물 추가" 버튼입니다. 키워드 칩과 같은 캡슐에 채움과 `+` 아이콘을 둡니다.
 struct KeywordAddButton: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -254,13 +248,13 @@ struct KeywordAddButton: View {
             .padding(.horizontal, theme.spacing.controlHorizontal)
             .padding(.vertical, theme.spacing.controlVertical)
             .frame(minHeight: theme.sizes.input)
-            .background(theme.colors.backgroundNeutral, in: theme.shapes.control)
+            .background(theme.colors.backgroundNeutral, in: theme.shapes.pill)
             .overlay {
-                theme.shapes.control.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth)
+                theme.shapes.pill.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth)
             }
-            .contentShape(theme.shapes.control)
+            .contentShape(theme.shapes.pill)
         }
-        .buttonStyle(.manyakPressable(theme.shapes.control))
+        .buttonStyle(.manyakPressable(theme.shapes.pill))
         .disabled(!isEnabled)
     }
 }

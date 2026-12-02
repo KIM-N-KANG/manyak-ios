@@ -7,6 +7,7 @@
     import ManyakMy
     import ManyakNotification
     import ManyakReport
+    import ManyakStudio
     import SwiftUI
 
     /// 앱 셸과 라우터가 붙기 전의 화면을 실제 앱 창에서 바로 띄우는 Debug 전용 진입입니다. 출시 빌드에는 들어가지 않습니다.
@@ -31,6 +32,8 @@
         case chatRoom
         case storyline
         case additionalInfo
+        case studio
+        case keyword
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -59,6 +62,34 @@
             case .storyline: StorylinePreview()
             // 상태는 `-additionalInfoScenario`로 고릅니다.
             case .additionalInfo: AdditionalInfoPreview()
+            // 상태는 `-studioScenario`로 고릅니다. 탭 루트 헤더와 종 버튼은 앱 셸처럼 붙입니다.
+            case .studio: StudioTabPreview()
+            // 상태는 `-keywordScenario`로 고릅니다.
+            case .keyword: KeywordPreview()
+            }
+        }
+    }
+
+    /// 제작 탭 루트를 앱 셸과 같은 헤더로 그립니다. 목록은 서버 대신 확인용 Store가 줍니다.
+    private struct StudioTabPreview: View {
+        @State private var store = StudioPreview.makeStore()
+
+        var body: some View {
+            NavigationStack {
+                StudioScreen(
+                    store: store,
+                    refreshToken: 0,
+                    onCreate: {},
+                    onResume: { _ in },
+                    onOpenStory: { _ in },
+                    onOpenSubmission: { _ in }
+                )
+                .tabRootHeader(.studio)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NotificationBellButton(hasUnread: false) {}
+                    }
+                }
             }
         }
     }
