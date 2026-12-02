@@ -67,7 +67,8 @@ struct StoryReportSheet: View {
             VStack(spacing: 0) {
                 ForEach(Array(StoryReportReason.allCases.enumerated()), id: \.element) { index, reason in
                     if index > 0 {
-                        theme.colors.border
+                        // border는 다크에서 카드 바탕과 같은 색이라 보이지 않아 입력창의 옅은 경계 색을 씁니다.
+                        theme.colors.borderInputSubtle
                             .frame(height: theme.sizes.borderWidth)
                             .padding(.leading, theme.spacing.gutter)
                     }
