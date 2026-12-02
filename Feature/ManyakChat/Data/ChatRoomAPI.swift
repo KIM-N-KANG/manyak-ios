@@ -20,6 +20,21 @@ public struct ChatRoomAPI: ChatDetailSource, ChatChoicesGenerating, ChatModelSou
             .map { $0.compactMap(\.entity) }
     }
 
+    /// 응답 본문의 유효 모델은 쓰지 않습니다. 화면은 사용자가 고른 값을 기준으로 둡니다.
+    public func changeSettings(
+        chatId: String,
+        _ change: ChatSettingsChange
+    ) async throws(CancellationError)
+        -> DomainResult<Void>
+    {
+        let body: ChatSettingsRequestDTO =
+            switch change {
+            case .model(let code): ChatSettingsRequestDTO(model: code, longResponse: nil)
+            case .longResponse(let enabled): ChatSettingsRequestDTO(model: nil, longResponse: enabled)
+            }
+        return try await client.send(HTTPRequest(.patch, "chats/\(chatId)", body: body))
+    }
+
     /// 응답 본문의 추천은 그리지 않지만 본문이 없으면 실패로 봅니다.
     public func generateChoices(chatId: String, turnId: Int64) async throws(CancellationError) -> DomainResult<Void> {
         try await client.send(HTTPRequest(.post, "chats/\(chatId)/turns/\(turnId)/choices"), decoding: ChoicesDTO.self)
@@ -35,6 +50,12 @@ public struct ChatRoomAPI: ChatDetailSource, ChatChoicesGenerating, ChatModelSou
     public func createShare(chatId: String) async throws(CancellationError) -> DomainResult<String> {
         try await client.send(HTTPRequest(.post, "chats/\(chatId)/shares"), decoding: ChatShareDTO.self).map(\.shareId)
     }
+}
+
+/// 바꾼 필드만 싣습니다. 서버는 `null`을 거절하는데 합성된 인코딩이 `nil` 필드를 키째 뺍니다.
+struct ChatSettingsRequestDTO: Encodable, Sendable {
+    let model: String?
+    let longResponse: Bool?
 }
 
 struct ChatShareDTO: Decodable, Sendable {

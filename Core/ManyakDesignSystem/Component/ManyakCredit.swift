@@ -48,7 +48,7 @@ public struct ManyakCreditAmount: View {
     static let placeholder = "000"
 
     /// 문구가 한국어 하나뿐이라 기기 지역 설정과 관계없이 한국어 규칙으로 천 단위를 끊습니다.
-    static func formatted(_ amount: Int) -> String {
+    public static func formatted(_ amount: Int) -> String {
         amount.formatted(.number.grouping(.automatic).locale(Locale(identifier: "ko_KR")))
     }
 }

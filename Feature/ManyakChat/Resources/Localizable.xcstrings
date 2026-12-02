@@ -166,6 +166,17 @@
         }
       }
     },
+    "chat_composer_turn_credit_cost": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 이프"
+          }
+        }
+      }
+    },
     "chat_list_deleted_story": {
       "extractionState": "manual",
       "localizations": {
@@ -177,6 +188,50 @@
         }
       }
     },
+    "chat_model_aurora_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "풍부한 묘사로 몰입감을 더해요"
+          }
+        }
+      }
+    },
+    "chat_model_change_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 모델을 바꾸지 못했어요"
+          }
+        }
+      }
+    },
+    "chat_model_group": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 모델"
+          }
+        }
+      }
+    },
+    "chat_model_lite_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "빠르고 가볍게 주고받아요"
+          }
+        }
+      }
+    },
     "chat_model_open": {
       "extractionState": "manual",
       "localizations": {
@@ -184,6 +239,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "AI 모델 선택, %@"
+          }
+        }
+      }
+    },
+    "chat_model_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅 응답"
+          }
+        }
+      }
+    },
+    "chat_realtime_image_nudge_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "확인"
+          }
+        }
+      }
+    },
+    "chat_realtime_image_nudge_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화에 따라 달라지는 인물의 모습을 볼 수 있어요"
+          }
+        }
+      }
+    },
+    "chat_realtime_image_nudge_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실시간 이미지를 켜보세요"
+          }
+        }
+      }
+    },
+    "chat_response_length_group": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "응답 길이"
+          }
+        }
+      }
+    },
+    "chat_response_long": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "긴 응답"
+          }
+        }
+      }
+    },
+    "chat_response_long_change_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "긴 응답 설정을 바꾸지 못했어요"
+          }
+        }
+      }
+    },
+    "chat_response_long_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한 번에 더 많은 장면을 보여줘요"
           }
         }
       }
@@ -624,6 +767,215 @@
           "stringUnit": {
             "state": "translated",
             "value": "답변을 작성하고 있어요"
+          }
+        }
+      }
+    },
+    "chat_settings_block_input": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "블럭 입력"
+          }
+        }
+      }
+    },
+    "chat_settings_block_input_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상황과 대사를 나눠서 입력해요"
+          }
+        }
+      }
+    },
+    "chat_settings_choices": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 추천 입력"
+          }
+        }
+      }
+    },
+    "chat_settings_choices_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI가 다음 전개를 추천해줘요"
+          }
+        }
+      }
+    },
+    "chat_settings_group_features": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅 기능"
+          }
+        }
+      }
+    },
+    "chat_settings_group_input_mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력 모드"
+          }
+        }
+      }
+    },
+    "chat_settings_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅 설정"
+          }
+        }
+      }
+    },
+    "chat_settings_realtime_image": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실시간 이미지"
+          }
+        }
+      }
+    },
+    "chat_settings_realtime_image_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화에 따라 인물 한 명의 표정과 모습이 달라져요"
+          }
+        }
+      }
+    },
+    "chat_settings_realtime_image_notice": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실시간 이미지 안내"
+          }
+        }
+      }
+    },
+    "chat_settings_realtime_image_notice_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지를 만들지 못한 경우 사용된 이프가 자동으로 취소돼요"
+          }
+        }
+      }
+    },
+    "chat_settings_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅 설정"
+          }
+        }
+      }
+    },
+    "chat_turn_cost_info_model_long_response": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, 긴 응답"
+          }
+        }
+      }
+    },
+    "chat_turn_cost_info_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이프 안내"
+          }
+        }
+      }
+    },
+    "chat_turn_cost_info_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한 턴에 쓰는 이프"
+          }
+        }
+      }
+    },
+    "chat_turn_cost_info_total": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "합계"
+          }
+        }
+      }
+    },
+    "chat_turn_cost_info_trial_remaining": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무료 체험 %lld회 남음"
+          }
+        }
+      }
+    },
+    "chat_turn_cost_info_trial_unlimited": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무료 체험 무제한"
+          }
+        }
+      }
+    },
+    "chat_turn_cost_info_turn": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 응답"
           }
         }
       }

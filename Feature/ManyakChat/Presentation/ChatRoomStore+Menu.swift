@@ -249,6 +249,8 @@ extension ChatRoomStore {
     func openCreditShortage() {
         guard !state.shortage.isPresented else { return }
         analytics.track(.chatShortageShown)
+        // 생성 중에도 설정 시트를 열 수 있어 402가 그 위로 오면 설정 시트를 걷고 엽니다.
+        if state.settings.sheet != nil { dispatch(.settings(.sheetChanged(nil))) }
         shortageController.handle(.open, state: state.shortage, store: self) { _ throws(CancellationError) in false }
     }
 
@@ -265,5 +267,6 @@ extension ChatRoomStore {
             dispatch(.menu(.historyClosed))
         }
         if state.menu.isDeleteConfirmPresented { dispatch(.menu(.deleteConfirmationChanged(false))) }
+        if state.settings.sheet != nil { dispatch(.settings(.sheetChanged(nil))) }
     }
 }

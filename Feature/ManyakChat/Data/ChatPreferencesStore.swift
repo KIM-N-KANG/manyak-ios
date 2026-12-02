@@ -9,6 +9,9 @@ public struct ChatPreferencesStore: ChatDevicePreferences, @unchecked Sendable {
     static let inputModeKey = "chat_input_mode"
     static let choicesKey = "chat_choices_enabled"
     static let realtimeImageKey = "chat_realtime_image_enabled"
+    static let completedTurnCountKey = "chat_completed_turn_count"
+    /// 안내 판정은 2회 순간 한 번이라 그 너머는 세지 않습니다.
+    static let completedTurnCountCap = 3
 
     private let defaults: UserDefaults
 
@@ -40,5 +43,11 @@ public struct ChatPreferencesStore: ChatDevicePreferences, @unchecked Sendable {
 
     public func setRealtimeImageEnabled(_ enabled: Bool) {
         defaults.set(enabled, forKey: Self.realtimeImageKey)
+    }
+
+    public func recordCompletedTurn() -> Int? {
+        let next = min(defaults.integer(forKey: Self.completedTurnCountKey) + 1, Self.completedTurnCountCap)
+        defaults.set(next, forKey: Self.completedTurnCountKey)
+        return next
     }
 }
