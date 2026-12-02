@@ -57,6 +57,7 @@ public struct ChatRoomScreen: View {
                     if let model = state.selectedModel {
                         ToolbarItem(placement: .topBarTrailing) {
                             ChatModelButton(name: model.name) { store.send(.modelTapped) }
+                                .disabled(state.menu.isDeleting)
                         }
                         ToolbarSpacer(.fixed, placement: .topBarTrailing)
                     }
