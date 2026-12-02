@@ -2,6 +2,7 @@ import Foundation
 import ManyakAnalytics
 import ManyakCommon
 import ManyakNetwork
+import ManyakReport
 import ManyakTesting
 import Synchronization
 
@@ -65,6 +66,7 @@ final class AnalyticsLog: AnalyticsTracking {
     private let tracked = Mutex<[AnalyticsEvent]>([])
 
     var names: [String] { tracked.withLock { $0.map(\.name) } }
+    var events: [AnalyticsEvent] { tracked.withLock { $0 } }
 
     func track(_ event: AnalyticsEvent) {
         tracked.withLock { $0.append(event) }
@@ -91,6 +93,7 @@ final class FakeStudioLists: StudioLists {
         var submissions: DomainResult<[StorySubmission]> = .success([])
         var storyCalls = 0
         var submissionCalls = 0
+        var holdsSubmissions = false
     }
 
     private let state = Mutex(State())
@@ -105,6 +108,14 @@ final class FakeStudioLists: StudioLists {
     }
     var storyCalls: Int { state.withLock { $0.storyCalls } }
     var submissionCalls: Int { state.withLock { $0.submissionCalls } }
+    /// 제출본 삭제 요청입니다. 테스트가 결과를 줄 때까지 기다립니다.
+    let deletions = PendingCalls<Void>()
+    /// 켜면 제출본 목록 응답도 테스트가 줄 때까지 기다립니다.
+    let heldSubmissions = PendingCalls<[StorySubmission]>()
+    var holdsSubmissions: Bool {
+        get { state.withLock { $0.holdsSubmissions } }
+        set { state.withLock { $0.holdsSubmissions = newValue } }
+    }
 
     func myStories() async throws(CancellationError) -> DomainResult<[StudioStory]> {
         state.withLock { state in
@@ -114,11 +125,48 @@ final class FakeStudioLists: StudioLists {
     }
 
     func submissions() async throws(CancellationError) -> DomainResult<[StorySubmission]> {
-        state.withLock { state in
+        let (result, holds) = state.withLock { state in
             state.submissionCalls += 1
-            return state.submissions
+            return (state.submissions, state.holdsSubmissions)
         }
+        return holds ? try await heldSubmissions.call() : result
     }
+
+    func deleteSubmission(id: String) async throws(CancellationError) -> DomainResult<Void> {
+        try await deletions.call()
+    }
+}
+
+final class FakeStoryDeletion: StoryDeletion {
+    let calls = PendingCalls<Void>()
+
+    func deleteStory(id: String) async throws(CancellationError) -> DomainResult<Void> {
+        try await calls.call()
+    }
+}
+
+final class FakeStoryReports: StoryReporting {
+    func report(_ submission: StoryReportSubmission) async throws(CancellationError) -> DomainResult<Void> {
+        .success(())
+    }
+}
+
+struct NoCrashes: CrashReporting {
+    func setCrashKeys(_ keys: CrashKeys) {}
+    func recordNonFatal(_ error: DomainError) {}
+}
+
+@MainActor
+func studioOptions(deletion: FakeStoryDeletion = FakeStoryDeletion()) -> StudioOptionServices {
+    StudioOptionServices(
+        deletion: deletion,
+        reports: StoryReportSubmitter(
+            reports: FakeStoryReports(),
+            analytics: AnalyticsLog(),
+            crashes: NoCrashes(),
+            showToast: { _ in }
+        )
+    )
 }
 
 @MainActor
@@ -143,7 +191,15 @@ final class FakeProgress: CreationProgressAccess {
         refreshCompletionCalls += 1
     }
 
-    func discard(draftId: String, onServer: Bool) async -> Bool { true }
+    var discardSucceeds = true
+    private(set) var discarded: [String] = []
+
+    func discard(draftId: String, onServer: Bool) async -> Bool {
+        discarded.append(draftId)
+        guard discardSucceeds else { return false }
+        drafts.removeAll { $0.draftId == draftId && $0.onServer == onServer }
+        return true
+    }
 
     var deleteFails = false
 
@@ -163,4 +219,52 @@ final class FakeProgress: CreationProgressAccess {
     func send(_ change: CreationProgressChange) {
         for continuation in continuations { continuation.yield(change) }
     }
+}
+
+// MARK: 카드 값
+
+func draft(_ id: String, stage: CreationDraftSummary.Stage) -> CreationDraftSummary {
+    let resume: CreationDraftSummary.ResumePoint =
+        switch stage {
+        case .keyword: .keyword
+        case .generatingStorylines, .storyline: .storyline
+        case .additionalInfo: .additionalInfo(storylineIndex: 0)
+        case .general: .general
+        }
+    return CreationDraftSummary(draftId: id, stage: stage, resumePoint: resume, createdAt: nil, onServer: false)
+}
+
+func completed(_ requestId: String, storyId: String) -> CompletionRequestSummary {
+    CompletionRequestSummary(
+        requestId: requestId,
+        status: .completed(storyId: storyId, title: "제목"),
+        submittedAt: .now,
+        createdAt: nil
+    )
+}
+
+func story(_ id: String) -> StudioStory {
+    StudioStory(
+        id: id,
+        title: "제목",
+        oneLineIntro: "",
+        genres: [],
+        thumbnailURL: nil,
+        likeCount: 0,
+        turnCount: 0,
+        createdAt: nil,
+        visibility: .public
+    )
+}
+
+func submission(_ id: String, _ status: StorySubmission.Status) -> StorySubmission {
+    StorySubmission(
+        id: id,
+        status: status,
+        title: "",
+        thumbnailURL: nil,
+        submittedAt: nil,
+        issueCount: 0,
+        hasImageError: false
+    )
 }

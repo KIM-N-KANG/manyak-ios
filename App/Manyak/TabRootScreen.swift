@@ -58,6 +58,10 @@ struct TabRootScreen: View {
                 store: StudioStore(
                     lists: services.studioLists,
                     progress: services.creationProgress,
+                    options: StudioOptionServices(
+                        deletion: StoryDeletionAPI(client: services.authorizedClient),
+                        reports: services.reportSubmitter
+                    ),
                     analytics: services.analytics,
                     clock: services.clock,
                     tutorial: services.createTutorial
@@ -67,6 +71,7 @@ struct TabRootScreen: View {
                 onResume: { navigator.pushRoutes($0.resumeRoutes) },
                 onOpenStory: { navigator.push(.storyDetail(storyId: $0)) },
                 onOpenSubmission: { navigator.push(.generalResubmission(submissionId: $0)) },
+                onEditStory: { navigator.push(.storyEdit(storyId: $0)) },
                 onOpenHome: { navigator.switchTab(.home) }
             )
             .tabRootHeader(.studio)
