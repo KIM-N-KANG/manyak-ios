@@ -10,8 +10,8 @@ public enum ChatRoomIntent: Sendable {
     case appeared
     /// 방 오류 상태의 다시 시도입니다.
     case retry
-    /// 헤더의 모델 버튼입니다. 모델 시트를 붙이기 전까지는 아무것도 하지 않습니다.
-    case modelTapped
+    /// 채팅 응답(모델, 긴 응답)과 채팅 설정 시트, 실시간 이미지 안내입니다.
+    case settings(ChatSettingsIntent)
     /// 헤더 더보기 메뉴의 항목과 그 항목이 연 화면입니다.
     case menu(ChatMenuIntent)
     case shortage(CreditShortageIntent)
@@ -49,28 +49,11 @@ public enum ChatSuggestionIntent: Sendable {
     case retry
 }
 
-/// 입력 영역의 조작입니다. 글자 입력과 칸 변경은 `reduce`에서 반영하고 생성 중에는 바꾸지 않습니다.
-public enum ChatComposerIntent: Sendable {
-    case editBlock(id: Int, text: String)
-    /// 일반 입력의 글자입니다. 상황 추가로 강조를 감싼 결과도 이것으로 보냅니다.
-    case editPlain(String)
-    case addBlock(ChatInputBlock.Kind)
-    /// 일반 입력의 상황 추가를 눌렀습니다. 감싼 글자는 화면이 `editPlain`으로 보냅니다.
-    case situationInserted
-    /// 칸의 삭제 버튼입니다. 비어 있으면 바로 지우고 쓴 내용이 있으면 확인합니다.
-    case removeBlock(id: Int)
-    /// 삭제 확인입니다. 확인창이 닫히며 보내는 취소와 순서가 바뀌어도 되도록 대상을 싣습니다.
-    case confirmBlockRemoval(id: Int)
-    case cancelBlockRemoval
-    /// 생성 중에 잠긴 입력을 눌렀습니다.
-    case lockedInputTapped
-}
-
 public enum ChatRoomEvent: Sendable {
     case loadStarted
     case loaded(ChatDetail)
     case loadFailed
-    case modelsLoaded([ChatModel])
+    case settings(ChatSettingsEvent)
     case imageViewerChanged(URL?)
     case composer(ChatComposerEvent)
     case generation(ChatGenerationEvent)
@@ -106,14 +89,6 @@ public enum ChatGenerationEvent: Sendable {
     case roomFailed
 }
 
-public enum ChatComposerEvent: Sendable {
-    case blockEdited(id: Int, text: String)
-    case plainEdited(String)
-    case blockAdded(ChatInputBlock.Kind)
-    case blockRemoved(id: Int)
-    case blockRemovalRequested(id: Int?)
-}
-
 public enum ChatRoomEffect: Equatable, Sendable {
     /// 생성 중이라 입력을 받지 않는다고 짧게 알립니다. 반복해 누르면 직전 안내를 바꿉니다.
     case inputLocked
@@ -132,6 +107,9 @@ public enum ChatRoomEffect: Equatable, Sendable {
     case deleteFailed
     case historyRefreshFailed
     case attendance(AttendanceOutcome)
+    /// 고른 모델을 저장하지 못해 이전 모델로 되돌렸습니다.
+    case modelChangeFailed
+    case longResponseChangeFailed
 }
 
 public struct ChatRoomState: Equatable, Sendable {
@@ -166,6 +144,8 @@ public struct ChatRoomState: Equatable, Sendable {
     var sentCount = 0
     /// 고를 수 있는 모델입니다. 받지 못했으면 비어 있고 헤더에 모델 버튼을 두지 않습니다.
     var models: [ChatModel] = []
+    /// 채팅별 응답 설정과 채팅 설정 시트, 실시간 이미지 안내입니다.
+    public internal(set) var settings = ChatSettingsState()
     public internal(set) var menu = ChatMenuState()
     /// 이프 부족 시트입니다. 화면 테마와 글자 크기가 바뀌어도 유지합니다.
     public internal(set) var shortage = CreditShortageState()
@@ -224,7 +204,7 @@ public struct ChatRoomState: Equatable, Sendable {
 
     /// 이 채팅에 적용한 모델입니다. 목록에 없는 코드면 고를 것이 없어 없습니다.
     var selectedModel: ChatModel? {
-        guard let code = detail?.model else { return nil }
+        guard let code = settings.model else { return nil }
         return models.first { $0.code == code }
     }
 
@@ -272,6 +252,9 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         case share
         case delete
         case credit
+        /// 응답 설정 저장입니다. 앞 저장을 끊지 않도록 요청마다 따로 둡니다.
+        case settingsSave(Int)
+        case imageGuide
     }
 
     public let chatId: String
@@ -297,6 +280,9 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
     var interruptedGeneration = false
     /// 채워 넣은 추천입니다. 보낼 때 추천을 그대로 보냈는지 고쳐 보냈는지 가립니다.
     var filled: ChatFilledSuggestion?
+    /// 실시간 이미지 안내를 기다립니다. 저장하지 않아 방을 떠나면 사라집니다.
+    var imageGuidePending = false
+    var settingsSaveSerial = 0
 
     /// - Parameters:
     ///   - trials: 턴을 마친 뒤 체험 사용량을 다시 읽습니다. 비용 계산에도 씁니다.
@@ -357,8 +343,8 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             guard state.content == .failed, !isRunning(Work.load) else { return }
             analytics.track(.chatRetryButtonClicked(chatId: chatId))
             load()
-        case .modelTapped:
-            break
+        case .settings(let intent):
+            await handleSettings(intent)
         case .menu, .shortage, .report, .dismissForExternalEntry:
             await handleOverlays(intent)
         case .openImage(let url, let isCharacter):
@@ -496,7 +482,9 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         guard state.models.isEmpty else { return }
         let models = models
         launch(Work.models) { output throws(CancellationError) in
-            if case .success(let list) = try await models.chatModels() { await output.send(.modelsLoaded(list)) }
+            if case .success(let list) = try await models.chatModels() {
+                await output.send(.settings(.modelsLoaded(list)))
+            }
         }
     }
 
@@ -510,10 +498,15 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             state.detail = detail
             // 새 상세에서 사라진 그림의 뷰어는 닫습니다.
             if let url = state.imageViewerURL, !detail.contains(imageURL: url) { state.imageViewerURL = nil }
+            // 응답 설정은 진입 때 상세에서 한 번 받고 그 뒤로는 사용자가 고른 값이 기준입니다.
+            state.settings.model = detail.model
+            state.settings.longResponse = detail.longResponse
+            state.settings.savedModel = detail.model
+            state.settings.savedLongResponse = detail.longResponse
         case .loadFailed:
             state.loadFailed = true
-        case .modelsLoaded(let models):
-            state.models = models
+        case .settings(let event):
+            reduceSettings(&state, event)
         case .imageViewerChanged(let url):
             state.imageViewerURL = url
         case .composer(let event):
@@ -578,6 +571,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             if let detail { state.detail = detail }
             if let restoring, !state.composer.hasInput { state.composer.restore(restoring) }
         case .roomFailed:
+            state.lastGenerationConfirmed = false
             state.generation = nil
             state.generationProgress = nil
             state.detail = nil

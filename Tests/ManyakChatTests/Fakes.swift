@@ -30,15 +30,32 @@ final class FakeChatDetails: ChatDetailSource {
 }
 
 /// 모델 목록 대역입니다. 따로 정하지 않으면 바로 빈 목록을 돌려줍니다.
+/// 응답 설정 변경은 `settingsCalls`가 정하기 전까지 기다리고, 받은 변경을 `changes`에 남깁니다.
 final class FakeChatModels: ChatModelSource {
     private let result: Mutex<DomainResult<[ChatModel]>>
+    private let received = Mutex<[ChatSettingsChange]>([])
+    let settingsCalls = PendingCalls<Void>()
 
     init(_ result: DomainResult<[ChatModel]> = .success([])) {
         self.result = Mutex(result)
     }
 
+    var changes: [ChatSettingsChange] {
+        received.withLock { $0 }
+    }
+
     func chatModels() async throws(CancellationError) -> DomainResult<[ChatModel]> {
         result.withLock { $0 }
+    }
+
+    func changeSettings(
+        chatId: String,
+        _ change: ChatSettingsChange
+    ) async throws(CancellationError)
+        -> DomainResult<Void>
+    {
+        received.withLock { $0.append(change) }
+        return try await settingsCalls.call()
     }
 }
 
@@ -71,12 +88,26 @@ final class FakeChatPreferences: ChatDevicePreferences {
         var mode: ChatInputMode
         var choices: Bool
         var image: Bool
+        var completedTurns: Int
     }
 
     private let values: Mutex<Values>
 
-    init(inputMode: ChatInputMode = .block, choicesEnabled: Bool = true, realtimeImageEnabled: Bool = false) {
-        values = Mutex(Values(mode: inputMode, choices: choicesEnabled, image: realtimeImageEnabled))
+    /// - Parameter completedTurns: 기기에 이미 쌓인 정상 이어쓰기 수입니다. `nil`이면 기록을 읽거나 저장하지 못합니다.
+    init(
+        inputMode: ChatInputMode = .block,
+        choicesEnabled: Bool = true,
+        realtimeImageEnabled: Bool = false,
+        completedTurns: Int? = 0
+    ) {
+        values = Mutex(
+            Values(
+                mode: inputMode,
+                choices: choicesEnabled,
+                image: realtimeImageEnabled,
+                completedTurns: completedTurns ?? -1
+            )
+        )
     }
 
     var inputMode: ChatInputMode { values.withLock { $0.mode } }
@@ -85,6 +116,14 @@ final class FakeChatPreferences: ChatDevicePreferences {
     func setChoicesEnabled(_ enabled: Bool) { values.withLock { $0.choices = enabled } }
     var realtimeImageEnabled: Bool { values.withLock { $0.image } }
     func setRealtimeImageEnabled(_ enabled: Bool) { values.withLock { $0.image = enabled } }
+    var completedTurns: Int { values.withLock { $0.completedTurns } }
+    func recordCompletedTurn() -> Int? {
+        values.withLock { values in
+            guard values.completedTurns >= 0 else { return nil }
+            values.completedTurns = min(values.completedTurns + 1, 3)
+            return values.completedTurns
+        }
+    }
 }
 
 /// Store가 내보낸 Effect를 도착 순서대로 모읍니다.

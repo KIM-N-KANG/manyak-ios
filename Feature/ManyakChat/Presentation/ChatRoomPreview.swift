@@ -13,6 +13,9 @@
     /// 재생성은 마지막 턴의 응답을 새로 만듭니다. `-chatPreviewFails YES`면 조각을 다 흘린 뒤 확정하지 않고 실패합니다.
     /// `-chatPreviewEndingTurn <순번>`은 그 턴(1부터)을 엔딩 도달 턴으로 만듭니다. 마지막 턴이면 다시 생성 버튼이 없습니다.
     /// 회원 잔액은 `-chatPreviewBalance <잔액>`(기본 1200)이고 오늘 출석하지 않은 회원입니다. 메뉴의 서버 요청은 끝나지 않습니다.
+    /// 모델은 라이트 20(할인 `-chatPreviewPromotion <가격>`), 오로라 50이고 이미지 비용은 10입니다. 체험은 턴 3회 가운데
+    /// `-chatPreviewTrialsUsed <횟수>`(기본 3, 다 씀)를 썼고 이미지 체험은 다 썼습니다. `-chatPreviewSettingsFails YES`면 응답 설정 저장이
+    /// 1초 뒤 실패합니다. 기기 누적 이어쓰기는 1회에서 시작해 `-debugChatSend`로 한 번 보내면 실시간 이미지 안내가 열립니다.
     public struct ChatRoomPreview: View {
         @State private var store: ChatRoomStore
 
@@ -39,7 +42,7 @@
                     ),
                     choices: room,
                     preferences: PreviewPreferences(),
-                    trials: nil,
+                    trials: PreviewCreditData(),
                     credits: PreviewCredit(
                         MemberCredit(
                             balance: defaults.object(forKey: "chatPreviewBalance") == nil
@@ -47,6 +50,7 @@
                             attendedToday: false
                         )
                     ),
+                    policies: PreviewCreditData(),
                     menu: ChatRoomMenuServices(
                         actions: PreviewMenu(),
                         starter: PreviewMenu(),
@@ -128,7 +132,29 @@
         }
 
         func chatModels() async throws(CancellationError) -> DomainResult<[ChatModel]> {
-            .success([ChatModel(code: "LITE", name: "라이트"), ChatModel(code: "AURORA", name: "오로라")])
+            let defaults = UserDefaults.standard
+            let promotion =
+                defaults.object(forKey: "chatPreviewPromotion") == nil
+                ? nil : defaults.integer(forKey: "chatPreviewPromotion")
+            return .success([
+                ChatModel(code: "LITE", name: "라이트", turnCost: 20, promotionTurnCost: promotion),
+                ChatModel(code: "AURORA", name: "오로라", turnCost: 50),
+            ])
+        }
+
+        func changeSettings(
+            chatId: String,
+            _ change: ChatSettingsChange
+        ) async throws(CancellationError)
+            -> DomainResult<Void>
+        {
+            guard UserDefaults.standard.bool(forKey: "chatPreviewSettingsFails") else { return .success(()) }
+            do {
+                try await Task.sleep(for: .seconds(1))
+            } catch {
+                throw CancellationError()
+            }
+            return .failure(.unknown)
         }
 
         /// 이어받던 생성을 확정합니다. 재생성은 대상 턴의 응답을 바꾸고 이어쓰기는 턴을 하나 더합니다.
@@ -229,6 +255,39 @@
         func setChoicesEnabled(_ enabled: Bool) {}
         var realtimeImageEnabled: Bool { false }
         func setRealtimeImageEnabled(_ enabled: Bool) {}
+        private let completedTurns = Mutex(1)
+        func recordCompletedTurn() -> Int? {
+            completedTurns.withLock { count in
+                count = min(count + 1, 3)
+                return count
+            }
+        }
+    }
+
+    @Observable
+    private final class PreviewCreditData: TrialsAccess, CreditPolicyAccess {
+        var trials: Trials? = {
+            let defaults = UserDefaults.standard
+            let used =
+                defaults.object(forKey: "chatPreviewTrialsUsed") == nil
+                ? 3 : defaults.integer(forKey: "chatPreviewTrialsUsed")
+            return Trials(
+                chatTurn: TrialUsage(used: used, limit: 3),
+                chatImage: TrialUsage(used: 3, limit: 3),
+                storyCreation: TrialUsage(used: 1, limit: 1),
+                storylineGeneration: TrialUsage(used: 1, limit: 1)
+            )
+        }()
+        var policy: CreditPolicy? = CreditPolicy(
+            signupReward: 1000,
+            inviteReward: 100,
+            inviteMonthlyCap: 5,
+            attendanceReward: 100,
+            storyCreationCost: 250,
+            chatImageCost: 10
+        )
+
+        func refresh() async throws(CancellationError) {}
     }
 
     private struct PreviewAnalytics: AnalyticsTracking, CrashReporting {

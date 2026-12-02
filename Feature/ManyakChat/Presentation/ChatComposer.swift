@@ -24,6 +24,8 @@ struct ChatComposer: View {
     let isLocked: Bool
     /// 입력이 비었을 때 보낼 추천이 있는지입니다. 추천이 꺼져 있으면 `nil`입니다.
     let randomSendAvailability: Bool?
+    /// 전송 왼쪽 비용 버튼의 값입니다.
+    let cost: ChatCostSummary
     /// 블럭 목록과 일반 입력칸의 최대 높이입니다. 넘으면 그 안에서 스크롤합니다.
     let maxInputHeight: CGFloat
     /// 늘 때마다 입력칸의 초점을 뺍니다.
@@ -31,6 +33,8 @@ struct ChatComposer: View {
     /// 입력칸 초점이 생기거나 사라졌습니다.
     var onEditingChange: (Bool) -> Void = { _ in }
     let onIntent: (ChatComposerIntent) -> Void
+    /// 작성 버튼 오른쪽의 설정 버튼입니다. 생성 중에도 엽니다.
+    let onSettings: () -> Void
     let onSend: () -> Void
 
     var body: some View {
@@ -100,6 +104,8 @@ struct ChatComposer: View {
             }
             HStack(spacing: theme.spacing.compact) {
                 chipRow
+                ChatCostButton(summary: cost)
+                    .padding(.trailing, theme.spacing.inline - theme.spacing.compact)
                 sendButton
             }
             .padding(.horizontal, theme.spacing.gutter)
@@ -192,7 +198,11 @@ struct ChatComposer: View {
     // 유리 묶음(`GlassEffectContainer`)은 스크롤 영역의 잘림을 무시하고 그려 쓰지 않습니다.
     private var plainComposer: some View {
         VStack(alignment: .leading, spacing: theme.spacing.compact) {
-            chipRow
+            // 일반 입력은 입력칸이 전송 왼쪽을 쓰므로 비용 버튼을 전송 바로 위, 작성 버튼 줄 끝에 둡니다.
+            HStack(spacing: theme.spacing.compact) {
+                chipRow
+                ChatCostButton(summary: cost)
+            }
             HStack(alignment: .bottom, spacing: theme.spacing.compact) {
                 ComposerTextField(
                     text: Binding(
@@ -266,6 +276,7 @@ struct ChatComposer: View {
             ChatComposerChip(ChatText.addDialogue) { onIntent(.addBlock(.dialogue)) }
                 .disabled(isLocked || !draft.canAddBlock)
         }
+        ChatSettingsButton(action: onSettings)
     }
 
     private var sendButton: some View {
@@ -392,6 +403,27 @@ private struct ChatComposerChip: View {
         .buttonStyle(.glass)
         .buttonBorderShape(.capsule)
         .controlSize(.small)
+    }
+}
+
+/// 채팅 설정을 여는 톱니 버튼입니다. 작성 버튼과 같은 유리 모양이고 생성 중에도 누를 수 있습니다.
+private struct ChatSettingsButton: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(ManyakIcon.gear)
+                .resizable()
+                .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.labelSmall)
+                .foregroundStyle(theme.colors.text)
+                .frame(minHeight: theme.sizes.controlSmall)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .controlSize(.small)
+        .accessibilityLabel(ChatText.settingsOpen)
     }
 }
 

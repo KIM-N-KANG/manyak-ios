@@ -211,6 +211,8 @@ extension ChatRoomStore {
     ) {
         let step = ChatGenerationStep.follow(first: first, knownGenerationId: knownGenerationId)
         guard runGeneration(from: step, context: context) else { return }
+        // 기다리던 실시간 이미지 안내는 이 생성이 끝난 뒤 다시 잽니다.
+        cancel(Work.imageGuide)
         let progress = ChatGenerationProgress(context: context, generationId: knownGenerationId)
         dispatch(.generation(.started(view, progress, clearsComposer: first != nil && view.kind == .continue)))
         // 백그라운드에서 상세를 받아 이어받기를 시작했으면 복귀 때 새 차례 예산으로 다시 시작하게 곧바로 끊습니다.
@@ -262,6 +264,7 @@ extension ChatRoomStore {
             // 끊긴 작업의 뒤처리는 복귀가 이어서 합니다.
             guard !Task.isCancelled else { return }
             await self?.settled(restoringFilled: restoredFilled)
+            await self?.generationSettled(kind: context.kind)
         }
     }
 
