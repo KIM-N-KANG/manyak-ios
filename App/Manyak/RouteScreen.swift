@@ -166,7 +166,7 @@ struct RouteScreen: View {
         case .openSourceLicenses:
             OpenSourceLicensesScreen(licenses: OpenSourceLicense.bundled())
         case .chatRoom(let chatId):
-            ChatRoomScreen(
+            ChatRoomRoute(
                 store: ChatRoomStore(
                     chatId: chatId,
                     details: ChatRoomAPI(client: services.authorizedClient),
@@ -222,5 +222,28 @@ private struct RoutePlaceholder: View {
         theme.colors.surface
             .ignoresSafeArea()
             .toolbarTitleDisplayMode(.inline)
+    }
+}
+
+/// 채팅방에 장면 단계를 전달합니다. 알림 센터나 앱 전환기처럼 `inactive`에만 머무는 전환은 수신을 끊지 않습니다.
+private struct ChatRoomRoute: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var store: ChatRoomStore
+    let onBack: () -> Void
+
+    init(store: ChatRoomStore, onBack: @escaping () -> Void) {
+        _store = State(wrappedValue: store)
+        self.onBack = onBack
+    }
+
+    var body: some View {
+        ChatRoomScreen(store: store, onBack: onBack)
+            .onChange(of: scenePhase) { old, new in
+                if new == .background {
+                    store.send(.enteredBackground)
+                } else if old == .background {
+                    store.send(.leftBackground)
+                }
+            }
     }
 }
