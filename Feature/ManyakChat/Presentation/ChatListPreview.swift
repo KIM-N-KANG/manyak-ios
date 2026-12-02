@@ -2,6 +2,7 @@
     import Foundation
     import ManyakAnalytics
     import ManyakCommon
+    import ManyakReport
 
     /// 채팅 목록 확인용 Store입니다. 서버 없이 목록의 상태를 열어 캡처합니다. 출시 빌드에는 들어가지 않습니다.
     ///
@@ -23,6 +24,16 @@
                     refreshFails: defaults.bool(forKey: "chatListRefreshFails")
                 ),
                 changes: PreviewChatListChanges(),
+                options: ChatListOptionServices(
+                    actions: PreviewChatListActions(),
+                    reports: StoryReportSubmitter(
+                        reports: PreviewChatListActions(),
+                        analytics: PreviewChatListAnalytics(),
+                        crashes: PreviewChatListAnalytics(),
+                        showToast: { _ in }
+                    ),
+                    webURL: URL(string: "https://manyak.app")
+                ),
                 analytics: PreviewChatListAnalytics(),
                 clock: SystemClock()
             )
@@ -105,8 +116,38 @@
             func changes() -> AsyncStream<Void> { AsyncStream { _ in } }
         }
 
-        private struct PreviewChatListAnalytics: AnalyticsTracking {
+        private struct PreviewChatListAnalytics: AnalyticsTracking, CrashReporting {
             func track(_ event: AnalyticsEvent) {}
+            func setCrashKeys(_ keys: CrashKeys) {}
+            func recordNonFatal(_ error: DomainError) {}
+        }
+
+        /// 카드 옵션의 서버 요청입니다. 진행 중 모양을 캡처하도록 끝나지 않습니다.
+        private struct PreviewChatListActions: ChatMenuActions, StoryReporting {
+            func deleteChat(id: String) async throws(CancellationError) -> DomainResult<Void> {
+                try await Self.never()
+            }
+
+            func createShare(chatId: String) async throws(CancellationError) -> DomainResult<String> {
+                try await Self.never()
+            }
+
+            func forkChat(chatId: String, turnId: Int64) async throws(CancellationError) -> DomainResult<String> {
+                try await Self.never()
+            }
+
+            func report(_ submission: StoryReportSubmission) async throws(CancellationError) -> DomainResult<Void> {
+                try await Self.never()
+            }
+
+            private static func never<Value>() async throws(CancellationError) -> Value {
+                do {
+                    try await Task.sleep(for: .seconds(3600))
+                } catch {
+                    throw CancellationError()
+                }
+                throw CancellationError()
+            }
         }
     }
 #endif
