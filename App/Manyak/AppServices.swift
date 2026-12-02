@@ -58,6 +58,8 @@ final class AppServices {
     let recentStorySearches: RecentStorySearches
     /// 채팅 입력 방식, 추천과 실시간 이미지 같은 기기 설정입니다. 로그아웃해도 남깁니다.
     let chatPreferences: ChatPreferencesStore
+    /// 간편 제작 첫 진입 안내를 어디까지 마쳤는지입니다. 기기 기록이라 로그아웃해도 남깁니다.
+    let createTutorial: CreateTutorialStore
     /// 채팅 요청이 성공하면 목록에 알리는 통로입니다. 요청 계층과 목록 Store가 이 인스턴스를 함께 받습니다.
     let chatListChanges = ChatListChanges()
     /// 마이와 스토리 상세가 같은 목록과 생성 항목을 보도록 앱에 하나만 둡니다.
@@ -123,7 +125,7 @@ final class AppServices {
             let suites = UserDefaultsSuites()
         else { preconditionFailure("Info.plist의 서버 주소나 법적 문서 주소, 또는 UserDefaults suite 이름이 잘못됐습니다.") }
         self.links = links
-        memberDefaults = suites.member
+        (memberDefaults, createTutorial) = (suites.member, CreateTutorialStore(defaults: suites.device))
         webURL = (info["ManyakWebURL"] as? String).flatMap(URL.init(string:))
         appVersion = info["CFBundleShortVersionString"] as? String
         themeModes = ThemeModeStore(defaults: suites.device)

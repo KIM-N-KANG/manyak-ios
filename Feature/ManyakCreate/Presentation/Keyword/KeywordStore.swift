@@ -105,6 +105,8 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
     private let sessions: SimpleCreationSessions
     private let analytics: any AnalyticsTracking
     private let clock: any AppClock
+    /// 첫 진입 안내입니다. 인사와 키워드 단계를 이 화면에서 엽니다.
+    public let tutorial: CreateTutorialController
     private var hasAppeared = false
     private var saveCount = 0
     /// 검색어별 성공 결과입니다. 먼저 받은 것부터 지웁니다. 실패는 담지 않습니다.
@@ -116,6 +118,7 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
         resume: SimpleDraftResume?,
         catalog: any KeywordCatalogSource,
         progress: CreationProgressRepository,
+        tutorial: any CreateTutorialProgress,
         sessions: SimpleCreationSessions,
         analytics: any AnalyticsTracking,
         clock: any AppClock
@@ -127,7 +130,8 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
             drafts: progress,
             sessions: sessions,
             analytics: analytics,
-            clock: clock
+            clock: clock,
+            tutorial: tutorial
         )
     }
 
@@ -138,8 +142,10 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
         drafts: any SimpleDraftStorage,
         sessions: SimpleCreationSessions,
         analytics: any AnalyticsTracking,
-        clock: any AppClock
+        clock: any AppClock,
+        tutorial: (any CreateTutorialProgress)? = nil
     ) {
+        self.tutorial = CreateTutorialController(progress: tutorial, clock: clock, analytics: analytics)
         self.draftId = draftId
         self.resume = resume
         self.drafts = drafts

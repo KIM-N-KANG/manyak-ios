@@ -225,6 +225,7 @@ struct RouteScreen: View {
                     resume: resume?.simpleDraftResume,
                     catalog: SimpleCreationAPI(client: services.httpClient),
                     progress: services.creationProgress,
+                    tutorial: services.createTutorial,
                     sessions: services.creationSessions,
                     analytics: services.analytics,
                     clock: services.clock
@@ -240,6 +241,7 @@ struct RouteScreen: View {
                     requests: StorylineAPI(client: services.authorizedClient),
                     progress: services.creationProgress,
                     catalog: SimpleCreationAPI(client: services.httpClient),
+                    tutorial: services.createTutorial,
                     sessions: services.creationSessions,
                     analytics: services.analytics,
                     clock: services.clock
@@ -260,6 +262,7 @@ struct RouteScreen: View {
                     trials: services.trials,
                     members: services.memberProfiles,
                     attendance: CreditAPI(client: services.authorizedClient),
+                    tutorial: services.createTutorial,
                     analytics: services.analytics,
                     clock: services.clock
                 ),

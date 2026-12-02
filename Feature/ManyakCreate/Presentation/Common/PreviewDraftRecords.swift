@@ -1,5 +1,21 @@
 #if DEBUG
     import Foundation
+    import ManyakCommon
+
+    /// 확인 화면의 첫 진입 안내 기록입니다. 기기 기록을 읽거나 쓰지 않고 실행 인자로 시작 상태만 정합니다.
+    ///
+    /// `-createTutorialStage`로 마친 단계를 고릅니다. `none`은 아무 단계도 마치지 않은 처음이고, 나머지는 기록 값
+    /// (`intro`, `keyword`, `storyline`, `additional-info`)입니다. 인자가 없으면 안내를 열지 않습니다.
+    struct PreviewTutorialProgress: CreateTutorialProgress {
+        let finished: String?
+
+        static func fromArguments() -> PreviewTutorialProgress? {
+            guard let value = UserDefaults.standard.string(forKey: "createTutorialStage") else { return nil }
+            return PreviewTutorialProgress(finished: value == "none" ? nil : value)
+        }
+
+        func recordFinished(_ value: String) {}
+    }
 
     /// 확인 화면의 기기 기록과 초안 저장입니다. 실제 기록과 서버에 쓰지 않습니다. 출시 빌드에는 들어가지 않습니다.
     ///
