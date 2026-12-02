@@ -107,3 +107,14 @@ extension String {
         allSatisfy(\.isWhitespace)
     }
 }
+
+/// 고를 수 있는 채팅 모델입니다. 목록과 이름은 서버가 정하며 `code`가 상세의 모델 값과 같습니다.
+public struct ChatModel: Equatable, Sendable {
+    public let code: String
+    public let name: String
+
+    public init(code: String, name: String) {
+        self.code = code
+        self.name = name
+    }
+}

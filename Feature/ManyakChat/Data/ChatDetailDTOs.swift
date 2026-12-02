@@ -82,3 +82,14 @@ extension Optional where Wrapped == String {
         self?.nonBlank
     }
 }
+
+/// `GET chats/models`의 모델 하나입니다. 가격과 할인은 비용 표시 작업이 더합니다.
+struct ChatModelDTO: Decodable, Sendable {
+    let code: String?
+    let name: String?
+
+    var entity: ChatModel? {
+        guard let code = code.nonBlank, let name = name.nonBlank else { return nil }
+        return ChatModel(code: code, name: name)
+    }
+}

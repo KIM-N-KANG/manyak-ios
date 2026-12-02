@@ -9,3 +9,8 @@ public protocol ChatDetailSource: Sendable {
 public protocol ChatChoicesGenerating: Sendable {
     func generateChoices(chatId: String, turnId: Int64) async throws(CancellationError) -> DomainResult<Void>
 }
+
+/// 채팅 모델 목록입니다. 헤더가 지금 모델의 이름을 보이는 데 씁니다.
+public protocol ChatModelSource: Sendable {
+    func chatModels() async throws(CancellationError) -> DomainResult<[ChatModel]>
+}
