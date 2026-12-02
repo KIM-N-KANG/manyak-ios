@@ -20,7 +20,8 @@ struct ChatTurnCost: Equatable, Sendable {
         }
         full = turnCost + imageCost
         // 적용되는 체험의 잔여만 요구합니다. 체험 모델이 아니고 이미지를 끈 턴은 체험 값 없이도 확정됩니다.
-        let turnTrialApplies = model?.code == Self.trialModelCode
+        // 체험은 내는 가격이 있는 턴에만 씁니다. 할인으로 0이 된 턴은 체험 없이 무료입니다.
+        let turnTrialApplies = model?.code == Self.trialModelCode && turnCost > 0
         if trials == nil, turnTrialApplies || realtimeImage {
             applied = nil
             return

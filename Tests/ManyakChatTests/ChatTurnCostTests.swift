@@ -22,6 +22,9 @@ struct ChatTurnCostTests {
         #expect(cost.full == 20 && cost.applied == 20)
         // 체험 모델이 아니고 이미지를 끄면 체험을 몰라도 확정합니다.
         #expect(ChatTurnCost(model: aurora, policy: nil, trials: nil, realtimeImage: false).applied == 20)
+        // 할인으로 0이 된 체험 모델 턴은 체험 값 없이도 무료로 확정합니다.
+        let freeLite = ChatModel(code: "LITE", name: "라이트", turnCost: 10, promotionTurnCost: 0)
+        #expect(ChatTurnCost(model: freeLite, policy: nil, trials: nil, realtimeImage: false).applied == 0)
     }
 
     @Test("필요한 값이 하나라도 없으면 금액을 확정하지 않는다")
