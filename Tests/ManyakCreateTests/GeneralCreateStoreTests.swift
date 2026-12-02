@@ -80,7 +80,7 @@ struct GeneralCreateStoreTests {
         #expect(stories.registered.first?.draftId == "d1")
         #expect(records.accepted == ["d1"])
         #expect(!store.state.isEditable)
-        #expect(effects.toasts == [CreateText.text("general_editor_reviewing")])
+        #expect(await waitUntil { effects.toasts == [CreateText.text("general_editor_reviewing")] })
         #expect(analytics.names.last == "client_generalCreate_completed")
         store.send(.submit)
         store.send(.edit(GeneralFieldTarget(.title), "바뀐 제목"))
@@ -168,7 +168,7 @@ struct GeneralCreateStoreTests {
         store.send(.enteredBackground)
         drafts.gate.release()
         #expect(await waitUntil { store.state.draftSave.status == .saved })
-        #expect(effects.toasts == [DraftSaveNotice.saved.text])
+        #expect(await waitUntil { effects.toasts == [DraftSaveNotice.saved.text] })
         #expect(drafts.savedBodies.count == 1)
     }
 
@@ -250,7 +250,7 @@ struct GeneralCreateStoreTests {
         #expect(await waitUntil { store.state.draftSave.status == .saved })
         #expect(drafts.savedBodies.last?.baseVersion == 7)
         #expect(drafts.savedBodies.last?.title == "다른 제목")
-        #expect(effects.toasts == [DraftSaveNotice.saved.text])
+        #expect(await waitUntil { effects.toasts == [DraftSaveNotice.saved.text] })
     }
 
     @Test("접수한 초안 ID에는 임시 저장을 보내지 않는다")
