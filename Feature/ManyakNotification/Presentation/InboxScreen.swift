@@ -2,7 +2,7 @@ import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
 
-/// 회원 알림함입니다. 소식과 활동 세그먼트 컨트롤, 헤더 오른쪽 더보기 메뉴의 모두 읽음과 알림 설정을 둡니다.
+/// 회원 알림함입니다. 소식과 활동 세그먼트 컨트롤, 헤더 오른쪽의 모두 읽음과 알림 설정 톱니를 둡니다.
 public struct InboxScreen: View {
     @Environment(\.manyakToast) private var toast
     @State private var store: InboxStore
@@ -38,11 +38,13 @@ public struct InboxScreen: View {
         .toolbarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                InboxMoreMenu(
-                    canReadAll: store.state.canReadAll,
-                    onReadAll: { store.send(.readAll) },
-                    onOpenSettings: onOpenSettings
-                )
+                ManyakToolbarTextButton(InboxText.readAll) { store.send(.readAll) }
+                    .disabled(!store.state.canReadAll)
+            }
+            // 목록을 바꾸는 동작과 다른 화면으로 가는 동작이라 한 바탕에 묶지 않고 나눕니다.
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) {
+                ManyakToolbarButton(.gear, accessibilityName: InboxText.settings, action: onOpenSettings)
             }
         }
         .onAppear { store.send(.appeared) }
@@ -199,43 +201,6 @@ private struct InboxCategoryPicker: View {
     private func accessibilityName(_ category: NotificationCategory) -> String {
         let name = InboxText.category(category)
         return hasUnread(category) ? "\(name), \(InboxText.unreadTab)" : name
-    }
-}
-
-/// 헤더 오른쪽 더보기 메뉴입니다. 목록을 바꾸는 모두 읽음과 다른 화면으로 가는 알림 설정을 구역으로 나눕니다.
-private struct InboxMoreMenu: View {
-    @Environment(\.manyakTheme) private var theme
-
-    let canReadAll: Bool
-    let onReadAll: () -> Void
-    let onOpenSettings: () -> Void
-
-    var body: some View {
-        Menu {
-            Button(action: onReadAll) {
-                Label {
-                    Text(InboxText.readAll)
-                } icon: {
-                    Image(ManyakIcon.check)
-                }
-            }
-            .disabled(!canReadAll)
-            Section {
-                Button(action: onOpenSettings) {
-                    Label {
-                        Text(InboxText.settings)
-                    } icon: {
-                        Image(ManyakIcon.gear)
-                    }
-                }
-            }
-        } label: {
-            Image(ManyakIcon.moreHorizontal)
-                .resizable()
-                .frame(width: theme.sizes.toolbarIcon, height: theme.sizes.toolbarIcon)
-                .foregroundStyle(theme.colors.text)
-        }
-        .accessibilityLabel(InboxText.more)
     }
 }
 
