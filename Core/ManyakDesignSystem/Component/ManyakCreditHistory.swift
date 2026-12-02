@@ -97,32 +97,25 @@ public struct ManyakCreditHistoryList: View {
         tail: ManyakCreditHistoryListModel.Tail,
         loadsMoreAtEnd: Bool
     ) -> some View {
-        ScrollView {
-            LazyVStack(spacing: 0) {
-                // 원장 행에는 고유 식별자가 없습니다. 목록은 뒤에 붙거나 통째로 바뀌기만 해서 순서를 식별자로 씁니다.
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                    ManyakCreditHistoryRow(row)
-                }
-                if loadsMoreAtEnd {
-                    // 행 수가 바뀔 때마다 새 표지가 되어, 붙은 페이지가 짧아 끝이 계속 보여도 다음 페이지를 이어 읽습니다.
-                    // 행 순서와 같은 정수를 쓰면 같은 식별자의 행이 그려지지 않으므로 따로 타입을 둡니다.
-                    Color.clear
-                        .frame(height: 0)
-                        .id(EndMarker(rowCount: rows.count))
-                        .onAppear(perform: onReachEnd)
-                }
-                CreditHistoryTail(tail: tail, onRetry: onRetryMore)
+        List {
+            // 원장 행에는 고유 식별자가 없습니다. 목록은 뒤에 붙거나 통째로 바뀌기만 해서 순서를 식별자로 씁니다.
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                let readsMore = loadsMoreAtEnd && index == rows.count - 1
+                ManyakCreditHistoryRow(row)
+                    .manyakFeedRow()
+                    // 마지막 행이 보일 때 다음 페이지를 읽습니다. 보이는 채로 새로고침이 끝나 다시 읽을 수 있게 되어도 부릅니다.
+                    .onAppear { if readsMore { onReachEnd() } }
+                    .onChange(of: readsMore) { _, isEnd in
+                        if isEnd { onReachEnd() }
+                    }
             }
-            .padding(.horizontal, theme.spacing.gutter)
-            .padding(.top, theme.spacing.compact)
-            .padding(.bottom, theme.spacing.screenBottom)
+            if tail != .idle {
+                CreditHistoryTail(tail: tail, onRetry: onRetryMore)
+                    .manyakFeedRow(separator: .hidden)
+            }
         }
+        .manyakFeedList()
     }
-}
-
-/// 목록 끝 표지의 식별자입니다.
-private struct EndMarker: Hashable {
-    let rowCount: Int
 }
 
 /// 내역 행입니다. 왼쪽에 사유, 대상 제목과 날짜, 오른쪽에 증감량을 두고 VoiceOver는 이 순서로 한 요소로 읽습니다.
@@ -158,7 +151,6 @@ public struct ManyakCreditHistoryRow: View {
                 .foregroundStyle(row.isEarned ? theme.colors.textBrand : theme.colors.text)
                 .fixedSize()
         }
-        .padding(.vertical, theme.spacing.compact)
         .accessibilityElement(children: .combine)
     }
 }
@@ -204,8 +196,6 @@ private struct CreditHistorySkeleton: View {
 
 /// 목록 아래 다음 페이지 자리입니다. 읽는 중에는 진행 표시, 실패하면 기존 목록 아래에 다시 시도를 둡니다.
 private struct CreditHistoryTail: View {
-    @Environment(\.manyakTheme) private var theme
-
     let tail: ManyakCreditHistoryListModel.Tail
     let onRetry: () -> Void
 
@@ -217,11 +207,9 @@ private struct CreditHistoryTail: View {
             ManyakProgressView()
                 .manyakAppearsAfterDelay()
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, theme.spacing.component)
         case .failed:
             ManyakTextButton(String(localized: "common_retry", bundle: .module), action: onRetry)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, theme.spacing.component)
         }
     }
 }

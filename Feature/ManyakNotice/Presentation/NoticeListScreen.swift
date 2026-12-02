@@ -86,25 +86,27 @@ struct NoticeListContent: View {
     }
 
     private var list: some View {
-        ScrollView {
-            LazyVStack(spacing: 0) {
-                ForEach(Array(state.notices.enumerated()), id: \.element.id) { index, notice in
-                    NoticeRow(notice: notice, isUnread: notice.isUnread(readIds: readIds, now: now)) {
-                        onOpen(notice.id)
-                    }
-                    .onAppear {
-                        // 끝 세 줄 앞에 닿으면 다음 페이지를 미리 읽습니다.
-                        if index >= state.notices.count - 4 { onReachEnd() }
-                    }
+        List {
+            ForEach(Array(state.notices.enumerated()), id: \.element.id) { index, notice in
+                NoticeRow(notice: notice, isUnread: notice.isUnread(readIds: readIds, now: now)) {
+                    onOpen(notice.id)
                 }
-                if state.isLoadingMore {
-                    ManyakProgressView()
-                        .padding(.vertical, theme.spacing.component)
-                } else if state.loadMoreFailed {
-                    ManyakLoadMoreRetry(onRetry: onRetryMore)
+                .manyakFeedRow()
+                .onAppear {
+                    // 끝 세 줄 앞에 닿으면 다음 페이지를 미리 읽습니다.
+                    if index >= state.notices.count - 4 { onReachEnd() }
                 }
             }
+            if state.isLoadingMore {
+                ManyakProgressView()
+                    .frame(maxWidth: .infinity)
+                    .manyakFeedRow(separator: .hidden)
+            } else if state.loadMoreFailed {
+                ManyakLoadMoreRetry(onRetry: onRetryMore)
+                    .manyakFeedRow(separator: .hidden)
+            }
         }
+        .manyakFeedList()
         .manyakRefreshable(action: onRefresh)
     }
 }
@@ -117,6 +119,7 @@ private struct NoticeRow: View {
     let onTap: () -> Void
 
     var body: some View {
+        // 기본 스타일이라 시스템 목록이 행 전체의 눌림을 줍니다.
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: theme.spacing.inline) {
                 if let tag = notice.tag {
@@ -130,11 +133,8 @@ private struct NoticeRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, theme.spacing.gutter)
-            .padding(.vertical, theme.spacing.component)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.manyakPressable(Rectangle()))
         .accessibilityElement(children: .combine)
     }
 }

@@ -3,7 +3,7 @@ import ManyakDesignSystem
 import SwiftUI
 import UIKit
 
-/// 알림 설정입니다. 기기 알림이 꺼져 있으면 위에 안내와 알림 켜기를 두고 스위치를 잠급니다.
+/// 알림 설정입니다. 기기 알림이 꺼져 있으면 맨 위 묶음에 안내와 알림 켜기를 두고 스위치를 잠급니다.
 public struct NotificationSettingsScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
@@ -45,6 +45,7 @@ public struct NotificationSettingsScreen: View {
     }
 }
 
+/// 설정 앱과 같은 묶음 목록입니다. 기기 알림 안내, 세 스위치, 처리방침 행을 각자의 묶음에 둡니다.
 struct NotificationSettingsContent: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -63,9 +64,9 @@ struct NotificationSettingsContent: View {
                     onRetry: onRetry
                 )
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: theme.spacing.block) {
-                        if state.isDeviceOff { deviceOffBanner }
+                List {
+                    if state.isDeviceOff { deviceOffSection }
+                    Section {
                         row(
                             .service,
                             SettingsText.service,
@@ -87,72 +88,79 @@ struct NotificationSettingsContent: View {
                             )
                         }
                     }
-                    .padding(.horizontal, theme.spacing.gutter)
-                    .padding(.vertical, theme.spacing.block)
+                    Section {
+                        // 기기 알림이 꺼져 있어도 처리방침은 열 수 있습니다. 기본 스타일이라 시스템 목록이 행 눌림을 줍니다.
+                        Button(action: onOpenPrivacy) {
+                            HStack(spacing: theme.spacing.component) {
+                                Text(SettingsText.privacyPolicy)
+                                    .manyakTextStyle(theme.typography.bodyLarge)
+                                    .foregroundStyle(theme.colors.text)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Image(ManyakIcon.chevronRight)
+                                    .resizable()
+                                    .renderingMode(.template)
+                                    .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
+                                    .foregroundStyle(theme.colors.textSubtlest)
+                                    .accessibilityHidden(true)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .listRowBackground(theme.colors.surfaceRaised)
+                    }
                 }
+                .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.colors.surface)
     }
 
-    private var deviceOffBanner: some View {
-        HStack(spacing: theme.spacing.component) {
+    private var deviceOffSection: some View {
+        Section {
             Text(SettingsText.deviceOff)
                 .manyakTextStyle(theme.typography.bodyMedium)
                 .foregroundStyle(theme.colors.text)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            ManyakButton(SettingsText.enable, role: .neutral, action: onEnable)
+                .listRowBackground(theme.colors.surfaceRaised)
+            Button(action: onEnable) {
+                Text(SettingsText.enable)
+                    .manyakTextStyle(theme.typography.bodyLarge)
+                    .foregroundStyle(theme.colors.textBrand)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .listRowBackground(theme.colors.surfaceRaised)
         }
-        .padding(theme.spacing.component)
-        .background(theme.colors.backgroundNeutral, in: theme.shapes.card)
     }
 
+    /// 라벨과 설명을 스위치의 라벨로 두어 VoiceOver가 행 하나로 라벨, 설명, 켜짐 상태를 읽습니다.
+    @ViewBuilder
     private func row(_ kind: PushSettingKind, _ label: String, _ description: String, _ value: Bool?) -> some View {
-        let enabled = state.switchesEnabled
-        let textColor = state.isDeviceOff ? theme.colors.textDisabled : theme.colors.text
-        return HStack(alignment: .center, spacing: theme.spacing.component) {
-            VStack(alignment: .leading, spacing: theme.spacing.hairline) {
-                HStack(spacing: theme.spacing.inline) {
-                    Text(label)
-                        .manyakTextStyle(theme.typography.bodyLarge)
-                        .foregroundStyle(textColor)
-                        .accessibilityHidden(true)
-                    if kind == .marketing {
-                        // 기기 알림이 꺼져 있어도 처리방침은 열 수 있습니다.
-                        ManyakIconButton(
-                            .externalLink,
-                            accessibilityName: SettingsText.privacyPolicy,
-                            scaledLike: theme.typography.bodyLarge,
-                            tint: \.textSubtle,
-                            action: onOpenPrivacy
-                        )
-                    }
-                }
-                Text(description)
-                    .manyakTextStyle(theme.typography.bodySmall)
-                    .foregroundStyle(state.isDeviceOff ? theme.colors.textDisabled : theme.colors.textSubtle)
-                    .accessibilityHidden(true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        let labels = VStack(alignment: .leading, spacing: theme.spacing.hairline) {
+            Text(label)
+                .manyakTextStyle(theme.typography.bodyLarge)
+                .foregroundStyle(state.isDeviceOff ? theme.colors.textDisabled : theme.colors.text)
+            Text(description)
+                .manyakTextStyle(theme.typography.bodySmall)
+                .foregroundStyle(state.isDeviceOff ? theme.colors.textDisabled : theme.colors.textSubtle)
+        }
+        Group {
             if let value {
-                Toggle(
-                    label,
-                    isOn: Binding(get: { value }, set: { _ in onToggle(kind) })
-                )
-                .labelsHidden()
-                .tint(theme.colors.backgroundBrandBold)
-                .disabled(!enabled)
-                .accessibilityLabel(label)
-                .accessibilityHint(description)
+                Toggle(isOn: Binding(get: { value }, set: { _ in onToggle(kind) })) { labels }
+                    .tint(theme.colors.backgroundBrandBold)
+                    .disabled(!state.switchesEnabled)
             } else {
-                ManyakSkeleton {
-                    ManyakSkeletonBlock()
-                        .frame(width: theme.sizes.control, height: theme.sizes.controlSmall)
+                HStack(spacing: theme.spacing.component) {
+                    labels.frame(maxWidth: .infinity, alignment: .leading)
+                    ManyakSkeleton {
+                        ManyakSkeletonBlock()
+                            .frame(width: theme.sizes.control, height: theme.sizes.controlSmall)
+                    }
+                    .fixedSize()
                 }
-                .fixedSize()
             }
         }
+        .listRowBackground(theme.colors.surfaceRaised)
     }
 }
 

@@ -4,7 +4,7 @@ import ManyakNavigation
 import Observation
 import SwiftUI
 
-/// 이프 충전 화면입니다. 잔액과 탭은 위에 고정하고 고른 탭의 내용만 스크롤합니다.
+/// 이프 충전 화면입니다. 잔액과 세그먼트 컨트롤은 위에 고정하고 고른 탭의 내용만 스크롤합니다.
 ///
 /// 구매 탭, 구매 안내와 외부 충전 링크를 두지 않습니다. 친구 초대 줄은 마이가 만든 줄을 앱 조립 객체가 넘깁니다.
 public struct CreditChargeScreen<InviteEntry: View>: View {
@@ -81,8 +81,10 @@ struct CreditChargeContent<InviteEntry: View>: View {
             ManyakCreditBalanceCard(balance: state.balance)
                 .padding(.horizontal, theme.spacing.gutter)
                 .padding(.top, theme.spacing.compact)
-            CreditChargeTabBar(selected: state.selectedTab, onSelect: onSelectTab)
+            CreditChargeTabPicker(selected: state.selectedTab, onSelect: onSelectTab)
+                .padding(.horizontal, theme.spacing.gutter)
                 .padding(.top, theme.spacing.gutter)
+                .padding(.bottom, theme.spacing.compact)
             switch state.selectedTab {
             case .freeCharge:
                 FreeChargeTab(
@@ -133,40 +135,23 @@ private struct HistoryTab: View, Equatable {
     }
 }
 
-/// "무료 충전", "내역" 순의 밑줄 탭입니다. 누르면 라벨 색과 표시선이 바로 바뀌어 눌림 표시를 두지 않습니다.
-private struct CreditChargeTabBar: View {
-    @Environment(\.manyakTheme) private var theme
-
+/// "무료 충전", "내역" 순의 세그먼트 컨트롤입니다. VoiceOver에 선택 상태는 시스템이 알립니다.
+private struct CreditChargeTabPicker: View {
     let selected: CreditChargeTab
     let onSelect: (CreditChargeTab) -> Void
 
     private static let tabs: [CreditChargeTab] = [.freeCharge, .history]
 
     var body: some View {
-        HStack(spacing: 0) {
+        Picker(
+            String(localized: "credit_charge_title", bundle: .module),
+            selection: Binding(get: { selected }, set: onSelect)
+        ) {
             ForEach(Self.tabs, id: \.self) { tab in
-                let isSelected = tab == selected
-                Button {
-                    onSelect(tab)
-                } label: {
-                    Text(Self.label(tab))
-                        .manyakTextStyle(theme.typography.labelLarge)
-                        .foregroundStyle(isSelected ? theme.colors.text : theme.colors.textSubtle)
-                        .padding(.vertical, theme.spacing.compact)
-                        .frame(maxWidth: .infinity, minHeight: theme.sizes.minimumTouchTarget)
-                        .overlay(alignment: .bottom) {
-                            if isSelected {
-                                Rectangle()
-                                    .fill(theme.colors.text)
-                                    .frame(height: theme.sizes.underlineTabIndicator)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                Text(Self.label(tab)).tag(tab)
             }
         }
+        .pickerStyle(.segmented)
     }
 
     private static func label(_ tab: CreditChargeTab) -> String {

@@ -2,7 +2,7 @@ import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
 
-/// 회원 알림함입니다. 소식과 활동 밑줄 탭, 헤더 오른쪽의 모두 읽음과 알림 설정 톱니를 둡니다.
+/// 회원 알림함입니다. 소식과 활동 세그먼트 컨트롤, 헤더 오른쪽 더보기 메뉴의 모두 읽음과 알림 설정을 둡니다.
 public struct InboxScreen: View {
     @Environment(\.manyakToast) private var toast
     @State private var store: InboxStore
@@ -28,6 +28,7 @@ public struct InboxScreen: View {
             now: now(),
             onSelect: { store.send(.select($0)) },
             onOpen: { store.send(.open($0)) },
+            onMarkRead: { store.send(.markRead($0)) },
             onRetry: { store.send(.retry) },
             onReachEnd: { store.send(.reachEnd) },
             onRetryMore: { store.send(.retryMore) },
@@ -37,13 +38,11 @@ public struct InboxScreen: View {
         .toolbarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                ManyakToolbarTextButton(InboxText.readAll) { store.send(.readAll) }
-                    .disabled(!store.state.canReadAll)
-            }
-            // 목록을 바꾸는 동작과 다른 화면으로 가는 동작이라 한 바탕에 묶지 않고 나눕니다.
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItem(placement: .topBarTrailing) {
-                ManyakToolbarButton(.gear, accessibilityName: InboxText.settings, action: onOpenSettings)
+                InboxMoreMenu(
+                    canReadAll: store.state.canReadAll,
+                    onReadAll: { store.send(.readAll) },
+                    onOpenSettings: onOpenSettings
+                )
             }
         }
         .onAppear { store.send(.appeared) }
@@ -75,6 +74,7 @@ struct InboxContent: View {
     let now: Date
     let onSelect: (NotificationCategory) -> Void
     let onOpen: (InboxNotification) -> Void
+    let onMarkRead: (InboxNotification) -> Void
     let onRetry: () -> Void
     let onReachEnd: () -> Void
     let onRetryMore: () -> Void
@@ -82,11 +82,11 @@ struct InboxContent: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            InboxTabBar(selected: state.category, unread: state.unread, onSelect: onSelect)
-            Rectangle()
-                .fill(theme.colors.border)
-                .frame(height: theme.sizes.borderWidth)
-            // 분류마다 화면을 따로 살려 두어 탭을 오가도 스크롤 위치가 남습니다.
+            // 목록 위에 고정합니다. 목록이 아래로 지나가게 두면 반투명한 컨트롤 뒤로 글자가 비칩니다.
+            InboxCategoryPicker(selected: state.category, unread: state.unread, onSelect: onSelect)
+                .padding(.horizontal, theme.spacing.gutter)
+                .padding(.vertical, theme.spacing.compact)
+            // 분류마다 화면을 따로 살려 두어 분류를 오가도 스크롤 위치가 남습니다.
             ZStack {
                 ForEach(NotificationCategory.allCases, id: \.self) { category in
                     let isSelected = category == state.category
@@ -121,29 +121,46 @@ struct InboxContent: View {
     }
 
     private func list(_ category: NotificationCategory, _ page: InboxPageState) -> some View {
-        ScrollView {
-            LazyVStack(spacing: 0) {
-                ForEach(page.items) { item in
-                    InboxRow(item: item, now: now) { onOpen(item) }
-                        .onAppear {
-                            if category == state.category, item.id == page.items.last?.id { onReachEnd() }
+        List {
+            ForEach(page.items) { item in
+                InboxRow(item: item, now: now) { onOpen(item) }
+                    .manyakFeedRow()
+                    .swipeActions(edge: .leading) {
+                        if !item.isRead {
+                            Button {
+                                onMarkRead(item)
+                            } label: {
+                                Label {
+                                    Text(InboxText.markRead)
+                                } icon: {
+                                    Image(ManyakIcon.check)
+                                }
+                            }
+                            .tint(theme.colors.backgroundBrandBold)
                         }
-                }
-                if page.isLoadingMore {
-                    ManyakProgressView()
-                        .padding(.vertical, theme.spacing.component)
-                } else if page.loadMoreFailed {
-                    ManyakLoadMoreRetry(onRetry: onRetryMore)
-                }
+                    }
+                    .onAppear {
+                        if category == state.category, item.id == page.items.last?.id { onReachEnd() }
+                    }
             }
-            .padding(.vertical, theme.spacing.compact)
+            if page.isLoadingMore {
+                ManyakProgressView()
+                    .frame(maxWidth: .infinity)
+                    .manyakFeedRow(separator: .hidden)
+            } else if page.loadMoreFailed {
+                ManyakLoadMoreRetry(onRetry: onRetryMore)
+                    .manyakFeedRow(separator: .hidden)
+            }
         }
+        .manyakFeedList()
         .manyakRefreshable(action: onRefresh)
     }
 }
 
-/// 소식과 활동 밑줄 탭입니다. 안 읽은 알림이 있는 탭은 라벨 오른쪽 위에 점을 둡니다.
-private struct InboxTabBar: View {
+/// 소식과 활동 세그먼트 컨트롤입니다. 안 읽은 알림이 있는 분류는 칸 오른쪽 끝에 점을 둡니다.
+///
+/// 시스템 세그먼트 칸에는 색 있는 표시를 넣을 수 없어 같은 폭으로 나눈 칸 위에 점만 겹칩니다.
+private struct InboxCategoryPicker: View {
     @Environment(\.manyakTheme) private var theme
 
     let selected: NotificationCategory
@@ -151,40 +168,74 @@ private struct InboxTabBar: View {
     let onSelect: (NotificationCategory) -> Void
 
     var body: some View {
-        HStack(spacing: 0) {
+        Picker(InboxText.title, selection: Binding(get: { selected }, set: onSelect)) {
             ForEach(NotificationCategory.allCases, id: \.self) { category in
-                let isSelected = category == selected
-                let hasUnread = unread.count(for: category) > 0
-                Button {
-                    onSelect(category)
-                } label: {
-                    Text(InboxText.category(category))
-                        .manyakTextStyle(theme.typography.labelLarge)
-                        .foregroundStyle(isSelected ? theme.colors.text : theme.colors.textSubtle)
-                        .overlay(alignment: .topTrailing) {
-                            if hasUnread {
-                                Circle()
-                                    .fill(theme.colors.backgroundDangerBold)
-                                    .frame(width: theme.sizes.unreadDotInline, height: theme.sizes.unreadDotInline)
-                                    .offset(x: theme.sizes.unreadDotInline, y: -theme.sizes.unreadDotInline / 2)
-                            }
-                        }
-                        .padding(.vertical, theme.spacing.compact)
-                        .frame(maxWidth: .infinity, minHeight: theme.sizes.minimumTouchTarget)
-                        .overlay(alignment: .bottom) {
-                            if isSelected {
-                                Rectangle()
-                                    .fill(theme.colors.text)
-                                    .frame(height: theme.sizes.underlineTabIndicator)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-                .accessibilityValue(hasUnread ? InboxText.unreadTab : "")
+                Text(InboxText.category(category))
+                    .accessibilityLabel(accessibilityName(category))
+                    .tag(category)
             }
         }
+        .pickerStyle(.segmented)
+        .overlay {
+            HStack(spacing: 0) {
+                ForEach(NotificationCategory.allCases, id: \.self) { category in
+                    Circle()
+                        .fill(theme.colors.backgroundDangerBold)
+                        .frame(width: theme.sizes.unreadDotInline, height: theme.sizes.unreadDotInline)
+                        .padding(.trailing, theme.spacing.component)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .opacity(hasUnread(category) ? 1 : 0)
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func hasUnread(_ category: NotificationCategory) -> Bool {
+        unread.count(for: category) > 0
+    }
+
+    private func accessibilityName(_ category: NotificationCategory) -> String {
+        let name = InboxText.category(category)
+        return hasUnread(category) ? "\(name), \(InboxText.unreadTab)" : name
+    }
+}
+
+/// 헤더 오른쪽 더보기 메뉴입니다. 목록을 바꾸는 모두 읽음과 다른 화면으로 가는 알림 설정을 구역으로 나눕니다.
+private struct InboxMoreMenu: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let canReadAll: Bool
+    let onReadAll: () -> Void
+    let onOpenSettings: () -> Void
+
+    var body: some View {
+        Menu {
+            Button(action: onReadAll) {
+                Label {
+                    Text(InboxText.readAll)
+                } icon: {
+                    Image(ManyakIcon.check)
+                }
+            }
+            .disabled(!canReadAll)
+            Section {
+                Button(action: onOpenSettings) {
+                    Label {
+                        Text(InboxText.settings)
+                    } icon: {
+                        Image(ManyakIcon.gear)
+                    }
+                }
+            }
+        } label: {
+            Image(ManyakIcon.moreHorizontal)
+                .resizable()
+                .frame(width: theme.sizes.toolbarIcon, height: theme.sizes.toolbarIcon)
+                .foregroundStyle(theme.colors.text)
+        }
+        .accessibilityLabel(InboxText.more)
     }
 }
 
@@ -196,6 +247,7 @@ private struct InboxRow: View {
     let onTap: () -> Void
 
     var body: some View {
+        // 기본 스타일이라 시스템 목록이 행 전체의 눌림을 줍니다.
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: theme.spacing.inline) {
                 HStack {
@@ -231,11 +283,8 @@ private struct InboxRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, theme.spacing.gutter)
-            .padding(.vertical, theme.spacing.component)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.manyakPressable(Rectangle()))
         .accessibilityElement(children: .combine)
     }
 }
@@ -321,6 +370,7 @@ public struct NotificationBellButton: View {
         now: .now,
         onSelect: { _ in },
         onOpen: { _ in },
+        onMarkRead: { _ in },
         onRetry: {},
         onReachEnd: {},
         onRetryMore: {},

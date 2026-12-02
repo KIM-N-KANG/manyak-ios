@@ -13,6 +13,8 @@ public enum InboxIntent: Sendable {
     case retryMore
     case pullToRefresh
     case open(InboxNotification)
+    /// 행을 밀어 읽음으로 바꿉니다. 이동하지 않고 여는 것과 같은 한 건 읽음만 보냅니다.
+    case markRead(InboxNotification)
     case readAll
 }
 
@@ -149,6 +151,9 @@ public final class InboxStore: MviStore<InboxIntent, InboxEvent, InboxState, Inb
         case .open(let notification):
             await awaitDispatchedEvents()
             open(notification)
+        case .markRead(let notification):
+            await awaitDispatchedEvents()
+            markRead(notification)
         case .readAll:
             await awaitDispatchedEvents()
             readAll()
@@ -289,21 +294,23 @@ public final class InboxStore: MviStore<InboxIntent, InboxEvent, InboxState, Inb
         if let event = AnalyticsEvent.notificationOpened(deepLink: notification.deepLink, type: notification.type) {
             analytics.track(event)
         }
-        let isRead = notification.isRead || state.readIds.contains(notification.id)
-        if !isRead {
-            dispatch(.markedRead(notification.id))
-            counter.set(counter.count.readingOne(in: notification.category))
-            let api = api
-            let counter = counter
-            let id = notification.id
-            // 화면이 사라져도 읽음 요청은 끝까지 보냅니다. 실패해도 되돌리지 않고 수만 다시 읽습니다.
-            Task {
-                _ = try? await api.markRead(id)
-                counter.refresh()
-            }
-        }
+        markRead(notification)
         if let destination = notification.destination {
             emit(.navigate(destination))
+        }
+    }
+
+    private func markRead(_ notification: InboxNotification) {
+        guard !notification.isRead, !state.readIds.contains(notification.id) else { return }
+        dispatch(.markedRead(notification.id))
+        counter.set(counter.count.readingOne(in: notification.category))
+        let api = api
+        let counter = counter
+        let id = notification.id
+        // 화면이 사라져도 읽음 요청은 끝까지 보냅니다. 실패해도 되돌리지 않고 수만 다시 읽습니다.
+        Task {
+            _ = try? await api.markRead(id)
+            counter.refresh()
         }
     }
 
