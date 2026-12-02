@@ -130,6 +130,10 @@ public struct ChatRoomState: Equatable, Sendable {
     var choicesProgress: ChatChoicesProgress?
     /// 바꿀지 확인 중인 추천의 위치입니다.
     var pendingFill: Int?
+    /// 시작한 생성의 수입니다. 앞 생성이 끝나자마자 같은 자리에서 다음 생성을 이어받아도 새 생성으로 알아봅니다.
+    var generationSerial = 0
+    /// 마지막으로 끝난 생성이 응답을 확정했습니다. 실패, 거절과 크레딧 부족이면 거짓입니다.
+    var lastGenerationConfirmed = false
 
     init(inputMode: ChatInputMode = .block, choicesEnabled: Bool = true, realtimeImageEnabled: Bool = false) {
         composer = ChatComposerDraft(mode: inputMode)
@@ -529,6 +533,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         case .started(let view, let progress, let clearsComposer):
             state.generation = view
             state.generationProgress = progress
+            state.generationSerial += 1
             state.choicesProgress = nil
             state.pendingFill = nil
             state.pendingBlockRemoval = nil
@@ -551,9 +556,11 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             state.generation?.pieces.append(.image(name: name, url: url))
         case .confirmed(let detail):
             state.detail = detail
+            state.lastGenerationConfirmed = true
             state.generation = nil
             state.generationProgress = nil
         case .cleared(let detail, let restoring):
+            state.lastGenerationConfirmed = false
             state.generation = nil
             state.generationProgress = nil
             if let detail { state.detail = detail }

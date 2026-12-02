@@ -4,44 +4,206 @@ import SwiftUI
 
 /// 대화 영역입니다. AI 생성 안내, 프롤로그, 턴 순서로 그립니다.
 ///
-/// 턴이 있으면 마지막 메시지에서, 없으면 프롤로그에서 시작합니다.
+/// 턴이 있으면 끝에서, 없으면 프롤로그에서 시작합니다. 새 턴을 보내면 사용자 입력을 맨 위에 붙이고 그 아래를 비워 두며,
+/// 응답이 붙어도 따라 내려가지 않습니다. 사용자가 옮긴 위치는 생성이 끝난 뒤에도 그대로 둡니다.
 struct ChatTranscript: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let items: [ChatTranscriptItem]
-    /// 겹침 헤더 높이입니다. 첫 본문이 헤더 아래에서 시작하도록 그만큼 비웁니다.
-    let topInset: CGFloat
+    /// 맨 위에 붙일 진행 항목입니다. 생성이 시작되면 생기고 끝나면 사라집니다.
+    let anchor: ChatTranscriptAnchor?
+    /// 마지막 생성이 응답을 확정했습니다. 아니면 비워 둔 공간을 받칠 응답이 없습니다.
+    var keepsSpaceAfterGeneration = true
     /// 생성 중입니다. 추천을 누르지 못하게 합니다.
     var isLocked = false
     /// 본문 이미지를 눌렀습니다. 인물 이미지인지 함께 넘깁니다.
     let onOpenImage: (URL, _ isCharacter: Bool) -> Void
     var onSuggestion: (ChatSuggestionIntent) -> Void = { _ in }
 
+    @State private var position = ScrollPosition(idType: String.self)
+    @State private var pad = ChatAnchorPad()
+    @State private var memory = ScrollMemory()
+    /// 맨 아래로 이동 버튼을 보입니다.
+    @State private var showsScrollToBottom = false
+    /// 그려진 항목의 높이입니다. 앵커 항목부터 끝까지의 높이를 셉니다.
+    @State private var rowHeights: [String: CGFloat] = [:]
+
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(items) { item in
-                        row(item)
-                    }
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(items) { item in
+                    row(item)
+                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { rowHeights[item.id] = $0 }
                 }
-                .padding(.top, topInset)
-                .padding(.bottom, theme.spacing.screenBottom)
+                Color.clear
+                    .frame(height: padHeight)
+                    .accessibilityHidden(true)
             }
-            .scrollDismissesKeyboard(.never)
-            .task {
-                // 처음 한 번만 맞춥니다. 지연 목록은 큰 글자에서 높이를 짐작으로 잡아 한 번에 끝에 닿지 못할 수 있어
-                // 그려진 뒤 한 번 더 맞춥니다. 그 뒤로는 사용자가 옮긴 위치를 끌어당기지 않습니다.
-                guard hasTurns, let last = items.last?.id else { return }
-                proxy.scrollTo(last, anchor: .bottom)
-                await Task.yield()
-                proxy.scrollTo(last, anchor: .bottom)
-            }
+        }
+        .scrollPosition($position)
+        .scrollDismissesKeyboard(.never)
+        .onScrollGeometryChange(for: ChatScrollFrame.self, of: ChatScrollFrame.init) { old, new in
+            scrolled(from: old, to: new)
+        }
+        .onScrollPhaseChange { _, phase in
+            // 사용자가 직접 끌어 고른 위치는 이번 생성이 끝날 때까지 앵커로 되돌리지 않습니다.
+            if phase == .interacting { memory.followsAnchor = false }
+        }
+        .onChange(of: anchor, initial: true) { _, anchor in anchorChanged(to: anchor) }
+        .onChange(of: pad.anchoredItem.map(tailHeight(from:))) { _, height in
+            guard let height, let anchored = pad.anchoredItem else { return }
+            let before = pad.height
+            pad.fit(visibleHeight: memory.frame?.visibleHeight ?? 0, tailHeight: height)
+            // 앵커 항목이 줄어 빈 공간이 늘었으면 끝에 걸려 있던 앵커를 다시 맨 위로 올립니다.
+            if pad.height > before { reanchor(anchored) }
+        }
+        .onChange(of: items.map(\.id)) { _, ids in
+            // 사라진 항목의 높이를 지워 같은 ID로 다시 생기는 진행 블록이 지난 높이를 쓰지 않게 합니다.
+            rowHeights = rowHeights.filter { ids.contains($0.key) }
+        }
+        .overlay(alignment: .bottom) { scrollToBottomButton }
+        // 턴이 있으면 끝에서, 없으면 맨 위 프롤로그에서 엽니다. 진행 중 생성이 있으면 앵커가 위치를 다시 정합니다.
+        .defaultScrollAnchor(hasTurns ? .bottom : .top, for: .initialOffset)
+        .task {
+            guard !memory.hasSettled else { return }
+            memory.hasSettled = true
+            memory.isPinnedToEnd = anchor == nil && hasTurns
         }
     }
 
     private var hasTurns: Bool {
         items.contains { if case .turn = $0 { true } else { false } }
+    }
+
+    /// 대화 끝 빈 공간의 실제 높이입니다. 앵커가 없을 때도 기본 여백은 남깁니다.
+    private var padHeight: CGFloat {
+        max(theme.spacing.screenBottom, pad.height)
+    }
+
+    /// 앵커 항목부터 끝까지의 높이입니다. 아직 그려지지 않은 항목은 0으로 셉니다.
+    private func tailHeight(from item: String) -> CGFloat {
+        guard let start = items.firstIndex(where: { $0.id == item }) else { return 0 }
+        return items[start...].reduce(0) { $0 + (rowHeights[$1.id] ?? 0) }
+    }
+
+    private func anchorChanged(to anchor: ChatTranscriptAnchor?) {
+        guard let anchor else {
+            memory.anchor = nil
+            pad.release(keepsSpace: keepsSpaceAfterGeneration)
+            return
+        }
+        // 앞 생성이 끝나자마자 같은 항목으로 다음 생성을 이어받으면 항목은 같고 순번만 바뀝니다.
+        guard anchor != memory.anchor else { return }
+        let item = anchor.item
+        memory.anchor = anchor
+        memory.hasSettled = true
+        memory.isPinnedToEnd = false
+        memory.followsAnchor = true
+        // 재생성은 확정 턴과 같은 ID라 지난 응답 높이가 남아 있습니다. 새로 잴 때까지 한 화면을 깝니다.
+        if let start = items.firstIndex(where: { $0.id == item }) {
+            for tail in items[start...] { rowHeights[tail.id] = nil }
+        }
+        pad.anchor(item, visibleHeight: memory.frame?.visibleHeight ?? 0, tailHeight: 0)
+        reanchor(item)
+    }
+
+    /// 깐 빈 공간이 그려진 뒤에 올려야 끝에 걸리지 않고 맨 위까지 올라갑니다.
+    private func reanchor(_ item: String) {
+        guard memory.followsAnchor else { return }
+        Task {
+            await Task.yield()
+            guard pad.anchoredItem == item else { return }
+            position.scrollTo(id: item, anchor: .top)
+        }
+    }
+
+    private func scrolled(from old: ChatScrollFrame, to new: ChatScrollFrame) {
+        let isFirst = memory.frame == nil
+        memory.frame = new
+        // 빈 공간 아래로 내릴 수 있어도 본문이 없으면 버튼을 보이지 않습니다. 그래야 응답이 자란 다음 화면에서야
+        // 빈 공간이 줄어드는 사이에 버튼이 깜빡이지 않습니다. 끝에 붙여 두는 동안의 높이 짐작도 버튼에 넣지 않습니다.
+        if !memory.isPinnedToEnd || position.isPositionedByUser {
+            let showsButton = new.hasContentBelow(pad: padHeight)
+            if showsScrollToBottom != showsButton { showsScrollToBottom = showsButton }
+        }
+        if isFirst, let anchored = pad.anchoredItem {
+            // 보이는 높이를 알기 전에 앵커를 잡았으면 이제 맞춥니다.
+            pad.fit(visibleHeight: new.visibleHeight, tailHeight: tailHeight(from: anchored))
+            reanchor(anchored)
+            return
+        }
+        guard memory.hasSettled else { return }
+        if memory.isPinnedToEnd {
+            // 지연 목록은 그려 보기 전 항목 높이를 짐작으로 잡아, 큰 글자에서는 실제 높이를 잴 때마다 끝이 멀어집니다.
+            // 사용자가 처음 움직일 때까지 끝에 붙여 둡니다.
+            if position.isPositionedByUser {
+                memory.isPinnedToEnd = false
+            } else if new.canScrollDown {
+                position.scrollTo(edge: .bottom)
+                return
+            }
+        }
+        if abs(old.visibleHeight - new.visibleHeight) > 0.5 {
+            // 키보드, 입력 영역이나 헤더 높이가 바뀌었습니다.
+            if let anchored = pad.anchoredItem {
+                pad.fit(visibleHeight: new.visibleHeight, tailHeight: tailHeight(from: anchored))
+            }
+            if let anchored = pad.anchoredItem, memory.followsAnchor {
+                reanchor(anchored)
+            } else {
+                position.scrollTo(y: new.scrollYKeepingBottom(after: old))
+            }
+            return
+        }
+        pad.reclaim(visiblePadHeight: new.visiblePadHeight(pad: padHeight))
+    }
+
+    private var scrollToBottomButton: some View {
+        Group {
+            if showsScrollToBottom {
+                Button {
+                    // 사용자가 고른 위치라 키보드가 바뀌어도 앵커로 되돌리지 않습니다.
+                    memory.followsAnchor = false
+                    withAnimation(
+                        reduceMotion ? nil : .easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000)
+                    ) {
+                        position.scrollTo(edge: .bottom)
+                    }
+                } label: {
+                    Image(ManyakIcon.angleDown)
+                        .resizable()
+                        .frame(width: theme.sizes.toolbarIcon, height: theme.sizes.toolbarIcon)
+                        .foregroundStyle(theme.colors.text)
+                        // 유리 바탕이 둘레에 여백을 더해 터치 영역은 44pt를 넘습니다.
+                        .frame(width: theme.sizes.controlSmall, height: theme.sizes.controlSmall)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(ChatText.scrollToBottom)
+                .padding(.bottom, theme.spacing.gutter)
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(
+            showsScrollToBottom
+                ? .easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000)
+                : .easeIn(duration: Double(theme.motion.elementExitMillis) / 1000),
+            value: showsScrollToBottom
+        )
+    }
+
+    /// 스크롤마다 바뀌는 기록입니다. 화면을 다시 그리지 않도록 관찰하지 않는 상자에 둡니다.
+    private final class ScrollMemory {
+        var frame: ChatScrollFrame?
+        /// 진입 위치를 맞췄습니다. 그 뒤로는 사용자가 옮긴 위치를 끌어당기지 않습니다.
+        var hasSettled = false
+        /// 턴이 있는 방에 들어와 끝에 붙여 둔 동안입니다. 사용자가 움직이거나 새 턴을 보내면 풀립니다.
+        var isPinnedToEnd = false
+        /// 보이는 높이가 바뀌면 앵커 항목을 다시 맨 위로 올립니다. 사용자가 움직이면 이번 앵커에서는 풀립니다.
+        var followsAnchor = false
+        /// 지금 붙인 생성입니다.
+        var anchor: ChatTranscriptAnchor?
     }
 
     @ViewBuilder
