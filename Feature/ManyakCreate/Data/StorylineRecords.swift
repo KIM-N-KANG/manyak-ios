@@ -18,10 +18,14 @@ extension CreationProgressRepository: StorylineRecords {
             return command.map { .generating($0, serverDraftVersion: row.serverDraftVersion) }
         case .storyDraft:
             guard let command, let generation = decode(StorylineGeneration.self, row.generation) else { return nil }
+            // 다른 결과로 낸 완성 요청은 같은 입력일 수 없어 버립니다.
+            let completion = decode(StoryCompletionCommand.self, row.completionCommand)
+                .flatMap { $0.simpleCreationId == generation.simpleCreationId ? $0 : nil }
             return .result(
                 generation,
                 command: command,
                 progress: decode(CreationProgress.self, row.progress) ?? CreationProgress(),
+                completion: completion,
                 serverDraftVersion: row.serverDraftVersion
             )
         }
@@ -41,18 +45,12 @@ extension CreationProgressRepository: StorylineRecords {
         )
     }
 
-    func saveResult(
-        draftId: String,
-        generation: StorylineGeneration,
-        command: StorylineGenerationCommand,
-        progress: CreationProgress,
-        serverDraftVersion: Int64?
-    ) async -> Bool {
+    func saveResult(_ result: StorylineSessionResult, draftId: String, serverDraftVersion: Int64?) async -> Bool {
         await savePending(
             draftId: draftId,
             stage: .storyDraft,
-            command: command,
-            result: (generation, progress),
+            command: result.command,
+            result: result,
             serverDraftVersion: serverDraftVersion
         )
     }
@@ -73,7 +71,7 @@ extension CreationProgressRepository: StorylineRecords {
         draftId: String,
         stage: PendingCreationStage,
         command: StorylineGenerationCommand,
-        result: (generation: StorylineGeneration, progress: CreationProgress)?,
+        result: StorylineSessionResult?,
         serverDraftVersion: Int64?
     ) async -> Bool {
         guard let ownerId = currentOwnerId() else { return false }
@@ -86,11 +84,11 @@ extension CreationProgressRepository: StorylineRecords {
             ownerId: ownerId,
             stage: stage,
             generationCommand: encode(command),
-            completionCommand: nil,
+            completionCommand: encode(result?.completion),
             generation: encode(result?.generation),
             progress: encode(result?.progress),
             keywordSnapshot: nil,
-            createdAt: Int64(Date().timeIntervalSince1970 * 1000),
+            createdAt: firstSavedAt(draftId: draftId, ownerId: ownerId),
             serverDraftVersion: serverDraftVersion
         )
         do {

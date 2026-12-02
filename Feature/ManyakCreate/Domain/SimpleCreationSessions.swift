@@ -155,6 +155,19 @@ public final class SimpleCreationSessions: UserScopedStore {
         }
     }
 
+    /// 앞에 선 임시 저장이 끝난 뒤 완성 요청을 남깁니다. 남겼으면 세션을 닫아 뒤에 선 저장이 제출한 초안을 다시 쓰지 않습니다.
+    /// `submit`은 그때의 서버 초안 기준 version을 받습니다. 세션이 그 사이 다른 초안으로 바뀌었으면 남기지 않고 `false`입니다.
+    func submitCompletion(
+        draftId: String,
+        _ submit: @escaping @MainActor (_ serverDraftVersion: Int64?) async -> Bool
+    ) async -> Bool {
+        await serialized { [weak self] in
+            guard let self, self.draftId == draftId, await submit(self.serverDraftVersion) else { return false }
+            self.reset()
+            return true
+        }
+    }
+
     /// 시작한 임시 저장이 모두 끝날 때까지 기다립니다. 기다리는 사이 줄에 선 저장도 기다립니다.
     func settleSaves() async {
         while let pending = lastSave {
@@ -163,10 +176,10 @@ public final class SimpleCreationSessions: UserScopedStore {
         }
     }
 
-    /// 저장을 한 번에 하나씩 처리합니다. 화면이 사라져 부른 작업이 취소돼도 보낸 저장은 끝까지 기다립니다.
-    private func serialized(
-        _ work: @escaping @MainActor () async -> DraftSaveResult?
-    ) async -> DraftSaveResult? {
+    /// 저장과 완성 요청을 한 번에 하나씩 처리합니다. 화면이 사라져 부른 작업이 취소돼도 보낸 저장은 끝까지 기다립니다.
+    private func serialized<Value: Sendable>(
+        _ work: @escaping @MainActor () async -> Value
+    ) async -> Value {
         let previous = lastSave
         let task = Task { @MainActor in
             await previous?.value
@@ -197,4 +210,6 @@ struct StorylineSessionResult: Equatable, Sendable {
     /// 이 결과를 만든 요청입니다. 다시 만들기와 선택한 키워드 보기가 씁니다.
     var command: StorylineGenerationCommand
     var progress: CreationProgress
+    /// 이 결과로 마지막에 낸 완성 요청입니다. 같은 입력으로 다시 완성하면 그 `requestId`를 씁니다. 새 결과에서는 비웁니다.
+    var completion: StoryCompletionCommand?
 }

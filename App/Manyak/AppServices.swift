@@ -163,7 +163,7 @@ final class AppServices {
         trials = TrialsRepository(client: authorizedClient, gate: gate)
         storyLists = StoryListAPI(client: client, authorizedClient: authorizedClient)
         creditRefreshLimiter = MemberCreditRefreshLimiter(clock: clock)
-        let (memberProfiles, creation) = Self.makeMember(authorizedClient, gate, suites, clock)
+        let (memberProfiles, creation) = Self.makeMember(authorizedClient, gate, suites, clock, (trials, analytics))
         (self.memberProfiles, creationRecords, creationProgress) = (memberProfiles, creation.0, creation.1)
         personas = PersonaRepository(client: authorizedClient, gate: gate)
         reportSubmitter = Self.makeReportSubmitter(client: authorizedClient, analytics: analytics, toast: toast)
@@ -201,17 +201,21 @@ final class AppServices {
     }
 
     /// 회원 프로필과 제작 기록입니다. 제작 탭 진행 카드는 프로필의 회원 ID로 기록을 거릅니다.
+    /// 완성 실행자는 완성을 확정하면 체험 사용량을 다시 읽고 분석을 보냅니다.
     private static func makeMember(
         _ client: AuthorizedHTTPClient,
         _ gate: SessionGate,
         _ suites: UserDefaultsSuites,
-        _ clock: SystemClock
+        _ clock: SystemClock,
+        _ completion: (trials: TrialsRepository, analytics: Analytics)
     ) -> (MemberProfileRepository, (CreationRecordStore, CreationProgressRepository)) {
         let profiles = MemberProfileRepository(client: client, gate: gate, suites: suites, clock: clock)
         let records = CreationRecordStore()
         let progress = CreationProgressRepository(
             records: records,
             client: client,
+            trials: completion.trials,
+            analytics: completion.analytics,
             currentOwnerId: { profiles.profile?.id }
         )
         return (profiles, (records, progress))
@@ -399,9 +403,11 @@ final class AppServices {
         }
     }
 
-    /// 앱이 다시 앞으로 왔습니다. 실패한 토큰 등록과 지우지 못한 기기 토큰을 다시 시도합니다.
+    /// 앱이 다시 앞으로 왔습니다. 실패한 토큰 등록과 지우지 못한 기기 토큰을 다시 시도하고,
+    /// 회원이면 떠나 있는 동안 끊긴 완성 요청의 결과를 확인합니다.
     func appBecameActive() {
         pushRegistrar.retry()
+        refreshCompletionRequests()
         // 시작 판정 전(pending)에는 복원 중인 회원의 토큰일 수 있어 판정된 게스트일 때만 지웁니다.
         if case .guest = sessionState {
             Task { await pushCleanup.retryPendingDeletion() }
@@ -429,7 +435,15 @@ final class AppServices {
         for await memberId in Observations({ profiles.profile?.id }) where memberId != nil {
             pruneDeliveredNotifications()
             creationProgress.memberChanged()
+            // 다음 실행에서 남은 완성 요청은 회원 ID가 준비된 뒤에 확인합니다.
+            refreshCompletionRequests()
         }
+    }
+
+    /// 완성 중인 요청의 결과를 확인합니다. 회원 세션이 아니거나(종료 정리 중 포함) 회원 ID가 아직 없으면 하지 않습니다.
+    private func refreshCompletionRequests() {
+        guard case .member = sessionState else { return }
+        Task { await creationProgress.refreshCompletionRequests() }
     }
 
     /// 서버가 회원 탈퇴를 확인한 뒤 탈퇴 화면이 부릅니다. 정리는 화면보다 오래 살아야 하므로 앱 수명 작업에서 돌립니다.

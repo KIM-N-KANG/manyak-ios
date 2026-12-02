@@ -19,6 +19,8 @@ struct StoryDraftPayload: Equatable, Codable, Sendable {
     var artStyle: String?
     /// `PUBLIC` 또는 `PRIVATE`입니다. 없으면 공개로 엽니다.
     var visibility = "PUBLIC"
+    /// 이 결과로 마지막에 낸 완성 요청입니다. 다른 기기에서 열어도 같은 입력이면 같은 요청으로 완성합니다.
+    var completionRequest: StoryCompletionCommand?
 
     private enum CodingKeys: String, CodingKey {
         case step, generationRequest, activeStorylineIndex, selectedStorylineId, additionalInfos
@@ -26,7 +28,12 @@ struct StoryDraftPayload: Equatable, Codable, Sendable {
     }
 
     /// 생성 결과 위의 진행을 payload로 옮깁니다.
-    init(generation: StorylineGeneration, command: StorylineGenerationCommand, progress: CreationProgress) {
+    init(
+        generation: StorylineGeneration,
+        command: StorylineGenerationCommand,
+        progress: CreationProgress,
+        completion: StoryCompletionCommand? = nil
+    ) {
         let storylines = generation.storylines
         let selected = progress.selectedStorylineIndex.flatMap {
             storylines.indices.contains($0) ? storylines[$0] : nil
@@ -39,6 +46,12 @@ struct StoryDraftPayload: Equatable, Codable, Sendable {
         selectedRecommendations = progress.selectedRecommendations
         artStyle = progress.artStyle
         visibility = progress.visibility == "PRIVATE" ? "PRIVATE" : "PUBLIC"
+        completionRequest = completion
+    }
+
+    /// 그 결과로 낸 완성 요청입니다. 다른 결과의 요청이면 같은 입력일 수 없어 버립니다.
+    func completion(for generation: StorylineGeneration) -> StoryCompletionCommand? {
+        completionRequest.flatMap { $0.simpleCreationId == generation.simpleCreationId ? $0 : nil }
     }
 
     /// 고른 스토리라인 본문입니다. 제작 탭 카드의 한 줄 소개로 씁니다.
@@ -59,9 +72,10 @@ struct StoryDraftPayload: Equatable, Codable, Sendable {
             (try? container.decodeIfPresent([String].self, forKey: .selectedRecommendations)) ?? []
         artStyle = try? container.decodeIfPresent(String.self, forKey: .artStyle)
         visibility = (try? container.decodeIfPresent(String.self, forKey: .visibility)) ?? "PUBLIC"
+        completionRequest = try? container.decodeIfPresent(StoryCompletionCommand.self, forKey: .completionRequest)
     }
 
-    /// 없는 값도 `null`로 써서 다른 플랫폼이 같은 모양으로 읽게 합니다. 완성 요청 필드는 완성 단계가 채웁니다.
+    /// 없는 값도 `null`로 써서 다른 플랫폼이 같은 모양으로 읽게 합니다. 완성 스토리 ID는 쓰지 않습니다.
     func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(step, forKey: .step)
@@ -73,7 +87,7 @@ struct StoryDraftPayload: Equatable, Codable, Sendable {
         try container.encode(artStyle, forKey: .artStyle)
         try container.encode(visibility, forKey: .visibility)
         try container.encodeNil(forKey: .createdStoryId)
-        try container.encodeNil(forKey: .completionRequest)
+        try container.encode(completionRequest, forKey: .completionRequest)
     }
 
     /// 상세의 생성 결과 위에 진행을 되돌립니다. 고른 ID를 결과에서 찾지 못하면 스토리라인 선택 단계로 엽니다.
