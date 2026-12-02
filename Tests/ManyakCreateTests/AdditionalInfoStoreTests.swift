@@ -19,6 +19,7 @@ struct AdditionalInfoStoreTests {
     private let clock = ManualClock()
     private let completions = FakeCompletionRequests()
     private let owner = OwnerBox("a")
+    private let serverDrafts = FakeServerDrafts()
     private let database: CreationRecordStore
     private let repository: CreationProgressRepository
 
@@ -28,7 +29,7 @@ struct AdditionalInfoStoreTests {
         let owner = owner
         repository = CreationProgressRepository(
             records: database,
-            serverDrafts: FakeServerDrafts(),
+            serverDrafts: serverDrafts,
             completionRequests: completions,
             trials: trials,
             analytics: analytics,
@@ -196,6 +197,25 @@ struct AdditionalInfoStoreTests {
         #expect(await waitUntil { effects.received.last == .complete(draftId: "d1") })
         #expect(await waitUntil { completions.completions.waitingCount == 1 })
         #expect(completions.sentCommands.map(\.requestId) == [first.requestId])
+    }
+
+    @Test("앞선 임시 저장을 기다려 완성 요청을 남기는 동안에는 입력을 바꾸거나 닫지 않는다")
+    func ignoresEditsWhileSubmitting() async throws {
+        serverDrafts.saveDelay = .seconds(1)
+        let (store, effects) = await openedStore()
+        store.send(.editInput(id: 0, text: "서울이 배경"))
+        store.send(.selectArtStyle("ANIME"))
+        store.send(.saveDraft)
+        store.send(.complete)
+        #expect(await waitUntil { store.state.isSubmitting })
+
+        store.send(.editInput(id: 0, text: "부산이 배경"))
+        store.send(.close)
+        #expect(await waitUntil { effects.received.contains(.complete(draftId: "d1")) })
+        #expect(!effects.received.contains(.close))
+        #expect(store.state.inputs.map(\.text) == ["서울이 배경"])
+        #expect(await waitUntil { completions.completions.waitingCount == 1 })
+        #expect(completions.sentCommands.first?.additionalInfos == ["서울이 배경"])
     }
 
     @Test("화풍 목록을 받지 못하면 실패로 두고 다시 불러오면 목록을 받는다")

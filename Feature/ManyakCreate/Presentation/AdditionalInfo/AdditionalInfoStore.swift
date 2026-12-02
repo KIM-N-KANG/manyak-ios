@@ -132,6 +132,8 @@ public final class AdditionalInfoStore: MviStore<
     }
 
     public override func handle(_ intent: AdditionalInfoIntent) async {
+        // 완성 요청을 남기는 동안 바꾼 입력은 요청 행에 담기지 않으니 받지 않습니다. 닫기도 그 요청의 결과를 기다립니다.
+        if isLeaving, intent.editsOrLeaves { return }
         switch intent {
         case .appeared:
             appeared()
@@ -373,5 +375,17 @@ public final class AdditionalInfoStore: MviStore<
         result?.progress.additionalInfoInputs = []
         result?.progress.selectedRecommendations = []
         emit(.returnToStoryline)
+    }
+}
+
+extension AdditionalInfoIntent {
+    fileprivate var editsOrLeaves: Bool {
+        switch self {
+        case .toggleRecommendation, .addInput, .editInput, .removeInput, .selectArtStyle, .setPublic, .reselect, .close:
+            true
+        case .appeared, .retryArtStyles, .complete, .confirmReselect, .dismissReselect, .saveDraft, .enteredBackground,
+            .resolveDraftConflict:
+            false
+        }
     }
 }

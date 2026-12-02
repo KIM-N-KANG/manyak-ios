@@ -170,6 +170,42 @@ struct StoryCompletionTests {
         #expect(await repository.completionRequests().map(\.status) == [.completed(storyId: "s1", title: "완성")])
     }
 
+    @Test(
+        "서버가 받았을 수 있는 실패는 복구 조회 없이 진행 중으로 둔다",
+        arguments: [DomainError.network, .unauthorized, .accountSuspended]
+    )
+    func keepsPendingWhenServerMayHaveReceived(_ error: DomainError) async throws {
+        #expect(try await submit())
+        #expect(await waitUntil { requests.completions.waitingCount == 1 })
+        requests.completions.resolve(.failure(error))
+
+        #expect(await waitUntil { repository.runningCompletionCount == 0 })
+        #expect(requests.statuses.callCount == 0)
+        #expect(try await requestRows().map(\.status) == [.pending])
+        #expect(try await store.pendingCreation(draftId: "d1", ownerId: "a") == nil)
+    }
+
+    @Test("응답을 기다리는 사이 회원이 바뀌면 반영하지 않고 남겨, 그 회원이 돌아와 확인할 때 기록한다")
+    func keepsResultForOwnerWhoLeft() async throws {
+        #expect(try await submit())
+        #expect(await waitUntil { requests.completions.waitingCount == 1 })
+        owner.value = "b"
+        requests.completions.resolve(.success(CompletedStory(id: "s1", title: "완성")))
+        #expect(await waitUntil { repository.runningCompletionCount == 0 })
+        #expect(try await requestRows().map(\.status) == [.pending])
+        #expect(!analytics.names.contains("client_storyCreate_completed"))
+        #expect(trials.refreshCalls == 0)
+
+        owner.value = "a"
+        let refresh = Task { await repository.refreshCompletionRequests() }
+        #expect(await waitUntil { requests.statuses.waitingCount == 1 })
+        requests.statuses.resolve(.success(.story(id: "s1", title: "완성")))
+        await refresh.value
+        #expect(try await requestRows().map(\.storyId) == ["s1"])
+        #expect(analytics.names.filter { $0 == "client_storyCreate_completed" }.count == 1)
+        #expect(trials.refreshCalls == 1)
+    }
+
     @Test("내용 거절은 원 명령, 화풍, 공개 범위, 서버 연결과 처음 시각을 지킨 추가 정보 초안으로 되돌리고 알린다")
     func contentRejectionReturnsDraft() async throws {
         let changes = ChangeLog(repository.changes())

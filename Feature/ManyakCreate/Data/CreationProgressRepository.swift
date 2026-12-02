@@ -106,6 +106,9 @@ public final class CreationProgressRepository: CreationProgressAccess, UserScope
         await completions.refresh()
     }
 
+    /// 실행자에서 도는 완성 요청 수입니다. 테스트가 전송과 확인이 끝났는지 볼 때 씁니다.
+    var runningCompletionCount: Int { completions.runningCount }
+
     public func discard(draftId: String, onServer: Bool) async -> Bool {
         guard let ownerId = currentOwnerId() else { return false }
         let cachedCard = serverCache?.ownerId == ownerId ? serverCache?.cards.first { $0.draftId == draftId } : nil

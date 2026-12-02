@@ -17,7 +17,6 @@ final class StoryCompletionExecutor {
     private let publish: @MainActor (CreationProgressChange) -> Void
     /// 전송이나 복구 조회가 도는 요청입니다.
     private var running: Set<String> = []
-    private var refreshing: Task<Void, Never>?
 
     init(
         records: CreationRecordStore,
@@ -35,6 +34,9 @@ final class StoryCompletionExecutor {
         self.publish = publish
     }
 
+    /// 전송이나 복구 조회가 도는 요청 수입니다. 테스트가 실행자의 작업이 끝났는지 볼 때 씁니다.
+    var runningCount: Int { running.count }
+
     /// 방금 저장한 요청을 보냅니다. 응답을 기다리지 않습니다.
     func send(_ command: StoryCompletionCommand, ownerId: String) {
         run(command.requestId) { executor in
@@ -42,19 +44,9 @@ final class StoryCompletionExecutor {
         }
     }
 
-    /// 진행 중인 요청마다 서버 결과를 확인합니다. 이미 도는 확인이 있으면 그 확인이 끝나기를 기다립니다.
+    /// 지금 회원의 진행 중인 요청 가운데 전송이나 확인이 돌지 않는 요청마다 서버 결과를 확인하고 그 확인을 기다립니다.
+    /// 다른 계기가 시작한 확인은 기다리지 않아, 오래 걸리는 재전송이 다른 회원이나 다른 요청의 확인을 막지 않습니다.
     func refresh() async {
-        if let refreshing {
-            await refreshing.value
-            return
-        }
-        let task = Task { await self.checkPending() }
-        refreshing = task
-        await task.value
-        refreshing = nil
-    }
-
-    private func checkPending() async {
         guard let ownerId = currentOwnerId() else { return }
         let rows = (try? await records.completionRequests(ownerId: ownerId)) ?? []
         guard currentOwnerId() == ownerId else { return }
@@ -132,23 +124,24 @@ final class StoryCompletionExecutor {
                 storyId: story.id,
                 storyTitle: story.title
             )) ?? false
-        guard currentOwnerId() == ownerId else { return }
-        if marked {
-            analytics.track(.storyCreateCompleted(storyId: story.id))
-            publish(.recordsChanged)
-        }
+        guard marked, currentOwnerId() == ownerId else { return }
+        analytics.track(.storyCreateCompleted(storyId: story.id))
+        publish(.recordsChanged)
         // 이 완성이 무료 체험 한 회를 썼을 수 있어 다음 완성 비용이 낡은 값으로 보이지 않게 다시 읽습니다.
         try? await trials.refresh()
     }
 
-    /// 확정 실패입니다. 요청을 지우고 같은 입력의 추가 정보 초안으로 되돌립니다. 되돌리지 못하면 요청을 남겨 다음에 다시 판정합니다.
+    /// 확정 실패입니다. 요청을 지우고 같은 입력의 추가 정보 초안으로 되돌립니다. 쓰기가 실패하면 요청을 남겨 다음에 다시 판정합니다.
+    /// 저장된 값을 읽지 못해 초안을 만들 수 없으면 요청만 지웁니다. 남기면 같은 판정을 끝없이 되풀이합니다.
     private func demote(_ requestId: String, failure: CompletionFailure, ownerId: String) async {
-        guard
-            let row = await row(requestId, ownerId: ownerId),
-            let draft = Self.returnedDraft(from: row),
-            (try? await records.demoteCompletion(requestId: requestId, restoring: draft)) == true,
-            currentOwnerId() == ownerId
-        else { return }
+        guard let row = await row(requestId, ownerId: ownerId) else { return }
+        let removed: Bool
+        if let draft = Self.returnedDraft(from: row) {
+            removed = (try? await records.demoteCompletion(requestId: requestId, restoring: draft)) == true
+        } else {
+            removed = (try? await records.deleteCompletionRequest(requestId: requestId, ownerId: ownerId)) != nil
+        }
+        guard removed, currentOwnerId() == ownerId else { return }
         publish(.completionFailed(failure))
     }
 
