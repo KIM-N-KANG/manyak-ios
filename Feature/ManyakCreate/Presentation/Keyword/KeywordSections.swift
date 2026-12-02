@@ -1,18 +1,45 @@
 import ManyakDesignSystem
 import SwiftUI
 
-/// 장르 탭입니다. 검색 입력 아래 메뉴로 전체 장르를 찾고, 대표 장르와 고른 장르는 칩으로 둡니다.
-struct GenreSection: View {
+/// 장르 검색과 칩이 읽는 상태입니다. 간편 제작 키워드 단계와 일반 제작 등록 탭이 같은 모양으로 씁니다.
+protocol GenreSearchDisplay {
+    var catalog: GenreCatalog? { get }
+    var catalogFailed: Bool { get }
+    var genreQuery: String { get }
+    var genreMenuOpen: Bool { get }
+    var genreResults: [Genre] { get }
+    var genreSearching: Bool { get }
+    var genreShowsLoading: Bool { get }
+    var genreSearchFailed: Bool { get }
+    var needsGenreReselection: Bool { get }
+    /// 칩으로 보이는 장르입니다. 대표 장르, 검색으로 고른 장르와 고른 장르 순서입니다.
+    var genreChips: [Genre] { get }
+    var isAtGenreCap: Bool { get }
+    func isGenreSelected(_ id: Int64) -> Bool
+}
+
+/// 장르 검색과 칩의 조작입니다.
+struct GenreSearchActions {
+    let toggle: (Int64) -> Void
+    let search: (String) -> Void
+    let setMenu: (Bool) -> Void
+    let retry: () -> Void
+}
+
+/// 장르 묶음입니다. 검색 입력 아래 메뉴로 전체 장르를 찾고, 대표 장르와 고른 장르는 칩으로 둡니다.
+struct GenreSection<State: GenreSearchDisplay, Field: Hashable, Label: View>: View {
     @Environment(\.manyakTheme) private var theme
-    let state: KeywordState
-    var focusedField: FocusState<KeywordField?>.Binding
-    let onIntent: (KeywordIntent) -> Void
-    @State private var query = ""
+    let state: State
+    var focusedField: FocusState<Field?>.Binding
+    let searchField: Field
+    let actions: GenreSearchActions
+    @ViewBuilder let label: Label
+    @SwiftUI.State private var query = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.compact) {
-            KeywordSectionLabel(text: CreateText.text("create_section_genre"), isRequired: true)
-            searchField
+            label
+            searchInput
             if state.genreMenuOpen { menu }
             if state.needsGenreReselection {
                 GenreMenuMessage(text: CreateText.text("create_genre_legacy_notice"))
@@ -20,15 +47,15 @@ struct GenreSection: View {
             if state.catalog != nil {
                 ManyakFlowLayout(horizontalSpacing: theme.spacing.compact, verticalSpacing: theme.spacing.compact) {
                     ForEach(state.genreChips) { genre in
-                        let selected = state.genres.contains(genre.id)
+                        let selected = state.isGenreSelected(genre.id)
                         KeywordChip(label: genre.name, isSelected: selected, isEnabled: selected || !state.isAtGenreCap)
                         {
-                            onIntent(.toggleGenre(genre.id))
+                            actions.toggle(genre.id)
                         }
                     }
                 }
             } else if state.catalogFailed {
-                KeywordLoadFailure { onIntent(.retryGenres) }
+                KeywordLoadFailure { actions.retry() }
             } else {
                 KeywordChipSkeleton()
             }
@@ -39,7 +66,7 @@ struct GenreSection: View {
         .onAppear { query = state.genreQuery }
     }
 
-    private var searchField: some View {
+    private var searchInput: some View {
         HStack(spacing: theme.spacing.compact) {
             Image(ManyakIcon.search)
                 .resizable()
@@ -49,7 +76,7 @@ struct GenreSection: View {
             TextField(CreateText.text("create_genre_search_placeholder"), text: $query)
                 .manyakTextStyle(theme.typography.bodyMedium)
                 .foregroundStyle(theme.colors.text)
-                .focused(focusedField, equals: .genreSearch)
+                .focused(focusedField, equals: searchField)
                 .submitLabel(.done)
                 .onSubmit { closeMenu() }
                 .onChange(of: query) { _, new in
@@ -58,10 +85,10 @@ struct GenreSection: View {
                         return
                     }
                     // Store가 비운 검색어를 칸에 옮긴 변화는 다시 검색하지 않습니다.
-                    if new != state.genreQuery { onIntent(.searchGenres(new)) }
+                    if new != state.genreQuery { actions.search(new) }
                 }
             Button {
-                if state.genreMenuOpen { closeMenu() } else { onIntent(.setGenreMenu(isOpen: true)) }
+                if state.genreMenuOpen { closeMenu() } else { actions.setMenu(true) }
             } label: {
                 Image(ManyakIcon.chevronExpandY)
                     .resizable()
@@ -86,7 +113,7 @@ struct GenreSection: View {
                     GenreMenuMessage(text: CreateText.text("create_genre_search_loading"))
                 } else if !state.genreSearching, state.genreSearchFailed || state.catalogFailed {
                     Button {
-                        onIntent(.retryGenres)
+                        actions.retry()
                     } label: {
                         GenreMenuMessage(text: CreateText.text("create_genre_search_retry"))
                     }
@@ -99,13 +126,13 @@ struct GenreSection: View {
                     }
                 } else {
                     ForEach(state.genreResults) { genre in
-                        let selected = state.genres.contains(genre.id)
+                        let selected = state.isGenreSelected(genre.id)
                         GenreMenuRow(
                             name: genre.name,
                             isSelected: selected,
                             isEnabled: state.catalog != nil && (selected || !state.isAtGenreCap)
                         ) {
-                            onIntent(.toggleGenre(genre.id))
+                            actions.toggle(genre.id)
                             focusedField.wrappedValue = nil
                         }
                     }
@@ -122,7 +149,7 @@ struct GenreSection: View {
     }
 
     private func closeMenu() {
-        onIntent(.setGenreMenu(isOpen: false))
+        actions.setMenu(false)
         focusedField.wrappedValue = nil
     }
 }
@@ -205,36 +232,19 @@ struct KeywordCharacterForm: View {
                     field: .name(target)
                 ) { onIntent(.changeName(target, $0)) }
                 .layoutPriority(3)
-                Menu {
-                    Picker(
-                        CreateText.text("general_gender"),
-                        selection: Binding(get: { character.gender }, set: { onIntent(.changeGender(target, $0)) })
-                    ) {
-                        ForEach([nil] + CharacterGender.allCases.map(Optional.some), id: \.self) { gender in
-                            Text(KeywordText.gender(gender)).tag(gender)
-                        }
-                    }
-                } label: {
-                    HStack {
-                        Text(KeywordText.gender(character.gender))
-                            .manyakTextStyle(theme.typography.bodyMedium)
-                            .foregroundStyle(character.gender == nil ? theme.colors.textSubtle : theme.colors.text)
-                            .lineLimit(1)
-                            // 이름 칸이 먼저 폭을 가져가도 고른 값은 잘리지 않게 글자 폭을 지킵니다.
-                            .fixedSize()
-                        Spacer(minLength: theme.spacing.inline)
-                        Image(ManyakIcon.chevronDown)
-                            .resizable()
-                            .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
-                            .foregroundStyle(theme.colors.textSubtle)
-                    }
-                    .padding(.horizontal, theme.spacing.controlHorizontal)
-                    .keywordInputSurface()
-                }
-                // 메뉴의 체크와 글자를 앱 강조색이 아니라 본문 글자색으로 둡니다.
-                .tint(theme.colors.text)
+                CreateGenderSelect(
+                    choices: ([nil] + CharacterGender.allCases.map(Optional.some)).map {
+                        ManyakChoice($0, label: KeywordText.gender($0))
+                    },
+                    selection: character.gender,
+                    text: KeywordText.gender(character.gender),
+                    isPlaceholder: character.gender == nil,
+                    hasError: false,
+                    isEnabled: true
+                ) { onIntent(.changeGender(target, $0)) }
                 .layoutPriority(2)
             }
+            .fixedSize(horizontal: false, vertical: true)
             if isDuplicate {
                 Text(CreateText.text("create_error_duplicate_name"))
                     .manyakTextStyle(theme.typography.bodySmall)
@@ -408,7 +418,8 @@ struct SupportingCharacterList: View {
     }
 }
 
-private struct SupportingHeaderButton: View {
+/// 접는 항목 머리 줄의 작은 글자 버튼입니다. 일반 제작의 반복 항목도 같이 씁니다.
+struct SupportingHeaderButton: View {
     @Environment(\.manyakTheme) private var theme
     let label: String
     let icon: ManyakIcon?
@@ -537,7 +548,7 @@ struct AddKeywordSheet: View {
 extension View {
     /// 폼 입력창(`ManyakFormTextField`)과 같은 캡슐 표면입니다. 경계는 평소와 포커스 때 같은 옅은 선이고
     /// 오류일 때만 위험색입니다.
-    fileprivate func keywordInputSurface(hasError: Bool = false) -> some View {
+    func keywordInputSurface(hasError: Bool = false) -> some View {
         modifier(KeywordInputSurface(hasError: hasError))
     }
 }
@@ -558,4 +569,8 @@ private struct KeywordInputSurface: ViewModifier {
             }
             .contentShape(theme.shapes.pill)
     }
+}
+
+extension KeywordState: GenreSearchDisplay {
+    func isGenreSelected(_ id: Int64) -> Bool { genres.contains(id) }
 }

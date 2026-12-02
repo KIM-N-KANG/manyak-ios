@@ -60,7 +60,7 @@
         }
     }
 
-    private struct PreviewKeywordCatalog: KeywordCatalogSource {
+    struct PreviewKeywordCatalog: KeywordCatalogSource {
         func keywordTags() async throws(CancellationError) -> DomainResult<[StoryTag]> {
             .success([
                 StoryTag(id: 101, name: "다정한", category: .protagonist),
@@ -82,11 +82,11 @@
         }
     }
 
-    private struct PreviewKeywordAnalytics: AnalyticsTracking {
+    struct PreviewKeywordAnalytics: AnalyticsTracking {
         func track(_ event: AnalyticsEvent) {}
     }
 
-    private struct SystemPreviewClock: AppClock {
+    struct SystemPreviewClock: AppClock {
         func now() -> Date { Date() }
         func continuousNow() -> ContinuousClock.Instant { .now }
         func sleep(for duration: Duration) async throws(CancellationError) {

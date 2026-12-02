@@ -78,7 +78,7 @@ public enum DraftSaveFailure: Equatable, Sendable {
 }
 
 /// 임시 저장 결과입니다.
-enum DraftSaveResult: Equatable, Sendable {
+public enum DraftSaveResult: Equatable, Sendable {
     /// 남겼습니다. 서버 세션이면 다음 저장의 기준 version이고(서버에서 지웠으면 0) 기기 세션이면 `nil`입니다.
     case saved(serverDraftVersion: Int64?)
     /// 다른 곳에서 먼저 저장했습니다. 서버의 지금 version입니다.
