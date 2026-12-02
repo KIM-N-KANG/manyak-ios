@@ -91,13 +91,13 @@ struct StoryDetailStoreTests {
         #expect(store.state.detail?.isLiked == false)
     }
 
-    /// 앞서 보낸 Intent가 처리됐는지 확인하는 장벽입니다. Intent는 순서대로 처리되므로 뒤에 보낸 옵션 열기가 반영되면
-    /// 그 앞 Intent도 처리가 끝났습니다.
+    /// 앞서 보낸 Intent가 처리됐는지 확인하는 장벽입니다. Intent는 순서대로 처리되므로 뒤에 보낸 시트 행 펼침이 반영되면
+    /// 그 앞 Intent도 처리가 끝났습니다. 펼친 행이 없을 때 씁니다.
     private func handled(_ store: StoryDetailStore) async {
-        store.send(.openOptions)
-        _ = await waitUntil { store.state.isOptionsPresented }
-        store.send(.dismissOptions)
-        _ = await waitUntil { !store.state.isOptionsPresented }
+        store.send(.toggleSheetRow(.persona))
+        _ = await waitUntil { store.state.expandedSheetRow == .persona }
+        store.send(.toggleSheetRow(.persona))
+        _ = await waitUntil { store.state.expandedSheetRow == nil }
     }
 
     @Test("시트의 채팅 시작은 고른 시작 상황과 페르소나로 하나만 만들고 시트를 닫은 뒤 채팅방을 연다")
@@ -222,22 +222,15 @@ struct StoryDetailStoreTests {
         #expect(store.state.detail?.isLiked == true)
     }
 
-    @Test("외부 진입은 옵션 시트, 확인창과 이미지 뷰어를 닫는다")
+    @Test("외부 진입은 확인창과 이미지 뷰어를 닫는다")
     func externalEntryDismisses() async {
         let (store, _) = await loaded(detail(isOwner: true))
         store.send(.chooseOption(.delete))
-        store.send(.optionsDismissed)
         #expect(await waitUntil { store.state.isDeleteConfirmPresented })
         store.send(.openThumbnail)
-        store.send(.openOptions)
-        #expect(await waitUntil { store.state.isOptionsPresented && store.state.imageViewerURL != nil })
+        #expect(await waitUntil { store.state.imageViewerURL != nil })
         store.send(.dismissForExternalEntry)
-        #expect(
-            await waitUntil {
-                !store.state.isOptionsPresented && !store.state.isDeleteConfirmPresented
-                    && store.state.imageViewerURL == nil
-            }
-        )
+        #expect(await waitUntil { !store.state.isDeleteConfirmPresented && store.state.imageViewerURL == nil })
     }
 
     @Test("내가 만든 스토리는 좋아요를 보내지 않는다")
@@ -250,25 +243,16 @@ struct StoryDetailStoreTests {
         #expect(likes.requests.isEmpty)
     }
 
-    @Test("옵션 항목은 시트가 다 닫힌 뒤 동작하고 소유자가 아니면 수정과 삭제를 하지 않는다")
-    func optionsAfterDismiss() async {
+    @Test("메뉴 항목은 바로 동작하고 소유자가 아니면 수정과 삭제를 하지 않는다")
+    func optionsForOwnerOnly() async {
         let (store, effects) = await loaded(detail(isOwner: true))
-        store.send(.openOptions)
-        #expect(await waitUntil { store.state.isOptionsPresented })
         store.send(.chooseOption(.edit))
-        #expect(await waitUntil { !store.state.isOptionsPresented })
-        #expect(effects.received.isEmpty)
-        store.send(.optionsDismissed)
         #expect(await waitUntil { effects.received == [.openEdit(storyId: "story-1")] })
 
         let (other, otherEffects) = await loaded(detail(isOwner: false))
-        other.send(.openOptions)
         other.send(.chooseOption(.delete))
-        other.send(.optionsDismissed)
         other.send(.chooseOption(.edit))
-        other.send(.optionsDismissed)
         other.send(.chooseOption(.report))
-        other.send(.optionsDismissed)
         #expect(await waitUntil { other.state.report.isPresented })
         #expect(!other.state.isDeleteConfirmPresented)
         #expect(otherEffects.received.isEmpty)
@@ -278,7 +262,6 @@ struct StoryDetailStoreTests {
     func deletes() async {
         let (store, effects) = await loaded(detail(isOwner: true))
         store.send(.chooseOption(.delete))
-        store.send(.optionsDismissed)
         #expect(await waitUntil { store.state.isDeleteConfirmPresented })
         store.send(.confirmDelete)
         #expect(await waitUntil { deletion.calls.waitingCount == 1 && store.state.isDeleting })
@@ -288,11 +271,14 @@ struct StoryDetailStoreTests {
         #expect(!store.state.isDeleting)
 
         store.send(.chooseOption(.delete))
-        store.send(.optionsDismissed)
         store.send(.confirmDelete)
         #expect(await waitUntil { deletion.calls.waitingCount == 1 })
+        // 삭제 중에 고른 메뉴 항목은 무시합니다.
+        store.send(.chooseOption(.edit))
+        store.send(.chooseOption(.report))
         deletion.calls.resolve(.success(()))
         #expect(await waitUntil { effects.received == [.deleteFailed, .deleted] })
+        #expect(!store.state.report.isPresented)
         #expect(analytics.names.last == "client_storyDetail_story_deleted")
     }
 

@@ -54,20 +54,41 @@ struct PersonaListStoreTests {
         #expect(await waitUntil { effects.received == [.open(.personaCreate(originStoryId: nil))] })
     }
 
-    @Test("옵션의 삭제하기는 시트를 닫고 확인창을 띄우며 확인하면 지우고 알린다")
+    @Test("삭제하기는 확인창을 띄우고 확인하면 지우고 알린다")
     func deletesAfterConfirm() async {
         let personas = FakePersonas(personas: [persona(1), persona(2)])
         let (store, effects) = makeStore(personas)
 
-        store.send(.openOptions(persona(1)))
         store.send(.requestDelete(persona(1)))
         store.send(.confirmDelete(persona(1)))
 
         #expect(await waitUntil { effects.received == [.deleted] && store.state.deleteTarget == nil })
         #expect(personas.deleted == ["p1"])
-        #expect(store.state.optionsTarget == nil)
         #expect(!store.state.isDeleting)
         #expect(analytics.names.last == "client_personaList_persona_deleted")
+    }
+
+    @Test("삭제 요청 중에는 다른 페르소나의 삭제하기를 받지 않는다")
+    func ignoresDeleteWhileDeleting() async {
+        let personas = FakePersonas(personas: [persona(1), persona(2)])
+        let pending = PendingCalls<Void>()
+        personas.pendingDeletes = pending
+        let (store, effects) = makeStore(personas)
+
+        store.send(.requestDelete(persona(1)))
+        store.send(.confirmDelete(persona(1)))
+        #expect(await waitUntil { pending.waitingCount == 1 && store.state.isDeleting })
+        let refreshes = personas.refreshCount
+        store.send(.requestDelete(persona(2)))
+        // Intent는 순서대로 처리되므로 뒤에 보낸 다시 읽기가 시작되면 앞 삭제하기도 처리가 끝났습니다.
+        store.send(.retry)
+        #expect(await waitUntil { personas.refreshCount > refreshes })
+        #expect(store.state.deleteTarget == persona(1))
+        pending.resolve(.success(()))
+
+        #expect(await waitUntil { effects.received == [.deleted] && !store.state.isDeleting })
+        #expect(store.state.deleteTarget == nil)
+        #expect(personas.deleted == ["p1"])
     }
 
     @Test("삭제가 실패하면 확인창을 닫고 실패를 알린다")

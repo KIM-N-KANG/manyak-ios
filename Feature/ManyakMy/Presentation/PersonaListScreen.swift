@@ -3,8 +3,9 @@ import ManyakDesignSystem
 import ManyakNavigation
 import SwiftUI
 
-/// 페르소나 관리 목록입니다. 응답 순서로 이름과 특징 요약을 두고, 행을 누르면 펼치며 옵션에서 수정과 삭제를 합니다.
+/// 페르소나 관리 목록입니다. 응답 순서로 이름과 특징 요약을 두고, 행을 누르면 펼치며 옵션 메뉴에서 수정과 삭제를 합니다.
 ///
+/// 더보기는 시스템 메뉴, 길게 누르기는 같은 항목의 컨텍스트 메뉴이고 행을 왼쪽으로 밀면 삭제하기가 나옵니다.
 /// 추가와 수정은 `onNavigate`로 경로만 넘깁니다. 목록은 들어올 때마다 다시 읽습니다.
 public struct PersonaListScreen: View {
     @Environment(\.manyakToast) private var toast
@@ -25,26 +26,13 @@ public struct PersonaListScreen: View {
             onToggle: { id in
                 if expanded.contains(id) { expanded.remove(id) } else { expanded.insert(id) }
             },
-            onOptions: { store.send(.openOptions($0)) },
+            onEdit: { store.send(.edit($0)) },
+            onDelete: { store.send(.requestDelete($0)) },
             onAdd: { store.send(.add) },
             onRetry: { store.send(.retry) }
         )
         .navigationTitle(MyText.personaManage)
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(
-            item: Binding(
-                get: { store.state.optionsTarget },
-                set: { if $0 == nil { store.send(.dismissOptions) } }
-            )
-        ) { persona in
-            ManyakOptionsSheet(kind: MyText.personaOptionsKind, title: persona.name) {
-                ManyakOptionRow(MyText.personaEditAction, icon: .edit) { store.send(.edit(persona)) }
-                ManyakOptionRow(MyText.personaDeleteAction, icon: .delete, isDestructive: true) {
-                    store.send(.requestDelete(persona))
-                }
-            }
-            .manyakSheetContent()
-        }
         .manyakConfirmationAlert(
             MyText.personaDeleteTitle,
             isPresented: Binding(
@@ -77,7 +65,8 @@ struct PersonaListContentView: View {
     let state: PersonaListState
     let expanded: Set<String>
     let onToggle: (String) -> Void
-    let onOptions: (Persona) -> Void
+    let onEdit: (Persona) -> Void
+    let onDelete: (Persona) -> Void
     let onAdd: () -> Void
     let onRetry: () -> Void
 
@@ -96,22 +85,41 @@ struct PersonaListContentView: View {
                     PersonaAddButton(action: onAdd)
                 }
             case .list(let personas):
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(personas) { persona in
-                            PersonaRow(
-                                persona: persona,
-                                isExpanded: expanded.contains(persona.id),
-                                onToggle: { onToggle(persona.id) },
-                                onOptions: { onOptions(persona) }
-                            )
+                // 밀어서 삭제를 쓰려고 시스템 목록에 올리고 구분선, 행 여백과 바탕은 지우고 이전 행 모양을 그대로 둡니다.
+                List {
+                    ForEach(personas) { persona in
+                        PersonaRow(
+                            persona: persona,
+                            isExpanded: expanded.contains(persona.id),
+                            onToggle: { onToggle(persona.id) },
+                            onEdit: { onEdit(persona) },
+                            onDelete: { onDelete(persona) }
+                        )
+                        // 삭제 요청 중에는 다른 행의 수정과 삭제를 막습니다.
+                        .disabled(state.isDeleting)
+                        .plainListRow(theme)
+                        // 확인창을 거치므로 끝까지 밀어 바로 지우지 않습니다. 파괴 역할을 주면 확인 전에 행이 사라져 보입니다.
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button {
+                                onDelete(persona)
+                            } label: {
+                                Label {
+                                    Text(MyText.personaDeleteAction)
+                                } icon: {
+                                    Image(ManyakIcon.delete)
+                                }
+                            }
+                            .tint(theme.colors.backgroundDangerBold)
                         }
-                        PersonaAddButton(action: onAdd)
-                            .padding(.horizontal, theme.spacing.gutter)
-                            .padding(.top, theme.spacing.section)
                     }
-                    .padding(.bottom, theme.spacing.screenBottom)
+                    PersonaAddButton(action: onAdd)
+                        .padding(.horizontal, theme.spacing.gutter)
+                        .padding(.top, theme.spacing.section)
+                        .padding(.bottom, theme.spacing.screenBottom)
+                        .plainListRow(theme)
                 }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -119,15 +127,26 @@ struct PersonaListContentView: View {
     }
 }
 
+extension View {
+    /// 시스템 목록의 행 여백, 구분선과 바탕을 지워 목록 밖에서 그리던 모양을 그대로 둡니다.
+    fileprivate func plainListRow(_ theme: ManyakTheme) -> some View {
+        listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(theme.colors.surface)
+    }
+}
+
 /// 굵은 이름과 특징 요약 최대 두 줄입니다. 누르면 이름 전체와 특징 원문 전체를 펼칩니다.
-/// 오른쪽 더보기와 길게 누르기는 같은 옵션 시트를 엽니다.
+/// 오른쪽 더보기 메뉴와 길게 누른 컨텍스트 메뉴는 같은 항목입니다.
 private struct PersonaRow: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
 
     let persona: Persona
     let isExpanded: Bool
     let onToggle: () -> Void
-    let onOptions: () -> Void
+    let onEdit: () -> Void
+    let onDelete: () -> Void
 
     private var profile: PersonaProfile {
         PersonaDescription.parse(persona.description)
@@ -154,25 +173,52 @@ private struct PersonaRow: View {
             }
             .buttonStyle(.manyakPressable(Rectangle()))
             .accessibilityAddTraits(isExpanded ? .isSelected : [])
-            // 탭의 펼침과 겹치지 않도록 버튼의 탭과 함께 인식하는 길게 누르기로 둡니다.
-            .simultaneousGesture(
-                LongPressGesture().onEnded { _ in
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    onOptions()
-                }
-            )
-            .accessibilityAction(named: MyText.personaOptions(persona.name), onOptions)
-            ManyakIconButton(
-                .more,
-                accessibilityName: MyText.personaOptions(persona.name),
-                size: theme.sizes.controlSmall,
-                iconSize: theme.sizes.icon,
-                scaledLike: theme.typography.bodyLargeStrong,
-                tint: \.textSubtle,
-                action: onOptions
-            )
+            Menu {
+                PersonaOptionItems(onEdit: onEdit, onDelete: onDelete)
+            } label: {
+                Image(ManyakIcon.more)
+                    .resizable()
+                    .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLargeStrong)
+                    .foregroundStyle(isEnabled ? theme.colors.textSubtle : theme.colors.textDisabled)
+                    .frame(minWidth: theme.sizes.controlSmall, minHeight: theme.sizes.controlSmall)
+                    // 보이는 틀은 그대로 두고 누르는 영역만 44pt로 넓힙니다.
+                    .contentShape(.rect.inset(by: -(theme.sizes.minimumTouchTarget - theme.sizes.controlSmall) / 2))
+            }
+            // 기본 모양이면 목록이 행의 빈 곳 누르기를 이 메뉴로 보냅니다. 아이콘 자리만 받게 합니다.
+            .menuStyle(.button)
+            .buttonStyle(.borderless)
+            .accessibilityLabel(MyText.personaOptions(persona.name))
             .padding(.top, theme.spacing.compact)
             .padding(.trailing, theme.spacing.compact)
+        }
+        .background(theme.colors.surface)
+        .contextMenu {
+            PersonaOptionItems(onEdit: onEdit, onDelete: onDelete)
+        }
+    }
+}
+
+/// 더보기 메뉴와 컨텍스트 메뉴가 함께 쓰는 수정하기와 삭제하기입니다. 삭제는 확인창을 거칩니다.
+private struct PersonaOptionItems: View {
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        Button(action: onEdit) {
+            Label {
+                Text(MyText.personaEditAction)
+            } icon: {
+                Image(ManyakIcon.edit)
+            }
+        }
+        Section {
+            Button(role: .destructive, action: onDelete) {
+                Label {
+                    Text(MyText.personaDeleteAction)
+                } icon: {
+                    Image(ManyakIcon.delete)
+                }
+            }
         }
     }
 }

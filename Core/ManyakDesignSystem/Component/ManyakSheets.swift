@@ -16,7 +16,7 @@ extension View {
     ///   - isLocked: 처리 중처럼 잠깐 닫히면 안 되는 동안 `true`. 끌어내리기, 바깥 탭과 닫기 버튼으로 닫지 못하고
     ///     끌기 표시는 그대로 둡니다.
     ///   - isDismissible: 처음부터 끌어 닫을 수 없는 시트(필수 동의)는 `false`. 끌기 표시도 두지 않습니다.
-    ///   - onClose: 닫기 버튼의 동작입니다. 주 동작이 없는 시트(옵션 시트)는 끌어내리기로 닫으므로 `nil`입니다.
+    ///   - onClose: 닫기 버튼의 동작입니다. 주 동작이 없는 시트는 끌어내리기로 닫으므로 `nil`입니다.
     public func manyakSheetContent(
         title: String? = nil,
         isLocked: Bool = false,
@@ -127,94 +127,6 @@ private struct SheetContent: ViewModifier {
         } else {
             body
         }
-    }
-}
-
-/// 옵션 시트의 내용입니다. 머리글 아래에 옵션 행을 둡니다. 닫기 버튼은 두지 않습니다.
-///
-/// 시트를 여닫는 상태는 쓰는 화면이 갖고, 내용에 `manyakSheetContent()`를 붙여 시스템 시트로 띄웁니다.
-/// 파괴 항목은 맨 아래에 둡니다.
-public struct ManyakOptionsSheet<Options: View>: View {
-    @Environment(\.manyakTheme) private var theme
-
-    private let kind: String?
-    private let title: String
-    private let options: Options
-
-    /// - Parameter kind: 제목 위의 종류 문구입니다. 대상이 화면 자체인 시트는 `nil`입니다.
-    public init(kind: String? = nil, title: String, @ViewBuilder options: () -> Options) {
-        self.kind = kind
-        self.title = title
-        self.options = options()
-    }
-
-    public var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.gutter) {
-            VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                if let kind {
-                    Text(kind)
-                        .manyakTextStyle(theme.typography.bodyMedium)
-                        .foregroundStyle(theme.colors.textSubtle)
-                }
-                Text(title)
-                    .manyakTextStyle(theme.typography.titleLarge)
-                    .foregroundStyle(theme.colors.text)
-                    .lineLimit(1)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            .accessibilityElement(children: .combine)
-            VStack(spacing: 0) {
-                options
-            }
-        }
-    }
-}
-
-/// 옵션 시트의 행 하나입니다. 처리 중에는 오른쪽에 스피너를 두고 누를 수 없으며 줄 크기는 그대로입니다.
-public struct ManyakOptionRow: View {
-    @Environment(\.manyakTheme) private var theme
-
-    private let icon: ManyakIcon
-    private let label: String
-    private let isDestructive: Bool
-    private let isInProgress: Bool
-    private let action: () -> Void
-
-    public init(
-        _ label: String,
-        icon: ManyakIcon,
-        isDestructive: Bool = false,
-        isInProgress: Bool = false,
-        action: @escaping () -> Void
-    ) {
-        self.icon = icon
-        self.label = label
-        self.isDestructive = isDestructive
-        self.isInProgress = isInProgress
-        self.action = action
-    }
-
-    public var body: some View {
-        let color = isDestructive ? theme.colors.textDanger : theme.colors.text
-        Button(action: action) {
-            HStack(spacing: theme.spacing.component) {
-                Image(icon)
-                    .resizable()
-                    .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
-                Text(label)
-                    .manyakTextStyle(theme.typography.bodyLarge)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if isInProgress {
-                    ManyakProgressView(controlSize: .small)
-                        .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
-                }
-            }
-            .foregroundStyle(color)
-            .padding(.horizontal, theme.spacing.compact)
-            .frame(minHeight: theme.sizes.control)
-        }
-        .buttonStyle(.manyakPressable(theme.shapes.menuItem))
-        .disabled(isInProgress)
     }
 }
 
