@@ -87,7 +87,7 @@ extension View {
                     get: { isPresented.wrappedValue ? SheetToken() : nil },
                     set: { if $0 == nil { isPresented.wrappedValue = false } }
                 ),
-                kind: kind,
+                kind: { _ in kind },
                 title: { _ in title },
                 options: { _ in options },
                 onChoose: { _, id in onChoose(id) },
@@ -101,6 +101,17 @@ extension View {
     public func manyakOptionsSheet<Target: Identifiable, ID: Hashable>(
         for target: Binding<Target?>,
         kind: String? = nil,
+        title: @escaping (Target) -> String,
+        options: @escaping (Target) -> [ManyakOption<ID>],
+        onChoose: @escaping (Target, ID) -> Void
+    ) -> some View {
+        manyakOptionsSheet(for: target, kind: { _ in kind }, title: title, options: options, onChoose: onChoose)
+    }
+
+    /// 대상마다 종류 문구가 다른 옵션 시트입니다(예: 제작 탭의 만들던 스토리와 내가 만든 스토리).
+    public func manyakOptionsSheet<Target: Identifiable, ID: Hashable>(
+        for target: Binding<Target?>,
+        kind: @escaping (Target) -> String?,
         title: @escaping (Target) -> String,
         options: @escaping (Target) -> [ManyakOption<ID>],
         onChoose: @escaping (Target, ID) -> Void
@@ -155,7 +166,7 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable, Header:
     @State private var chosen: Chosen?
 
     @Binding var target: Target?
-    let kind: String?
+    let kind: (Target) -> String?
     let title: (Target) -> String
     let options: (Target) -> [ManyakOption<ID>]
     let onChoose: (Target, ID) -> Void
@@ -168,7 +179,7 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable, Header:
 
     func body(content: Content) -> some View {
         content.sheet(item: $target, onDismiss: finish) { target in
-            ManyakSheetBody(kind: kind, title: title(target)) {
+            ManyakSheetBody(kind: kind(target), title: title(target)) {
                 header(target) { id in choose(id, for: target) }
             } rows: {
                 ForEach(options(target)) { option in
