@@ -72,7 +72,7 @@
                     selectedStorylineIndex: 0,
                     additionalInfoInputs: ["배경은 비 오는 서울로 해줘", "", "마지막은 열린 결말로 마무리해줘"],
                     selectedRecommendations: ["도윤의 과거를 더 자세히 그려줘"],
-                    artStyle: "WEBTOON",
+                    artStyle: "COMIC",
                     visibility: "PRIVATE"
                 )
             case .full:
@@ -133,7 +133,7 @@
             .init(code: "SEMI_REAL", name: "반실사", previewImageURL: url("SEMI_REAL")),
             .init(code: "LIGHT_NOVEL", name: "라노벨", previewImageURL: url("LIGHT_NOVEL")),
             .init(code: "CINEMATIC", name: "시네마틱", previewImageURL: url("CINEMATIC")),
-            .init(code: "WEBTOON", name: "웹툰", previewImageURL: url("WEBTOON")),
+            .init(code: "COMIC", name: "코믹", previewImageURL: url("COMIC")),
         ]
         static let policy = CreditPolicy(
             signupReward: 3_000,
