@@ -1,8 +1,8 @@
 import ManyakDesignSystem
 import SwiftUI
 
-/// 고치는 턴의 사용자 입력 자리에 여는 편집기입니다. 입력 영역과 같은 유리 입력칸에 원래 입력을 채우고 아래 오른쪽에
-/// 취소와 보내기를 둡니다. 줄바꿈 키는 줄을 바꾸고 보내기는 버튼으로만 합니다.
+/// 고치는 턴의 사용자 입력 자리에 여는 편집기입니다. 입력 영역과 같은 바탕과 테두리의 입력칸에 원래 입력을 채우고
+/// 아래 오른쪽에 다른 화면과 같은 크기의 취소와 보내기 버튼을 둡니다. 줄바꿈 키는 줄을 바꾸고 보내기는 버튼으로만 합니다.
 ///
 /// 입력칸은 화면 안의 글자를 기준으로 그리고 바뀔 때마다 Store에 알립니다(한글 조합 보호). 지연 목록이 화면 밖에서
 /// 편집기를 지웠다 다시 만들면 Store가 가진 고치던 입력으로 다시 시작합니다.
@@ -54,20 +54,13 @@ struct ChatTurnEditor: View {
                 .tint(theme.colors.text)
                 .focused($isFocused)
                 .accessibilityLabel(ChatText.editField)
-                .chatInputField()
+                .padding(.horizontal, theme.spacing.controlHorizontal)
+                .padding(.vertical, theme.spacing.controlVertical)
+                .frame(maxWidth: .infinity, minHeight: theme.sizes.input, alignment: .leading)
+                .chatInputBox(isFocused: isFocused)
             HStack(spacing: theme.spacing.compact) {
-                Button {
-                    onIntent(.cancelEdit)
-                } label: {
-                    Text(ChatText.editCancel)
-                        .manyakTextStyle(theme.typography.labelSmall)
-                        .foregroundStyle(theme.colors.text)
-                        .padding(.horizontal, theme.spacing.component)
-                        .frame(minHeight: theme.sizes.controlSmall)
-                        .manyakMinimumTouchTarget()
-                }
-                .buttonStyle(.borderless)
-                ManyakButton(ChatText.editSubmit, controlSize: .small) { onIntent(.submitEdit) }
+                ManyakButton(ChatText.editCancel, role: .neutral, controlSize: .regular) { onIntent(.cancelEdit) }
+                ManyakButton(ChatText.editSubmit, controlSize: .regular) { onIntent(.submitEdit) }
                     .disabled(!canSubmit)
             }
         }

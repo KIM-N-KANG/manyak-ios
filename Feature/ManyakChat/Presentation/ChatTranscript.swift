@@ -41,6 +41,9 @@ struct ChatTranscript: View {
     @State private var showsScrollToBottom = false
     /// 그려진 항목의 높이입니다. 앵커 항목부터 끝까지의 높이를 셉니다.
     @State private var rowHeights: [String: CGFloat] = [:]
+    /// 키보드 애니메이션이 끝난 뒤 스크롤 영역 크기가 마저 바뀌는 데 걸리는 여유이자, 보이는 높이 변화 뒤 키보드 알림을
+    /// 기다리는 한도입니다.
+    private static let keyboardSettleSeconds = 0.2
 
     var body: some View {
         ScrollView {
@@ -60,8 +63,8 @@ struct ChatTranscript: View {
         .scrollPosition($position)
         // 메시지 앱처럼 대화를 끌어 내리면 키보드가 손가락을 따라 내려갑니다.
         .scrollDismissesKeyboard(.interactively)
-        // 입력 영역의 유리 캡슐 뒤로 지나가는 본문이 입력 글자와 겹쳐 읽히지 않게 아래 가장자리를 고르게 흐립니다.
-        .scrollEdgeEffectStyle(.hard, for: .bottom)
+        // 입력 영역은 불투명 바탕이라 시스템 흐림 대신 바로 위에서 본문을 바탕색으로 서서히 지웁니다.
+        .scrollEdgeEffectHidden(true, for: .bottom)
         .contentShape(Rectangle())
         .onTapGesture(perform: onEmptyTap)
         .onScrollGeometryChange(for: ChatScrollFrame.self, of: ChatScrollFrame.init) { old, new in
@@ -76,6 +79,9 @@ struct ChatTranscript: View {
             } else if phase == .idle {
                 memory.isInteracting = false
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) {
+            keyboardWillMove(duration: ($0.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0)
         }
         .onChange(of: anchor, initial: true) { _, anchor in anchorChanged(to: anchor) }
         .onChange(of: pad.anchoredItem.map(tailHeight(from:))) { _, height in
@@ -99,6 +105,7 @@ struct ChatTranscript: View {
             // 사라진 항목의 높이를 지워 같은 ID로 다시 생기는 진행 블록이 지난 높이를 쓰지 않게 합니다.
             rowHeights = rowHeights.filter { ids.contains($0.key) }
         }
+        .overlay(alignment: .bottom) { bottomFade }
         .overlay(alignment: .bottom) { scrollToBottomButton }
         // 턴이 있으면 끝에서, 없으면 맨 위 프롤로그에서 엽니다. 진행 중 생성이 있으면 앵커가 위치를 다시 정합니다.
         .defaultScrollAnchor(hasTurns ? .bottom : .top, for: .initialOffset)
@@ -170,10 +177,7 @@ struct ChatTranscript: View {
         memory.frame = new
         // 빈 공간 아래로 내릴 수 있어도 본문이 없으면 버튼을 보이지 않습니다. 그래야 응답이 자란 다음 화면에서야
         // 빈 공간이 줄어드는 사이에 버튼이 깜빡이지 않습니다. 끝에 붙여 두는 동안의 높이 짐작도 버튼에 넣지 않습니다.
-        if !memory.isPinnedToEnd || position.isPositionedByUser {
-            let showsButton = new.hasContentBelow(pad: padHeight)
-            if showsScrollToBottom != showsButton { showsScrollToBottom = showsButton }
-        }
+        if !memory.isPinnedToEnd || position.isPositionedByUser { updateScrollToBottom(new) }
         if isFirst, let anchored = pad.anchoredItem {
             // 보이는 높이를 알기 전에 앵커를 잡았으면 이제 맞춥니다.
             pad.fit(visibleHeight: new.visibleHeight, tailHeight: tailHeight(from: anchored))
@@ -181,6 +185,19 @@ struct ChatTranscript: View {
             return
         }
         guard memory.hasSettled else { return }
+        let visibleChanged = abs(old.visibleHeight - new.visibleHeight) > 0.5
+        if visibleChanged, !memory.isKeyboardMoving {
+            // 입력 영역이나 헤더 높이가 바뀌었습니다. 보던 본문을 밀어 올리지 않고 입력 영역이 그 위를 덮습니다. 끝에 붙어
+            // 있었어도 같고, 그 뒤로는 끝에 붙여 두지 않습니다. 키보드였다면 바로 뒤에 오는 알림이 키보드 보정으로 바꿉니다.
+            memory.unexplainedChange = UnexplainedChange(frame: old, at: .now, wasPinned: memory.isPinnedToEnd)
+            memory.isPinnedToEnd = false
+            // 끝에 붙여 두는 동안은 버튼을 갱신하지 않았으므로 고정을 푼 이 프레임에서 아래 본문을 알립니다.
+            updateScrollToBottom(new)
+            if let anchored = pad.anchoredItem {
+                pad.fit(visibleHeight: new.visibleHeight, tailHeight: tailHeight(from: anchored))
+            }
+            return
+        }
         if memory.isPinnedToEnd {
             // 지연 목록은 그려 보기 전 항목 높이를 짐작으로 잡아, 큰 글자에서는 실제 높이를 잴 때마다 끝이 멀어집니다.
             // 사용자가 처음 움직일 때까지 끝에 붙여 둡니다.
@@ -191,23 +208,61 @@ struct ChatTranscript: View {
                 return
             }
         }
-        if abs(old.visibleHeight - new.visibleHeight) > 0.5 {
-            // 키보드, 입력 영역이나 헤더 높이가 바뀌었습니다.
-            if let anchored = pad.anchoredItem {
-                pad.fit(visibleHeight: new.visibleHeight, tailHeight: tailHeight(from: anchored))
-            }
-            if let editor = editorItemId, memory.isEditorFocused {
-                // 고치는 동안은 읽던 줄 대신 편집기 전체(입력칸과 버튼 행)를 키보드 위에 둡니다.
-                if !memory.isInteracting { position.scrollTo(id: editor, anchor: .bottom) }
-            } else if let anchored = pad.anchoredItem, memory.followsAnchor {
-                reanchor(anchored)
-            } else if !memory.isInteracting {
-                // 끌어서 키보드를 내리는 동안에는 본문이 손가락을 따라가야 해서 위치를 옮기지 않습니다.
-                position.scrollTo(y: new.scrollYKeepingBottom(after: old))
-            }
+        if visibleChanged {
+            keyboardMoved(from: old, to: new)
             return
         }
         pad.reclaim(visiblePadHeight: new.visiblePadHeight(pad: padHeight))
+    }
+
+    /// 키보드가 움직이기 시작합니다. 시스템이 키보드 자리를 먼저 반영해 보이는 높이가 이 알림보다 먼저 바뀌므로, 방금 입력
+    /// 영역 변화로 보고 넘긴 변화가 있으면 키보드 보정으로 다시 처리합니다.
+    private func keyboardWillMove(duration: Double) {
+        memory.keyboardMovingUntil = .now + duration + Self.keyboardSettleSeconds
+        guard let change = memory.unexplainedChange, let new = memory.frame else { return }
+        memory.unexplainedChange = nil
+        guard Date.now.timeIntervalSince(change.at) < Self.keyboardSettleSeconds else { return }
+        // 대화를 끌어 키보드를 내리는 중이면 손가락이 정한 위치를 두고 끝으로 되돌리지 않습니다.
+        let staysPinned = change.wasPinned && !memory.isInteracting && !position.isPositionedByUser
+        memory.isPinnedToEnd = staysPinned
+        if staysPinned, new.canScrollDown {
+            position.scrollTo(edge: .bottom)
+        } else {
+            keyboardMoved(from: change.frame, to: new)
+        }
+    }
+
+    /// 키보드가 열리거나 닫혀 보이는 높이가 바뀌었습니다. 읽던 줄(보이는 영역 아래 끝)을 그대로 둡니다.
+    private func keyboardMoved(from old: ChatScrollFrame, to new: ChatScrollFrame) {
+        if let anchored = pad.anchoredItem {
+            pad.fit(visibleHeight: new.visibleHeight, tailHeight: tailHeight(from: anchored))
+        }
+        if let editor = editorItemId, memory.isEditorFocused {
+            // 고치는 동안은 읽던 줄 대신 편집기 전체(입력칸과 버튼 행)를 키보드 위에 둡니다.
+            if !memory.isInteracting { position.scrollTo(id: editor, anchor: .bottom) }
+        } else if let anchored = pad.anchoredItem, memory.followsAnchor {
+            reanchor(anchored)
+        } else if !memory.isInteracting {
+            // 끌어서 키보드를 내리는 동안에는 본문이 손가락을 따라가야 해서 위치를 옮기지 않습니다.
+            position.scrollTo(y: new.scrollYKeepingBottom(after: old))
+        }
+    }
+
+    private func updateScrollToBottom(_ frame: ChatScrollFrame) {
+        let showsButton = frame.hasContentBelow(pad: padHeight)
+        if showsScrollToBottom != showsButton { showsScrollToBottom = showsButton }
+    }
+
+    /// 입력 영역 바로 위에서 본문을 화면 바탕색으로 지우는 띠입니다. 맨 아래로 이동 버튼은 이 위에 그립니다.
+    private var bottomFade: some View {
+        LinearGradient(
+            colors: [theme.colors.surface.opacity(0), theme.colors.surface],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .frame(height: theme.sizes.edgeFadeWidth)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private var scrollToBottomButton: some View {
@@ -245,6 +300,13 @@ struct ChatTranscript: View {
         )
     }
 
+    /// 키보드가 움직이지 않을 때 바뀐 보이는 높이의 기록입니다.
+    private struct UnexplainedChange {
+        let frame: ChatScrollFrame
+        let at: Date
+        let wasPinned: Bool
+    }
+
     /// 스크롤마다 바뀌는 기록입니다. 화면을 다시 그리지 않도록 관찰하지 않는 상자에 둡니다.
     private final class ScrollMemory {
         var frame: ChatScrollFrame?
@@ -258,6 +320,12 @@ struct ChatTranscript: View {
         var anchor: ChatTranscriptAnchor?
         /// 사용자가 대화를 끌기 시작해 스크롤이 아직 멈추지 않았습니다.
         var isInteracting = false
+        /// 키보드가 이 시각까지 움직입니다.
+        var keyboardMovingUntil = Date.distantPast
+        /// 키보드가 움직이지 않을 때 바뀐 보이는 높이입니다. 바꾸기 전 순간, 바뀐 시각, 그때 끝에 붙여 두던 중이었는지입니다.
+        var unexplainedChange: UnexplainedChange?
+
+        var isKeyboardMoving: Bool { Date.now < keyboardMovingUntil }
         /// 초점을 받은 편집기의 턴입니다. 지연 목록이 다시 그린 편집기는 초점을 다시 가져가지 않습니다.
         var focusedEditor: Int64?
         /// 편집기에 초점이 있습니다. 아래 입력칸을 쓰는 동안은 편집기로 끌어가지 않습니다.

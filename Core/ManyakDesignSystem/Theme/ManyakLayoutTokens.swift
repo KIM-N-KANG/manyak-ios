@@ -148,7 +148,7 @@ public struct ManyakSizes: Sendable {
     public let menuMaxHeight: CGFloat
     /// 284pt. 시트 안에서 펼치는 선택 목록의 최대 높이
     public let choiceListMaxHeight: CGFloat
-    /// 0.4. 채팅 입력 영역이 키보드 위에 남은 채팅방 높이에서 차지할 수 있는 최대 비율. 넘으면 입력 영역 안에서 스크롤
+    /// 0.3. 채팅 입력 영역의 칸 목록과 입력칸이 키보드 위에 남은 채팅방 높이에서 차지할 수 있는 최대 비율. 넘으면 입력 상자 안에서 스크롤
     public let chatComposerMaxHeightRatio: CGFloat
     /// 0.4. 채팅 입력 수정 중 고치는 턴의 응답, 뒤 턴과 추천 영역의 불투명도
     public let chatEditingDimmedOpacity: CGFloat
@@ -256,7 +256,7 @@ public struct ManyakSizes: Sendable {
         unreadDotInline: 6,
         menuMaxHeight: 240,
         choiceListMaxHeight: 284,
-        chatComposerMaxHeightRatio: 0.4,
+        chatComposerMaxHeightRatio: 0.3,
         chatEditingDimmedOpacity: 0.4,
         borderWidth: 1,
         inputBorderWidth: 1,

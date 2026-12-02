@@ -41,7 +41,7 @@ struct ChatCostAmount: View {
     }
 }
 
-/// 전송 버튼 왼쪽의 비용 버튼입니다. 이번 턴에 쓸 이프를 보이고 누르면 항목별 비용을 팝오버로 엽니다.
+/// 전송 버튼 왼쪽의 비용 버튼입니다. 이번 턴에 쓸 이프를 보이고 누르면 항목별 비용을 팝오버로 엽니다. 바탕은 없습니다.
 struct ChatCostButton: View {
     @Environment(\.manyakTheme) private var theme
     // `-debugChatCost YES`는 화면을 누를 도구 없이 팝오버를 캡처하도록 처음부터 엽니다.
@@ -66,11 +66,11 @@ struct ChatCostButton: View {
             }
             .lineLimit(1)
             .fixedSize()
+            .padding(.horizontal, theme.spacing.compact)
             .frame(minHeight: theme.sizes.controlSmall)
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.capsule)
-        .controlSize(.small)
+        // 정보 표시에 가까워 바탕 없이 두고 옆 작성 버튼과 높이만 맞춥니다.
+        .buttonStyle(.manyakPressable(theme.shapes.pill))
         .accessibilityLabel(ChatText.costOpen)
         .accessibilityValue(summary.cost.applied.map { ChatText.credits(ManyakCreditAmount.formatted($0)) } ?? "")
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
