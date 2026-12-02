@@ -14,4 +14,10 @@ public protocol ChatDevicePreferences: Sendable {
     /// 정상으로 끝난 이어쓰기 하나를 더하고 더한 뒤의 누적 횟수를 돌려줍니다. 실시간 이미지 안내를 기기에서 한 번만 판정하는 데 씁니다.
     /// 기록하지 못하면 `nil`이고 안내를 열지 않습니다. 기기 suite 자체를 열지 못하는 경우는 앱 조립 단계가 맡습니다.
     func recordCompletedTurn() -> Int?
+    /// 첫 채팅 투어를 이 기기에서 연 적이 있습니다. 투어를 여는 순간 기록하고 끝까지 보지 않아도 다시 열지 않습니다.
+    var tourSeen: Bool { get }
+    func markTourSeen()
+    /// 추천 입력 위의 사용 안내를 이 기기에서 보인 적이 있습니다. 보인 방에서는 그대로 두고 다음 진입부터 숨깁니다.
+    var choicesHintSeen: Bool { get }
+    func markChoicesHintSeen()
 }
