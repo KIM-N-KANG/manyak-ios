@@ -5,6 +5,7 @@ import SwiftUI
 /// 채팅 탭 루트의 채팅 목록입니다. 탭 루트 헤더와 종 버튼은 앱이 붙입니다.
 public struct ChatListScreen: View {
     @Environment(\.manyakToast) private var toast
+    @Environment(\.scenePhase) private var scenePhase
     @State private var store: ChatListStore
     private let now: () -> Date
     private let onOpenChat: (String) -> Void
@@ -25,6 +26,8 @@ public struct ChatListScreen: View {
             onRefresh: { [store] in await pullToRefresh(store) }
         )
         .onAppear { store.send(.appeared) }
+        .onDisappear { store.send(.disappeared) }
+        .onChange(of: scenePhase) { _, phase in store.send(.foregroundChanged(isActive: phase == .active)) }
         .task {
             for await effect in store.effects() {
                 switch effect {

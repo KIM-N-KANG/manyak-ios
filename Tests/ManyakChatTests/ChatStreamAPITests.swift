@@ -10,6 +10,7 @@ import Testing
 @Suite("채팅 생성 스트림 요청")
 struct ChatStreamAPITests {
     private let clock = ManualClock()
+    private let listChanges = ChatListChanges()
 
     private static func sse(_ text: String, status: Int = 200) -> HTTPStub.Response {
         HTTPStub.Response(
@@ -29,7 +30,7 @@ struct ChatStreamAPITests {
         )
     ) async throws -> (ChatStreamEnd, [ChatStreamEvent]) {
         let received = Mutex<[ChatStreamEvent]>([])
-        let api = ChatStreamAPI(client: makeAuthorizedClient(stub), clock: clock)
+        let api = ChatStreamAPI(client: makeAuthorizedClient(stub), clock: clock, listChanges: listChanges)
         let end = try await api.stream(chatId: "chat-1", request) { event in
             received.withLock { $0.append(event) }
         }
@@ -157,7 +158,7 @@ struct ChatStreamAPITests {
             HTTPStub.Response(headers: ["Content-Type": "text/event-stream"], chunks: chunks)
         }
         let received = Mutex<[ChatStreamEvent]>([])
-        let api = ChatStreamAPI(client: makeAuthorizedClient(stub), clock: clock)
+        let api = ChatStreamAPI(client: makeAuthorizedClient(stub), clock: clock, listChanges: listChanges)
         let streaming = Task {
             try await api.stream(chatId: "chat-1", .reconnect(generationId: "g")) { event in
                 received.withLock { $0.append(event) }
@@ -181,7 +182,7 @@ struct ChatStreamAPITests {
         let stub = HTTPStub { _ in
             HTTPStub.Response(headers: ["Content-Type": "text/event-stream"], chunks: chunks)
         }
-        let api = ChatStreamAPI(client: makeAuthorizedClient(stub), clock: clock)
+        let api = ChatStreamAPI(client: makeAuthorizedClient(stub), clock: clock, listChanges: listChanges)
         let streaming = Task {
             try await api.stream(chatId: "chat-1", .reconnect(generationId: "g")) { _ in }
         }
@@ -196,7 +197,7 @@ struct ChatStreamAPITests {
         let stub = HTTPStub { _ in
             Self.sse("event: token\ndata: 가\n\nevent: completed\ndata: {}\n\n")
         }
-        let api = ChatStreamAPI(client: makeAuthorizedClient(stub), clock: clock)
+        let api = ChatStreamAPI(client: makeAuthorizedClient(stub), clock: clock, listChanges: listChanges)
         let handle = Mutex<Task<ChatStreamEnd, any Error>?>(nil)
         let (started, start) = AsyncStream<Void>.makeStream()
         let streaming = Task {

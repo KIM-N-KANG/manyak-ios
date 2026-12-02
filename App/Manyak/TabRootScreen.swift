@@ -40,6 +40,7 @@ struct TabRootScreen: View {
             ChatListScreen(
                 store: ChatListStore(
                     source: ChatListAPI(client: services.authorizedClient),
+                    changes: services.chatListChanges,
                     analytics: services.analytics,
                     clock: services.clock
                 ),

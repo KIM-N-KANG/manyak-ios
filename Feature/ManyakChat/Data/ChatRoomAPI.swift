@@ -5,9 +5,11 @@ import ManyakNetwork
 /// 채팅방이 보내는 일반 요청입니다. 스트림 요청은 따로 둡니다.
 public struct ChatRoomAPI: ChatDetailSource, ChatChoicesGenerating, ChatModelSource, ChatMenuActions {
     private let client: AuthorizedHTTPClient
+    private let listChanges: ChatListChanges
 
-    public init(client: AuthorizedHTTPClient) {
+    public init(client: AuthorizedHTTPClient, listChanges: ChatListChanges) {
         self.client = client
+        self.listChanges = listChanges
     }
 
     public func chatDetail(id: String) async throws(CancellationError) -> DomainResult<ChatDetail> {
@@ -42,8 +44,10 @@ public struct ChatRoomAPI: ChatDetailSource, ChatChoicesGenerating, ChatModelSou
     }
 
     public func deleteChat(id: String) async throws(CancellationError) -> DomainResult<Void> {
-        let result = try await client.send(HTTPRequest(.delete, "chats/\(id)"))
-        if case .failure(.server(404, _, _)) = result { return .success(()) }
+        var result = try await client.send(HTTPRequest(.delete, "chats/\(id)"))
+        // 이미 지워진 방도 목록에서 빠져야 하므로 성공으로 봅니다.
+        if case .failure(.server(404, _, _)) = result { result = .success(()) }
+        if case .success = result { listChanges.notify() }
         return result
     }
 
@@ -53,7 +57,9 @@ public struct ChatRoomAPI: ChatDetailSource, ChatChoicesGenerating, ChatModelSou
 
     public func forkChat(chatId: String, turnId: Int64) async throws(CancellationError) -> DomainResult<String> {
         let request = HTTPRequest(.post, "chats/\(chatId)/fork", body: ChatForkRequestDTO(turnId: turnId))
-        return try await client.send(request, decoding: CreatedChatDTO.self).map(\.id)
+        let result = try await client.send(request, decoding: CreatedChatDTO.self).map(\.id)
+        if case .success = result { listChanges.notify() }
+        return result
     }
 }
 
