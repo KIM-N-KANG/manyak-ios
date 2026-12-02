@@ -233,23 +233,27 @@ private struct GeneralSubmissionBanner: View {
                     .foregroundStyle(content.isDanger ? theme.colors.textDanger : theme.colors.textSubtle)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                    Text(content.title)
-                        .manyakTextStyle(theme.typography.bodyMediumStrong)
-                        .foregroundStyle(content.isDanger ? theme.colors.textDanger : theme.colors.text)
-                    if let message = content.message {
-                        Text(message)
+                    // 안내 글은 한 번에 읽고 다시 시도는 따로 고를 수 있게 둡니다.
+                    VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                        Text(content.title)
+                            .manyakTextStyle(theme.typography.bodyMediumStrong)
+                            .foregroundStyle(content.isDanger ? theme.colors.textDanger : theme.colors.text)
+                        if let message = content.message {
+                            Text(message)
+                                .manyakTextStyle(theme.typography.bodyMedium)
+                                .foregroundStyle(theme.colors.textSubtle)
+                        }
+                        // 사유 목록은 열린 동안 바뀌지 않아 순번을 식별자로 씁니다.
+                        ForEach(Array(content.notes.enumerated()), id: \.offset) { _, note in
+                            HStack(alignment: .firstTextBaseline, spacing: theme.spacing.compact) {
+                                Text(verbatim: "•").accessibilityHidden(true)
+                                Text(note)
+                            }
                             .manyakTextStyle(theme.typography.bodyMedium)
                             .foregroundStyle(theme.colors.textSubtle)
-                    }
-                    // 사유 목록은 열린 동안 바뀌지 않아 순번을 식별자로 씁니다.
-                    ForEach(Array(content.notes.enumerated()), id: \.offset) { _, note in
-                        HStack(alignment: .firstTextBaseline, spacing: theme.spacing.compact) {
-                            Text(verbatim: "•")
-                            Text(note)
                         }
-                        .manyakTextStyle(theme.typography.bodyMedium)
-                        .foregroundStyle(theme.colors.textSubtle)
                     }
+                    .accessibilityElement(children: .combine)
                     if content.retries {
                         // 누르는 영역은 그대로 두고 글자만 문구 왼쪽 끝에 맞춥니다.
                         ManyakTextButton(CreateText.text("common_retry"), tone: .neutral, action: onRetry)
@@ -264,7 +268,7 @@ private struct GeneralSubmissionBanner: View {
                 content.isDanger ? theme.colors.backgroundDangerSubtle : theme.colors.backgroundNeutral,
                 in: theme.shapes.card
             )
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
         }
     }
 
