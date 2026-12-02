@@ -115,11 +115,14 @@ public struct ChatRoomScreen: View {
         case .room:
             ChatTranscript(
                 items: state.transcript,
-                topInset: headerHeight,
+                anchor: state.transcriptAnchor,
+                keepsSpaceAfterGeneration: state.lastGenerationConfirmed,
                 isLocked: state.isGenerating,
                 onOpenImage: { url, isCharacter in store.send(.openImage(url, isCharacter: isCharacter)) },
                 onSuggestion: { store.send(.suggestion($0)) }
             )
+            // 헤더 높이를 안전 영역으로 넘겨 대화는 헤더 밑까지 그리되 맨 위에 붙이는 위치는 헤더 아래가 되게 합니다.
+            .safeAreaPadding(.top, headerHeight)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 ChatComposer(
                     draft: state.composer,

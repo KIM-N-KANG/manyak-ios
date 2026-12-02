@@ -1,4 +1,5 @@
 #if DEBUG
+    import ManyakChat
     import ManyakDesignSystem
     import ManyakLegal
     import ManyakLogin
@@ -26,6 +27,7 @@
         case sheets
         case login
         case consent
+        case chatRoom
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -49,6 +51,7 @@
             case .login: LoginScreenDemo()
             // 동의 상태는 `-consentScenario`로 고릅니다.
             case .consent: ConsentSheetDemo { LoginScreenDemo(notice: nil) }
+            case .chatRoom: ChatRoomPreview()
             }
         }
     }
