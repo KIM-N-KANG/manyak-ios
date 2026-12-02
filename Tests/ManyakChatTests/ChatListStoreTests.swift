@@ -1,6 +1,7 @@
 import Foundation
 import ManyakCommon
 import ManyakNetwork
+import ManyakReport
 import ManyakTesting
 import Synchronization
 import Testing
@@ -37,7 +38,13 @@ struct ChatListStoreTests {
     private let listChanges = ChatListChanges()
 
     private func loaded(_ chats: [ChatSummary]) async -> (ChatListStore, CollectedEffects<ChatListEffect>) {
-        let store = ChatListStore(source: source, changes: listChanges, analytics: analytics, clock: clock)
+        let store = ChatListStore(
+            source: source,
+            changes: listChanges,
+            options: listOptions(),
+            analytics: analytics,
+            clock: clock
+        )
         let effects = CollectedEffects(store.effects())
         store.send(.appeared)
         _ = await waitUntil { source.calls.waitingCount == 1 }
@@ -48,7 +55,13 @@ struct ChatListStoreTests {
 
     @Test("처음 보이면 골격 뒤 서버 순서 그대로 카드를 두고 사라지지 않은 채 다시 보이면 읽지 않는다")
     func firstAppearLoadsOnce() async {
-        let store = ChatListStore(source: source, changes: listChanges, analytics: analytics, clock: clock)
+        let store = ChatListStore(
+            source: source,
+            changes: listChanges,
+            options: listOptions(),
+            analytics: analytics,
+            clock: clock
+        )
         store.send(.appeared)
         #expect(await waitUntil { source.calls.waitingCount == 1 })
         #expect(store.state.content == .loading)
@@ -65,7 +78,13 @@ struct ChatListStoreTests {
 
     @Test("첫 조회가 실패하면 오류 화면이고 다시 시도로 골격을 깐 뒤 빈 목록을 보인다")
     func blockingFailureAndRetry() async {
-        let store = ChatListStore(source: source, changes: listChanges, analytics: analytics, clock: clock)
+        let store = ChatListStore(
+            source: source,
+            changes: listChanges,
+            options: listOptions(),
+            analytics: analytics,
+            clock: clock
+        )
         store.send(.appeared)
         _ = await waitUntil { source.calls.waitingCount == 1 }
         source.calls.resolve(.failure(.network))
@@ -149,6 +168,164 @@ struct ChatListStoreTests {
     }
 }
 
+/// 카드 옵션 의존입니다. 옵션을 쓰지 않는 테스트는 요청이 오지 않습니다.
+@MainActor
+func listOptions(
+    _ actions: FakeChatMenuActions = FakeChatMenuActions(),
+    reports: FakeStoryReports = FakeStoryReports(),
+    webURL: URL? = URL(string: "https://manyak.app")
+) -> ChatListOptionServices {
+    ChatListOptionServices(
+        actions: actions,
+        reports: StoryReportSubmitter(
+            reports: reports,
+            analytics: AnalyticsLog(),
+            crashes: NoCrashes(),
+            showToast: { _ in }
+        ),
+        webURL: webURL
+    )
+}
+
+@MainActor
+@Suite("채팅 목록 카드 옵션")
+struct ChatListOptionsTests {
+    private let analytics = AnalyticsLog()
+    private let source = FakeChatList()
+    private let actions = FakeChatMenuActions()
+
+    private func loaded(
+        _ chats: [ChatSummary],
+        webURL: URL? = URL(string: "https://manyak.app")
+    ) async -> (ChatListStore, CollectedEffects<ChatListEffect>) {
+        let store = ChatListStore(
+            source: source,
+            changes: ChatListChanges(),
+            options: listOptions(actions, webURL: webURL),
+            analytics: analytics,
+            clock: ManualClock()
+        )
+        let effects = CollectedEffects(store.effects())
+        store.send(.appeared)
+        _ = await waitUntil { source.calls.waitingCount == 1 }
+        source.calls.resolve(.success(chats))
+        _ = await waitUntil { store.state.load == .loaded }
+        return (store, effects)
+    }
+
+    @Test("삭제를 확정하면 알림창을 닫고 그 카드만 잠근 뒤 성공하면 카드를 빼고 알린다")
+    func deleteRemovesCard() async {
+        let chats = [chatSummary("a"), chatSummary("b")]
+        let (store, effects) = await loaded(chats)
+        store.send(.optionsOpened(chatId: "a"))
+        store.send(.requestDelete(chats[0]))
+        #expect(await waitUntil { store.state.pendingDelete == chats[0] })
+        // 알림창이 닫히며 보내는 취소가 확정보다 먼저 와도 연 카드를 지웁니다.
+        store.send(.cancelDelete)
+        store.send(.confirmDelete(chats[0]))
+        #expect(await waitUntil { actions.deletes.waitingCount == 1 })
+        // 요청이 먼저 닿고 잠금 Event는 그 뒤에 반영될 수 있어 반영을 기다립니다.
+        await store.awaitDispatchedEvents()
+        #expect(store.state.pendingDelete == nil)
+        #expect(store.state.deletingChatId == "a")
+        // 지우는 동안에는 다른 카드의 삭제도 받지 않습니다.
+        store.send(.requestDelete(chats[1]))
+        await store.awaitDispatchedEvents()
+        #expect(store.state.pendingDelete == nil)
+
+        actions.deletes.resolve(.success(()))
+        #expect(await waitUntil { store.state.chats.map(\.id) == ["b"] })
+        #expect(store.state.deletingChatId == nil)
+        #expect(await waitUntil { effects.received == [.deleted] })
+        #expect(analytics.names.contains("client_chatList_chatOptions_opened"))
+        #expect(analytics.names.last == "client_chatList_chat_deleted")
+    }
+
+    @Test("삭제가 실패하면 카드를 두고 잠금을 풀며 알린다")
+    func deleteFailureKeepsCard() async {
+        let chats = [chatSummary("a")]
+        let (store, effects) = await loaded(chats)
+        store.send(.confirmDelete(chats[0]))
+        _ = await waitUntil { actions.deletes.waitingCount == 1 }
+        actions.deletes.resolve(.failure(.network))
+        #expect(await waitUntil { effects.received == [.deleteFailed] })
+        #expect(store.state.chats == chats)
+        #expect(store.state.deletingChatId == nil)
+        #expect(!analytics.names.contains("client_chatList_chat_deleted"))
+    }
+
+    @Test("공유는 누른 카드의 제목과 턴 수로 글을 만들고 발급 중에는 다시 받지 않는다")
+    func shareMessage() async {
+        let deleted = chatSummary("a", title: nil, turns: 0)
+        let (store, effects) = await loaded([deleted, chatSummary("b", turns: 3)])
+        store.send(.share(deleted))
+        #expect(await waitUntil { actions.shares.waitingCount == 1 })
+        await store.awaitDispatchedEvents()
+        #expect(store.state.isSharing)
+        store.send(.share(deleted))
+        await store.awaitDispatchedEvents()
+        #expect(actions.shares.callCount == 1)
+        actions.shares.resolve(.success("s1"))
+        let link = "https://manyak.app/share/s1"
+        let title = ChatText.deletedStory
+        let expected = ChatShareMessage(
+            title: title,
+            text: ChatText.shareMessage(storyTitle: title, turnCount: 0, link: link)
+        )
+        #expect(await waitUntil { effects.received == [.share(expected)] })
+        #expect(!store.state.isSharing)
+        #expect(analytics.names.last == "client_chat_shareButton_clicked")
+    }
+
+    @Test("공유 발급이 실패하거나 웹 주소가 없으면 실패를 알린다")
+    func shareFailure() async {
+        let chat = chatSummary("a")
+        let (store, effects) = await loaded([chat], webURL: nil)
+        store.send(.share(chat))
+        _ = await waitUntil { actions.shares.waitingCount == 1 }
+        actions.shares.resolve(.success("s1"))
+        #expect(await waitUntil { effects.received == [.shareFailed] })
+    }
+
+    @Test("신고는 참조 스토리가 있는 카드만 시트를 연다")
+    func reportNeedsStory() async {
+        let (store, _) = await loaded([chatSummary("a", title: nil), chatSummary("b")])
+        store.send(.openReport(chatSummary("a", title: nil)))
+        await store.awaitDispatchedEvents()
+        #expect(!store.state.report.isPresented)
+        store.send(.openReport(chatSummary("b")))
+        #expect(await waitUntil { store.state.report.isPresented })
+    }
+
+    @Test("참조 스토리가 없으면 옵션에서 신고를 빼고 공유 중에는 공유를, 지우는 중에는 삭제를 비활성으로 둔다")
+    func optionItems() {
+        #expect(ChatListCardOption.items(for: chatSummary("a")) == [.share, .report, .delete])
+        #expect(ChatListCardOption.items(for: chatSummary("a", title: nil)) == [.share, .delete])
+        let sharing = ChatListCardOption.options(for: chatSummary("a"), isSharing: true, isDeleting: false)
+        #expect(sharing.map(\.isDisabled) == [true, false, false])
+        #expect(sharing.last?.isDestructive == true)
+        let deleting = ChatListCardOption.options(for: chatSummary("a"), isSharing: false, isDeleting: true)
+        #expect(deleting.map(\.isDisabled) == [false, false, true])
+    }
+
+    @Test("공유 발급 중에 목록을 떠나면 발급을 버리고 공유 시트를 띄우지 않는다")
+    func shareDroppedOnDisappear() async {
+        let chat = chatSummary("a")
+        let (store, effects) = await loaded([chat])
+        store.send(.share(chat))
+        #expect(await waitUntil { actions.shares.waitingCount == 1 })
+        store.send(.disappeared)
+        #expect(await waitUntil { !store.state.isSharing })
+        actions.shares.resolve(.success("s1"))
+        await store.awaitDispatchedEvents()
+        #expect(effects.received.isEmpty)
+        // 돌아와서 다시 누르면 새로 발급합니다.
+        store.send(.appeared)
+        store.send(.share(chat))
+        #expect(await waitUntil { actions.shares.callCount == 2 })
+    }
+}
+
 @MainActor
 @Suite("채팅 목록 갱신")
 struct ChatListRefreshTests {
@@ -157,7 +334,13 @@ struct ChatListRefreshTests {
     private let listChanges = ChatListChanges()
 
     private func loaded(_ chats: [ChatSummary]) async -> (ChatListStore, CollectedEffects<ChatListEffect>) {
-        let store = ChatListStore(source: source, changes: listChanges, analytics: analytics, clock: ManualClock())
+        let store = ChatListStore(
+            source: source,
+            changes: listChanges,
+            options: listOptions(),
+            analytics: analytics,
+            clock: ManualClock()
+        )
         let effects = CollectedEffects(store.effects())
         store.send(.appeared)
         _ = await waitUntil { source.calls.waitingCount == 1 }

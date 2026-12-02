@@ -41,6 +41,11 @@ struct TabRootScreen: View {
                 store: ChatListStore(
                     source: ChatListAPI(client: services.authorizedClient),
                     changes: services.chatListChanges,
+                    options: ChatListOptionServices(
+                        actions: ChatRoomAPI(client: services.authorizedClient, listChanges: services.chatListChanges),
+                        reports: services.reportSubmitter,
+                        webURL: services.webURL
+                    ),
                     analytics: services.analytics,
                     clock: services.clock
                 ),
