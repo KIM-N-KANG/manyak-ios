@@ -133,11 +133,13 @@ public struct ManyakButton: View {
     }
 }
 
-/// 바탕 없는 글자 버튼입니다. 닫기는 `.subtle`, 진입과 재시도는 `.brand`입니다. 눌림은 시스템 `.borderless`가 줍니다.
+/// 바탕 없는 글자 버튼입니다. 닫기는 `.subtle`, 진입과 재시도는 `.brand`입니다. 위험 안내처럼 색 바탕 위에서는
+/// 강조색 대신 `.neutral`을 씁니다. 눌림은 시스템 `.borderless`가 줍니다.
 public struct ManyakTextButton: View {
     public enum Tone: Sendable {
         case subtle
         case brand
+        case neutral
     }
 
     @Environment(\.manyakTheme) private var theme
@@ -174,6 +176,7 @@ public struct ManyakTextButton: View {
         return switch tone {
         case .subtle: theme.colors.textSubtle
         case .brand: theme.colors.textBrand
+        case .neutral: theme.colors.text
         }
     }
 }

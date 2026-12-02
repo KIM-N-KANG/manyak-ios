@@ -52,6 +52,8 @@ enum GeneralText {
             return CreateText.text("general_error_count")
         case .nameTokenNeedsName:
             return CreateText.text("general_error_name_token")
+        case .review(let text):
+            return text
         }
     }
 
@@ -87,6 +89,8 @@ enum GeneralText {
         case .keySentence: "general_key_sentence"
         case .genres: "general_genres"
         case .description: "general_description"
+        case .cover: "general_cover"
+        case .characterImage: "general_character_image"
         }
     }
 }

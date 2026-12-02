@@ -16,6 +16,8 @@ public enum GeneralErrorReason: Equatable, Sendable {
     case invalidCount
     /// 이름 토큰을 썼는데 주인공 이름이 없습니다.
     case nameTokenNeedsName
+    /// 검수가 이 칸에 붙인 사유입니다. 서버 문구를 그대로 보입니다.
+    case review(String)
 
     /// 첫 등록 시도 전에도 칸을 벗어나면 보이는 이유입니다.
     var showsBeforeSubmit: Bool { self == .tooShort || self == .duplicate }

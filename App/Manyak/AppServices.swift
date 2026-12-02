@@ -59,7 +59,7 @@ final class AppServices {
     /// 채팅 입력 방식, 추천과 실시간 이미지 같은 기기 설정입니다. 로그아웃해도 남깁니다.
     let chatPreferences: ChatPreferencesStore
     /// 간편 제작 첫 진입 안내를 어디까지 마쳤는지입니다. 기기 기록이라 로그아웃해도 남깁니다.
-    let createTutorial: CreateTutorialStore
+    private(set) lazy var createTutorial = CreateTutorialStore(defaults: deviceDefaults)
     /// 채팅 요청이 성공하면 목록에 알리는 통로입니다. 요청 계층과 목록 Store가 이 인스턴스를 함께 받습니다.
     let chatListChanges = ChatListChanges()
     /// 마이와 스토리 상세가 같은 목록과 생성 항목을 보도록 앱에 하나만 둡니다.
@@ -103,6 +103,8 @@ final class AppServices {
     )
     /// 회원 suite입니다. 회원 귀속 기록(광고 재질문 단계)이 씁니다.
     private let memberDefaults: UserDefaults
+    /// 기기 suite입니다. 로그아웃해도 남는 기기 기록(제작 첫 진입 안내)이 씁니다.
+    private let deviceDefaults: UserDefaults
     /// 기능 화면의 요청 객체는 화면마다 만들고 이 요청 계층을 함께 씁니다.
     let authorizedClient: AuthorizedHTTPClient
     /// 제작 데이터베이스입니다. 로그아웃에서 지우지 않고 회원 ID로 격리하므로 정리 배열에 넣지 않습니다.
@@ -111,6 +113,8 @@ final class AppServices {
     let creationProgress: CreationProgressRepository
     /// 간편 제작 세 단계가 같은 초안 ID로 함께 쓰는 세션입니다.
     let creationSessions = SimpleCreationSessions()
+    /// 일반 제작 폼이 검수 결과를 기다리는 제출본입니다. 앞에서 받은 같은 결과의 알림을 숨기는 데도 씁니다.
+    let generalReviewWatch: GeneralReviewWatch
     private(set) lazy var studioLists = StudioAPI(client: authorizedClient)
     /// 초대 공유 문구 끝의 웹 주소입니다. 없으면 주소 줄을 빼고 공유합니다.
     let webURL: URL?
@@ -124,8 +128,7 @@ final class AppServices {
             let links = LegalDocumentLinks(infoDictionary: info),
             let suites = UserDefaultsSuites()
         else { preconditionFailure("Info.plist의 서버 주소나 법적 문서 주소, 또는 UserDefaults suite 이름이 잘못됐습니다.") }
-        self.links = links
-        (memberDefaults, createTutorial) = (suites.member, CreateTutorialStore(defaults: suites.device))
+        (self.links, memberDefaults, deviceDefaults) = (links, suites.member, suites.device)
         webURL = (info["ManyakWebURL"] as? String).flatMap(URL.init(string:))
         appVersion = info["CFBundleShortVersionString"] as? String
         themeModes = ThemeModeStore(defaults: suites.device)
@@ -145,8 +148,7 @@ final class AppServices {
         self.clock = clock
         let client = Self.makeClient(http: http, providers: providers, deviceIds: deviceIds, analytics: analytics)
         httpClient = client
-        noticeReads = NoticeReadRecord(defaults: suites.device)
-        gate = SessionGate(clock: clock)
+        (noticeReads, gate) = (NoticeReadRecord(defaults: suites.device), SessionGate(clock: clock))
         let vault = SessionTokenVault()
         let tokens = SessionTokenProvider(gate: gate, vault: vault, client: client, clock: clock)
         let authorizedClient = AuthorizedHTTPClient(client: client, tokens: tokens)
@@ -171,10 +173,12 @@ final class AppServices {
         (self.memberProfiles, creationRecords, creationProgress) = (memberProfiles, creation.0, creation.1)
         personas = PersonaRepository(client: authorizedClient, gate: gate)
         reportSubmitter = Self.makeReportSubmitter(client: authorizedClient, analytics: analytics, toast: toast)
+        generalReviewWatch = GeneralReviewWatch(clock: clock)
         (notificationResponder, foregroundNotifications) = Self.makeNotificationResponder(
             profiles: memberProfiles,
             analytics: analytics,
-            entries: entries
+            entries: entries,
+            moderation: generalReviewWatch
         )
         let push = Self.makePush(tokens: pushTokens, client: authorizedClient, gate: gate, clock: clock, suites: suites)
         (pushRegistrar, pushCleanup) = (push.registrar, push.cleanup)
@@ -279,9 +283,12 @@ final class AppServices {
     private static func makeNotificationResponder(
         profiles: MemberProfileRepository,
         analytics: Analytics,
-        entries: ExternalEntryInbox
+        entries: ExternalEntryInbox,
+        moderation: any ModerationResultWatching
     ) -> (NotificationCenterDelegate, ForegroundNotificationContext) {
         let context = ForegroundNotificationContext()
+        // 일반 제작 폼이 결과를 기다리거나 막 보여 준 제출본의 검수 알림은 앞에서 숨깁니다.
+        context.moderation = moderation
         let responder = NotificationCenterDelegate(
             currentMemberId: { context.isMember ? profiles.profile?.id : nil },
             moderation: { context.moderation },

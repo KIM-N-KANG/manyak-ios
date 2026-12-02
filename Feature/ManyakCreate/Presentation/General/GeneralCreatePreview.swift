@@ -18,10 +18,14 @@
     /// - `uploaded`: 표지를 잘라 올린 상태.
     /// - `reviewing`, `uncertain`, `acceptanceFailed`: 등록 뒤 검토 중, 결과를 모름, 기기에 남기지 못함.
     /// - `loadFailed`: 이어서 열 초안을 읽지 못한 상태.
+    /// - `resubmission`: 반려된 제출본을 연 상태. 칸 사유와 칸에 붙이지 못한 사유가 있습니다.
+    /// - `resubmissionFailed`: 검토를 마치지 못한 제출본을 그 사유의 탭에서 연 상태.
+    /// - `edit`, `editPending`, `editRejected`: 기존 스토리 수정, 수정 검토 중, 수정 반려.
     public struct GeneralCreatePreview: View {
         private enum Scenario: String {
             case profile, errors, settings, protagonist, supporting, start, events, publish, startErrors
             case crop, uploaded, reviewing, uncertain, acceptanceFailed, loadFailed
+            case resubmission, resubmissionFailed, edit, editPending, editRejected
         }
 
         @State private var store: GeneralCreateStore
@@ -33,15 +37,42 @@
             self.scenario = scenario
             let resume = ![.profile, .errors, .crop, .uploaded].contains(scenario)
             let records = PreviewGeneralRecords(recordsAcceptance: scenario != .acceptanceFailed)
+            let entry: GeneralFormEntry =
+                switch scenario {
+                case .resubmission, .resubmissionFailed: .resubmission(submissionId: "preview-submission")
+                case .edit, .editPending, .editRejected: .edit(storyId: "preview-story")
+                default: .create(draftId: "preview-general-draft", resume: resume)
+                }
+            let review: GeneralReview? =
+                switch scenario {
+                case .resubmission, .editRejected: Self.rejectedReview
+                case .resubmissionFailed:
+                    GeneralReview(
+                        submissionId: "preview-submission",
+                        status: .failed,
+                        issues: [GeneralReview.Issue(path: "startSettings[0].prologue", reason: "")],
+                        imageErrors: [
+                            GeneralReview.ImageError(
+                                path: "characters[0].images[0].objectKey",
+                                errorCode: "IMAGE_INVALID"
+                            )
+                        ]
+                    )
+                case .editPending: GeneralReview(submissionId: "preview-submission", status: .pending)
+                default: nil
+                }
             _store = State(
                 wrappedValue: GeneralCreateStore(
-                    draftId: "preview-general-draft",
-                    resume: resume,
+                    entry: entry,
                     drafts: PreviewGeneralDrafts(
                         form: scenario == .startErrors ? Self.startErrorForm : Self.sampleForm,
                         fails: scenario == .loadFailed
                     ),
-                    stories: PreviewGeneralStories(registers: scenario != .uncertain),
+                    stories: PreviewGeneralStories(
+                        registers: scenario != .uncertain,
+                        content: Self.sampleContent,
+                        review: review
+                    ),
                     records: records,
                     catalog: PreviewKeywordCatalog(),
                     analytics: PreviewKeywordAnalytics(),
@@ -57,7 +88,7 @@
             .task {
                 try? await Task.sleep(for: .seconds(1))
                 switch scenario {
-                case .profile, .loadFailed:
+                case .profile, .loadFailed, .resubmission, .resubmissionFailed, .edit, .editPending, .editRejected:
                     break
                 case .errors, .startErrors:
                     store.send(.submit)
@@ -150,6 +181,64 @@
             return form
         }
 
+        /// 반려 사유입니다. 제목 칸, 첫 주변 인물 이미지, 칸에 붙이지 못한 주인공 설정 사유를 둡니다.
+        private static var rejectedReview: GeneralReview {
+            GeneralReview(
+                submissionId: "preview-submission",
+                status: .rejected,
+                issues: [
+                    GeneralReview.Issue(path: "title", reason: "실존 인물을 떠올리게 하는 제목이에요."),
+                    GeneralReview.Issue(path: "storySettings.userRoleSetting", reason: "주인공 설정에 폭력적인 표현이 있어요."),
+                ]
+            )
+        }
+
+        /// 서버가 돌려주는 모양으로 바꾼 예시 입력입니다.
+        private static var sampleContent: GeneralStoryContent {
+            let form = sampleForm
+            let request = GeneralStoryRequest(form: form, draftId: nil)
+            var content = GeneralStoryContent()
+            content.title = request.title
+            content.oneLineIntro = request.oneLineIntro
+            content.description = request.description
+            content.genres = request.genres
+            content.protagonistName = request.protagonistName
+            content.storySettings = GeneralStoryContent.Settings(
+                worldSetting: request.storySettings.worldSetting,
+                characterSetting: request.storySettings.characterSetting,
+                userRoleSetting: request.storySettings.userRoleSetting,
+                ruleSetting: request.storySettings.ruleSetting
+            )
+            content.startSettings = request.startSettings.enumerated().map { index, start in
+                GeneralStoryContent.Start(
+                    id: "start-\(index)",
+                    name: start.name,
+                    prologue: start.prologue,
+                    startSituation: start.startSituation,
+                    suggestedInputs: start.suggestedInputs,
+                    endings: (start.endings ?? []).map {
+                        GeneralStoryContent.Ending(
+                            name: $0.name,
+                            minTurns: $0.requirement.minTurns,
+                            achievementCondition: $0.requirement.achievementCondition,
+                            epilogue: $0.epilogue
+                        )
+                    }
+                )
+            }
+            content.mainEvents = request.mainEvents.map {
+                GeneralStoryContent.Event(name: $0.name, description: $0.description, keySentence: $0.keySentence)
+            }
+            content.characters = request.characters.enumerated().map { index, character in
+                GeneralStoryContent.Character(
+                    id: "character-\(index)",
+                    name: character.name,
+                    description: character.description
+                )
+            }
+            return content
+        }
+
         private static var startErrorForm: GeneralStoryForm {
             var form = sampleForm
             var start = GeneralStartSetting()
@@ -183,10 +272,13 @@
 
     private struct PreviewGeneralStories: GeneralStoryRequests {
         let registers: Bool
+        let content: GeneralStoryContent
+        let review: GeneralReview?
 
         func presign(
             kind: GeneralImageKind,
-            contentLength: Int
+            contentLength: Int,
+            storyId: String?
         ) async throws(CancellationError) -> DomainResult<ImagePresign> {
             .success(ImagePresign(uploadUrl: "https://example.invalid/upload", objectKey: "preview/cover.jpg"))
         }
@@ -197,6 +289,37 @@
 
         func register(_ request: GeneralStoryRequest) async throws(CancellationError) -> DomainResult<String> {
             registers ? .success("preview-submission") : .failure(.network)
+        }
+
+        /// 결과는 내지 않고 검토 중으로 둡니다. 미리보기에서 승인이나 반려로 화면을 옮기지 않습니다.
+        func submission(id: String) async throws(CancellationError) -> DomainResult<GeneralSubmission> {
+            .success(
+                GeneralSubmission(
+                    review: review ?? GeneralReview(submissionId: id, status: .pending),
+                    storyId: nil,
+                    content: content
+                )
+            )
+        }
+
+        func resubmit(id: String, request: GeneralStoryRequest) async throws(CancellationError) -> DomainResult<String>
+        {
+            .success(id)
+        }
+
+        func editForm(storyId: String) async throws(CancellationError) -> DomainResult<GeneralEditForm> {
+            .success(GeneralEditForm(content: content, review: review))
+        }
+
+        func update(
+            storyId: String,
+            patch: GeneralStoryPatch
+        ) async throws(CancellationError) -> DomainResult<GeneralUpdateResult> {
+            .success(.accepted(submissionId: "preview-submission"))
+        }
+
+        func deleteCover(storyId: String) async throws(CancellationError) -> DomainResult<Void> {
+            .success(())
         }
     }
 
@@ -214,5 +337,7 @@
         func recordGeneralAcceptance(draftId: String, submissionId: String, ownerId: String) async -> Bool {
             recordsAcceptance
         }
+
+        func notifySubmissionChanged() {}
     }
 #endif

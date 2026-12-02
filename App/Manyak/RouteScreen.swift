@@ -277,21 +277,41 @@ struct RouteScreen: View {
                 onClose: { navigator.returnToRoot(.studio, .createMethod) }
             )
         case .generalCreate(let draftId, let resume):
-            GeneralCreateScreen(
-                store: GeneralCreateStore(
-                    draftId: draftId,
-                    resume: resume,
-                    client: services.authorizedClient,
-                    catalog: SimpleCreationAPI(client: services.httpClient),
-                    progress: services.creationProgress,
-                    analytics: services.analytics,
-                    clock: services.clock
-                ),
-                onClose: { navigator.returnToRoot(.studio, .createMethod) }
-            )
+            generalForm(.create(draftId: draftId, resume: resume), flowStart: .createMethod)
+        case .generalResubmission(let submissionId):
+            generalForm(.resubmission(submissionId: submissionId), flowStart: route)
+        case .storyEdit(let storyId):
+            // 수정은 수정 라우트만 걷고 진입한 상세나 제작 탭으로 돌아갑니다. 상세는 다시 보일 때 새로 읽습니다.
+            GeneralCreateScreen(store: generalStore(.edit(storyId: storyId)), onClose: navigator.pop)
         default:
             RoutePlaceholder()
         }
+    }
+
+    private func generalStore(_ entry: GeneralFormEntry) -> GeneralCreateStore {
+        GeneralCreateStore(
+            entry: entry,
+            client: services.authorizedClient,
+            catalog: SimpleCreationAPI(client: services.httpClient),
+            progress: services.creationProgress,
+            chats: ChatStartAPI(client: services.authorizedClient, listChanges: services.chatListChanges),
+            watch: services.generalReviewWatch,
+            analytics: services.analytics,
+            clock: services.clock
+        )
+    }
+
+    /// 신규 등록과 재제출입니다. 닫으면 제작 흐름을 걷고 제작 탭 루트로 갑니다. 승인되면 그 자리에 상세를 두고
+    /// 만든 채팅이 있으면 그 위에 엽니다. 상세에서 뒤로 가면 제작 탭 루트입니다.
+    private func generalForm(_ entry: GeneralFormEntry, flowStart: Route) -> some View {
+        GeneralCreateScreen(
+            store: generalStore(entry),
+            onClose: { navigator.returnToRoot(.studio, flowStart) },
+            onOpenStory: { storyId, chatId in
+                navigator.returnToRoot(.studio, flowStart)
+                navigator.pushRoutes([.storyDetail(storyId: storyId)] + (chatId.map { [.chatRoom(chatId: $0)] } ?? []))
+            }
+        )
     }
 
     private func personaForm(_ mode: PersonaFormMode) -> some View {
