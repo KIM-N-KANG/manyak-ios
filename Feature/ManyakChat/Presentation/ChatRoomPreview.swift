@@ -21,6 +21,8 @@
     /// 도착합니다. `-debugChatImageViewer <scene|character|streamed>`는 그 그림의 뷰어를 누르기 없이 엽니다(`streamed`는
     /// 진행 조각의 이미지가 도착한 뒤). 누른 자리가 없어 시스템 기본 확대로 열립니다.
     /// 방 제목은 `-chatPreviewTitle "<제목>"`으로 바꿔 긴 제목의 말줄임을 캡처합니다.
+    /// 첫 채팅 투어는 `-chatPreviewTurns 0 -chatPreviewTour YES`, 스텝은 `-debugChatTourStep <순번>`, 추천 안내는
+    /// `-chatPreviewTurns 0 -chatPreviewHint YES`로 엽니다.
     /// 입력 영역은 `-chatPreviewBlocks`, `-chatPreviewGrowBlocks`(아래 설명)와 `-debugChatFocus YES`(첫 입력칸에 초점, 키보드)로 캡처합니다.
     public struct ChatRoomPreview: View {
         @State private var store: ChatRoomStore
@@ -368,6 +370,18 @@
                 return count
             }
         }
+        /// 투어와 추천 안내 기록은 메모리에만 두어 기기의 실제 기록을 바꾸지 않습니다. `-chatPreviewTour YES`면 투어를,
+        /// `-chatPreviewHint YES`면 추천 안내를 아직 보지 않은 기기로 엽니다.
+        private let seen = Mutex(
+            (
+                tour: !UserDefaults.standard.bool(forKey: "chatPreviewTour"),
+                hint: !UserDefaults.standard.bool(forKey: "chatPreviewHint")
+            )
+        )
+        var tourSeen: Bool { seen.withLock { $0.tour } }
+        func markTourSeen() { seen.withLock { $0.tour = true } }
+        var choicesHintSeen: Bool { seen.withLock { $0.hint } }
+        func markChoicesHintSeen() { seen.withLock { $0.hint = true } }
     }
 
     @Observable

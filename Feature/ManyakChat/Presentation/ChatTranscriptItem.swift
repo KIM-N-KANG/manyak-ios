@@ -4,6 +4,8 @@ import Foundation
 struct ChatSuggestions: Equatable, Sendable {
     let items: [String]
     let sourceTurnId: Int64?
+    /// 추천 위에 사용 안내를 둡니다. 턴이 없는 방의 처음 추천에만 둡니다.
+    var showsHint = false
 
     var hasCandidate: Bool {
         items.contains { !$0.isBlank }
@@ -89,5 +91,29 @@ extension ChatRoomState {
             items.append(.suggestions(suggestions, progress: visibleChoicesProgress))
         }
         return items
+    }
+}
+
+extension ChatRoomState {
+    /// 지금 보일 추천입니다. 턴이 없으면 처음 추천을 설정과 관계없이 쓰고, 턴이 있으면 추천이 켜져 있을 때 마지막 턴의 추천입니다.
+    var suggestions: ChatSuggestions {
+        guard let detail else { return ChatSuggestions(items: [], sourceTurnId: nil) }
+        guard let last = detail.turns.last else {
+            return ChatSuggestions(items: detail.suggestedInputs, sourceTurnId: nil, showsHint: showsChoicesHint)
+        }
+        return ChatSuggestions(items: choicesEnabled ? last.choices : [], sourceTurnId: last.id)
+    }
+
+    /// 마지막 턴의 추천 진행 상태입니다. 추천이 꺼져 있거나 대상이 마지막 턴이 아니면 보이지 않습니다.
+    var visibleChoicesProgress: ChatChoicesProgress? {
+        guard choicesEnabled, let progress = choicesProgress, progress.turnId == detail?.turns.last?.id else {
+            return nil
+        }
+        return progress
+    }
+
+    /// 입력이 비었을 때 무작위로 보낼 추천이 있는지입니다. 추천이 꺼져 있으면 `nil`이라 전송 버튼은 무작위 전송이 아닙니다.
+    var randomSendAvailability: Bool? {
+        choicesEnabled ? suggestions.hasCandidate : nil
     }
 }

@@ -186,6 +186,34 @@ enum ChatText {
     }
     static var imageGuideConfirm: String { String(localized: "chat_realtime_image_nudge_confirm", bundle: .module) }
 
+    // MARK: 처음 사용 안내
+
+    static var suggestionHintTitle: String { String(localized: "chat_room_suggestion_hint_title", bundle: .module) }
+    /// 추천 안내의 둘째 줄입니다. `%@` 자리에 채우기 버튼 아이콘을 넣습니다.
+    static var suggestionHintAction: String { String(localized: "chat_room_suggestion_hint_action", bundle: .module) }
+    static var tourLabel: String { String(localized: "chat_tour_label", bundle: .module) }
+    static var tourSkip: String { String(localized: "chat_tour_skip", bundle: .module) }
+    static var tourNext: String { String(localized: "chat_tour_next", bundle: .module) }
+    static var tourDone: String { String(localized: "chat_tour_done", bundle: .module) }
+
+    static func tourTitle(_ step: ChatTourStep) -> String {
+        switch step {
+        case .addBlocks: String(localized: "chat_tour_add_blocks_title", bundle: .module)
+        case .addEmphasis: String(localized: "chat_tour_add_emphasis_title", bundle: .module)
+        case .settings: String(localized: "chat_tour_settings_title", bundle: .module)
+        case .randomSend: String(localized: "chat_tour_random_send_title", bundle: .module)
+        }
+    }
+
+    static func tourDescription(_ step: ChatTourStep) -> String {
+        switch step {
+        case .addBlocks: String(localized: "chat_tour_add_blocks_description", bundle: .module)
+        case .addEmphasis: String(localized: "chat_tour_add_emphasis_description", bundle: .module)
+        case .settings: String(localized: "chat_tour_settings_description", bundle: .module)
+        case .randomSend: String(localized: "chat_tour_random_send_description", bundle: .module)
+        }
+    }
+
     // MARK: 비용
 
     static var costOpen: String { String(localized: "chat_turn_cost_info_open", bundle: .module) }
