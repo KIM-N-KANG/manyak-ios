@@ -108,13 +108,24 @@ extension String {
     }
 }
 
-/// 고를 수 있는 채팅 모델입니다. 목록과 이름은 서버가 정하며 `code`가 상세의 모델 값과 같습니다.
+/// 고를 수 있는 채팅 모델입니다. 목록, 이름과 가격은 서버가 정하며 `code`가 상세의 모델 값과 같습니다.
 public struct ChatModel: Equatable, Sendable {
     public let code: String
     public let name: String
+    /// 턴 하나의 정가입니다. 받지 못했으면 없고 비용을 확정하지 않습니다.
+    public let turnCost: Int?
+    /// 회원에게 진행 중인 할인가입니다. 서버가 진행 중일 때만 줍니다.
+    public let promotionTurnCost: Int?
 
-    public init(code: String, name: String) {
+    public init(code: String, name: String, turnCost: Int? = nil, promotionTurnCost: Int? = nil) {
         self.code = code
         self.name = name
+        self.turnCost = turnCost
+        self.promotionTurnCost = promotionTurnCost
+    }
+
+    /// 지금 턴 하나에 내는 가격입니다. 할인 중이면 할인가입니다.
+    var chargedTurnCost: Int? {
+        promotionTurnCost ?? turnCost
     }
 }

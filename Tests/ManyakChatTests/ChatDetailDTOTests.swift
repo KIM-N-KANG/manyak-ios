@@ -24,14 +24,24 @@ struct ChatDetailDTOTests {
         #expect(unknown.generatingTurn == nil)
     }
 
-    @Test("모델 목록은 서버 순서를 지키고 코드나 이름이 빈 모델은 뺀다")
+    @Test("모델 목록은 서버 순서를 지키고 코드나 이름이 빈 모델은 뺀다. 할인이 있으면 할인가를 낸다")
     func models() throws {
-        let json =
-            #"[{"code":"LITE","name":"라이트","turnCost":0},{"code":" ","name":"빈 코드"},{"code":"AURORA","name":"오로라"}]"#
+        let json = """
+            [{"code":"LITE","name":"라이트","turnCost":0},{"code":" ","name":"빈 코드"},\
+            {"code":"AURORA","name":"오로라","turnCost":30,"promotion":{"turnCost":20,"endsAt":"2026-12-31T00:00:00Z"}},\
+            {"code":"NOVA","name":"노바"}]
+            """
         let models = try ServerJSON.makeDecoder().decode([ChatModelDTO].self, from: Data(json.utf8)).compactMap(
             \.entity
         )
-        #expect(models == [ChatModel(code: "LITE", name: "라이트"), ChatModel(code: "AURORA", name: "오로라")])
+        #expect(
+            models == [
+                ChatModel(code: "LITE", name: "라이트", turnCost: 0),
+                ChatModel(code: "AURORA", name: "오로라", turnCost: 30, promotionTurnCost: 20),
+                ChatModel(code: "NOVA", name: "노바"),
+            ]
+        )
+        #expect(models.map(\.chargedTurnCost) == [0, 20, nil])
     }
 
     @Test("빠진 필드는 기본값이고 공백뿐인 제목과 엔딩은 없는 것으로 본다")
