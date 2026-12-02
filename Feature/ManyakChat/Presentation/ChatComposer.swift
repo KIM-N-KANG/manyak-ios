@@ -18,6 +18,8 @@ struct ChatComposer: View {
     @State private var appliedRevision: Int?
     /// 블럭 목록 내용의 높이입니다. 최대 높이까지만 목록을 키우고 넘치면 목록 안에서 스크롤합니다.
     @State private var blockListHeight: CGFloat = 0
+    /// 작성 칩 줄이 앞뒤로 더 밀 수 있는지입니다. 밀 수 있는 쪽 끝을 흐려 옆에 칩이 더 있음을 보입니다.
+    @State private var chipEdges = ChipEdges()
     @FocusState private var focus: ChatComposerFocus?
 
     let draft: ChatComposerDraft
@@ -256,26 +258,58 @@ struct ChatComposer: View {
     // MARK: 도구 줄
 
     /// 상자 아래쪽 도구 줄입니다. 왼쪽 작성 버튼과 설정은 큰 글자에서 한 줄에 들어가지 않으면 옆으로 밀어 보고,
-    /// 비용과 전송은 오른쪽 끝에 고정합니다. 모든 버튼의 보이는 높이는 controlSmall이고 사이는 compact입니다.
+    /// 밀 수 있는 쪽 끝을 흐립니다. 비용과 전송은 오른쪽 끝에 고정합니다. 칩, 설정과 전송의 보이는 높이는 같고
+    /// (기본 controlSmall, 큰 글자에서는 labelSmall 비율로 함께 커짐) 사이는 compact입니다.
     private var toolRow: some View {
-        HStack(spacing: theme.spacing.compact) {
-            ScrollView(.horizontal) {
-                HStack(spacing: theme.spacing.compact) { chips }
-                    // 넓힌 터치 영역이 스크롤 영역 밖으로 잘리지 않을 만큼 띄웁니다.
-                    .padding(.vertical, touchInset)
+        // 접근성 글자 크기에서는 비용과 전송이 줄을 다 차지하므로 칩 아래 오른쪽 줄로 내립니다.
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: theme.spacing.compact))
+            : AnyLayout(HStackLayout(spacing: theme.spacing.compact))
+        return layout {
+            chipScroll
+            HStack(spacing: theme.spacing.compact) {
+                ChatCostButton(summary: cost)
+                sendButton
             }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .padding(.vertical, -touchInset)
-            ChatCostButton(summary: cost)
-            sendButton
         }
         .padding(theme.spacing.compact)
     }
 
-    /// 보이는 높이 controlSmall인 버튼의 터치 영역을 최소 터치 영역까지 넓히는 위아래 여백입니다.
+    /// 작성 칩과 설정 버튼의 가로 스크롤 줄입니다. 밀 수 있는 쪽 끝을 흐립니다.
+    private var chipScroll: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: theme.spacing.compact) { chips }
+                // 넓힌 터치 영역이 스크롤 영역 밖으로 잘리지 않을 만큼 띄웁니다.
+                .padding(.vertical, touchInset)
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .onScrollGeometryChange(for: ChipEdges.self) { geometry in
+            ChipEdges(
+                hasLeading: geometry.visibleRect.minX > 1,
+                hasTrailing: geometry.visibleRect.maxX < geometry.contentSize.width - 1
+            )
+        } action: { _, edges in
+            chipEdges = edges
+        }
+        .mask {
+            // 가리개는 불투명도만 씁니다. 색은 아무 불투명 토큰이나 같습니다.
+            let opaque = theme.colors.text
+            HStack(spacing: 0) {
+                LinearGradient(colors: [opaque.opacity(0), opaque], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: chipEdges.hasLeading ? theme.sizes.edgeFadeWidth : 0)
+                opaque
+                LinearGradient(colors: [opaque, opaque.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: chipEdges.hasTrailing ? theme.sizes.edgeFadeWidth : 0)
+            }
+        }
+        .padding(.vertical, -touchInset)
+    }
+
+    /// 도구 줄 버튼의 터치 영역을 최소 터치 영역까지 넓히는 위아래 여백입니다.
     private var touchInset: CGFloat {
-        max(0, (theme.sizes.minimumTouchTarget - theme.sizes.controlSmall) / 2)
+        max(0, (theme.sizes.minimumTouchTarget - theme.chatToolSide(dynamicTypeSize)) / 2)
     }
 
     @ViewBuilder
@@ -397,6 +431,7 @@ private struct ComposerTextField: View {
 private struct ChatComposerChip: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let label: String
     let action: () -> Void
@@ -414,7 +449,7 @@ private struct ChatComposerChip: View {
                 .fixedSize()
                 .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
                 .padding(.horizontal, theme.spacing.component)
-                .frame(minHeight: theme.sizes.controlSmall)
+                .frame(minHeight: theme.chatToolSide(dynamicTypeSize))
                 .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.pill)
         }
         .buttonStyle(.manyakPressable(theme.shapes.pill))
@@ -429,8 +464,7 @@ private struct ChatSettingsButton: View {
     let action: () -> Void
 
     var body: some View {
-        // 큰 글자에서는 옆 작성 버튼의 글자가 커진 만큼 원도 함께 커집니다.
-        let side = theme.typography.labelSmall.scaled(theme.sizes.controlSmall, for: dynamicTypeSize)
+        let side = theme.chatToolSide(dynamicTypeSize)
         Button(action: action) {
             Image(ManyakIcon.gear)
                 .resizable()
@@ -446,8 +480,7 @@ private struct ChatSettingsButton: View {
 
 /// 전송 버튼입니다. 입력이 있으면 위쪽 화살표, 비었으면 추천 무작위 전송, 생성 중이면 진행 표시입니다.
 ///
-/// 보낼 수 있으면 brand 원, 아니면 비활성 바탕의 원이고 작성 버튼과 높이가 같습니다. 큰 글자에서는 아이콘이 커진 만큼
-/// 함께 커집니다.
+/// 보낼 수 있으면 brand 원, 아니면 비활성 바탕의 원이고 작성 버튼과 높이가 같습니다.
 struct ChatSendButton: View {
     enum Kind: Equatable {
         case send
@@ -463,9 +496,7 @@ struct ChatSendButton: View {
     let action: () -> Void
 
     var body: some View {
-        let iconGrowth =
-            theme.typography.bodyMedium.scaled(theme.sizes.iconSmall, for: dynamicTypeSize) - theme.sizes.iconSmall
-        let side = theme.sizes.controlSmall + iconGrowth
+        let side = theme.chatToolSide(dynamicTypeSize)
         Button(action: action) {
             ZStack {
                 switch kind {
@@ -474,7 +505,7 @@ struct ChatSendButton: View {
                 case .send, .random:
                     Image(kind == .send ? ManyakIcon.arrowUp : ManyakIcon.playFilled)
                         .resizable()
-                        .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
+                        .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.labelSmall)
                         .foregroundStyle(isEnabled ? theme.colors.textInverse : theme.colors.textDisabled)
                 }
             }
@@ -492,6 +523,19 @@ struct ChatSendButton: View {
         case .random: ChatText.sendRandom
         case .spinner: ChatText.receiving
         }
+    }
+}
+
+private struct ChipEdges: Equatable {
+    var hasLeading = false
+    var hasTrailing = false
+}
+
+extension ManyakTheme {
+    /// 도구 줄 버튼(작성 칩, 설정, 전송)의 보이는 높이입니다. 기본은 controlSmall이고 큰 글자에서는 칩 글자(labelSmall)가
+    /// 커진 비율만큼 셋이 함께 커집니다.
+    fileprivate func chatToolSide(_ size: DynamicTypeSize) -> CGFloat {
+        typography.labelSmall.scaled(sizes.controlSmall, for: size)
     }
 }
 

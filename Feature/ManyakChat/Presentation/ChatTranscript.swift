@@ -177,10 +177,7 @@ struct ChatTranscript: View {
         memory.frame = new
         // 빈 공간 아래로 내릴 수 있어도 본문이 없으면 버튼을 보이지 않습니다. 그래야 응답이 자란 다음 화면에서야
         // 빈 공간이 줄어드는 사이에 버튼이 깜빡이지 않습니다. 끝에 붙여 두는 동안의 높이 짐작도 버튼에 넣지 않습니다.
-        if !memory.isPinnedToEnd || position.isPositionedByUser {
-            let showsButton = new.hasContentBelow(pad: padHeight)
-            if showsScrollToBottom != showsButton { showsScrollToBottom = showsButton }
-        }
+        if !memory.isPinnedToEnd || position.isPositionedByUser { updateScrollToBottom(new) }
         if isFirst, let anchored = pad.anchoredItem {
             // 보이는 높이를 알기 전에 앵커를 잡았으면 이제 맞춥니다.
             pad.fit(visibleHeight: new.visibleHeight, tailHeight: tailHeight(from: anchored))
@@ -194,6 +191,8 @@ struct ChatTranscript: View {
             // 있었어도 같고, 그 뒤로는 끝에 붙여 두지 않습니다. 키보드였다면 바로 뒤에 오는 알림이 키보드 보정으로 바꿉니다.
             memory.unexplainedChange = UnexplainedChange(frame: old, at: .now, wasPinned: memory.isPinnedToEnd)
             memory.isPinnedToEnd = false
+            // 끝에 붙여 두는 동안은 버튼을 갱신하지 않았으므로 고정을 푼 이 프레임에서 아래 본문을 알립니다.
+            updateScrollToBottom(new)
             if let anchored = pad.anchoredItem {
                 pad.fit(visibleHeight: new.visibleHeight, tailHeight: tailHeight(from: anchored))
             }
@@ -223,8 +222,10 @@ struct ChatTranscript: View {
         guard let change = memory.unexplainedChange, let new = memory.frame else { return }
         memory.unexplainedChange = nil
         guard Date.now.timeIntervalSince(change.at) < Self.keyboardSettleSeconds else { return }
-        memory.isPinnedToEnd = change.wasPinned
-        if change.wasPinned, new.canScrollDown {
+        // 대화를 끌어 키보드를 내리는 중이면 손가락이 정한 위치를 두고 끝으로 되돌리지 않습니다.
+        let staysPinned = change.wasPinned && !memory.isInteracting && !position.isPositionedByUser
+        memory.isPinnedToEnd = staysPinned
+        if staysPinned, new.canScrollDown {
             position.scrollTo(edge: .bottom)
         } else {
             keyboardMoved(from: change.frame, to: new)
@@ -245,6 +246,11 @@ struct ChatTranscript: View {
             // 끌어서 키보드를 내리는 동안에는 본문이 손가락을 따라가야 해서 위치를 옮기지 않습니다.
             position.scrollTo(y: new.scrollYKeepingBottom(after: old))
         }
+    }
+
+    private func updateScrollToBottom(_ frame: ChatScrollFrame) {
+        let showsButton = frame.hasContentBelow(pad: padHeight)
+        if showsScrollToBottom != showsButton { showsScrollToBottom = showsButton }
     }
 
     /// 입력 영역 바로 위에서 본문을 화면 바탕색으로 지우는 띠입니다. 맨 아래로 이동 버튼은 이 위에 그립니다.

@@ -86,9 +86,20 @@ struct ChatMenuStoreTests {
         // 실시간 이미지 안내는 이 값을 보고 메뉴 시트 위에 겹쳐 뜨지 않습니다.
         #expect(store.state.hasOtherPresentation)
 
+        // 메뉴 시트가 열린 동안 설정 버튼을 눌러도 설정 시트를 겹쳐 열지 않습니다. Intent는 차례대로 처리합니다.
+        store.send(.settings(.openSettings))
         store.send(.menu(.close))
         #expect(await waitUntil { !store.state.menu.isPresented })
+        #expect(store.state.settings.sheet == nil)
         #expect(!store.state.hasOtherPresentation)
+
+        // 설정 시트가 열린 동안에는 메뉴 시트를 열지 않습니다.
+        store.send(.settings(.openSettings))
+        store.send(.menu(.open))
+        store.send(.menu(.openHistory))
+        #expect(await waitUntil { store.state.menu.history != nil })
+        #expect(store.state.settings.sheet == .settings)
+        #expect(!store.state.menu.isPresented)
     }
 
     @Test("삭제 중에는 메뉴 시트를 열지 않는다")

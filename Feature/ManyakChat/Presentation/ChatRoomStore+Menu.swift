@@ -161,7 +161,9 @@ extension ChatRoomStore {
     private func handleMenuSheets(_ intent: ChatMenuIntent) {
         switch intent {
         case .open:
-            guard state.content == .room, !state.menu.isPresented, !state.menu.isDeleting else { return }
+            // 모델 버튼과 더보기를 연달아 눌러도 시트 하나만 엽니다.
+            guard state.content == .room, !state.menu.isPresented, !state.menu.isDeleting, state.settings.sheet == nil
+            else { return }
             dispatch(.menu(.presentedChanged(true)))
         case .close:
             guard state.menu.isPresented else { return }
