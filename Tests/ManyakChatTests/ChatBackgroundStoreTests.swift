@@ -158,6 +158,30 @@ struct ChatBackgroundStoreTests {
         #expect(sentCount == 1)
     }
 
+    @Test("백그라운드에서 진입 상세를 받아 이어받기를 시작하면 곧바로 끊고 복귀 때 다시 붙는다")
+    func resumeStartedInBackgroundWaitsForReturn() async {
+        let store = ChatRoomStore(
+            chatId: "chat-1",
+            details: details,
+            streams: streams,
+            choices: FakeChoices(),
+            preferences: FakeChatPreferences(choicesEnabled: false),
+            trials: nil,
+            analytics: analytics,
+            clock: clock
+        )
+        store.send(.appeared)
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        store.send(.enteredBackground)
+        #expect(await waitUntil { store.isInBackground })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)], generating: generating("g9"))))
+        #expect(await waitUntil { store.state.generationProgress?.isPaused == true })
+        #expect(await waitUntil { streams.calls.waitingCount == 0 })
+        store.send(.leftBackground)
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        #expect(streams.requests.last == .reconnect(generationId: "g9"))
+    }
+
     @Test("생성이 없으면 백그라운드와 복귀에 아무것도 하지 않고 상세도 다시 읽지 않는다")
     func idleRoomIgnoresBackground() async {
         let (store, _) = await opened(chatDetail(turns: [turn(1)]))

@@ -20,8 +20,13 @@ struct ChatSettler: Sendable {
     let clock: any AppClock
     let analytics: any AnalyticsTracking
     let trials: (any TrialsAccess)?
+    /// 이어받는 진행 블록의 대기 모양입니다.
+    let realtimeImage: Bool
 
     /// 끝난 방식에 따라 상세를 읽어 확정하거나 되돌립니다. 이프 부족 말고는 모두 상세로 확인합니다.
+    ///
+    /// 상세를 읽은 뒤의 반영은 메인 액터에서 한 번에 합니다. 백그라운드 중단이 반영 도중에 끼면 확정만 닿고
+    /// 안내나 다음 라운드가 빠지므로, 중단은 반영 전이나 뒤에만 일어나게 합니다.
     /// - Parameter followedGenerationId: 이번 라운드에서 따라간 생성입니다. 상세에 같은 생성이 아직 진행 중이면 다시 따라가지 않습니다.
     func settle(
         _ result: ChatFollowResult,
@@ -30,60 +35,87 @@ struct ChatSettler: Sendable {
         output: MviOutput<ChatRoomEvent, ChatRoomEffect>
     ) async throws(CancellationError) -> Outcome {
         if case .rejected(402) = result {
-            await output.send(.generation(.cleared(nil, restoring: context.restoring)))
-            await output.emit(.creditShortage)
-            return Outcome(restored: context.restoring != nil)
+            return await creditShortage(context: context, output: output)
         }
-        guard let detail = try await loadDetailWithRetry() else {
+        let detail = try await loadDetailWithRetry()
+        return await apply(result, detail: detail, followed: followedGenerationId, context: context, output: output)
+    }
+
+    @MainActor
+    private func creditShortage(
+        context: ChatGenerationContext,
+        output: MviOutput<ChatRoomEvent, ChatRoomEffect>
+    ) -> Outcome {
+        output.send(.generation(.cleared(nil, restoring: context.restoring)))
+        output.emit(.creditShortage)
+        return Outcome(restored: context.restoring != nil)
+    }
+
+    @MainActor
+    private func apply(
+        _ result: ChatFollowResult,
+        detail: ChatDetail?,
+        followed followedGenerationId: String?,
+        context: ChatGenerationContext,
+        output: MviOutput<ChatRoomEvent, ChatRoomEffect>
+    ) -> Outcome {
+        guard let detail else {
             switch result {
             case .completed, .failed:
-                await output.send(.generation(.roomFailed))
+                output.send(.generation(.roomFailed))
                 return Outcome()
             case .rejected, .unknown:
-                return await fail(nil, context: context, output: output)
+                return fail(nil, context: context, output: output)
             }
         }
         if let generating = detail.generatingTurn, let id = generating.generationId, id != followedGenerationId {
-            return await resume(generating, in: detail, after: result, context: context, output: output)
+            let outcome = resume(generating, in: detail, after: result, context: context, output: output)
+            if let next = outcome.next {
+                let view = ChatGenerationView(resuming: next.generating, realtimeImage: realtimeImage)
+                let progress = ChatGenerationProgress(context: next.context, generationId: next.generating.generationId)
+                output.send(.generation(.started(view, progress)))
+            }
+            return outcome
         }
         switch result {
         case .completed:
-            await confirm(detail, output: output)
+            confirm(detail, output: output)
             return Outcome()
         case .failed:
-            return await fail(detail, context: context, output: output)
+            return fail(detail, context: context, output: output)
         case .rejected(let status):
-            await output.send(.generation(.cleared(detail, restoring: context.restoring)))
+            output.send(.generation(.cleared(detail, restoring: context.restoring)))
             // 409는 서버가 받지 않은 요청이라 안내 없이 최신 상태만 보입니다.
-            if status != 409 { await showStreamFailure(context: context, output: output) }
+            if status != 409 { showStreamFailure(context: context, output: output) }
             return Outcome(restored: context.restoring != nil)
         case .unknown:
-            return await settleUnknown(detail, context: context, output: output)
+            return settleUnknown(detail, context: context, output: output)
         }
     }
 
     /// 아직 따라가지 않은 생성이 진행 중입니다. 끝난 방식대로 이번 요청을 마무리한 뒤 그 생성을 이어받습니다.
     /// 결과를 모르는 이어쓰기는 진행 중인 생성이 보낸 입력과 같으면 그 요청으로 보고 판정 기준을 그대로 넘깁니다.
+    @MainActor
     private func resume(
         _ generating: GeneratingTurn,
         in detail: ChatDetail,
         after result: ChatFollowResult,
         context: ChatGenerationContext,
         output: MviOutput<ChatRoomEvent, ChatRoomEffect>
-    ) async -> Outcome {
+    ) -> Outcome {
         let resuming = ChatGenerationContext(resuming: generating, in: detail)
         switch result {
         case .completed:
-            await confirm(detail, output: output)
+            confirm(detail, output: output)
             return Outcome(next: (generating, resuming))
         case .failed:
-            let outcome = await fail(detail, context: context, output: output)
+            let outcome = fail(detail, context: context, output: output)
             return Outcome(restored: outcome.restored, next: (generating, resuming))
         case .rejected:
-            await output.send(.generation(.cleared(detail, restoring: context.restoring)))
+            output.send(.generation(.cleared(detail, restoring: context.restoring)))
             return Outcome(restored: context.restoring != nil, next: (generating, resuming))
         case .unknown:
-            await output.send(.generation(.cleared(detail, restoring: nil)))
+            output.send(.generation(.cleared(detail, restoring: nil)))
             let isSent =
                 context.kind == .continue && generating.kind == .continue
                 && generating.userInput == context.restoring?.userInput
@@ -93,53 +125,57 @@ struct ChatSettler: Sendable {
 
     /// 결과를 모르면 상세로 가립니다. 이어쓰기는 확정 턴이 늘었으면 완료, 재생성은 확정 본문을 그대로 보이고,
     /// 입력 수정은 대상 턴이 사라졌으면 완료입니다. 따라가던 생성이 상세에 그대로 진행 중이면 다시 따라가지 않고 실패입니다.
+    @MainActor
     private func settleUnknown(
         _ detail: ChatDetail,
         context: ChatGenerationContext,
         output: MviOutput<ChatRoomEvent, ChatRoomEffect>
-    ) async -> Outcome {
+    ) -> Outcome {
         let stillGenerating = detail.generatingTurn != nil
         switch context.kind {
         case .continue where !stillGenerating && detail.turns.count > context.baseTurnCount:
-            await confirm(detail, output: output)
+            confirm(detail, output: output)
             return Outcome()
         case .edit(let target) where !stillGenerating && !detail.turns.contains(where: { $0.id == target }):
-            await confirm(detail, output: output)
+            confirm(detail, output: output)
             return Outcome()
         case .regenerate where !stillGenerating:
             // 생성 ID 없이 끝난 재생성은 성공과 실패를 가릴 수 없어 안내 없이 확정 본문을 보입니다.
-            await output.send(.generation(.confirmed(detail)))
+            output.send(.generation(.confirmed(detail)))
             return Outcome()
         default:
-            return await fail(detail, context: context, output: output)
+            return fail(detail, context: context, output: output)
         }
     }
 
+    @MainActor
     private func fail(
         _ detail: ChatDetail?,
         context: ChatGenerationContext,
         output: MviOutput<ChatRoomEvent, ChatRoomEffect>
-    ) async -> Outcome {
-        await output.send(.generation(.cleared(detail, restoring: context.restoring)))
-        await showStreamFailure(context: context, output: output)
+    ) -> Outcome {
+        output.send(.generation(.cleared(detail, restoring: context.restoring)))
+        showStreamFailure(context: context, output: output)
         return Outcome(restored: context.restoring != nil)
     }
 
-    private func confirm(_ detail: ChatDetail, output: MviOutput<ChatRoomEvent, ChatRoomEffect>) async {
-        await output.send(.generation(.confirmed(detail)))
+    @MainActor
+    private func confirm(_ detail: ChatDetail, output: MviOutput<ChatRoomEvent, ChatRoomEffect>) {
+        output.send(.generation(.confirmed(detail)))
         // 완료한 턴이 체험 한 회를 썼을 수 있어 비용 표시가 낡은 값을 보지 않게 다시 읽습니다.
         if let trials {
             Task { try? await trials.refresh() }
         }
     }
 
+    @MainActor
     private func showStreamFailure(
         context: ChatGenerationContext,
         output: MviOutput<ChatRoomEvent, ChatRoomEffect>
-    ) async {
+    ) {
         guard !Task.isCancelled else { return }
         analytics.track(.chatStreamErrorShown(chatId: chatId, turnNumber: context.turnNumber))
-        await output.emit(.streamFailed)
+        output.emit(.streamFailed)
     }
 
     /// 상세를 즉시, 1초, 2초, 4초 뒤에 다시 읽습니다. 끝내 못 읽으면 `nil`입니다.

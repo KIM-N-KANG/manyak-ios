@@ -326,6 +326,10 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
     let analytics: any AnalyticsTracking
     let clock: any AppClock
     private var hasAppeared = false
+    /// 앱이 백그라운드에 있습니다. 그동안 시작한 이어받기는 곧바로 끊습니다.
+    var isInBackground = false
+    /// 백그라운드가 생성 작업을 끊었습니다. 확인을 마친 뒤의 뒤처리를 복귀 때 이어서 합니다.
+    var interruptedGeneration = false
     /// 채워 넣은 추천입니다. 보낼 때 추천을 그대로 보냈는지 고쳐 보냈는지 가립니다.
     var filled: ChatFilledSuggestion?
 

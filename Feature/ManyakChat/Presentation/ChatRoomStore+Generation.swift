@@ -99,14 +99,24 @@ extension ChatRoomStore {
     /// 시작, 수신, 이어받기와 확인을 모두 끊습니다. 진행 블록과 입력 잠금은 남겨 복귀 판정이 끝날 때까지 다시 보내지 못하게 합니다.
     /// 취소한 작업이 늦게 보내는 Event는 Store에 닿지 않으므로 남은 값은 화면이 본 마지막 상태와 같습니다.
     func pauseGeneration() {
+        isInBackground = true
+        // 확인을 마치고 추천 생성 같은 뒤처리만 남은 작업도 끊길 수 있어 복귀 때 이어서 합니다.
+        if isRunning(Work.generation) { interruptedGeneration = true }
         cancel(Work.generation)
         dispatch(.generation(.paused))
     }
 
     /// 확인 중이던 결과가 있으면 같은 결과로 다시 확인하고, 없으면 새 차례 예산으로 이어받습니다. POST는 다시 보내지 않습니다.
     func resumeGeneration() async {
+        isInBackground = false
+        let interrupted = interruptedGeneration
+        interruptedGeneration = false
         await awaitDispatchedEvents()
-        guard let progress = state.generationProgress, progress.isPaused, !isRunning(Work.generation) else { return }
+        guard !isRunning(Work.generation) else { return }
+        guard let progress = state.generationProgress, progress.isPaused else {
+            if interrupted, !isRunning(Work.choices) { await generateChoicesIfNeeded() }
+            return
+        }
         let step: ChatGenerationStep =
             progress.settling.map(ChatGenerationStep.settle)
             ?? .follow(first: nil, knownGenerationId: progress.generationId)
@@ -203,14 +213,22 @@ extension ChatRoomStore {
         guard runGeneration(from: step, context: context) else { return }
         let progress = ChatGenerationProgress(context: context, generationId: knownGenerationId)
         dispatch(.generation(.started(view, progress, clearsComposer: first != nil && view.kind == .continue)))
+        // 백그라운드에서 상세를 받아 이어받기를 시작했으면 복귀 때 새 차례 예산으로 다시 시작하게 곧바로 끊습니다.
+        if isInBackground { pauseGeneration() }
     }
 
     /// 생성 작업입니다. 확인 단계가 아직 따라가지 않은 생성을 찾으면 같은 작업에서 새 라운드로 이어받습니다.
     @discardableResult
     private func runGeneration(from step: ChatGenerationStep, context: ChatGenerationContext) -> Bool {
         let follower = ChatGenerationFollower(chatId: chatId, streams: streams, details: details, clock: clock)
-        let settler = ChatSettler(chatId: chatId, details: details, clock: clock, analytics: analytics, trials: trials)
-        let realtimeImage = state.realtimeImageEnabled
+        let settler = ChatSettler(
+            chatId: chatId,
+            details: details,
+            clock: clock,
+            analytics: analytics,
+            trials: trials,
+            realtimeImage: state.realtimeImageEnabled
+        )
         return launch(Work.generation) { [weak self] output throws(CancellationError) in
             var (step, context) = (step, context)
             var restoredFilled: ChatFilledSuggestion?
@@ -235,13 +253,11 @@ extension ChatRoomStore {
                     output: output
                 )
                 if outcome.restored, restoredFilled == nil { restoredFilled = context.filled }
+                // 다음 라운드의 진행 블록은 확인 단계가 결과와 함께 열었습니다.
                 guard let next = outcome.next else { break }
-                let view = ChatGenerationView(resuming: next.generating, realtimeImage: realtimeImage)
-                let progress = ChatGenerationProgress(context: next.context, generationId: next.generating.generationId)
-                await output.send(.generation(.started(view, progress)))
                 (step, context) = (.follow(first: nil, knownGenerationId: next.generating.generationId), next.context)
             }
-            // 확인 도중 끊겼으면 확인 결과가 화면에 닿지 않았으므로 복귀가 같은 결과로 다시 확인합니다.
+            // 끊긴 작업의 뒤처리는 복귀가 이어서 합니다.
             guard !Task.isCancelled else { return }
             await self?.settled(restoringFilled: restoredFilled)
         }
