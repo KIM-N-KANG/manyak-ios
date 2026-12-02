@@ -22,8 +22,6 @@ public enum InviteEvent: Sendable {
 public enum InviteEffect: Equatable, Sendable {
     /// 화면이 시스템 클립보드에 코드를 넣습니다.
     case copy(String)
-    /// 화면이 시스템 공유 시트를 엽니다.
-    case share(InviteShareContent)
     case redeemed(amount: Int)
 }
 
@@ -100,6 +98,11 @@ public final class InviteStore: MviStore<InviteIntent, InviteEvent, InviteState,
         super.init(initialState: InviteState(inviteReward: policy.policy?.inviteReward))
     }
 
+    /// 시스템 공유 버튼에 넘길 문구입니다. 코드가 없으면 `nil`입니다.
+    var shareContent: InviteShareContent? {
+        state.code.map { InviteText.share(code: $0, reward: state.inviteReward, url: shareURL) }
+    }
+
     public override func handle(_ intent: InviteIntent) async {
         switch intent {
         case .appeared:
@@ -115,9 +118,9 @@ public final class InviteStore: MviStore<InviteIntent, InviteEvent, InviteState,
             analytics.track(.inviteCopyButtonClicked)
             emit(.copy(code))
         case .shareTapped:
-            guard let code = state.code else { return }
+            // 시스템 공유 버튼이 시트를 열므로 여기서는 기록만 합니다.
+            guard state.code != nil else { return }
             analytics.track(.inviteShareButtonClicked)
-            emit(.share(InviteText.share(code: code, reward: state.inviteReward, url: shareURL)))
         case .codeChanged(let code):
             dispatch(.redeem(.codeChanged(code)))
         case .submitCode:

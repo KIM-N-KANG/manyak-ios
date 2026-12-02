@@ -140,17 +140,22 @@ struct InviteStoreTests {
         return (store, effects)
     }
 
-    @Test("내 코드를 읽어 복사와 공유를 내보낸다")
+    @Test("내 코드를 읽어 복사를 내보내고 공유 문구를 준비한다")
     func copiesAndShares() async {
         let (store, effects) = makeStore()
+        #expect(store.shareContent == nil)
         #expect(await waitUntil { store.state.code == "AB3XK9QZ" })
         #expect(store.state.monthlyReward?.count == 2)
+        #expect(
+            store.shareContent
+                == InviteText.share(code: "AB3XK9QZ", reward: 2_000, url: URL(string: "https://manyak.app"))
+        )
 
         store.send(.copyTapped)
         store.send(.shareTapped)
 
-        #expect(await waitUntil { effects.received.count == 2 })
-        #expect(effects.received.first == .copy("AB3XK9QZ"))
+        #expect(await waitUntil { analytics.names.contains("client_invite_shareButton_clicked") })
+        #expect(effects.received == [.copy("AB3XK9QZ")])
         #expect(analytics.names.contains("client_invite_copyButton_clicked"))
     }
 

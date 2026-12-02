@@ -88,13 +88,11 @@ struct SignupBenefitBadge: View {
 }
 
 extension View {
-    /// `background(_:in:)`로 재질을 주면 SwiftUI가 글자에 비침 효과를 입혀 토큰 색이 바탕에 묻히므로 바탕만 따로 그립니다.
+    /// 배경 그림 위에 뜬 배지라 시스템 유리 재질(Liquid Glass)을 바탕으로 둡니다.
     fileprivate func badgeBackground(_ shape: some Shape, theme: ManyakTheme) -> some View {
         padding(.horizontal, theme.spacing.controlHorizontal)
             .padding(.vertical, theme.spacing.compact)
-            .background {
-                shape.fill(.ultraThinMaterial)
-            }
+            .glassEffect(.regular, in: shape)
     }
 }
 

@@ -54,8 +54,6 @@ public struct ManyakSpacing: Sendable {
 
 /// 모서리 모양입니다. `pill`은 큰 반지름이 아니라 캡슐이라 값 대신 모양으로 둡니다.
 public struct ManyakShapes: Sendable {
-    /// 6pt. 한 변이 20pt 남짓인 체크박스
-    public let checkbox: RoundedRectangle
     /// 12pt. 셀렉트 메뉴 항목과 콘텐츠 안 작은 아이콘 버튼
     public let menuItem: RoundedRectangle
     /// 14pt. 작은 썸네일과 작은 아이콘 컨테이너
@@ -74,7 +72,6 @@ public struct ManyakShapes: Sendable {
     public let pill: Capsule
 
     static let standard = ManyakShapes(
-        checkbox: RoundedRectangle(cornerRadius: 6),
         menuItem: RoundedRectangle(cornerRadius: 12),
         thumbnail: RoundedRectangle(cornerRadius: 14),
         control: RoundedRectangle(cornerRadius: 18),
