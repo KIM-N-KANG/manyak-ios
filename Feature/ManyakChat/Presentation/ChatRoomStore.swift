@@ -203,6 +203,12 @@ public struct ChatRoomState: Equatable, Sendable {
         }
         return items
     }
+
+    /// 대화 영역 맨 위에 붙일 진행 항목입니다. 생성과 이어받기 중에만 있고, 재생성은 사용자 입력을 둔 그 턴입니다.
+    var anchorItemId: String? {
+        guard isGenerating else { return nil }
+        return transcript.first { $0.isInProgress }?.id
+    }
 }
 
 /// 진행 블록의 표시입니다. 받은 조각을 도착 순서대로 쌓습니다.
@@ -302,6 +308,14 @@ enum ChatTranscriptItem: Equatable, Identifiable {
         case .generation: "generation"
         case .regenerating(let turn, _): "turn-\(turn.id)"
         case .suggestions: "suggestions"
+        }
+    }
+
+    /// 진행 블록을 담은 항목입니다.
+    var isInProgress: Bool {
+        switch self {
+        case .generation, .regenerating: true
+        case .aiNotice, .prologue, .turn, .suggestions: false
         }
     }
 }
