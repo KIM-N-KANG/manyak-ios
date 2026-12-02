@@ -387,6 +387,7 @@ private struct ChatComposerChip: View {
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
+                .frame(minHeight: theme.sizes.controlSmall)
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.capsule)
