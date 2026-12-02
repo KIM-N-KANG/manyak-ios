@@ -67,6 +67,11 @@ struct ChatTranscript: View {
             }
         case .generation(let generation):
             ChatGenerationBlock(generation: generation, onOpenImage: onOpenImage)
+        case .regenerating(let turn, let generation):
+            VStack(spacing: 0) {
+                if !turn.userInput.isBlank { ChatUserBand(text: turn.userInput) }
+                ChatGenerationBlock(generation: generation, onOpenImage: onOpenImage)
+            }
         case .suggestions(let suggestions, let progress):
             ChatSuggestionArea(suggestions: suggestions, progress: progress, isLocked: isLocked, onIntent: onSuggestion)
         }

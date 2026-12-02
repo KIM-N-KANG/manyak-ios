@@ -148,6 +148,9 @@ struct ChatGenerationStoreTests {
         store.send(.send)
         #expect(await waitUntil { streams.calls.waitingCount == 1 })
         streams.calls.resolve(.success(.dropped))
+        // 생성 ID 없이 끊겼으니 상세로 진행 중 생성을 찾고, 없으면 결과를 상세로 판정합니다.
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1), turn(2)])))
         #expect(await waitUntil { details.calls.waitingCount == 1 })
         details.calls.resolve(.success(chatDetail(turns: [turn(1), turn(2)])))
         #expect(await waitUntil { effects.received == [.streamFailed] })

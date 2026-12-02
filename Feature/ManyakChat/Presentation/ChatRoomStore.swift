@@ -68,7 +68,7 @@ public enum ChatRoomEvent: Sendable {
 
 public enum ChatGenerationEvent: Sendable {
     /// 진행 블록을 엽니다. 이어쓰기면 보낸 입력을 비웁니다.
-    case started(ChatGenerationView)
+    case started(ChatGenerationView, clearsComposer: Bool = false)
     /// 스트림이 처음부터 다시 왔습니다. 받은 조각을 비우고 다시 쌓습니다.
     case restarted
     case tokenAppended(String)
@@ -168,9 +168,24 @@ public struct ChatRoomState: Equatable, Sendable {
         guard let detail else { return [] }
         var items: [ChatTranscriptItem] = [.aiNotice]
         if !detail.prologue.isBlank { items.append(.prologue(detail.prologue)) }
-        items += detail.turns.map(ChatTranscriptItem.turn)
+        var placed = false
+        for turn in detail.turns {
+            switch generation?.kind {
+            case .regenerate(let id) where id == turn.id:
+                // 재생성은 사용자 입력을 두고 그 턴의 응답 자리에 진행 블록을 둡니다.
+                if let generation { items.append(.regenerating(turn, generation)) }
+                placed = true
+            case .edit(let id) where id == turn.id:
+                // 입력 수정은 고친 턴 자리에 진행 블록을 두고 그 뒤 턴은 화면에서만 숨깁니다.
+                if let generation { items.append(.generation(generation)) }
+                return items
+            default:
+                items.append(.turn(turn))
+            }
+        }
         if let generation {
-            items.append(.generation(generation))
+            // 대상 턴을 목록에서 찾지 못한 재생성과 입력 수정도 진행 블록이 보이도록 끝에 둡니다.
+            if !placed { items.append(.generation(generation)) }
         } else if suggestions.hasCandidate || visibleChoicesProgress != nil {
             items.append(.suggestions(suggestions, progress: visibleChoicesProgress))
         }
@@ -197,6 +212,20 @@ public struct ChatGenerationView: Equatable, Sendable {
         self.kind = kind
         self.userInput = userInput
         self.realtimeImage = realtimeImage
+    }
+
+    /// 서버가 만들고 있는 생성의 표시입니다. 대상 턴이 없는 재생성과 입력 수정은 이어쓰기처럼 목록 끝에 그립니다.
+    /// 서버가 실시간 이미지 여부를 알려 주지 않아 지금 설정으로 대기 모양만 고릅니다.
+    init(resuming generating: GeneratingTurn, realtimeImage: Bool) {
+        let input = generating.userInput
+        switch (generating.kind, generating.targetTurnId) {
+        case (.regenerate, let target?):
+            self.init(kind: .regenerate(turnId: target), userInput: nil, realtimeImage: realtimeImage)
+        case (.edit, let target?):
+            self.init(kind: .edit(turnId: target), userInput: input, realtimeImage: realtimeImage)
+        default:
+            self.init(kind: .continue, userInput: input, realtimeImage: realtimeImage)
+        }
     }
 
     mutating func append(token: String) {
@@ -249,6 +278,8 @@ enum ChatTranscriptItem: Equatable, Identifiable {
     case prologue(String)
     case turn(ChatTurn)
     case generation(ChatGenerationView)
+    /// 재생성 중인 턴입니다. 사용자 입력은 그대로 두고 응답 자리만 진행 블록입니다.
+    case regenerating(ChatTurn, ChatGenerationView)
     case suggestions(ChatSuggestions, progress: ChatChoicesProgress?)
 
     var id: String {
@@ -257,6 +288,7 @@ enum ChatTranscriptItem: Equatable, Identifiable {
         case .prologue: "prologue"
         case .turn(let turn): "turn-\(turn.id)"
         case .generation: "generation"
+        case .regenerating(let turn, _): "turn-\(turn.id)"
         case .suggestions: "suggestions"
         }
     }
@@ -346,7 +378,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             case .debugPreviewGeneration(let view):
                 var empty = view
                 empty.pieces = []
-                dispatch(.generation(.started(empty)))
+                dispatch(.generation(.started(empty, clearsComposer: empty.kind == .continue)))
                 for piece in view.pieces {
                     switch piece {
                     case .text(let text): dispatch(.generation(.tokenAppended(text)))
@@ -453,12 +485,13 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
 
     private nonisolated static func reduceGeneration(_ state: inout ChatRoomState, _ event: ChatGenerationEvent) {
         switch event {
-        case .started(let view):
+        case .started(let view, let clearsComposer):
             state.generation = view
             state.choicesProgress = nil
             state.pendingFill = nil
             state.pendingBlockRemoval = nil
-            if view.kind == .continue { state.composer.clear() }
+            // 보낸 입력만 비웁니다. 이어받는 생성은 되살린 입력을 지우지 않습니다.
+            if clearsComposer { state.composer.clear() }
         case .restarted:
             state.generation?.pieces = []
         case .tokenAppended(let token):
