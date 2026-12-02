@@ -108,6 +108,7 @@
                     store.send(.selectTab(.publish))
                     store.send(.submit)
                 }
+                await sendPreviewCloseIfRequested { store.send(.close) }
             }
         }
 

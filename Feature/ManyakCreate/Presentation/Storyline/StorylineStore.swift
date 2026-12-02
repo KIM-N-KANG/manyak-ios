@@ -19,20 +19,24 @@ public enum StorylineIntent: Sendable {
     case enteredBackground
     /// 저장 충돌 확인의 선택입니다. `true`면 지금 입력으로 덮어씁니다.
     case resolveDraftConflict(overwrite: Bool)
+    /// 헤더 닫기입니다. 잃거나 남는 내용이 있으면 확인을 띄웁니다.
     case close
+    case confirmClose
+    case dismissClose
 }
 
 public enum StorylineEvent: Sendable {
     case generationStarted(hasKeywords: Bool)
     case delayHintReached(Int)
     case generated(StorylineGeneration, activeIndex: Int)
-    case generationFailed(previous: StorylineGeneration?, activeIndex: Int)
+    case generationFailed(previous: StorylineGeneration?, activeIndex: Int, keepsRecord: Bool)
     case tabSelected(Int)
     case ratingChanged(Int64, StorylineRating?)
     case keywordsSheetChanged(StorylineState.KeywordsSheet?)
     case loadFailed
     case restoreRetried
     case draftSaveChanged(DraftSaveState)
+    case exitPromptChanged(CreateExitWarning?)
     case leaving
 }
 
@@ -165,10 +169,32 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         case .retryLoad, .saveDraft, .enteredBackground, .resolveDraftConflict:
             await handleDraft(intent)
         case .close:
-            analytics.track(.createExitClicked(stepName: "storylineSelect", stepNumber: 2))
-            sessions.leave(draftId: draftId)
-            emit(.close)
+            await awaitDispatchedEvents()
+            if let warning = exitWarning {
+                dispatch(.exitPromptChanged(warning))
+            } else {
+                leave()
+            }
+        case .confirmClose:
+            dispatch(.exitPromptChanged(nil))
+            leave()
+        case .dismissClose:
+            dispatch(.exitPromptChanged(nil))
         }
+    }
+
+    /// 닫기가 띄울 확인입니다. 활성 탭만 바꾼 것은 잃을 내용으로 보지 않습니다. 결과나 생성 중 기록, 읽는 중인
+    /// 초안이 있으면 제작 탭에서 이어 갑니다.
+    public var exitWarning: CreateExitWarning? {
+        if sessions.hasUnsavedStorylineContent(draftId: draftId) { return .unsavedChanges }
+        if state.phase != .loaded || state.generation != nil || state.keepsGenerationRecord { return .savedDraft }
+        return nil
+    }
+
+    private func leave() {
+        analytics.track(.createExitClicked(stepName: "storylineSelect", stepNumber: 2))
+        sessions.leave(draftId: draftId)
+        emit(.close)
     }
 
     public override nonisolated static func reduce(_ state: StorylineState, _ event: StorylineEvent) -> StorylineState {
@@ -354,7 +380,11 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         recoveryTarget = nil
         cancel(Work.delayHints)
         output.send(
-            .generationFailed(previous: result?.generation, activeIndex: result?.progress.activeStorylineIndex ?? 0)
+            .generationFailed(
+                previous: result?.generation,
+                activeIndex: result?.progress.activeStorylineIndex ?? 0,
+                keepsRecord: keepsRecord
+            )
         )
         guard !keepsRecord else { return }
         await restoreRecord()
@@ -564,27 +594,5 @@ extension StorylineStore {
     private func rememberTagNames(_ names: [Int64: String]) -> [Int64: String] {
         sessions.rememberTagNames(names)
         return sessions.tagNames
-    }
-
-    /// 장르, 주인공, 주변 인물 순서의 묶음입니다. 인물 이름과 성별은 넣지 않고 비는 묶음은 뺍니다.
-    nonisolated static func keywordGroups(
-        _ command: StorylineGenerationCommand,
-        names: [Int64: String]
-    ) -> [StorylineKeywordGroup] {
-        func labels(_ ids: [Int64], _ custom: [String]) -> [String] {
-            ids.compactMap { names[$0] } + custom
-        }
-        var groups: [StorylineKeywordGroup] = []
-        let genres = labels(command.genreTagIds, command.customGenreTags)
-        if !genres.isEmpty { groups.append(.init(kind: .genre, names: genres)) }
-        let protagonist = labels(command.protagonist.featureTagIds, command.protagonist.customTags)
-        if !protagonist.isEmpty { groups.append(.init(kind: .protagonist, names: protagonist)) }
-        let numbered = command.supportingCharacters.count > 1
-        for (index, character) in command.supportingCharacters.enumerated() {
-            let features = labels(character.featureTagIds, character.customTags)
-            guard !features.isEmpty else { continue }
-            groups.append(.init(kind: .supporting(number: numbered ? index + 1 : nil), names: features))
-        }
-        return groups
     }
 }

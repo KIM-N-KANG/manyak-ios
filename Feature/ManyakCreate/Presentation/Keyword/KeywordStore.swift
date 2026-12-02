@@ -38,7 +38,10 @@ public enum KeywordIntent: Sendable {
     case enteredBackground
     /// 저장 충돌 확인의 선택입니다. `true`면 지금 입력으로 덮어씁니다.
     case resolveDraftConflict(overwrite: Bool)
+    /// 헤더 닫기입니다. 잃거나 남는 내용이 있으면 확인을 띄웁니다.
     case close
+    case confirmClose
+    case dismissClose
 }
 
 public enum KeywordEvent: Sendable {
@@ -70,6 +73,7 @@ public enum KeywordEvent: Sendable {
     case draftLoadChanged(KeywordState.DraftLoad)
     case draftSaved(KeywordDraftSnapshot)
     case draftSaveChanged(DraftSaveState)
+    case exitPromptChanged(CreateExitWarning?)
 }
 
 public enum KeywordEffect: Equatable, Sendable {
@@ -169,13 +173,27 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
         case .retryLoad, .saveDraft, .enteredBackground, .resolveDraftConflict:
             await handleDraft(intent)
         case .close:
-            analytics.track(.createExitClicked(stepName: "keyword", stepNumber: 1))
-            emit(.close)
+            await awaitDispatchedEvents()
+            if let warning = state.exitWarning {
+                dispatch(.exitPromptChanged(warning))
+            } else {
+                leave()
+            }
+        case .confirmClose:
+            dispatch(.exitPromptChanged(nil))
+            leave()
+        case .dismissClose:
+            dispatch(.exitPromptChanged(nil))
         case .toggleGenre, .searchGenres, .setGenreMenu, .retryGenres:
             await handleGenre(intent)
         default:
             await handleCharacter(intent)
         }
+    }
+
+    private func leave() {
+        analytics.track(.createExitClicked(stepName: "keyword", stepNumber: 1))
+        emit(.close)
     }
 
     private func handleDraft(_ intent: KeywordIntent) async {

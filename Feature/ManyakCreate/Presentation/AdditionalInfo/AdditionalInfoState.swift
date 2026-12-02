@@ -39,6 +39,8 @@ public struct AdditionalInfoState: Equatable, Sendable {
     /// 화풍을 고르지 않고 완성을 눌렀습니다. 화풍을 고르면 내립니다.
     public var showsArtStyleRequired = false
     public var isReselectConfirmationPresented = false
+    /// 띄운 이탈 확인입니다.
+    public var exitPrompt: CreateExitWarning?
     public var draftSave = DraftSaveState()
     /// 완성 요청을 기기에 남기는 중입니다.
     public var isSubmitting = false
@@ -97,6 +99,7 @@ public enum AdditionalInfoEvent: Sendable {
     case visibilityChanged(isPublic: Bool)
     case artStyleRequired
     case reselectConfirmationChanged(Bool)
+    case exitPromptChanged(CreateExitWarning?)
     case draftSaveChanged(DraftSaveState)
     case submittingChanged(Bool)
     case shortage(CreditShortageEvent)
@@ -132,6 +135,8 @@ enum AdditionalInfoReducer {
             state.showsArtStyleRequired = true
         case .reselectConfirmationChanged(let isPresented):
             state.isReselectConfirmationPresented = isPresented
+        case .exitPromptChanged(let prompt):
+            state.exitPrompt = prompt
         case .draftSaveChanged(let draftSave):
             state.draftSave = draftSave
         case .submittingChanged(let isSubmitting):

@@ -57,6 +57,26 @@ extension GeneralCreateStore {
         }
     }
 
+    // MARK: 닫기
+
+    func handleClose(_ intent: GeneralCreateIntent) async {
+        switch intent {
+        case .close:
+            await awaitDispatchedEvents()
+            if let warning = state.exitWarning {
+                dispatch(.exitPromptChanged(warning))
+                return
+            }
+        case .confirmClose:
+            dispatch(.exitPromptChanged(nil))
+        default:
+            dispatch(.exitPromptChanged(nil))
+            return
+        }
+        stopReviewPolling()
+        emit(.close)
+    }
+
     // MARK: 등록
 
     func submit() async {
@@ -153,7 +173,7 @@ extension GeneralCreateStore {
 
     /// 표지를 지울 일이 있으면 먼저 지우고 바뀐 필드만 PATCH합니다. 응답 상태로 바로 반영과 검수 접수를 나눕니다.
     private func update(_ storyId: String, base: GeneralEditBase, form: GeneralStoryForm, ownerId: String) {
-        launch(Work.submit) { [weak self, stories, clock] output throws(CancellationError) in
+        launch(Work.submit) { [weak self, stories, analytics, clock] output throws(CancellationError) in
             guard let self else { return }
             var base = base
             if base.deletesCover(form) {
@@ -168,6 +188,7 @@ extension GeneralCreateStore {
             let patch = base.patch(form)
             guard !patch.isEmpty else {
                 // 보낼 필드가 없습니다. 표지만 지웠거나 서버가 그대로 두는 값(빈 주인공 이름)만 바꿨습니다.
+                analytics.track(.storyEditCompleted(storyId: storyId))
                 await self.records.notifySubmissionChanged()
                 await output.emit(.toast(CreateText.text("general_editor_updated")))
                 await output.emit(.close)
@@ -181,10 +202,12 @@ extension GeneralCreateStore {
             }
             switch result {
             case .success(.updated):
+                analytics.track(.storyEditCompleted(storyId: storyId))
                 await self.records.notifySubmissionChanged()
                 await output.emit(.toast(CreateText.text("general_editor_updated")))
                 await output.emit(.close)
             case .success(.accepted(let submissionId)):
+                analytics.track(.storyEditCompleted(storyId: storyId))
                 let submitted = base.submitted(form, patch: patch)
                 await self.accepted(
                     submissionId,
@@ -317,6 +340,13 @@ extension GeneralCreateStore {
             return
         }
         let mode = entry.mode
+        if mode != .edit {
+            let result =
+                if case .finished(let submission) = outcome { submission.review.status.rawValue.lowercased() } else {
+                    "timeout"
+                }
+            analytics.track(.generalCreateReviewResultShown(submissionId: review.submissionId, result: result))
+        }
         guard case .finished(let submission) = outcome else {
             // 화면 대기만 끝났고 서버 검수는 계속됩니다. 신규는 제작 탭, 수정은 진입한 화면에서 이어 봅니다.
             output.emit(

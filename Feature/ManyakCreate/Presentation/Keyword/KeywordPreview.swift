@@ -56,6 +56,7 @@
                     store.send(.selectCategory(.supportingCharacter))
                     store.send(.addSupporting)
                 }
+                await sendPreviewCloseIfRequested { store.send(.close) }
             }
         }
     }

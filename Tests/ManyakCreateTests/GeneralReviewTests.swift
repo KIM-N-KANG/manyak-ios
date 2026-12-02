@@ -1,4 +1,5 @@
 import Foundation
+import ManyakAnalytics
 import ManyakTesting
 import Synchronization
 import Testing
@@ -321,6 +322,9 @@ struct GeneralReviewStoreTests {
         store.send(.submit)
         #expect(await waitUntil { watch.suppressesNotification(submissionId: "s9", status: "APPROVED") })
         store.send(.close)
+        #expect(await waitUntil { store.state.exitPrompt == .submitted })
+        #expect(effects.closes == 0)
+        store.send(.confirmClose)
         #expect(await waitUntil { effects.closes == 1 })
         #expect(!watch.suppressesNotification(submissionId: "s9", status: "APPROVED"))
         #expect(await waitUntil { clock.pendingSleepCount == 0 })
@@ -351,7 +355,7 @@ struct GeneralReviewStoreTests {
         #expect(stories.patches.first?.characters == nil)
         #expect(effects.toasts == [CreateText.text("general_editor_updated")])
         #expect(records.submissionChanges == 1)
-        #expect(analytics.names.isEmpty)
+        #expect(analytics.names == ["client_storyEdit_viewed", "client_storyEdit_completed"])
     }
 
     @Test("바꾼 것이 없으면 보내지 않고 닫는다")
@@ -393,6 +397,77 @@ struct GeneralReviewStoreTests {
         #expect(await waitUntil { effects.toasts == [CreateText.text("general_editor_pending")] })
         #expect(!store.state.isEditable)
         #expect(effects.closes == 0)
+    }
+
+    @Test("수정 화면은 바꾼 것이 없으면 확인 없이 닫고 바꾸면 사라진다고 확인한다. 진입과 저장 접수를 기록한다")
+    func editExitAndAnalytics() async throws {
+        let (store, effects) = try await editStore()
+        #expect(analytics.events == [AnalyticsEvent("client_storyEdit_viewed", ["story_id": .string("st1")])])
+        #expect(store.state.exitWarning == nil)
+        store.send(.edit(GeneralFieldTarget(.title), "새 제목"))
+        store.send(.close)
+        #expect(await waitUntil { store.state.exitPrompt == .unsavedEdit })
+        store.send(.dismissClose)
+        store.send(.submit)
+        #expect(await waitUntil { effects.closes == 1 })
+        #expect(analytics.events.last == AnalyticsEvent("client_storyEdit_completed", ["story_id": .string("st1")]))
+        #expect(!analytics.names.contains("client_generalCreate_reviewResult_shown"))
+    }
+
+    @Test("검수에 접수된 수정은 검토 중에 확인 없이 닫는다")
+    func editUnderReviewClosesWithoutPrompt() async throws {
+        stories.updateResult = .success(.accepted(submissionId: "e1"))
+        let (store, effects) = try await editStore()
+        store.send(.edit(GeneralFieldTarget(.title), "새 제목"))
+        store.send(.submit)
+        #expect(await waitUntil { store.state.submission == .reviewing(submissionId: "e1") })
+        #expect(analytics.names.last == "client_storyEdit_completed")
+        store.send(.close)
+        #expect(await waitUntil { effects.closes == 1 })
+        #expect(store.state.exitPrompt == nil)
+    }
+
+    @Test("반려된 제출본은 고치면 접수 뒤 고친 내용이 사라진다고 확인하고, 검수 결과를 결과와 함께 기록한다")
+    func resubmissionExitAndReviewResult() async throws {
+        let (store, _) = try await rejectedStore()
+        #expect(store.state.exitWarning == .submitted)
+        store.send(.edit(GeneralFieldTarget(.title), "고친 제목"))
+        #expect(await waitUntil { store.state.exitWarning == .editedSubmission })
+
+        stories.submissionFallback = .success(
+            try GeneralReviewFixtures.submission(.rejected, issues: [.init(path: "title", reason: "제목 사유")])
+        )
+        store.send(.visibilityChanged(isVisible: true, isForeground: true))
+        store.send(.submit)
+        #expect(await waitUntil { store.state.submission == .reviewing(submissionId: "s9") })
+        #expect(store.state.exitWarning == .submitted)
+        await tick()
+        #expect(await waitUntil { store.state.submission == .idle })
+        #expect(
+            analytics.events.last
+                == AnalyticsEvent(
+                    "client_generalCreate_reviewResult_shown",
+                    ["submission_id": .string("s9"), "result": .string("rejected")]
+                )
+        )
+    }
+
+    @Test("화면 대기 상한을 넘기면 검수 결과를 timeout으로 기록한다")
+    func reviewTimeoutIsTracked() async throws {
+        let (store, effects) = try await rejectedStore()
+        stories.submissionFallback = .success(try GeneralReviewFixtures.submission(.pending))
+        store.send(.submit)
+        #expect(await waitUntil { store.state.submission == .reviewing(submissionId: "s9") })
+        clock.advance(by: GeneralCreateStore.reviewLimit)
+        store.send(.visibilityChanged(isVisible: true, isForeground: true))
+        #expect(await waitUntil { effects.closes == 1 })
+        #expect(
+            analytics.events.last
+                == AnalyticsEvent(
+                    "client_generalCreate_reviewResult_shown",
+                    ["submission_id": .string("s9"), "result": .string("timeout")]
+                )
+        )
     }
 
     @Test("표지를 지우면 수정 본문보다 먼저 따로 지운다")

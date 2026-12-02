@@ -179,6 +179,8 @@ struct AdditionalInfoShortageTests {
         store.send(.editInput(id: 0, text: "부산이 배경"))
         #expect(await waitUntil { store.state.inputs.map(\.text) == ["부산이 배경"] })
         store.send(.close)
+        #expect(await waitUntil { store.state.exitPrompt == .unsavedChanges })
+        store.send(.confirmClose)
         #expect(await waitUntil { effects.received.contains(.close) })
     }
 

@@ -277,6 +277,88 @@ final class FakeKeywordCatalog: KeywordCatalogSource {
     }
 }
 
+@MainActor
+@Suite("키워드 단계 이탈 확인")
+struct KeywordExitTests {
+    private let analytics = CreateAnalyticsLog()
+    private let catalog = FakeKeywordCatalog()
+    private let sessions = SimpleCreationSessions()
+    private let server = FakeServerDrafts()
+    private let repository: CreationProgressRepository
+
+    init() throws {
+        let opened = try CreationDatabase.inMemory()
+        repository = CreationProgressRepository(
+            records: CreationRecordStore(open: { opened }),
+            serverDrafts: server,
+            currentOwnerId: { "a" }
+        )
+    }
+
+    private func loadedStore() async -> (KeywordStore, CreateCollectedEffects<KeywordEffect>) {
+        let store = KeywordStore(
+            draftId: "d1",
+            resume: nil,
+            catalog: catalog,
+            drafts: repository,
+            sessions: sessions,
+            analytics: analytics,
+            clock: ManualClock()
+        )
+        let effects = CreateCollectedEffects(store.effects())
+        store.send(.appeared)
+        _ = await waitUntil { store.state.catalog != nil && store.state.tags != .loading }
+        return (store, effects)
+    }
+
+    @Test("입력이 없으면 확인 없이 나가고 이탈을 단계와 함께 기록한다. 빈 인물을 늘린 것은 입력이 아니다")
+    func leavesWithoutInput() async {
+        let (store, effects) = await loadedStore()
+        store.send(.addSupporting)
+        #expect(await waitUntil { store.state.supporting.count == 2 })
+        #expect(store.state.exitWarning == nil)
+        store.send(.close)
+        #expect(await waitUntil { effects.received == [.close] })
+        #expect(store.state.exitPrompt == nil)
+        #expect(
+            analytics.events.last
+                == AnalyticsEvent(
+                    "client_storyCreate_exitButton_clicked",
+                    ["step_name": .string("keyword"), "step_number": .int(1)]
+                )
+        )
+    }
+
+    @Test("저장하지 않은 입력은 사라진다고 확인하고 닫기를 고르면 머문다")
+    func confirmsUnsavedInput() async {
+        let (store, effects) = await loadedStore()
+        store.send(.toggleGenre(1))
+        store.send(.close)
+        #expect(await waitUntil { store.state.exitPrompt == .unsavedInput })
+        store.send(.dismissClose)
+        #expect(await waitUntil { store.state.exitPrompt == nil })
+        #expect(effects.received.isEmpty)
+        #expect(!analytics.names.contains("client_storyCreate_exitButton_clicked"))
+
+        store.send(.close)
+        #expect(await waitUntil { store.state.exitPrompt == .unsavedInput })
+        store.send(.confirmClose)
+        #expect(await waitUntil { effects.received == [.close] })
+        #expect(analytics.names.last == "client_storyCreate_exitButton_clicked")
+    }
+
+    @Test("임시 저장한 뒤에는 이어서 만들 수 있다고 안내하고 그 뒤 바꾸면 바꾼 내용이 사라진다고 확인한다")
+    func savedDraftWarnings() async {
+        let (store, _) = await loadedStore()
+        store.send(.toggleGenre(1))
+        store.send(.saveDraft)
+        #expect(await waitUntil { store.state.draftSave.status == .saved })
+        #expect(store.state.exitWarning == .savedDraft)
+        store.send(.toggleGenre(2))
+        #expect(await waitUntil { store.state.exitWarning == .unsavedChanges })
+    }
+}
+
 final class CreateAnalyticsLog: AnalyticsTracking {
     private let tracked = Mutex<[AnalyticsEvent]>([])
     var names: [String] { tracked.withLock { $0.map(\.name) } }

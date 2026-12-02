@@ -101,6 +101,8 @@ enum KeywordReducer {
             state.genreQuery = ""
         case .validationFailed(let category):
             state.validationErrorCategory = category
+        case .exitPromptChanged(let prompt):
+            state.exitPrompt = prompt
         case .genreToggled, .genreQueryChanged, .genreMenuChanged, .genreSearchLoading, .genreSearchFinished:
             reduceGenreMenu(&state, event)
         default:

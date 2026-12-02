@@ -131,6 +131,7 @@
                 } else if UserDefaults.standard.string(forKey: "draftSave") != nil {
                     store.send(.saveDraft)
                 }
+                await sendPreviewCloseIfRequested { store.send(.close) }
             }
         }
     }

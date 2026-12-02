@@ -55,6 +55,8 @@ public struct KeywordState: Equatable, Sendable {
     public var draftSave = DraftSaveState()
     /// 마지막으로 저장했거나 불러온 입력입니다. 처음 빈 주변 인물 하나만 있는 입력은 저장할 입력으로 보지 않습니다.
     var savedSnapshot = KeywordState.emptySnapshot
+    /// 띄운 이탈 확인입니다.
+    public var exitPrompt: CreateExitWarning?
 
     public enum DraftLoad: Equatable, Sendable {
         case ready
@@ -70,6 +72,19 @@ public struct KeywordState: Equatable, Sendable {
     }
 
     var hasUnsavedChanges: Bool { snapshot != savedSnapshot }
+
+    /// 닫기가 띄울 확인입니다. 카드로 연 초안을 아직 읽지 못했어도 저장본이 있는 것으로 봅니다.
+    /// 빈 주변 인물을 늘린 것처럼 입력 없는 차이만 있으면 잃을 것이 없습니다.
+    public var exitWarning: CreateExitWarning? {
+        let hasSaved = savedSnapshot.hasInput || draftLoad != .ready
+        let isUnsaved = hasUnsavedChanges && (hasSaved || snapshot.hasInput)
+        switch (isUnsaved, hasSaved) {
+        case (true, true): return .unsavedChanges
+        case (true, false): return .unsavedInput
+        case (false, true): return .savedDraft
+        case (false, false): return nil
+        }
+    }
 
     public var canSaveDraft: Bool {
         draftLoad == .ready && !isGenerating && draftSave.status == .idle && draftSave.conflictVersion == nil

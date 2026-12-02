@@ -20,7 +20,10 @@ public enum AdditionalInfoIntent: Sendable {
     case enteredBackground
     /// 저장 충돌 확인의 선택입니다. `true`면 지금 입력으로 덮어씁니다.
     case resolveDraftConflict(overwrite: Bool)
+    /// 헤더 닫기입니다. 이 단계는 결과가 늘 남아 확인을 띄웁니다.
     case close
+    case confirmClose
+    case dismissClose
     case shortage(CreditShortageIntent)
     /// 외부 진입이 이 화면 위의 이프 부족 시트를 닫습니다. 입력은 그대로 둡니다.
     case dismissForExternalEntry
@@ -177,11 +180,8 @@ public final class AdditionalInfoStore: MviStore<
             dispatch(.reselectConfirmationChanged(false))
         case .saveDraft, .enteredBackground, .resolveDraftConflict:
             await handleDraft(intent)
-        case .close:
-            isLeaving = true
-            analytics.track(.createExitClicked(stepName: "additionalInfo", stepNumber: 3))
-            sessions.leave(draftId: draftId)
-            emit(.close)
+        case .close, .confirmClose, .dismissClose:
+            handleClose(intent)
         case .shortage(let intent):
             await handleShortage(intent)
         case .dismissForExternalEntry:
@@ -425,6 +425,26 @@ public final class AdditionalInfoStore: MviStore<
         }
     }
 
+    /// 닫기가 띄울 확인입니다. 고른 스토리라인의 결과가 남아 제작 탭에서 이어 가므로 늘 확인합니다.
+    public var exitWarning: CreateExitWarning {
+        sessions.hasUnsavedStorylineContent(draftId: draftId) ? .unsavedChanges : .savedDraft
+    }
+
+    private func handleClose(_ intent: AdditionalInfoIntent) {
+        switch intent {
+        case .close:
+            dispatch(.exitPromptChanged(exitWarning))
+        case .confirmClose:
+            dispatch(.exitPromptChanged(nil))
+            isLeaving = true
+            analytics.track(.createExitClicked(stepName: "additionalInfo", stepNumber: 3))
+            sessions.leave(draftId: draftId)
+            emit(.close)
+        default:
+            dispatch(.exitPromptChanged(nil))
+        }
+    }
+
     // MARK: 임시 저장
 
     /// 입력을 보이는 동안 마지막으로 남긴 뒤 바뀐 진행이 있고 잠겨 있지 않으면 누를 수 있습니다.
@@ -468,10 +488,11 @@ public final class AdditionalInfoStore: MviStore<
 extension AdditionalInfoIntent {
     fileprivate var editsOrLeaves: Bool {
         switch self {
-        case .toggleRecommendation, .addInput, .editInput, .removeInput, .selectArtStyle, .setPublic, .reselect, .close:
+        case .toggleRecommendation, .addInput, .editInput, .removeInput, .selectArtStyle, .setPublic, .reselect, .close,
+            .confirmClose:
             true
         case .appeared, .retryArtStyles, .complete, .confirmReselect, .dismissReselect, .saveDraft, .enteredBackground,
-            .resolveDraftConflict, .shortage, .dismissForExternalEntry:
+            .resolveDraftConflict, .dismissClose, .shortage, .dismissForExternalEntry:
             false
         }
     }

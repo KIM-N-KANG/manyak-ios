@@ -33,6 +33,10 @@ public struct StorylineState: Equatable, Sendable {
     public var hasKeywords = false
     public var keywordsSheet: KeywordsSheet?
     public var draftSave = DraftSaveState()
+    /// 결과 없이 실패했지만 서버가 받았을 수 있어 생성 중 기록을 남겼습니다. 다시 열면 복구 조회합니다.
+    var keepsGenerationRecord = false
+    /// 띄운 이탈 확인입니다.
+    public var exitPrompt: CreateExitWarning?
     /// 키워드 단계로 돌아가는 중입니다. 떠나는 화면이 바뀌어 보이지 않게 상태를 더 바꾸지 않습니다.
     var isLeaving = false
 
@@ -77,6 +81,7 @@ enum StorylineReducer {
         switch event {
         case .generationStarted(let hasKeywords):
             state.phase = .generating
+            state.keepsGenerationRecord = false
             state.hasGenerationError = false
             state.delayHints = 0
             state.hasKeywords = hasKeywords
@@ -90,7 +95,9 @@ enum StorylineReducer {
             state.ratings = [:]
             state.delayHints = 0
             state.hasKeywords = true
-        case .generationFailed(let previous, let activeIndex):
+            state.keepsGenerationRecord = false
+        case .generationFailed(let previous, let activeIndex, let keepsRecord):
+            state.keepsGenerationRecord = keepsRecord
             state.phase = .loaded
             state.generation = previous
             state.activeIndex = activeIndex
@@ -108,9 +115,35 @@ enum StorylineReducer {
             state.phase = .restoring
         case .draftSaveChanged(let draftSave):
             state.draftSave = draftSave
+        case .exitPromptChanged(let prompt):
+            state.exitPrompt = prompt
         case .leaving:
             state.isLeaving = true
         }
         return state
+    }
+}
+
+extension StorylineStore {
+    /// 장르, 주인공, 주변 인물 순서의 묶음입니다. 인물 이름과 성별은 넣지 않고 비는 묶음은 뺍니다.
+    nonisolated static func keywordGroups(
+        _ command: StorylineGenerationCommand,
+        names: [Int64: String]
+    ) -> [StorylineKeywordGroup] {
+        func labels(_ ids: [Int64], _ custom: [String]) -> [String] {
+            ids.compactMap { names[$0] } + custom
+        }
+        var groups: [StorylineKeywordGroup] = []
+        let genres = labels(command.genreTagIds, command.customGenreTags)
+        if !genres.isEmpty { groups.append(.init(kind: .genre, names: genres)) }
+        let protagonist = labels(command.protagonist.featureTagIds, command.protagonist.customTags)
+        if !protagonist.isEmpty { groups.append(.init(kind: .protagonist, names: protagonist)) }
+        let numbered = command.supportingCharacters.count > 1
+        for (index, character) in command.supportingCharacters.enumerated() {
+            let features = labels(character.featureTagIds, character.customTags)
+            guard !features.isEmpty else { continue }
+            groups.append(.init(kind: .supporting(number: numbered ? index + 1 : nil), names: features))
+        }
+        return groups
     }
 }
