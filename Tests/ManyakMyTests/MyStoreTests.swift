@@ -316,19 +316,18 @@ struct MyStoreTests {
         #expect(await waitUntil { fixture.stub.requests.count == requestsBefore + 1 })
     }
 
-    @Test("테마 변경은 누를 때마다 저장소의 지금 값에서 시스템 설정, 라이트, 다크 순서로 돌고 바뀐 값을 보인다")
-    func cyclesTheme() async throws {
+    @Test("테마 메뉴에서 고른 값을 저장하고 바뀐 값을 보인다")
+    func selectsTheme() async throws {
         let themes = FakeThemes()
         let fixture = makeStore(themes: themes)
         fixture.store.send(.appeared)
 
-        fixture.store.send(.cycleTheme)
-        fixture.store.send(.cycleTheme)
+        fixture.store.send(.selectTheme(.dark))
         #expect(await waitUntil { fixture.store.state.themeMode == .dark })
-        #expect(themes.saved == [.light, .dark])
-
-        fixture.store.send(.cycleTheme)
+        fixture.store.send(.selectTheme(.light))
+        fixture.store.send(.selectTheme(.system))
         #expect(await waitUntil { fixture.store.state.themeMode == .system })
+        #expect(themes.saved == [.dark, .light, .system])
     }
 }
 

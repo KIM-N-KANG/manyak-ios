@@ -9,6 +9,8 @@ struct InviteContent: View {
 
     let state: InviteState
     let onRetry: () -> Void
+    /// 공유 버튼이 시스템 공유 시트에 넘길 문구입니다. 코드가 없으면 `nil`이고 버튼을 끕니다.
+    let shareContent: InviteShareContent?
     let onCopy: () -> Void
     let onShare: () -> Void
     let onCodeChange: (String) -> Void
@@ -90,7 +92,11 @@ struct InviteContent: View {
                         fillsHeight: true,
                         action: onCopy
                     )
-                    ManyakButton(MyText.inviteShare, fillsWidth: true, fillsHeight: true, action: onShare)
+                    if let shareContent {
+                        InviteShareButton(content: shareContent, onTap: onShare)
+                    } else {
+                        ManyakButton(MyText.inviteShare, fillsWidth: true, fillsHeight: true) {}
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .disabled(state.code == nil)
@@ -146,5 +152,43 @@ struct InviteContent: View {
                 .foregroundStyle(theme.colors.textSubtle)
             }
         }
+    }
+}
+
+/// 시스템 공유 버튼입니다. 모양은 옆의 채움 버튼과 같은 시스템 스타일이고 제목은 메일 같은 앱의 제목 칸에 들어갑니다.
+///
+/// 시스템 공유 버튼은 누름을 알려 주지 않아 버튼 스타일에서 실행을 받아 분석을 기록합니다.
+/// 손가락 탭뿐 아니라 VoiceOver, 스위치 제어와 키보드로 누를 때도 같은 경로를 지납니다.
+private struct InviteShareButton: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let content: InviteShareContent
+    let onTap: () -> Void
+
+    var body: some View {
+        ShareLink(item: content.message, subject: Text(content.subject)) {
+            Text(MyText.inviteShare)
+                .manyakTextStyle(theme.typography.labelLarge)
+                .foregroundStyle(theme.colors.textInverse)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .buttonStyle(TrackingProminentStyle(onTrigger: onTap))
+        .tint(theme.colors.brand)
+        .controlSize(.large)
+    }
+}
+
+private struct TrackingProminentStyle: PrimitiveButtonStyle {
+    let onTrigger: () -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button(role: configuration.role) {
+            onTrigger()
+            configuration.trigger()
+        } label: {
+            configuration.label
+        }
+        .buttonStyle(.borderedProminent)
     }
 }
