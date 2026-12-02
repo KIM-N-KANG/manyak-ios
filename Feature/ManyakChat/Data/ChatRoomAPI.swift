@@ -3,7 +3,7 @@ import ManyakCommon
 import ManyakNetwork
 
 /// 채팅방이 보내는 일반 요청입니다. 스트림 요청은 따로 둡니다.
-public struct ChatRoomAPI: ChatDetailSource, ChatChoicesGenerating, ChatModelSource {
+public struct ChatRoomAPI: ChatDetailSource, ChatChoicesGenerating, ChatModelSource, ChatMenuActions {
     private let client: AuthorizedHTTPClient
 
     public init(client: AuthorizedHTTPClient) {
@@ -25,6 +25,20 @@ public struct ChatRoomAPI: ChatDetailSource, ChatChoicesGenerating, ChatModelSou
         try await client.send(HTTPRequest(.post, "chats/\(chatId)/turns/\(turnId)/choices"), decoding: ChoicesDTO.self)
             .map { _ in () }
     }
+
+    public func deleteChat(id: String) async throws(CancellationError) -> DomainResult<Void> {
+        let result = try await client.send(HTTPRequest(.delete, "chats/\(id)"))
+        if case .failure(.server(404, _, _)) = result { return .success(()) }
+        return result
+    }
+
+    public func createShare(chatId: String) async throws(CancellationError) -> DomainResult<String> {
+        try await client.send(HTTPRequest(.post, "chats/\(chatId)/shares"), decoding: ChatShareDTO.self).map(\.shareId)
+    }
+}
+
+struct ChatShareDTO: Decodable, Sendable {
+    let shareId: String
 }
 
 struct ChoicesDTO: Decodable, Sendable {

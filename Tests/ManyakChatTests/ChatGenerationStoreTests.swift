@@ -23,6 +23,8 @@ struct ChatGenerationStoreTests {
             choices: choices,
             preferences: FakeChatPreferences(choicesEnabled: choicesEnabled, realtimeImageEnabled: realtimeImage),
             trials: nil,
+            credits: StubMemberCredit(),
+            menu: ChatMenuFakes().services,
             analytics: analytics,
             clock: clock
         )
@@ -123,14 +125,15 @@ struct ChatGenerationStoreTests {
         #expect(await waitUntil { effects.received == [.streamFailed] })
     }
 
-    @Test("402는 상세를 읽지 않고 입력을 되살려 이프 부족을 알린다")
+    @Test("402는 상세를 읽지 않고 입력을 되살려 이프 부족 시트를 연다")
     func shortage() async {
         let (store, effects) = await opened()
         await type(store, "문을 연다")
         store.send(.send)
         #expect(await waitUntil { streams.calls.waitingCount == 1 })
         streams.calls.resolve(.success(.rejected(status: 402, error: .server(status: 402, code: nil, requestId: nil))))
-        #expect(await waitUntil { effects.received == [.creditShortage] })
+        #expect(await waitUntil { store.state.shortage.isPresented })
+        #expect(effects.received.isEmpty)
         #expect(store.state.composer.userInput == "문을 연다")
         #expect(details.calls.callCount == 1)
     }

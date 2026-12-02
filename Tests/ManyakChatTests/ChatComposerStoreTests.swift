@@ -18,6 +18,8 @@ struct ChatComposerStoreTests {
             choices: FakeChoices(),
             preferences: FakeChatPreferences(inputMode: mode),
             trials: nil,
+            credits: StubMemberCredit(),
+            menu: ChatMenuFakes().services,
             analytics: analytics,
             clock: ManualClock()
         )

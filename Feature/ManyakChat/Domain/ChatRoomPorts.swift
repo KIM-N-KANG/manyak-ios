@@ -14,3 +14,11 @@ public protocol ChatChoicesGenerating: Sendable {
 public protocol ChatModelSource: Sendable {
     func chatModels() async throws(CancellationError) -> DomainResult<[ChatModel]>
 }
+
+/// 채팅 메뉴의 서버 요청입니다.
+public protocol ChatMenuActions: Sendable {
+    /// 이미 지워진 채팅(404)도 지우려던 결과와 같아 성공입니다.
+    func deleteChat(id: String) async throws(CancellationError) -> DomainResult<Void>
+    /// 공유본을 발급하고 그 ID를 돌려줍니다. 웹 주소는 화면 쪽이 붙입니다.
+    func createShare(chatId: String) async throws(CancellationError) -> DomainResult<String>
+}

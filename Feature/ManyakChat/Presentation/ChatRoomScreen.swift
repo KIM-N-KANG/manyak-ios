@@ -1,6 +1,17 @@
 import ManyakCommon
 import ManyakDesignSystem
+import ManyakReport
 import SwiftUI
+
+/// 채팅방이 앱 라우터에 맡기는 이동입니다.
+public enum ChatRoomDestination: Equatable, Sendable {
+    /// 같은 탭 스택에 이프 충전 화면(무료 충전 탭)을 쌓습니다.
+    case creditCharge
+    /// 지금 방을 새 방으로 바꿉니다.
+    case replaceChat(chatId: String)
+    /// 지운 방을 걷고 채팅 탭 루트로 갑니다.
+    case chatDeleted
+}
 
 /// 채팅방입니다. 헤더는 시스템 내비게이션 바이고 입력 영역은 시스템 하단 막대라 대화가 둘 뒤로 지나갑니다.
 ///
@@ -20,12 +31,16 @@ public struct ChatRoomScreen: View {
     @State private var endEditingRequest = 0
     /// 실패를 알릴 때마다 늘려 햅틱을 줍니다.
     @State private var failureCount = 0
+    /// 공유 시트에 넘길 글입니다. 공유 시트가 닫히면 비웁니다.
+    @State private var shareMessage: ChatShareMessage?
+    private let onNavigate: (ChatRoomDestination) -> Void
     #if DEBUG
         @MainActor private static var debugChatSendUsed = false
     #endif
 
-    public init(store: ChatRoomStore) {
+    public init(store: ChatRoomStore, onNavigate: @escaping (ChatRoomDestination) -> Void) {
         _store = State(wrappedValue: store)
+        self.onNavigate = onNavigate
     }
 
     public var body: some View {
@@ -42,13 +57,17 @@ public struct ChatRoomScreen: View {
                     if let model = state.selectedModel {
                         ToolbarItem(placement: .topBarTrailing) {
                             ChatModelButton(name: model.name) { store.send(.modelTapped) }
+                                .disabled(state.menu.isDeleting)
                         }
                         ToolbarSpacer(.fixed, placement: .topBarTrailing)
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        ManyakToolbarButton(.moreHorizontal, accessibilityName: ChatText.menu) {
-                            store.send(.menuTapped)
-                        }
+                        ChatRoomMenu(
+                            balance: store.credits.memberCredit?.balance,
+                            hasStory: state.detail?.hasStory == true,
+                            menu: state.menu
+                        ) { store.send(.menu($0)) }
+                        .disabled(state.menu.isDeleting)
                     }
                 }
             }
@@ -71,8 +90,17 @@ public struct ChatRoomScreen: View {
                     case .streamFailed:
                         failureCount += 1
                         toast?.show(ChatText.streamError, length: .short)
-                    // 이프 부족 시트는 채팅 메뉴 작업에서 붙입니다. 보낸 입력은 이미 되살렸습니다.
-                    case .creditShortage: break
+                    case .openCreditCharge: onNavigate(.creditCharge)
+                    case .openChat(let chatId): onNavigate(.replaceChat(chatId: chatId))
+                    case .newChatFailed: toast?.show(ChatText.newChatFailed, length: .short)
+                    case .share(let message): shareMessage = message
+                    case .shareFailed: toast?.show(ChatText.shareFailed, length: .short)
+                    case .deleted:
+                        toast?.show(ChatText.deleted, length: .short)
+                        onNavigate(.chatDeleted)
+                    case .deleteFailed: toast?.show(ChatText.deleteFailed, length: .short)
+                    case .historyRefreshFailed: toast?.show(CreditText.refreshFailed, length: .short)
+                    case .attendance(let outcome): toast?.show(outcome.message, length: .short)
                     }
                 }
             }
@@ -110,6 +138,64 @@ public struct ChatRoomScreen: View {
             ) {
                 if let confirmation = store.state.pendingTurnConfirmation { store.send(.turn(.confirm(confirmation))) }
             }
+            .manyakConfirmationAlert(
+                ChatText.deleteTitle,
+                isPresented: Binding(
+                    get: { store.state.menu.isDeleteConfirmPresented },
+                    set: { if !$0 { store.send(.menu(.cancelDelete)) } }
+                ),
+                message: ChatText.deleteDescription,
+                confirmLabel: ChatText.delete,
+                isDestructive: true
+            ) {
+                store.send(.menu(.confirmDelete))
+            }
+            .sheet(
+                isPresented: Binding(
+                    get: { store.state.menu.history != nil },
+                    set: { if !$0 { store.send(.menu(.closeHistory)) } }
+                )
+            ) {
+                if let history = store.state.menu.history {
+                    ChatCreditHistorySheet(history: history, refreshCount: store.state.menu.historyRefreshCount) {
+                        store.send(.menu($0))
+                    }
+                }
+            }
+            .manyakCreditShortageSheet(
+                ManyakCreditShortageSheetModel(
+                    isPresented: state.shortage.isPresented,
+                    showsAttendance: state.shortage.sheet?.showsAttendance ?? false,
+                    isClaimingAttendance: state.shortage.sheet?.phase == .claimingAttendance,
+                    isCharging: state.shortage.sheet?.phase == .charging
+                ),
+                onCharge: { store.send(.shortage(.charge)) },
+                onClaimAttendance: { store.send(.shortage(.claimAttendance)) },
+                onClose: { store.send(.shortage(.close)) }
+            )
+            .storyReportSheet(state.report) { store.send(.report($0)) }
+            .manyakOnExternalEntry {
+                shareMessage = nil
+                store.send(.dismissForExternalEntry)
+            }
+            .background {
+                ChatSharePresenter(message: shareMessage) { shareMessage = nil }
+                    .accessibilityHidden(true)
+            }
+            // 삭제 요청 중에 떠나면 성공해도 채팅 탭으로 가지 못하므로 방 전체 조작과 뒤로 조작을 막고 진행을 보입니다.
+            .navigationBarBackButtonHidden(state.menu.isDeleting)
+            .manyakBlocksInteractivePop(state.menu.isDeleting)
+            .overlay {
+                if state.menu.isDeleting {
+                    ZStack {
+                        Color.clear.contentShape(Rectangle())
+                        ManyakProgressView()
+                            .manyakAppearsAfterDelay()
+                            .accessibilityLabel(ChatText.deleting)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
             .manyakImageViewer(url: state.imageViewerURL) { store.send(.closeImageViewer) }
             .onChange(of: state.detail != nil) { _, hasDetail in
                 #if DEBUG
@@ -145,6 +231,21 @@ public struct ChatRoomScreen: View {
                         Self.debugChatSendUsed = true
                         store.send(.turn(.regenerate(turnId: turnId)))
                         if mode == "confirm" { store.send(.turn(.confirm(.regenerate(turnId: turnId)))) }
+                    }
+                    // `-debugChatMenu <history|shortage|delete|deleting|report>`는 메뉴 항목을 누른 뒤의 화면을 엽니다.
+                    // 시스템 메뉴 자체는 화면을 눌러야 열려 이 인자로는 열지 않습니다.
+                    if hasDetail, !Self.debugChatSendUsed,
+                        let item = UserDefaults.standard.string(forKey: "debugChatMenu")
+                    {
+                        Self.debugChatSendUsed = true
+                        switch item {
+                        case "history": store.send(.menu(.openHistory))
+                        case "shortage": store.send(.shortage(.open))
+                        case "delete": store.send(.menu(.delete))
+                        case "deleting": store.send(.menu(.confirmDelete))
+                        case "report": store.send(.menu(.report))
+                        default: break
+                        }
                     }
                 #endif
             }

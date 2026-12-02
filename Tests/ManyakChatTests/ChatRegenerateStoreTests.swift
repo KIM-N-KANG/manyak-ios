@@ -13,6 +13,7 @@ struct ChatRegenerateStoreTests {
     private let details = FakeChatDetails()
     private let streams = FakeStreams()
     private let clock = ManualClock()
+    private let menu = ChatMenuFakes()
 
     private func makeStore(
         models: [ChatModel] = [],
@@ -29,8 +30,9 @@ struct ChatRegenerateStoreTests {
             choices: FakeChoices(),
             preferences: FakeChatPreferences(realtimeImageEnabled: realtimeImage),
             trials: trials.map { StubTrials($0) },
-            credits: credits,
+            credits: credits ?? StubMemberCredit(),
             policies: policy.map { StubCreditPolicy($0) },
+            menu: menu.services,
             analytics: analytics,
             clock: clock
         )
@@ -216,12 +218,13 @@ struct ChatRegenerateStoreTests {
         #expect(effects.received.isEmpty)
     }
 
-    @Test("402는 상세를 읽지 않고 기존 응답을 둔 채 이프 부족을 알린다")
+    @Test("402는 상세를 읽지 않고 기존 응답을 둔 채 이프 부족 시트를 연다")
     func serverShortage() async {
         let (store, effects) = await opened()
         await confirmRegenerate(store)
         streams.calls.resolve(.success(.rejected(status: 402, error: .server(status: 402, code: nil, requestId: nil))))
-        #expect(await waitUntil { effects.received == [.creditShortage] })
+        #expect(await waitUntil { store.state.shortage.isPresented })
+        #expect(effects.received.isEmpty)
         #expect(!store.state.isGenerating)
         #expect(store.state.detail?.turns.last == turn(2))
         #expect(details.calls.callCount == 1)
@@ -229,7 +232,7 @@ struct ChatRegenerateStoreTests {
 
     // MARK: 아는 잔액
 
-    @Test("아는 잔액이 비용에 모자라면 확인 없이 이프 부족을 알린다")
+    @Test("아는 잔액이 비용에 모자라면 확인 없이 이프 부족 시트를 연다")
     func knownShortage() async {
         let store = makeStore(
             models: [ChatModel(code: "LITE", name: "라이트", turnCost: 10)],
@@ -240,9 +243,12 @@ struct ChatRegenerateStoreTests {
         let (opened, effects) = await opened(store: store)
         #expect(opened.state.selectedModel != nil)
         opened.send(.turn(.regenerate(turnId: 2)))
-        #expect(await waitUntil { effects.received == [.creditShortage] })
+        #expect(await waitUntil { opened.state.shortage.isPresented })
+        #expect(effects.received.isEmpty)
         #expect(opened.state.pendingTurnConfirmation == nil)
-        #expect(analytics.names.last == "client_chat_regenerateButton_clicked")
+        #expect(
+            analytics.names.suffix(2) == ["client_chat_regenerateButton_clicked", "client_creditShortageDialog_shown"]
+        )
         #expect(streams.requests.isEmpty)
     }
 

@@ -68,4 +68,48 @@ enum ChatText {
     static var regenerateConfirm: String {
         String(localized: "chat_room_regenerate_confirm_confirm", bundle: .module)
     }
+
+    // MARK: 메뉴
+
+    /// 메뉴 묶음 머리글의 잔액입니다. 잔액을 모르면 머리글을 두지 않습니다.
+    static func creditBalance(_ amount: String) -> String {
+        String(format: String(localized: "chat_room_menu_credit_balance", bundle: .module), amount)
+    }
+    static var creditHistory: String { String(localized: "chat_room_menu_credit_history", bundle: .module) }
+    static var creditCharge: String { String(localized: "chat_room_menu_credit_charge", bundle: .module) }
+    static var creditHistoryRefresh: String {
+        String(localized: "chat_room_menu_credit_history_refresh", bundle: .module)
+    }
+    static var creditHistoryRefreshing: String {
+        String(localized: "chat_room_menu_credit_history_refreshing", bundle: .module)
+    }
+    static var newChat: String { String(localized: "chat_room_new_chat", bundle: .module) }
+    static var newChatFailed: String { String(localized: "chat_room_new_chat_failed", bundle: .module) }
+    static var share: String { String(localized: "chat_room_share", bundle: .module) }
+    static var shareFailed: String { String(localized: "chat_room_share_failed", bundle: .module) }
+    static var delete: String { String(localized: "chat_room_delete", bundle: .module) }
+    static var deleteTitle: String { String(localized: "chat_room_delete_dialog_title", bundle: .module) }
+    static var deleteDescription: String {
+        String(localized: "chat_room_delete_dialog_description", bundle: .module)
+    }
+    static var deleteFailed: String { String(localized: "chat_room_delete_failed", bundle: .module) }
+    static var deleted: String { String(localized: "chat_room_deleted", bundle: .module) }
+    static var deleting: String { String(localized: "chat_room_deleting", bundle: .module) }
+
+    /// 공유 시트에 넘기는 안내 문장과 링크입니다. 턴이 없으면 이야기 소개, 있으면 턴 수를 담습니다.
+    static func shareMessage(storyTitle: String, turnCount: Int, link: String) -> String {
+        if turnCount == 0 {
+            return String(
+                format: String(localized: "chat_room_share_message_prologue", bundle: .module),
+                storyTitle,
+                link
+            )
+        }
+        return String(
+            format: String(localized: "chat_room_share_message", bundle: .module),
+            storyTitle,
+            turnCount,
+            link
+        )
+    }
 }

@@ -2,6 +2,7 @@ import Foundation
 import ManyakAnalytics
 import ManyakCommon
 import ManyakDesignSystem
+import ManyakReport
 import Observation
 
 public enum ChatRoomIntent: Sendable {
@@ -11,8 +12,12 @@ public enum ChatRoomIntent: Sendable {
     case retry
     /// 헤더의 모델 버튼입니다. 모델 시트를 붙이기 전까지는 아무것도 하지 않습니다.
     case modelTapped
-    /// 헤더의 더보기 버튼입니다. 채팅 메뉴를 붙이기 전까지는 아무것도 하지 않습니다.
-    case menuTapped
+    /// 헤더 더보기 메뉴의 항목과 그 항목이 연 화면입니다.
+    case menu(ChatMenuIntent)
+    case shortage(CreditShortageIntent)
+    case report(StoryReportIntent)
+    /// 외부 진입이 방 위의 시트와 알림창을 걷습니다.
+    case dismissForExternalEntry
     /// 본문의 인물이나 장면 이미지입니다. 허용 주소를 통과하고 지금 상세에 있는 그림만 엽니다.
     case openImage(URL, isCharacter: Bool)
     case closeImageViewer
@@ -75,6 +80,9 @@ public enum ChatRoomEvent: Sendable {
     case suggestionFilled(String)
     case fillConfirmationChanged(position: Int?)
     case turnConfirmationChanged(ChatTurnConfirmation?)
+    case menu(ChatMenuEvent)
+    case shortage(CreditShortageEvent)
+    case report(StoryReportEvent)
 }
 
 public enum ChatGenerationEvent: Sendable {
@@ -111,8 +119,19 @@ public enum ChatRoomEffect: Equatable, Sendable {
     case inputLocked
     /// 응답 생성에 실패했다고 알립니다.
     case streamFailed
-    /// 이프가 모자라 생성을 시작하지 못했거나 아는 잔액이 비용에 모자라 확인 없이 멈췄습니다. 입력은 되살렸습니다.
-    case creditShortage
+    /// 이프 충전 화면을 같은 탭 스택에 쌓습니다. 채팅방은 그 아래에 남습니다.
+    case openCreditCharge
+    /// 새 채팅으로 지금 방을 바꿉니다.
+    case openChat(chatId: String)
+    case newChatFailed
+    /// 시스템 공유 시트를 엽니다.
+    case share(ChatShareMessage)
+    case shareFailed
+    /// 방을 지웠습니다. 방을 걷고 채팅 탭 루트로 갑니다.
+    case deleted
+    case deleteFailed
+    case historyRefreshFailed
+    case attendance(AttendanceOutcome)
 }
 
 public struct ChatRoomState: Equatable, Sendable {
@@ -147,6 +166,10 @@ public struct ChatRoomState: Equatable, Sendable {
     var sentCount = 0
     /// 고를 수 있는 모델입니다. 받지 못했으면 비어 있고 헤더에 모델 버튼을 두지 않습니다.
     var models: [ChatModel] = []
+    public internal(set) var menu = ChatMenuState()
+    /// 이프 부족 시트입니다. 화면 테마와 글자 크기가 바뀌어도 유지합니다.
+    public internal(set) var shortage = CreditShortageState()
+    public internal(set) var report = StoryReportState()
 
     init(inputMode: ChatInputMode = .block, choicesEnabled: Bool = true, realtimeImageEnabled: Bool = false) {
         composer = ChatComposerDraft(mode: inputMode)
@@ -235,56 +258,6 @@ public struct ChatRoomState: Equatable, Sendable {
     }
 }
 
-/// 추천 묶음입니다. 처음 추천은 원본 턴이 없습니다.
-struct ChatSuggestions: Equatable, Sendable {
-    let items: [String]
-    let sourceTurnId: Int64?
-
-    var hasCandidate: Bool {
-        items.contains { !$0.isBlank }
-    }
-}
-
-/// 추천 생성의 진행입니다. 늦게 끝난 요청이 다른 턴의 상태를 덮지 않게 대상 턴에 묶습니다.
-public enum ChatChoicesProgress: Equatable, Sendable {
-    case loading(turnId: Int64)
-    case failed(turnId: Int64)
-
-    var turnId: Int64 {
-        switch self {
-        case .loading(let id), .failed(let id): id
-        }
-    }
-}
-
-enum ChatRoomContent: Equatable {
-    case loading
-    case failed
-    case room
-}
-
-/// 대화 영역의 항목 하나입니다. 스크롤 위치를 잡을 때 같은 항목을 같은 ID로 찾습니다.
-enum ChatTranscriptItem: Equatable, Identifiable {
-    case aiNotice
-    case prologue(String)
-    case turn(ChatTurn)
-    case generation(ChatGenerationView)
-    /// 재생성 중인 턴입니다. 사용자 입력은 그대로 두고 응답 자리만 진행 블록입니다.
-    case regenerating(ChatTurn, ChatGenerationView)
-    case suggestions(ChatSuggestions, progress: ChatChoicesProgress?)
-
-    var id: String {
-        switch self {
-        case .aiNotice: "notice"
-        case .prologue: "prologue"
-        case .turn(let turn): "turn-\(turn.id)"
-        case .generation: "generation"
-        case .regenerating(let turn, _): "turn-\(turn.id)"
-        case .suggestions: "suggestions"
-        }
-    }
-}
-
 /// 채팅방의 Store입니다. 확정 상세를 메모리에 둡니다.
 ///
 /// 진입마다 새 Store가 상세를 새로 읽습니다. 프로세스가 끝나면 방을 다시 열지 않으므로 저장하지 않습니다.
@@ -295,6 +268,10 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         case models
         case generation
         case choices
+        case newChat
+        case share
+        case delete
+        case credit
     }
 
     public let chatId: String
@@ -304,8 +281,13 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
     let choices: any ChatChoicesGenerating
     let preferences: any ChatDevicePreferences
     let trials: (any TrialsAccess)?
-    let credits: (any MemberCreditAccess)?
+    /// 아는 잔액과 오늘 출석 여부입니다. 메뉴 머리글과 이프 부족 시트가 씁니다.
+    let credits: any MemberCreditAccess
     let policies: (any CreditPolicyAccess)?
+    let menuServices: ChatRoomMenuServices
+    let shortageController: CreditShortageController<ChatRoomEvent, ChatRoomEffect>
+    let historyController: CreditHistoryController
+    let report: StoryReportController
     let analytics: any AnalyticsTracking
     let clock: any AppClock
     private var hasAppeared = false
@@ -327,8 +309,9 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         choices: any ChatChoicesGenerating,
         preferences: any ChatDevicePreferences,
         trials: (any TrialsAccess)?,
-        credits: (any MemberCreditAccess)? = nil,
+        credits: any MemberCreditAccess,
         policies: (any CreditPolicyAccess)? = nil,
+        menu: ChatRoomMenuServices,
         analytics: any AnalyticsTracking,
         clock: any AppClock
     ) {
@@ -341,6 +324,15 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         self.trials = trials
         self.credits = credits
         self.policies = policies
+        menuServices = menu
+        shortageController = CreditShortageController(
+            attendance: menu.attendance,
+            members: credits,
+            event: { .shortage($0) },
+            effect: { .attendance($0) }
+        )
+        historyController = CreditHistoryController(reader: menu.transactions)
+        report = StoryReportController(source: .chat, submitter: menu.reports, analytics: analytics)
         self.analytics = analytics
         self.clock = clock
         // 기기 설정은 진입할 때 한 번 읽고 그 뒤로는 화면 상태가 기준입니다.
@@ -365,8 +357,10 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             guard state.content == .failed, !isRunning(Work.load) else { return }
             analytics.track(.chatRetryButtonClicked(chatId: chatId))
             load()
-        case .modelTapped, .menuTapped:
+        case .modelTapped:
             break
+        case .menu, .shortage, .report, .dismissForExternalEntry:
+            await handleOverlays(intent)
         case .openImage(let url, let isCharacter):
             await openImage(url, isCharacter: isCharacter)
         case .closeImageViewer:
@@ -475,6 +469,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         let chatId = chatId
         // 상세와 함께 받아 헤더의 모델 버튼이 방이 열린 뒤 늦게 끼어들지 않게 합니다.
         loadModelsIfNeeded()
+        refreshCredit()
         let started = launch(Work.load) { [weak self] output throws(CancellationError) in
             switch try await details.chatDetail(id: chatId) {
             case .success(let detail):
@@ -486,6 +481,14 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             }
         }
         if started { dispatch(.loadStarted) }
+    }
+
+    /// 메뉴 머리글의 잔액과 생성 전 선검사가 서버와 어긋나지 않게 방에 들어올 때 다시 읽습니다. 실패하면 받아 둔 값을 씁니다.
+    private func refreshCredit() {
+        let credits = credits
+        launch(Work.credit) { _ throws(CancellationError) in
+            _ = try await credits.refreshMemberCredit()
+        }
     }
 
     /// 모델 이름은 헤더에만 쓰여 받지 못해도 방은 그대로 열고 다음 진입에서 다시 받습니다.
@@ -523,6 +526,12 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             reduceSuggestions(&state, event)
         case .turnConfirmationChanged(let confirmation):
             state.pendingTurnConfirmation = confirmation
+        case .menu(let event):
+            state.menu = ChatMenuState.reduced(state.menu, event)
+        case .shortage(let event):
+            state.shortage = state.shortage.reduced(event)
+        case .report(let event):
+            state.report = state.report.reduced(event)
         }
         return state
     }

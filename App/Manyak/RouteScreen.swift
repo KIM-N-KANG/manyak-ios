@@ -177,10 +177,25 @@ struct RouteScreen: View {
                     trials: services.trials,
                     credits: services.memberProfiles,
                     policies: services.creditPolicy,
+                    menu: ChatRoomMenuServices(
+                        actions: ChatRoomAPI(client: services.authorizedClient),
+                        starter: ChatStartAPI(client: services.authorizedClient),
+                        attendance: CreditAPI(client: services.authorizedClient),
+                        transactions: CreditAPI(client: services.authorizedClient),
+                        reports: services.reportSubmitter,
+                        webURL: services.webURL
+                    ),
                     analytics: services.analytics,
                     clock: services.clock
                 )
-            )
+            ) { destination in
+                switch destination {
+                case .creditCharge: navigator.push(.creditCharge(initialTab: .freeCharge))
+                case .replaceChat(let newChatId): navigator.replaceTop(.chatRoom(chatId: newChatId))
+                // 지운 방과 그 위 화면을 걷고 채팅 탭 루트에서 목록을 봅니다.
+                case .chatDeleted: navigator.returnToRoot(.chat, .chatRoom(chatId: chatId))
+                }
+            }
         case .createMethod:
             CreateMethodScreen(
                 analytics: services.analytics,
@@ -247,13 +262,15 @@ private struct RoutePlaceholder: View {
 private struct ChatRoomRoute: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var store: ChatRoomStore
+    let onNavigate: (ChatRoomDestination) -> Void
 
-    init(store: ChatRoomStore) {
+    init(store: ChatRoomStore, onNavigate: @escaping (ChatRoomDestination) -> Void) {
         _store = State(wrappedValue: store)
+        self.onNavigate = onNavigate
     }
 
     var body: some View {
-        ChatRoomScreen(store: store)
+        ChatRoomScreen(store: store, onNavigate: onNavigate)
             .onChange(of: scenePhase) { old, new in
                 if new == .background {
                     store.send(.enteredBackground)
