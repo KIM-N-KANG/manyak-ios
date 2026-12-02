@@ -32,13 +32,13 @@ public struct InviteOnboardingSheet: View {
                     .manyakTextStyle(theme.typography.bodyMedium)
                     .foregroundStyle(theme.colors.textSubtle)
             }
-            MyTextField(
+            ManyakFormTextField(
                 label: MyText.inviteCodeLabel,
                 text: state.redeem.code,
                 placeholder: MyText.inviteCodePlaceholder,
                 message: state.redeem.failure.map { .error(MyText.inviteRedeemFailure($0)) },
                 isEnabled: !state.isLocked,
-                options: MyTextField.Options(autocapitalization: .characters, disablesAutocorrection: true),
+                options: ManyakFormTextField.Options(autocapitalization: .characters, disablesAutocorrection: true),
                 limited: InviteCode.sanitized,
                 onChange: { store.send(.codeChanged($0)) },
                 onSubmit: { store.send(.submit) }

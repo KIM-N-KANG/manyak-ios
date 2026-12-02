@@ -13,7 +13,7 @@ public struct FeedbackScreen: View {
 
     public var body: some View {
         let state = store.state
-        MyFormScrollView {
+        ManyakFormScrollView {
             VStack(alignment: .leading, spacing: theme.spacing.block) {
                 VStack(alignment: .leading, spacing: theme.spacing.inline) {
                     Text(MyText.feedbackTitle)
@@ -24,26 +24,26 @@ public struct FeedbackScreen: View {
                         .manyakTextStyle(theme.typography.bodyMedium)
                         .foregroundStyle(theme.colors.textSubtle)
                 }
-                MyTextField(
+                ManyakFormTextField(
                     label: MyText.feedbackBodyLabel,
                     text: state.body,
                     placeholder: MyText.feedbackBodyPlaceholder,
                     counter: MyText.counter(state.body.utf16.count, FeedbackRule.bodyMaxLength),
                     isEnabled: !state.isSubmitting,
-                    options: MyTextField.Options(isSingleLine: false),
+                    options: ManyakFormTextField.Options(isSingleLine: false),
                     limited: FeedbackStore.limitedBody,
                     onChange: { store.send(.bodyChanged($0)) },
                     hasError: state.errors.body,
                     minimumLines: 5
                 )
-                MyTextField(
+                ManyakFormTextField(
                     label: MyText.feedbackEmailLabel,
                     text: state.email,
                     placeholder: MyText.feedbackEmailPlaceholder,
                     message: state.errors.email
                         ? .error(MyText.feedbackErrorEmail) : .hint(MyText.feedbackEmailDescription),
                     isEnabled: !state.isSubmitting,
-                    options: MyTextField.Options(
+                    options: ManyakFormTextField.Options(
                         keyboardType: .emailAddress,
                         autocapitalization: .never,
                         disablesAutocorrection: true,

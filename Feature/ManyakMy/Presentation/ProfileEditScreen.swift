@@ -114,7 +114,7 @@ struct ProfileEditContent: View {
             case .failed:
                 ProfileEditLoadFailed(onRetry: onRetry)
             case .ready:
-                MyFormScrollView {
+                ManyakFormScrollView {
                     VStack(spacing: theme.spacing.block) {
                         ProfileEditImageButton(
                             thumbnail: state.imageThumbnail,
@@ -122,13 +122,16 @@ struct ProfileEditContent: View {
                             isEnabled: !state.isSubmitting,
                             action: onOpenPresets
                         )
-                        MyTextField(
+                        ManyakFormTextField(
                             label: MyText.nickname,
                             text: state.nickname,
                             counter: MyText.counter(state.nickname.count, NicknameRule.maxLength),
                             message: nicknameMessage,
                             isEnabled: !state.isSubmitting,
-                            options: MyTextField.Options(autocapitalization: .never, disablesAutocorrection: true),
+                            options: ManyakFormTextField.Options(
+                                autocapitalization: .never,
+                                disablesAutocorrection: true
+                            ),
                             limited: NicknameRule.limited,
                             onChange: onNicknameChange,
                             onSubmit: onSubmit
@@ -154,7 +157,7 @@ struct ProfileEditContent: View {
         .background(theme.colors.surface)
     }
 
-    private var nicknameMessage: MyTextField.Message {
+    private var nicknameMessage: ManyakFormTextField.Message {
         switch state.nicknameError {
         case nil: .hint(MyText.nicknameHint)
         case .tooShort: .error(MyText.nicknameTooShort)
