@@ -188,6 +188,61 @@
         }
       }
     },
+    "chat_list_empty_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 진행중인 채팅이 없어요"
+          }
+        }
+      }
+    },
+    "chat_list_loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅 불러오는 중"
+          }
+        }
+      }
+    },
+    "chat_list_preview_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅을 시작하고 이야기를 이어가 보세요"
+          }
+        }
+      }
+    },
+    "chat_list_turn_count_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "턴 %@회"
+          }
+        }
+      }
+    },
+    "chat_list_updated_at_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마지막 진행 %@"
+          }
+        }
+      }
+    },
     "chat_model_aurora_description": {
       "extractionState": "manual",
       "localizations": {

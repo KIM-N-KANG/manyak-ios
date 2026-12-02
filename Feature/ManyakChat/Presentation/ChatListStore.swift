@@ -1,0 +1,145 @@
+import ManyakAnalytics
+import ManyakCommon
+import Observation
+
+public enum ChatListIntent: Sendable {
+    /// 화면이 보였습니다. 처음에만 골격을 깔고 읽습니다.
+    case appeared
+    case retry
+    case pullToRefresh
+    case cardShown(chatId: String, position: Int)
+    case open(chatId: String, position: Int)
+}
+
+public enum ChatListEvent: Sendable {
+    case loadStarted
+    case loaded([ChatSummary], ChatListLoadMode)
+    case loadFailed(ChatListLoadMode)
+}
+
+public enum ChatListEffect: Equatable, Sendable {
+    case openChat(chatId: String)
+    case refreshFailed
+}
+
+/// 목록 조회의 종류입니다. 실패를 어떻게 알릴지가 다릅니다.
+public enum ChatListLoadMode: Int, Comparable, Sendable {
+    /// 화면 복귀와 변경 신호의 조회입니다. 실패는 알리지 않고 기존 목록을 둡니다.
+    case silent
+    /// 첫 조회와 다시 시도입니다. 목록이 없으면 골격을 깔고 실패는 오류 화면입니다.
+    case blocking
+    /// 당겨 새로고침입니다. 기존 목록을 두고 실패는 토스트입니다.
+    case refresh
+
+    public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+}
+
+public enum ChatListLoad: Equatable, Sendable {
+    case idle
+    case loading
+    case failed
+    case loaded
+}
+
+public struct ChatListState: Equatable, Sendable {
+    public internal(set) var chats: [ChatSummary] = []
+    public internal(set) var load: ChatListLoad = .idle
+    /// 끝난 당겨 새로고침 수입니다. 새로고침 표시자는 이 값이 오를 때까지 둡니다.
+    var finishedRefreshes = 0
+
+    var content: ChatListContent {
+        if !chats.isEmpty { return .list }
+        switch load {
+        case .idle, .loading: return .loading
+        case .failed: return .failed
+        case .loaded: return .empty
+        }
+    }
+}
+
+enum ChatListContent: Equatable {
+    case loading
+    case failed
+    case empty
+    case list
+}
+
+/// 채팅 탭 루트의 목록 Store입니다. 순서는 서버의 최근 활동순 그대로입니다.
+@MainActor
+public final class ChatListStore: MviStore<ChatListIntent, ChatListEvent, ChatListState, ChatListEffect> {
+    enum Work: Hashable {
+        case load
+    }
+
+    private let source: any ChatListSource
+    private let analytics: any AnalyticsTracking
+    private var hasAppeared = false
+    /// 진행 중인 조회의 종류입니다. 새 조회가 이를 이어받아 앞 요청의 실패 안내와 새로고침 표시를 잃지 않습니다.
+    private var inFlightMode: ChatListLoadMode = .silent
+    private var impressed: Set<String> = []
+
+    public init(source: any ChatListSource, analytics: any AnalyticsTracking) {
+        self.source = source
+        self.analytics = analytics
+        super.init(initialState: ChatListState())
+    }
+
+    public override func handle(_ intent: ChatListIntent) async {
+        switch intent {
+        case .appeared:
+            guard !hasAppeared else { return }
+            hasAppeared = true
+            analytics.track(.chatListViewed)
+            load(.blocking)
+        case .retry:
+            load(.blocking)
+        case .pullToRefresh:
+            load(.refresh)
+        case .cardShown(let chatId, let position):
+            guard impressed.insert(chatId).inserted else { return }
+            analytics.track(.chatListCardImpressed(chatId: chatId, position: position))
+        case .open(let chatId, let position):
+            analytics.track(.chatListCardClicked(chatId: chatId, position: position))
+            emit(.openChat(chatId: chatId))
+        }
+    }
+
+    public override nonisolated static func reduce(_ state: ChatListState, _ event: ChatListEvent) -> ChatListState {
+        var state = state
+        switch event {
+        case .loadStarted:
+            state.load = .loading
+        case .loaded(let chats, let mode):
+            state.chats = chats
+            state.load = .loaded
+            if mode == .refresh { state.finishedRefreshes += 1 }
+        case .loadFailed(let mode):
+            if mode == .blocking && state.chats.isEmpty { state.load = .failed }
+            if mode == .refresh { state.finishedRefreshes += 1 }
+        }
+        return state
+    }
+
+    /// 조회는 늘 하나만 둡니다. 새 요청이 앞 요청을 끊고 둘 중 더 알려야 하는 종류로 다시 읽습니다.
+    func load(_ requested: ChatListLoadMode) {
+        let mode = isRunning(Work.load) ? max(inFlightMode, requested) : requested
+        inFlightMode = mode
+        if mode == .blocking { dispatch(.loadStarted) }
+        let source = source
+        let analytics = analytics
+        launch(Work.load, policy: .restart) { output throws(CancellationError) in
+            switch try await source.myChats() {
+            case .success(let chats):
+                await output.send(.loaded(chats, mode))
+            case .failure:
+                guard !Task.isCancelled else { throw CancellationError() }
+                await output.send(.loadFailed(mode))
+                switch mode {
+                case .silent: break
+                case .blocking: analytics.track(.chatListLoadErrorShown)
+                case .refresh: await output.emit(.refreshFailed)
+                }
+            }
+        }
+    }
+}

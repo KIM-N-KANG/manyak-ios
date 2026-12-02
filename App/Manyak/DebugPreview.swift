@@ -34,6 +34,7 @@
         case login
         case consent
         case chatRoom
+        case chatList
         case storyline
         case additionalInfo
         case explore
@@ -65,6 +66,8 @@
             // 동의 상태는 `-consentScenario`로 고릅니다.
             case .consent: ConsentSheetDemo { LoginScreenDemo(notice: nil) }
             case .chatRoom: ChatRoomPreview()
+            // 상태는 `-chatListScenario`로 고릅니다. 탭 루트 헤더와 종 버튼은 앱 셸처럼 붙입니다.
+            case .chatList: ChatListTabPreview()
             // 상태는 `-storylineScenario`로 고릅니다.
             case .storyline: StorylinePreview()
             // 상태는 `-additionalInfoScenario`로 고릅니다.
@@ -77,6 +80,23 @@
             case .studio: StudioTabPreview()
             // 상태는 `-keywordScenario`로 고릅니다.
             case .keyword: KeywordPreview()
+            }
+        }
+    }
+
+    /// 채팅 탭 루트를 앱 셸과 같은 헤더로 그립니다. 목록은 서버 대신 확인용 Store가 줍니다.
+    private struct ChatListTabPreview: View {
+        @State private var store = ChatListPreview.makeStore()
+
+        var body: some View {
+            NavigationStack {
+                ChatListScreen(store: store, onOpenChat: { _ in })
+                    .tabRootHeader(.chat)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            NotificationBellButton(hasUnread: false) {}
+                        }
+                    }
             }
         }
     }
