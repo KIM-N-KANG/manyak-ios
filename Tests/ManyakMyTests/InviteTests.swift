@@ -155,7 +155,8 @@ struct InviteStoreTests {
         store.send(.shareTapped)
 
         #expect(await waitUntil { analytics.names.contains("client_invite_shareButton_clicked") })
-        #expect(effects.received == [.copy("AB3XK9QZ")])
+        // Effect는 따로 흐르는 스트림으로 모으므로 기록이 남은 뒤에도 아직 도착하지 않았을 수 있습니다.
+        #expect(await waitUntil { effects.received == [.copy("AB3XK9QZ")] })
         #expect(analytics.names.contains("client_invite_copyButton_clicked"))
     }
 
