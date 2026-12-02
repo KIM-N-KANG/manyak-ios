@@ -59,6 +59,10 @@ public struct ChatRoomScreen: View {
             )
             .sensoryFeedback(.impact(flexibility: .soft), trigger: state.sentCount)
             .sensoryFeedback(.error, trigger: failureCount)
+            // 입력 중에 방이 실패로 바뀌면 입력 영역이 초점을 알리지 못한 채 사라집니다.
+            .onChange(of: state.content == .room) { _, isRoom in
+                if !isRoom { isEditing = false }
+            }
             .onAppear { store.send(.appeared) }
             .task {
                 for await effect in store.effects() {

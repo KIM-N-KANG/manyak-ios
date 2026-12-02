@@ -56,7 +56,12 @@ struct ChatTranscript: View {
         .onScrollPhaseChange { _, phase in
             // 사용자가 직접 끌어 고른 위치는 이번 생성이 끝날 때까지 앵커로 되돌리지 않습니다.
             if phase == .interacting { memory.followsAnchor = false }
-            memory.isInteracting = phase == .interacting
+            // 손을 뗀 뒤 키보드가 마저 내려가는 동안도 끌던 중으로 봐 본문이 튀지 않게 합니다.
+            if phase == .interacting {
+                memory.isInteracting = true
+            } else if phase == .idle {
+                memory.isInteracting = false
+            }
         }
         .onChange(of: anchor, initial: true) { _, anchor in anchorChanged(to: anchor) }
         .onChange(of: pad.anchoredItem.map(tailHeight(from:))) { _, height in
@@ -213,7 +218,7 @@ struct ChatTranscript: View {
         var followsAnchor = false
         /// 지금 붙인 생성입니다.
         var anchor: ChatTranscriptAnchor?
-        /// 사용자가 대화를 끌고 있습니다.
+        /// 사용자가 대화를 끌기 시작해 스크롤이 아직 멈추지 않았습니다.
         var isInteracting = false
     }
 

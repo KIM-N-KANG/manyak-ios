@@ -449,11 +449,12 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         let details = details
         let analytics = analytics
         let chatId = chatId
+        // 상세와 함께 받아 헤더의 모델 버튼이 방이 열린 뒤 늦게 끼어들지 않게 합니다.
+        loadModelsIfNeeded()
         let started = launch(Work.load) { [weak self] output throws(CancellationError) in
             switch try await details.chatDetail(id: chatId) {
             case .success(let detail):
                 await output.send(.loaded(detail))
-                await self?.loadModelsIfNeeded()
                 await self?.loaded()
             case .failure:
                 analytics.track(.chatLoadErrorShown(chatId: chatId))
