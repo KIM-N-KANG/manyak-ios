@@ -166,17 +166,6 @@
         }
       }
     },
-    "inbox_more": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "더보기"
-          }
-        }
-      }
-    },
     "inbox_news": {
       "extractionState": "manual",
       "localizations": {

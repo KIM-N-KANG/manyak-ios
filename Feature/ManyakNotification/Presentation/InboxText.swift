@@ -8,7 +8,6 @@ enum InboxText {
     static var unread: String { String(localized: "inbox_unread", bundle: .module) }
     static var readAll: String { String(localized: "inbox_read_all", bundle: .module) }
     static var markRead: String { String(localized: "inbox_mark_read", bundle: .module) }
-    static var more: String { String(localized: "inbox_more", bundle: .module) }
     static var readFailed: String { String(localized: "inbox_read_failed", bundle: .module) }
     static var loadFailed: String { String(localized: "inbox_load_failed", bundle: .module) }
     static var loading: String { String(localized: "inbox_loading", bundle: .module) }
