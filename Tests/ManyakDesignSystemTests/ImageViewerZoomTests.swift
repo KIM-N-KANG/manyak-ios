@@ -161,4 +161,21 @@ struct ImageViewerZoomTests {
         #expect(!dismissed4)
         #expect(zoom.dismissDrag == 0)
     }
+
+    @Test("1배에서 끌다가 핀치로 확대하거나 줄이면 쌓인 닫기 끌기를 버리고 닫지 않는다")
+    func pinchDiscardsDismissDrag() {
+        var zoom = squareInTallViewport()
+        zoom.pan(by: CGSize(width: 0, height: 30))
+        zoom.setScale(2)
+        #expect(zoom.dismissDrag == 0)
+        let zoomedDismissed = zoom.endDrag(predictedTranslation: 300)
+        #expect(!zoomedDismissed)
+
+        zoom.setScale(1)
+        zoom.pan(by: CGSize(width: 0, height: 30))
+        zoom.setScale(0.8)
+        #expect(zoom.dismissDrag == 0)
+        let shrunkDismissed = zoom.endDrag(predictedTranslation: 300)
+        #expect(!shrunkDismissed)
+    }
 }

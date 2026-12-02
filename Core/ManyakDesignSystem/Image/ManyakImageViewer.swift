@@ -3,52 +3,64 @@ import SwiftUI
 extension View {
     /// `url`이 있으면 전체 화면 이미지 뷰어를 띄웁니다. 열린 URL과 닫기는 쓰는 화면이 소유합니다.
     ///
-    /// 안쪽에서 `manyakImageViewerSource(_:)`를 붙인 그림을 누르면 뷰어가 그 자리에서 커지며 열리고 닫힐 때 그 자리로
+    /// 안쪽에서 `manyakImageViewerSource()`를 붙인 버튼을 눌러 열면 뷰어가 그 자리에서 커지며 열리고 닫힐 때 그 자리로
     /// 줄어듭니다. 열린 URL은 장면 복원에 저장하지 않으므로 프로세스가 끝나면 뷰어는 다시 열리지 않습니다.
     public func manyakImageViewer(url: URL?, onClose: @escaping () -> Void) -> some View {
         modifier(ImageViewerPresenter(url: url, onClose: onClose))
     }
 
-    /// 누르면 이미지 뷰어를 여는 그림에 붙입니다. 같은 `url`의 뷰어가 이 자리에서 열립니다.
-    public func manyakImageViewerSource(_ url: URL) -> some View {
-        modifier(ImageViewerSource(url: url))
+    /// 누르면 이미지 뷰어를 여는 버튼에 붙입니다. 이 버튼을 눌러 연 뷰어가 이 자리에서 열립니다.
+    public func manyakImageViewerSource() -> some View {
+        modifier(ImageViewerSource())
     }
 }
 
+/// 뷰어를 띄우는 화면이 안쪽 출발 자리에 넘기는 값입니다.
+private struct ImageViewerSourceContext {
+    let namespace: Namespace.ID
+    let activate: (UUID) -> Void
+}
+
 extension EnvironmentValues {
-    @Entry fileprivate var imageViewerNamespace: Namespace.ID?
+    @Entry fileprivate var imageViewerSource: ImageViewerSourceContext?
 }
 
 private struct ImageViewerPresenter: ViewModifier {
     @Namespace private var namespace
+    /// 마지막으로 누른 출발 자리입니다. 같은 그림이 한 화면에 여럿이어도 누른 자리에서 열도록 자리마다 따로 셉니다.
+    @State private var activeSource: UUID?
 
     let url: URL?
     let onClose: () -> Void
 
     func body(content: Content) -> some View {
         content
-            .environment(\.imageViewerNamespace, namespace)
+            .environment(\.imageViewerSource, ImageViewerSourceContext(namespace: namespace) { activeSource = $0 })
             .fullScreenCover(
                 item: Binding(
                     get: { url.map(ViewerItem.init) },
                     set: { if $0 == nil { onClose() } }
-                )
-            ) { item in
-                ManyakImageViewer(url: item.url, onClose: onClose)
-                    // 아래로 끌거나 닫으면 누른 자리로 줄어들며 닫힙니다. 출발 그림이 없으면 시스템 기본 확대로 엽니다.
-                    .navigationTransition(.zoom(sourceID: item.url, in: namespace))
-            }
+                ),
+                onDismiss: { activeSource = nil },
+                content: { item in
+                    ManyakImageViewer(url: item.url, onClose: onClose)
+                        // 닫힐 때 누른 자리로 줄어듭니다. 누른 자리를 모르면(VoiceOver로 연 경우 등) 시스템 기본 확대로 엽니다.
+                        .navigationTransition(.zoom(sourceID: activeSource, in: namespace))
+                }
+            )
     }
 }
 
 private struct ImageViewerSource: ViewModifier {
-    @Environment(\.imageViewerNamespace) private var namespace
-
-    let url: URL
+    @Environment(\.imageViewerSource) private var context
+    @State private var id = UUID()
 
     func body(content: Content) -> some View {
-        if let namespace {
-            content.matchedTransitionSource(id: url, in: namespace)
+        if let context {
+            content
+                .matchedTransitionSource(id: Optional(id), in: context.namespace)
+                // 버튼 동작과 함께 받아 뷰어가 뜨기 전에 출발 자리를 정합니다.
+                .simultaneousGesture(TapGesture().onEnded { context.activate(id) })
         } else {
             content
         }
@@ -69,6 +81,9 @@ struct ManyakImageViewer: View {
     @State private var zoom = ImageViewerZoom()
     @State private var pinchStartScale: CGFloat?
     @State private var lastDrag: CGSize = .zero
+    /// 나타난 뒤에만 어두운 모양을 요청합니다. 처음부터 요청하면 확대 전환이 시작되기 전 몇 프레임 동안 아래 화면까지
+    /// 어두운 모양으로 그려졌습니다.
+    @State private var hasAppeared = false
 
     let url: URL
     let onClose: () -> Void
@@ -114,7 +129,8 @@ struct ManyakImageViewer: View {
         }
         .accessibilityAction(.escape, onClose)
         // 상태 바 글자를 밝게 합니다. 뷰어의 색 토큰은 두 모양에서 같은 값입니다.
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(hasAppeared ? .dark : nil)
+        .onAppear { hasAppeared = true }
         .presentationBackground(.clear)
     }
 
@@ -131,13 +147,15 @@ struct ManyakImageViewer: View {
     private var pan: some Gesture {
         DragGesture()
             .onChanged { value in
+                defer { lastDrag = value.translation }
+                // 핀치 중의 끌기는 확대가 맡습니다.
+                guard pinchStartScale == nil else { return }
                 zoom.pan(
                     by: CGSize(
                         width: value.translation.width - lastDrag.width,
                         height: value.translation.height - lastDrag.height
                     )
                 )
-                lastDrag = value.translation
             }
             .onEnded { value in
                 lastDrag = .zero
@@ -145,7 +163,7 @@ struct ManyakImageViewer: View {
                 if ended.endDrag(predictedTranslation: value.predictedEndTranslation.height) {
                     onClose()
                 } else {
-                    withAnimation(.spring) { zoom = ended }
+                    withAnimation(theme.motion.expand) { zoom = ended }
                 }
             }
     }
@@ -197,6 +215,8 @@ struct ImageViewerZoom: Equatable {
     mutating func setScale(_ value: CGFloat) {
         scale = min(max(value, Self.minimumScale), Self.maximumScale)
         offset = clamped(offset)
+        // 핀치 중에는 끌어서 닫지 않습니다. 손가락이 함께 흘러 쌓인 닫기 끌기를 버립니다.
+        dismissDrag = 0
     }
 
     /// 확대한 동안에는 그림을 옮기고, 확대하지 않았으면 닫으려고 끄는 것으로 봅니다.
@@ -211,7 +231,9 @@ struct ImageViewerZoom: Equatable {
     /// 끌기를 마칩니다. 손을 뗀 뒤 멈출 자리가 아래로 화면 높이의 일정 비율을 넘으면 닫으라고 `true`를 돌려주고,
     /// 아니면 끈 거리를 되돌립니다.
     mutating func endDrag(predictedTranslation: CGFloat) -> Bool {
-        if dismissDrag != 0, predictedTranslation > viewport.height * Self.dismissDistanceRatio {
+        if scale == Self.minimumScale, dismissDrag != 0,
+            predictedTranslation > viewport.height * Self.dismissDistanceRatio
+        {
             return true
         }
         dismissDrag = 0

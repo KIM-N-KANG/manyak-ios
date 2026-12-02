@@ -6,18 +6,20 @@ import SwiftUI
 /// 카드 줄은 가로로 밀면 손가락을 따라오고 손을 떼면 카드 하나에 맞춰 멈춥니다. 고른 인물은 화면 상태입니다.
 struct StoryCharacterSection: View {
     @Environment(\.manyakTheme) private var theme
-    /// 카드 줄의 스크롤 위치와 썸네일 선택이 함께 씁니다.
-    @State private var selected: Int? = 0
+    @State private var selected = 0
+    /// 카드 줄의 스크롤 위치입니다. 레이아웃을 다시 잡는 동안 nil이 될 수 있어 선택은 마지막 값을 따로 둡니다.
+    @State private var position: Int? = 0
 
     let characters: [StoryDetail.Character]
     let onOpenImage: (URL) -> Void
 
     var body: some View {
-        let index = min(selected ?? 0, characters.count - 1)
+        let index = min(selected, characters.count - 1)
         VStack(spacing: theme.spacing.dense) {
             if characters.count > 1 {
                 StoryCharacterPicker(characters: characters, selected: index) { next in
                     withAnimation(.easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000)) {
+                        position = next
                         selected = next
                     }
                 }
@@ -36,10 +38,13 @@ struct StoryCharacterSection: View {
             }
             .contentMargins(.horizontal, theme.spacing.gutter, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
-            .scrollPosition(id: $selected)
+            .scrollPosition(id: $position)
+            .onChange(of: position) { _, value in
+                if let value { selected = value }
+            }
             .scrollDisabled(characters.count < 2)
         }
-        .onChange(of: characters.count) { _, count in selected = min(selected ?? 0, max(0, count - 1)) }
+        .onChange(of: characters.count) { _, count in selected = min(selected, max(0, count - 1)) }
     }
 }
 
@@ -190,9 +195,9 @@ private struct StoryCharacterCard: View {
                         ManyakRemoteImage(url: url, contentMode: .fit, onFailure: { failedURL = url })
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .contentShape(.rect)
-                            .manyakImageViewerSource(url)
                     }
                     .buttonStyle(.plain)
+                    .manyakImageViewerSource()
                     .accessibilityLabel(ManyakCharacterImage.openLabel(name: character.name))
                 } else {
                     ManyakStoryCoverPlaceholder()
