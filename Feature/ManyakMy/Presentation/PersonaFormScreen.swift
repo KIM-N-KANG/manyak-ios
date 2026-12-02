@@ -197,7 +197,8 @@ struct PersonaFormContent: View {
     }
 }
 
-/// 성별 고르기입니다. 시스템 메뉴로 "남성", "여성"을 엽니다. 고르지 않았으면 "성별"을 자리 표시로 둡니다.
+/// 성별 고르기입니다. 시스템 메뉴로 "남성", "여성"을 열고 고른 값에 시스템 체크를 둡니다. 고르지 않았으면 "성별"을
+/// 자리 표시로 둡니다.
 private struct PersonaGenderSelect: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -208,8 +209,14 @@ private struct PersonaGenderSelect: View {
 
     var body: some View {
         Menu {
-            ForEach(PersonaGender.allCases, id: \.self) { option in
-                Button(MyText.genderName(option)) { onSelect(option) }
+            // 고르지 않은 상태는 메뉴 항목으로 두지 않아 한 번 고르면 다시 비울 수 없습니다.
+            Picker(
+                MyText.personaGender,
+                selection: Binding(get: { gender }, set: { $0.map(onSelect) })
+            ) {
+                ForEach(PersonaGender.allCases, id: \.self) { option in
+                    Text(MyText.genderName(option)).tag(Optional(option))
+                }
             }
         } label: {
             HStack(spacing: theme.spacing.inline) {

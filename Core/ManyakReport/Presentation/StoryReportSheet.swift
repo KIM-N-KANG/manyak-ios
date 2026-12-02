@@ -63,13 +63,21 @@ struct StoryReportSheet: View {
                 .foregroundStyle(theme.colors.textSubtle)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, theme.spacing.block)
+            // iOS의 하나 고르기인 체크 표시 목록입니다. 시스템 목록의 묶음처럼 둥근 카드에 담고 행 사이에 구분선을 둡니다.
             VStack(spacing: 0) {
-                ForEach(StoryReportReason.allCases, id: \.self) { reason in
+                ForEach(Array(StoryReportReason.allCases.enumerated()), id: \.element) { index, reason in
+                    if index > 0 {
+                        theme.colors.border
+                            .frame(height: theme.sizes.borderWidth)
+                            .padding(.leading, theme.spacing.gutter)
+                    }
                     StoryReportReasonRow(reason: reason, isSelected: form.reason == reason) {
                         send(.selectReason(reason))
                     }
                 }
             }
+            .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.control)
+            .clipShape(theme.shapes.control)
             .disabled(form.isSending)
             .padding(.bottom, theme.spacing.section)
             StoryReportDetailField(
@@ -100,7 +108,7 @@ struct StoryReportSheet: View {
     }
 }
 
-/// 사유 하나의 행입니다. 행 전체를 눌러 고르고 선택 표시가 눌림 반응을 맡습니다.
+/// 사유 하나의 행입니다. 행 전체를 눌러 고르고 고른 행 끝의 체크가 반응을 맡습니다.
 private struct StoryReportReasonRow: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
@@ -112,33 +120,25 @@ private struct StoryReportReasonRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: theme.spacing.compact) {
-                radio
                 Text(reason.label)
                     .manyakTextStyle(theme.typography.bodyLarge)
-                    .foregroundStyle(theme.colors.text)
+                    .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                if isSelected {
+                    Image(ManyakIcon.check)
+                        .resizable()
+                        .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
+                        .foregroundStyle(isEnabled ? theme.colors.brand : theme.colors.textDisabled)
+                        .accessibilityHidden(true)
+                }
             }
+            .padding(.horizontal, theme.spacing.gutter)
+            .padding(.vertical, theme.spacing.compact)
             .frame(minHeight: theme.sizes.minimumTouchTarget)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private var radio: some View {
-        // 시스템 시트 바탕 위에서 border는 다크 모드에서 거의 보이지 않아 입력 경계 색을 씁니다.
-        let color = isSelected ? (isEnabled ? theme.colors.brand : theme.colors.textDisabled) : theme.colors.borderInput
-        return Circle()
-            .strokeBorder(color, lineWidth: theme.sizes.selectionBorderWidth)
-            .overlay {
-                if isSelected {
-                    Circle()
-                        .fill(color)
-                        .padding(theme.spacing.inline)
-                }
-            }
-            .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
-            .accessibilityHidden(true)
     }
 }
 
