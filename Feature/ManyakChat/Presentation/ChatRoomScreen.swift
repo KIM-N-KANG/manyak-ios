@@ -56,7 +56,7 @@ public struct ChatRoomScreen: View {
                 if state.content == .room {
                     if let model = state.selectedModel {
                         ToolbarItem(placement: .topBarTrailing) {
-                            ChatModelButton(name: model.name) { store.send(.modelTapped) }
+                            ChatModelButton(name: model.name) { store.send(.settings(.openResponse)) }
                                 .disabled(state.menu.isDeleting)
                         }
                         ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -101,6 +101,8 @@ public struct ChatRoomScreen: View {
                     case .deleteFailed: toast?.show(ChatText.deleteFailed, length: .short)
                     case .historyRefreshFailed: toast?.show(CreditText.refreshFailed, length: .short)
                     case .attendance(let outcome): toast?.show(outcome.message, length: .short)
+                    case .modelChangeFailed: toast?.show(ChatText.modelChangeFailed, length: .short)
+                    case .longResponseChangeFailed: toast?.show(ChatText.longResponseChangeFailed, length: .short)
                     }
                 }
             }
@@ -160,6 +162,39 @@ public struct ChatRoomScreen: View {
                     ChatCreditHistorySheet(history: history, refreshCount: store.state.menu.historyRefreshCount) {
                         store.send(.menu($0))
                     }
+                }
+            }
+            .sheet(isPresented: settingsSheetBinding(.response)) {
+                ChatResponseSheet(
+                    models: store.state.models,
+                    selectedCode: store.state.selectedModel?.code,
+                    longResponse: store.state.settings.longResponse,
+                    trials: store.trials?.trials
+                ) { intent in
+                    // 모델을 고르면 저장 결과를 기다리지 않고 바로 닫습니다. 이미 고른 모델이어도 닫습니다.
+                    if case .selectModel = intent { store.send(.settings(.close)) }
+                    store.send(.settings(intent))
+                }
+                .manyakSheetContent(title: ChatText.responseTitle) { store.send(.settings(.close)) }
+            }
+            .sheet(isPresented: settingsSheetBinding(.settings)) {
+                let state = store.state
+                ChatSettingsSheetContent(
+                    realtimeImage: state.realtimeImageEnabled,
+                    choicesEnabled: state.choicesEnabled,
+                    blockInput: state.composer.mode == .block,
+                    isImageGuidePresented: state.settings.isImageGuidePresented,
+                    imageCost: ChatTurnCost(
+                        model: nil,
+                        policy: store.policies?.policy,
+                        trials: store.trials?.trials,
+                        realtimeImage: true
+                    ).image,
+                    showsImageNotice: store.trials?.trials?.chatImage.isFree == false
+                ) { store.send(.settings($0)) }
+                // 안내가 열린 동안은 끌어내리기, 바깥 탭과 닫기 버튼으로 닫지 못합니다.
+                .manyakSheetContent(title: ChatText.settingsTitle, isLocked: state.settings.isImageGuidePresented) {
+                    store.send(.settings(.close))
                 }
             }
             .manyakCreditShortageSheet(
@@ -232,6 +267,13 @@ public struct ChatRoomScreen: View {
                         store.send(.turn(.regenerate(turnId: turnId)))
                         if mode == "confirm" { store.send(.turn(.confirm(.regenerate(turnId: turnId)))) }
                     }
+                    // `-debugChatSettings <response|settings>`는 헤더의 모델 버튼이나 입력 영역의 설정 버튼을 누른 뒤의 시트를 엽니다.
+                    if hasDetail, !Self.debugChatSendUsed,
+                        let sheet = UserDefaults.standard.string(forKey: "debugChatSettings")
+                    {
+                        Self.debugChatSendUsed = true
+                        store.send(.settings(sheet == "response" ? .openResponse : .openSettings))
+                    }
                     // `-debugChatMenu <history|shortage|delete|deleting|report>`는 메뉴 항목을 누른 뒤의 화면을 엽니다.
                     // 시스템 메뉴 자체는 화면을 눌러야 열려 이 인자로는 열지 않습니다.
                     if hasDetail, !Self.debugChatSendUsed,
@@ -249,6 +291,13 @@ public struct ChatRoomScreen: View {
                     }
                 #endif
             }
+    }
+
+    private func settingsSheetBinding(_ sheet: ChatSettingsSheet) -> Binding<Bool> {
+        Binding(
+            get: { store.state.settings.sheet == sheet },
+            set: { if !$0, store.state.settings.sheet == sheet { store.send(.settings(.close)) } }
+        )
     }
 
     @ViewBuilder
@@ -284,11 +333,17 @@ public struct ChatRoomScreen: View {
                     draft: state.composer,
                     isLocked: state.isGenerating,
                     randomSendAvailability: state.randomSendAvailability,
+                    cost: ChatCostSummary(
+                        cost: store.nextTurnCost,
+                        modelName: state.selectedModel?.name,
+                        longResponse: state.settings.longResponse
+                    ),
                     // 큰 글자에서도 대화가 보이도록 입력 영역은 남은 높이의 일부까지만 자랍니다.
                     maxInputHeight: max(theme.sizes.input, visibleHeight * theme.sizes.chatComposerMaxHeightRatio),
                     endEditingRequest: endEditingRequest,
                     onEditingChange: { isEditing = $0 },
                     onIntent: { store.send(.composer($0)) },
+                    onSettings: { store.send(.settings(.openSettings)) },
                     onSend: { store.send(.send) }
                 )
             }

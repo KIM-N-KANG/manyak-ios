@@ -112,4 +112,75 @@ enum ChatText {
             link
         )
     }
+
+    // MARK: 채팅 응답과 채팅 설정
+
+    static var responseTitle: String { String(localized: "chat_model_title", bundle: .module) }
+    static var modelGroup: String { String(localized: "chat_model_group", bundle: .module) }
+    static var responseLengthGroup: String { String(localized: "chat_response_length_group", bundle: .module) }
+    static var longResponse: String { String(localized: "chat_response_long", bundle: .module) }
+    static var longResponseDescription: String {
+        String(localized: "chat_response_long_description", bundle: .module)
+    }
+    static var modelChangeFailed: String { String(localized: "chat_model_change_failed", bundle: .module) }
+    static var longResponseChangeFailed: String {
+        String(localized: "chat_response_long_change_failed", bundle: .module)
+    }
+
+    /// 앱이 아는 모델만 설명이 있습니다. 모르는 코드는 설명 없이 보입니다.
+    static func modelDescription(code: String) -> String? {
+        switch code {
+        case "LITE": String(localized: "chat_model_lite_description", bundle: .module)
+        case "AURORA": String(localized: "chat_model_aurora_description", bundle: .module)
+        default: nil
+        }
+    }
+
+    static var settingsTitle: String { String(localized: "chat_settings_title", bundle: .module) }
+    static var settingsOpen: String { String(localized: "chat_settings_open", bundle: .module) }
+    static var featuresGroup: String { String(localized: "chat_settings_group_features", bundle: .module) }
+    static var inputModeGroup: String { String(localized: "chat_settings_group_input_mode", bundle: .module) }
+    static var realtimeImage: String { String(localized: "chat_settings_realtime_image", bundle: .module) }
+    static var realtimeImageDescription: String {
+        String(localized: "chat_settings_realtime_image_description", bundle: .module)
+    }
+    static var realtimeImageNotice: String {
+        String(localized: "chat_settings_realtime_image_notice", bundle: .module)
+    }
+    static var realtimeImageNoticeMessage: String {
+        String(localized: "chat_settings_realtime_image_notice_message", bundle: .module)
+    }
+    static var choicesSetting: String { String(localized: "chat_settings_choices", bundle: .module) }
+    static var choicesSettingDescription: String {
+        String(localized: "chat_settings_choices_description", bundle: .module)
+    }
+    static var blockInput: String { String(localized: "chat_settings_block_input", bundle: .module) }
+    static var blockInputDescription: String {
+        String(localized: "chat_settings_block_input_description", bundle: .module)
+    }
+    static var imageGuideTitle: String { String(localized: "chat_realtime_image_nudge_title", bundle: .module) }
+    static var imageGuideDescription: String {
+        String(localized: "chat_realtime_image_nudge_description", bundle: .module)
+    }
+    static var imageGuideConfirm: String { String(localized: "chat_realtime_image_nudge_confirm", bundle: .module) }
+
+    // MARK: 비용
+
+    static var costOpen: String { String(localized: "chat_turn_cost_info_open", bundle: .module) }
+    static var costTitle: String { String(localized: "chat_turn_cost_info_title", bundle: .module) }
+    static var costTurn: String { String(localized: "chat_turn_cost_info_turn", bundle: .module) }
+    static var costTotal: String { String(localized: "chat_turn_cost_info_total", bundle: .module) }
+    static var trialUnlimited: String { String(localized: "chat_turn_cost_info_trial_unlimited", bundle: .module) }
+
+    static func credits(_ amount: String) -> String {
+        String(format: String(localized: "chat_composer_turn_credit_cost", bundle: .module), amount)
+    }
+
+    static func modelWithLongResponse(_ name: String) -> String {
+        String(format: String(localized: "chat_turn_cost_info_model_long_response", bundle: .module), name)
+    }
+
+    static func trialRemaining(_ count: Int) -> String {
+        String(format: String(localized: "chat_turn_cost_info_trial_remaining", bundle: .module), count)
+    }
 }
