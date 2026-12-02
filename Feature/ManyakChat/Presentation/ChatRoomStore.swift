@@ -437,8 +437,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
 
     private func openImage(_ url: URL, isCharacter: Bool) async {
         await awaitDispatchedEvents()
-        guard ManyakImageURL.characterImage(url.absoluteString) != nil, state.detail?.contains(imageURL: url) == true
-        else { return }
+        guard ManyakImageURL.characterImage(url.absoluteString) != nil, state.showsImage(url) else { return }
         // 인물 이미지만 셉니다. 장면 이미지는 뷰어만 엽니다.
         if isCharacter { analytics.track(.chatCharacterImageClicked(chatId: chatId)) }
         dispatch(.imageViewerChanged(url))
@@ -489,6 +488,12 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
     }
 
     public override nonisolated static func reduce(_ state: ChatRoomState, _ event: ChatRoomEvent) -> ChatRoomState {
+        var reduced = reduced(state, event)
+        reduced.closeViewerIfImageGone(since: state)
+        return reduced
+    }
+
+    private nonisolated static func reduced(_ state: ChatRoomState, _ event: ChatRoomEvent) -> ChatRoomState {
         var state = state
         switch event {
         case .loadStarted:
@@ -496,8 +501,6 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         case .loaded(let detail):
             state.loadFailed = false
             state.detail = detail
-            // 새 상세에서 사라진 그림의 뷰어는 닫습니다.
-            if let url = state.imageViewerURL, !detail.contains(imageURL: url) { state.imageViewerURL = nil }
             // 응답 설정은 진입 때 상세에서 한 번 받고 그 뒤로는 사용자가 고른 값이 기준입니다.
             state.settings.model = detail.model
             state.settings.longResponse = detail.longResponse

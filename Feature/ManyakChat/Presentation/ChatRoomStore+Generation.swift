@@ -1,6 +1,7 @@
 import Foundation
 import ManyakAnalytics
 import ManyakCommon
+import ManyakDesignSystem
 
 /// 채워 넣은 추천입니다. 위치는 서버 목록의 순번(0부터)입니다.
 struct ChatFilledSuggestion: Equatable, Sendable {
@@ -414,6 +415,13 @@ public struct ChatGenerationView: Equatable, Sendable {
         }
     }
 
+    /// 진행 조각의 이미지 주소입니다. 받을 때 허용 주소만 조각으로 남깁니다.
+    var imageURLs: [URL] {
+        pieces.compactMap { piece in
+            if case .image(_, let url) = piece { ManyakImageURL.characterImage(url) } else { nil }
+        }
+    }
+
     mutating func append(token: String) {
         guard !token.isEmpty else { return }
         if case .text(let text) = pieces.last {
@@ -428,4 +436,21 @@ public struct ChatGenerationView: Equatable, Sendable {
 public enum ChatStreamPiece: Equatable, Sendable {
     case text(String)
     case image(name: String, url: String)
+}
+
+extension ChatRoomState {
+    /// 확정 본문이나 진행 조각에 이 그림이 있는지입니다. 뷰어는 화면에 그린 그림만 엽니다.
+    func showsImage(_ url: URL) -> Bool {
+        generation?.imageURLs.contains(url) == true || detail?.contains(imageURL: url) == true
+    }
+
+    /// 다시 읽은 상세나 처음부터 다시 받는 진행 조각에서 그림이 사라지면 그 뷰어도 닫습니다.
+    /// 글자 조각마다 본문 전체를 다시 나누지 않도록 상세나 진행 이미지가 바뀌었을 때만 봅니다.
+    mutating func closeViewerIfImageGone(since previous: ChatRoomState) {
+        guard let url = imageViewerURL,
+            detail != previous.detail || generation?.imageURLs != previous.generation?.imageURLs,
+            !showsImage(url)
+        else { return }
+        imageViewerURL = nil
+    }
 }
