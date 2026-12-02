@@ -9,6 +9,8 @@ public enum ChatRoomDestination: Equatable, Sendable {
     case creditCharge
     /// 지금 방을 새 방으로 바꿉니다.
     case replaceChat(chatId: String)
+    /// 포크한 새 방을 같은 탭 스택의 지금 방 위에 쌓습니다.
+    case forkedChat(chatId: String)
     /// 지운 방을 걷고 채팅 탭 루트로 갑니다.
     case chatDeleted
 }
@@ -95,6 +97,8 @@ public struct ChatRoomScreen: View {
                     case .openCreditCharge: onNavigate(.creditCharge)
                     case .openChat(let chatId): onNavigate(.replaceChat(chatId: chatId))
                     case .newChatFailed: toast?.show(ChatText.newChatFailed, length: .short)
+                    case .openForkedChat(let chatId): onNavigate(.forkedChat(chatId: chatId))
+                    case .forkFailed: toast?.show(ChatText.forkFailed, length: .short)
                     case .share(let message): shareMessage = message
                     case .shareFailed: toast?.show(ChatText.shareFailed, length: .short)
                     case .deleted:
@@ -278,6 +282,18 @@ public struct ChatRoomScreen: View {
                             store.send(.turn(.confirm(.edit(turnId: turnId, userInput: edited, laterTurnCount: later))))
                         }
                     }
+                    // `-debugChatFork <ask|confirm>`은 `-debugChatForkTurn <순번>`(기본은 첫 턴) 턴의 여기서 새 채팅을 눌러
+                    // 확인 창을 열고, confirm이면 확정합니다.
+                    if hasDetail, !Self.debugChatSendUsed,
+                        let mode = UserDefaults.standard.string(forKey: "debugChatFork"),
+                        let turns = store.state.detail?.turns, !turns.isEmpty
+                    {
+                        Self.debugChatSendUsed = true
+                        let order = UserDefaults.standard.integer(forKey: "debugChatForkTurn")
+                        let turnId = turns[min(max(order - 1, 0), turns.count - 1)].id
+                        store.send(.turn(.fork(turnId: turnId)))
+                        if mode == "confirm" { store.send(.turn(.confirm(.fork(turnId: turnId)))) }
+                    }
                     // `-debugChatSettings <response|settings>`는 헤더의 모델 버튼이나 입력 영역의 설정 버튼을 누른 뒤의 시트를 엽니다.
                     if hasDetail, !Self.debugChatSendUsed,
                         let sheet = UserDefaults.standard.string(forKey: "debugChatSettings")
@@ -327,6 +343,7 @@ public struct ChatRoomScreen: View {
                 anchor: state.transcriptAnchor,
                 keepsSpaceAfterGeneration: state.lastGenerationConfirmed,
                 isLocked: state.isGenerating,
+                isForking: state.isForking,
                 regenerableTurnId: state.regenerableTurnId,
                 editing: state.editing,
                 endEditingRequest: endEditingRequest,

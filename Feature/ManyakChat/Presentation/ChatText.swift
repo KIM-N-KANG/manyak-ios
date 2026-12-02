@@ -79,6 +79,13 @@ enum ChatText {
     static func editLaterTurns(_ count: Int) -> String {
         String(format: String(localized: "chat_room_edit_confirm_later_turns", bundle: .module), count)
     }
+    static var fork: String { String(localized: "chat_room_fork", bundle: .module) }
+    static var forkConfirmTitle: String { String(localized: "chat_room_fork_confirm_title", bundle: .module) }
+    static var forkConfirmDescription: String {
+        String(localized: "chat_room_fork_confirm_description", bundle: .module)
+    }
+    static var forkConfirm: String { String(localized: "chat_room_fork_confirm_confirm", bundle: .module) }
+    static var forkFailed: String { String(localized: "chat_room_fork_failed", bundle: .module) }
 
     // MARK: 메뉴
 

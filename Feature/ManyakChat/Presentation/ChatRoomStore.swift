@@ -65,6 +65,7 @@ public enum ChatRoomEvent: Sendable {
     case turnConfirmationChanged(ChatTurnConfirmation?)
     case editingChanged(ChatTurnEditing?)
     case editDraftChanged(turnId: Int64, text: String)
+    case forkChanged(inProgress: Bool)
     case menu(ChatMenuEvent)
     case shortage(CreditShortageEvent)
     case report(StoryReportEvent)
@@ -101,6 +102,9 @@ public enum ChatRoomEffect: Equatable, Sendable {
     /// 새 채팅으로 지금 방을 바꿉니다.
     case openChat(chatId: String)
     case newChatFailed
+    /// 포크한 새 채팅을 지금 방 위에 쌓습니다. 뒤로 가면 지금 방입니다.
+    case openForkedChat(chatId: String)
+    case forkFailed
     /// 시스템 공유 시트를 엽니다.
     case share(ChatShareMessage)
     case shareFailed
@@ -140,6 +144,8 @@ public struct ChatRoomState: Equatable, Sendable {
     var pendingTurnConfirmation: ChatTurnConfirmation?
     /// 사용자 입력을 그 자리에서 고치는 중인 턴입니다. 수정이 끝나 대상 턴이 상세에서 사라질 때만 비웁니다.
     var editing: ChatTurnEditing?
+    /// 포크 요청 중입니다. 포크 버튼만 잠급니다.
+    var isForking = false
     /// 시작한 생성의 수입니다. 앞 생성이 끝나자마자 같은 자리에서 다음 생성을 이어받아도 새 생성으로 알아봅니다.
     var generationSerial = 0
     /// 마지막으로 끝난 생성이 응답을 확정했습니다. 실패, 거절과 크레딧 부족이면 거짓입니다.
@@ -224,6 +230,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         case generation
         case choices
         case newChat
+        case fork
         case share
         case delete
         case credit
@@ -496,7 +503,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             reduceGeneration(&state, event)
         case .choicesProgressChanged, .choicesLoaded, .suggestionFilled, .fillConfirmationChanged:
             reduceSuggestions(&state, event)
-        case .turnConfirmationChanged, .editingChanged, .editDraftChanged:
+        case .turnConfirmationChanged, .editingChanged, .editDraftChanged, .forkChanged:
             reduceTurn(&state, event)
         case .menu(let event):
             state.menu = ChatMenuState.reduced(state.menu, event)
