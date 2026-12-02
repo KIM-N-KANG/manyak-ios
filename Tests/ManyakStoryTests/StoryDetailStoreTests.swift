@@ -53,14 +53,17 @@ struct StoryDetailStoreTests {
     func likeIsOptimistic() async {
         let (store, effects) = await loaded()
         store.send(.toggleLike)
-        #expect(await waitUntil { store.state.detail?.isLiked == true && store.state.detail?.likeCount == 3 })
+        #expect(await waitUntil { store.state.detail?.isLiked == true })
+        // 낙관 반영과 잠금은 한 Event라 어느 한쪽만 보이는 순간이 없습니다.
+        #expect(store.state.detail?.likeCount == 3)
         #expect(store.state.isTogglingLike)
         #expect(await waitUntil { likes.calls.waitingCount == 1 })
         likes.calls.resolve(.failure(.network))
-        #expect(await waitUntil { effects.received == [.likeFailed] })
-        #expect(store.state.detail?.isLiked == false)
+        // Effect와 Event는 서로 다른 통로라 알림이 먼저 닿아도 state는 아직일 수 있습니다.
+        #expect(await waitUntil { store.state.detail?.isLiked == false })
         #expect(store.state.detail?.likeCount == 2)
         #expect(!store.state.isTogglingLike)
+        #expect(await waitUntil { effects.received == [.likeFailed] })
         #expect(likes.requests == [true])
     }
 

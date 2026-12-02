@@ -52,7 +52,8 @@ public enum StoryDetailOption: Equatable, Sendable {
 }
 
 public enum StoryDetailEvent: Sendable {
-    case likeChanged(isLiked: Bool, likeCount: Int)
+    /// 좋아요 값과 요청 중 잠금을 한 번에 바꿔 둘 중 하나만 바뀐 상태가 보이지 않게 합니다.
+    case likeChanged((isLiked: Bool, likeCount: Int), isRequesting: Bool)
     case likeRequestChanged(Bool)
     case optionsChanged(Bool)
     case pendingOptionChanged(StoryDetailOption?)
@@ -398,23 +399,22 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         await awaitDispatchedEvents()
         guard state.canLike, let detail = state.detail else { return }
         let previous = (isLiked: detail.isLiked, likeCount: detail.likeCount)
-        let liked = !previous.isLiked
+        let next = (isLiked: !detail.isLiked, likeCount: max(0, detail.likeCount + (detail.isLiked ? -1 : 1)))
         // 진행 중인 다시 읽기가 응답 전 값으로 낙관 반영을 덮지 않게 멈춥니다.
         cancel(Work.load)
-        dispatch(.likeChanged(isLiked: liked, likeCount: max(0, previous.likeCount + (liked ? 1 : -1))))
         let likes = likes
         let clock = clock
         let storyId = storyId
         let started = launch(Work.like) { output throws(CancellationError) in
-            if case .failure = try await likes.setLiked(liked, storyId: storyId) {
-                await output.send(.likeChanged(isLiked: previous.isLiked, likeCount: previous.likeCount))
+            if case .failure = try await likes.setLiked(next.isLiked, storyId: storyId) {
+                await output.send(.likeChanged(previous, isRequesting: false))
                 await output.emit(.likeFailed)
             }
             await output.send(.likeRequestChanged(false))
             // 응답 뒤에도 잠깐 작업을 남겨 그동안 온 누르기를 버립니다.
             try await clock.sleep(for: Self.likeCooldown)
         }
-        if started { dispatch(.likeRequestChanged(true)) }
+        if started { dispatch(.likeChanged(next, isRequesting: true)) }
     }
 
     private func handleOptions(_ intent: StoryDetailIntent) async {
@@ -516,10 +516,11 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
     ) -> StoryDetailState {
         var state = state
         switch event {
-        case .likeChanged(let isLiked, let likeCount):
-            state.detail = state.detail?.withLike(isLiked: isLiked, likeCount: likeCount)
-        case .likeRequestChanged(let isRunning):
-            state.isTogglingLike = isRunning
+        case .likeChanged(let like, let isRequesting):
+            state.detail = state.detail?.withLike(isLiked: like.isLiked, likeCount: like.likeCount)
+            state.isTogglingLike = isRequesting
+        case .likeRequestChanged(let isRequesting):
+            state.isTogglingLike = isRequesting
         case .optionsChanged(let isPresented):
             state.isOptionsPresented = isPresented
         case .pendingOptionChanged(let option):
