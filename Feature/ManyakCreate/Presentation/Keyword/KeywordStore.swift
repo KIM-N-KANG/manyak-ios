@@ -367,7 +367,7 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
         if notify { dispatch(.draftSaveChanged(DraftSaveState(status: .saving))) }
         saveCount += 1
         let snapshot = state.snapshot
-        let (sessions, drafts, draftId, clock) = (sessions, drafts, draftId, clock)
+        let (sessions, drafts, draftId, clock, analytics) = (sessions, drafts, draftId, clock, analytics)
         launch(Work.draftSave(saveCount)) { [weak self] output throws(CancellationError) in
             let result = await sessions.saveKeywords(
                 snapshot,
@@ -375,7 +375,10 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
                 storage: drafts,
                 overwriting: overwriting
             )
-            if case .saved = result { await output.send(.draftSaved(snapshot)) }
+            if case .saved = result {
+                analytics.track(.createDraftSaved(step: "keyword"))
+                await output.send(.draftSaved(snapshot))
+            }
             guard notify else { return }
             let (next, notice) = DraftSaveState.after(result)
             await output.send(.draftSaveChanged(next))

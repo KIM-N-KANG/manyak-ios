@@ -314,9 +314,10 @@ public final class AdditionalInfoStore: MviStore<
     private func saveDraft(notify: Bool, overwriting: Int64? = nil) {
         if notify { dispatch(.draftSaveChanged(DraftSaveState(status: .saving))) }
         saveCount += 1
-        let (sessions, records, draftId, clock) = (sessions, records, draftId, clock)
+        let (sessions, records, draftId, clock, analytics) = (sessions, records, draftId, clock, analytics)
         launch(Work.draftSave(saveCount)) { [weak self] output throws(CancellationError) in
             let result = await sessions.saveStorylines(draftId: draftId, storage: records, overwriting: overwriting)
+            if case .saved = result { analytics.track(.createDraftSaved(step: "additional-info")) }
             guard notify else { return }
             let (next, notice) = DraftSaveState.after(result)
             await output.send(.draftSaveChanged(next))

@@ -229,6 +229,7 @@ final class FakeServerDrafts: ServerDraftList, Sendable {
         var detailFails = false
         var saveResults: [DomainResult<Int64>] = []
         var saved: [(id: String, body: SimpleDraftSaveBody)] = []
+        var saveDelay: Duration?
     }
 
     private let state = Mutex(State())
@@ -248,6 +249,11 @@ final class FakeServerDrafts: ServerDraftList, Sendable {
         set { state.withLock { $0.saveResults = newValue } }
     }
     var saved: [(id: String, body: SimpleDraftSaveBody)] { state.withLock { $0.saved } }
+    /// 저장 요청을 받은 뒤 응답까지 걸리는 시간입니다.
+    var saveDelay: Duration? {
+        get { state.withLock { $0.saveDelay } }
+        set { state.withLock { $0.saveDelay = newValue } }
+    }
 
     func draft(id: String) async throws(CancellationError) -> DomainResult<ServerDraftDetail> {
         state.withLock { state in
@@ -260,11 +266,14 @@ final class FakeServerDrafts: ServerDraftList, Sendable {
     }
 
     func saveDraft(id: String, body: SimpleDraftSaveBody) async throws(CancellationError) -> DomainResult<Int64> {
-        state.withLock { state in
+        let (result, delay) = state.withLock { state in
             state.saved.append((id, body))
-            if !state.saveResults.isEmpty { return state.saveResults.removeFirst() }
-            return .success(Int64(state.saved.count))
+            let result: DomainResult<Int64> =
+                state.saveResults.isEmpty ? .success(Int64(state.saved.count)) : state.saveResults.removeFirst()
+            return (result, state.saveDelay)
         }
+        if let delay { try? await Task.sleep(for: delay) }
+        return result
     }
 
     var cards: [ServerDraftCard] {

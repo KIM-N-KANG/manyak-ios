@@ -39,7 +39,8 @@ extension CreationProgressRepository: SimpleDraftStorage {
         // 입력을 모두 지운 저장은 서버 초안을 지웁니다.
         guard snapshot.hasInput else {
             guard version > 0 else { return .saved(serverDraftVersion: 0) }
-            guard case .success = try? await serverDrafts.deleteDraft(id: draftId) else { return .failed(.general) }
+            guard await deleteServerDraft(draftId, ownerId: ownerId) else { return .failed(.general) }
+            publish(.recordsChanged)
             return .saved(serverDraftVersion: 0)
         }
         return await put(draftId: draftId, body: .keyword(snapshot, baseVersion: version == 0 ? nil : version))

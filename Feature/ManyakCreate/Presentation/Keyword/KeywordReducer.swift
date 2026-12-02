@@ -77,6 +77,10 @@ enum KeywordReducer {
                 let known = state.genres.filter(catalog.contains)
                 if known.count != state.genres.count { state.needsGenreReselection = true }
                 state.genres = Array(known.prefix(KeywordState.genreMax))
+                // 불러온 초안의 기준도 같이 걸러야 걸러진 장르만으로 저장할 것이 생기지 않습니다.
+                state.savedSnapshot.selectedGenreTagIds = Array(
+                    state.savedSnapshot.selectedGenreTagIds.filter(catalog.contains).prefix(KeywordState.genreMax)
+                )
                 // 빈 검색어로 메뉴를 연 채 기다렸으면 받은 전체 목록으로 채웁니다.
                 if state.genreMenuOpen, state.genreQuery.isEmpty {
                     state.genreResults = catalog.genres
@@ -207,7 +211,11 @@ enum KeywordReducer {
 
     private static func fill(_ state: inout KeywordState, _ snapshot: KeywordDraftSnapshot) {
         state.genres = snapshot.selectedGenreTagIds
-        if let catalog = state.catalog { state.genres = state.genres.filter(catalog.contains) }
+        if let catalog = state.catalog {
+            let known = state.genres.filter(catalog.contains)
+            if known.count != state.genres.count { state.needsGenreReselection = true }
+            state.genres = Array(known.prefix(KeywordState.genreMax))
+        }
         state.legacyCustomGenres = snapshot.customGenreTags
         state.protagonist = snapshot.protagonist
         state.supporting = snapshot.supportingCharacters.enumerated().map { index, character in

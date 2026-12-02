@@ -266,9 +266,11 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         recoveryTarget = nil
         cancel(Work.recovery)
         beginGenerating()
-        let version = sessions.serverDraftVersion
-        let (requests, records, draftId) = (requests, records, draftId)
+        let (requests, records, sessions, draftId) = (requests, records, sessions, draftId)
         launch(Work.generate) { [weak self] output throws(CancellationError) in
+            // 앞서 시작한 임시 저장이 끝난 뒤 기록해야 저장이 생성 중 기록을 지우거나 덮지 않고 그 저장의 version을 씁니다.
+            await sessions.settleSaves()
+            let version = await sessions.serverDraftVersion
             // 응답을 잃어도 이어 가도록 보내기 전에 기록합니다. 기록하지 못하면 보내지 않습니다.
             guard await records.saveGenerating(draftId: draftId, command: command, serverDraftVersion: version) else {
                 // 쓰지 못한 기록은 그 전 상태 그대로라 건드리지 않습니다.
@@ -520,9 +522,10 @@ extension StorylineStore {
         guard !isGenerating else { return }
         if notify { dispatch(.draftSaveChanged(DraftSaveState(status: .saving))) }
         saveCount += 1
-        let (sessions, records, draftId, clock) = (sessions, records, draftId, clock)
+        let (sessions, records, draftId, clock, analytics) = (sessions, records, draftId, clock, analytics)
         launch(Work.draftSave(saveCount)) { [weak self] output throws(CancellationError) in
             let result = await sessions.saveStorylines(draftId: draftId, storage: records, overwriting: overwriting)
+            if case .saved = result { analytics.track(.createDraftSaved(step: "storyline-select")) }
             guard notify else { return }
             let (next, notice) = DraftSaveState.after(result)
             await output.send(.draftSaveChanged(next))

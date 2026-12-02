@@ -140,7 +140,7 @@ public final class CreationProgressRepository: CreationProgressAccess, UserScope
         for continuation in subscribers.values { continuation.yield(change) }
     }
 
-    private func deleteServerDraft(_ draftId: String, ownerId: String) async -> Bool {
+    func deleteServerDraft(_ draftId: String, ownerId: String) async -> Bool {
         guard case .success = try? await serverDrafts.deleteDraft(id: draftId) else { return false }
         if serverCache?.ownerId == ownerId {
             serverCache?.cards.removeAll { $0.draftId == draftId }

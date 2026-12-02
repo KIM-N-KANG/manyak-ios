@@ -155,6 +155,14 @@ public final class SimpleCreationSessions: UserScopedStore {
         }
     }
 
+    /// 시작한 임시 저장이 모두 끝날 때까지 기다립니다. 기다리는 사이 줄에 선 저장도 기다립니다.
+    func settleSaves() async {
+        while let pending = lastSave {
+            await pending.value
+            if lastSave == pending { return }
+        }
+    }
+
     /// 저장을 한 번에 하나씩 처리합니다. 화면이 사라져 부른 작업이 취소돼도 보낸 저장은 끝까지 기다립니다.
     private func serialized(
         _ work: @escaping @MainActor () async -> DraftSaveResult?

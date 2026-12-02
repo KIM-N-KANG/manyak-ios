@@ -298,6 +298,7 @@ struct SimpleDraftSaveStoreTests {
     private let sessions = SimpleCreationSessions()
     private let clock = ManualClock()
     private let server = FakeServerDrafts()
+    private let requests = FakeStorylineRequests()
     private let database: CreationRecordStore
     private let repository: CreationProgressRepository
 
@@ -313,7 +314,7 @@ struct SimpleDraftSaveStoreTests {
         let store = StorylineStore(
             draftId: "d1",
             resume: resume,
-            requests: FakeStorylineRequests(),
+            requests: requests,
             records: repository,
             catalog: catalog,
             sessions: sessions,
@@ -372,6 +373,7 @@ struct SimpleDraftSaveStoreTests {
         #expect(server.saved.count == 1)
         #expect(sessions.serverDraftVersion == 1)
         #expect(try await database.pendingCreations(ownerId: "a").isEmpty)
+        #expect(analytics.names.filter { $0 == "client_storyCreate_draftSaved" }.count == 1)
 
         store.send(.selectTab(0))
         #expect(await waitUntil { sessions.hasUnsavedStorylines(draftId: "d1") })
@@ -380,6 +382,21 @@ struct SimpleDraftSaveStoreTests {
         clock.advance(by: .seconds(2))
         #expect(await waitUntil { store.state.draftSave.status == .idle })
         #expect(store.canSaveDraft)
+    }
+
+    @Test("다시 만들기는 진행 중인 임시 저장이 끝난 뒤 그 version으로 생성 중을 기록해 저장이 기록을 지우지 않는다")
+    func generationWaitsForSave() async throws {
+        let (store, _) = await resumedStoryline()
+        server.saveDelay = .milliseconds(100)
+        requests.holdsGenerate = true
+        store.send(.selectTab(1))
+        store.send(.saveDraft)
+        #expect(await waitUntil { server.saved.count == 1 })
+        store.send(.regenerate)
+        #expect(await waitUntil(timeout: .seconds(2)) { !requests.generated.isEmpty })
+        let row = try await database.pendingCreation(draftId: "d1", ownerId: "a")
+        #expect(row?.stage == .storylineGeneration)
+        #expect(row?.serverDraftVersion == 1)
     }
 
     @Test("충돌이면 확인을 기다리고 덮어쓰기는 서버의 지금 version으로 저장한다")
@@ -473,6 +490,7 @@ struct SimpleDraftSaveStoreTests {
         #expect(server.saved.map(\.body.baseVersion) == [3, 4])
         #expect(sessions.serverDraftVersion == 5)
         #expect(!store.state.hasUnsavedChanges)
+        #expect(analytics.names.filter { $0 == "client_storyCreate_draftSaved" }.count == 2)
     }
 
     @Test("카드로 연 키워드 초안이 없으면 알리고 빈 입력으로 시작한다")
