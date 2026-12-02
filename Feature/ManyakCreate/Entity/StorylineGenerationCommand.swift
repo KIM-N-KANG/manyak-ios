@@ -69,6 +69,45 @@ public struct StorylineGenerationCommand: Equatable, Codable, Sendable {
         self.isRegenerated = isRegenerated
     }
 
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        requestId = try container.decode(String.self, forKey: .requestId)
+        genreTagIds = (try? container.decodeIfPresent([Int64].self, forKey: .genreTagIds)) ?? []
+        customGenreTags = (try? container.decodeIfPresent([String].self, forKey: .customGenreTags)) ?? []
+        protagonist = try container.decode(Character.self, forKey: .protagonist)
+        supportingCharacters =
+            (try? container.decodeIfPresent([Character].self, forKey: .supportingCharacters)) ?? []
+        parentCreationId = try? container.decodeIfPresent(String.self, forKey: .parentCreationId)
+        isRegenerated = (try? container.decodeIfPresent(Bool.self, forKey: .isRegenerated)) ?? false
+    }
+
+    /// 이 요청의 결과를 다시 만드는 새 요청입니다. 입력은 그대로 쓰고 부모는 이 요청입니다.
+    func regenerated(requestId: String) -> StorylineGenerationCommand {
+        var next = self
+        next.requestId = requestId
+        next.parentCreationId = self.requestId
+        next.isRegenerated = true
+        return next
+    }
+
+    /// 내용 거절로 키워드 단계에 돌아갈 때 채울 입력입니다. 요청에 실린 선택만 돌아옵니다.
+    var keywordSnapshot: KeywordDraftSnapshot {
+        func character(_ value: Character) -> KeywordCharacter {
+            KeywordCharacter(
+                name: value.name ?? "",
+                gender: value.gender,
+                selectedTagIds: value.featureTagIds,
+                customTags: value.customTags.map { CustomKeyword(name: $0, selected: true) }
+            )
+        }
+        var snapshot = KeywordDraftSnapshot()
+        snapshot.selectedGenreTagIds = genreTagIds
+        snapshot.customGenreTags = customGenreTags.map { CustomKeyword(name: $0, selected: true) }
+        snapshot.protagonist = character(protagonist)
+        snapshot.supportingCharacters = supportingCharacters.map(character)
+        return snapshot
+    }
+
     /// 키워드 입력으로 새 생성 요청을 만듭니다. 비운 주변 인물도 넣어 서버가 채우게 합니다.
     init(requestId: String, keywords: KeywordDraftSnapshot) {
         self.init(

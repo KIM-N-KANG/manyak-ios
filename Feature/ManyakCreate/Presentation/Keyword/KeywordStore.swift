@@ -57,6 +57,8 @@ public enum KeywordEvent: Sendable {
     case collapseToggled(Int)
     case generateAttempted
     case generationStarted
+    /// 스토리라인 단계가 내용 거절로 돌려보낸 선택 입력입니다.
+    case rejectedInputRestored(KeywordDraftSnapshot)
 }
 
 public enum KeywordEffect: Equatable, Sendable {
@@ -132,6 +134,9 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
     private func appeared() {
         guard !hasAppeared else { return }
         hasAppeared = true
+        if let rejected = sessions.takeRejectedKeywords(draftId: draftId) {
+            dispatch(.rejectedInputRestored(rejected))
+        }
         analytics.track(.createViewed)
         analytics.track(.createStepViewed(name: "keyword", number: 1))
         loadTags()

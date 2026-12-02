@@ -119,6 +119,12 @@ public struct ManyakSizes: Sendable {
     public let generationDotGap: CGFloat
     /// 1pt. 마스코트 무대 바탕 점의 반지름
     public let generationDotRadius: CGFloat
+    /// 4pt. 제작 대기 문구 앞 점의 지름
+    public let phraseDot: CGFloat
+    /// 3pt. 제작 대기 문구 앞 점이 떠오르는 높이
+    public let phraseDotLift: CGFloat
+    /// 8pt. 제작 대기 문구 글자와 지연 힌트가 떠오르는 거리
+    public let phraseRise: CGFloat
     /// 288pt. 채팅 안내 투어 카드의 폭
     public let tourCardWidth: CGFloat
     /// 6pt. 채팅 안내 투어 카드의 단계 점 지름
@@ -233,6 +239,9 @@ public struct ManyakSizes: Sendable {
         shimmerBandHalfWidth: 60,
         generationDotGap: 10,
         generationDotRadius: 1,
+        phraseDot: 4,
+        phraseDotLift: 3,
+        phraseRise: 8,
         tourCardWidth: 288,
         tourStepDot: 6,
         mascotAvatar: 48,
@@ -327,6 +336,15 @@ public struct ManyakMotion: Sendable {
     public let cyclingPhraseMillis: Int
     /// 채팅 "다음 내용 준비 중" 위를 반짝임 띠가 한 번 지나가는 시간입니다.
     public let writingShimmerMillis: Int
+    /// 제작 대기 문구가 바뀔 때 글자마다 늦게 떠오르는 간격입니다.
+    public let phraseLetterStaggerMillis: Int
+    /// 제작 대기 문구 앞 점 세 개가 한 번 떠올랐다 내려오는 주기와 점마다 늦는 시간입니다.
+    public let phraseDotCycleMillis: Int
+    public let phraseDotDelayMillis: Int
+    /// 제작 지연 힌트의 구분선 뒤 문구가 나오기까지의 범위와 나타나는 시간입니다.
+    public let hintRevealMinMillis: Int
+    public let hintRevealMaxMillis: Int
+    public let hintEnterMillis: Int
 
     static let standard = ManyakMotion(
         elementEnterMillis: 200,
@@ -349,7 +367,13 @@ public struct ManyakMotion: Sendable {
         tileSwapStartScale: 0.96,
         shimmerCycleMillis: 4000,
         cyclingPhraseMillis: 4000,
-        writingShimmerMillis: 2000
+        writingShimmerMillis: 2000,
+        phraseLetterStaggerMillis: 25,
+        phraseDotCycleMillis: 1000,
+        phraseDotDelayMillis: 160,
+        hintRevealMinMillis: 1000,
+        hintRevealMaxMillis: 2000,
+        hintEnterMillis: 500
     )
 
     /// 행을 펼치고 접는 튕김 없는 스프링입니다. 채팅 시작 시트의 행과 접는 입력이 씁니다.

@@ -35,4 +35,38 @@ extension AnalyticsEvent {
     static func methodOptionSelected(_ method: String) -> AnalyticsEvent {
         AnalyticsEvent("client_storyCreate_methodOption_selected", ["method": .string(method)])
     }
+
+    // 스토리라인 단계입니다. `creation_id`는 생성 결과의 simpleCreationId이고 결과가 없으면 보내지 않습니다.
+
+    static func storylineTabSelected(creationId: Int64, position: Int) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_storyCreate_storylineTab_selected",
+            ["creation_id": .string(String(creationId)), "position": .int(position)]
+        )
+    }
+
+    static func storylineRatingClicked(storylineId: Int64, rating: StorylineRating, isActive: Bool) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_storyCreate_storylineRating_clicked",
+            [
+                "storyline_id": .string(String(storylineId)), "rating": .string(rating.rawValue),
+                "active": .bool(isActive),
+            ]
+        )
+    }
+
+    static func regenerateClicked(creationId: Int64) -> AnalyticsEvent {
+        AnalyticsEvent("client_storyCreate_regenerateButton_clicked", ["creation_id": .string(String(creationId))])
+    }
+
+    static func selectedTagsClicked(creationId: Int64) -> AnalyticsEvent {
+        AnalyticsEvent("client_storyCreate_selectedTagsButton_clicked", ["creation_id": .string(String(creationId))])
+    }
+
+    static func storylineOptionSelected(creationId: Int64, position: Int) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_storyCreate_storylineOption_selected",
+            ["creation_id": .string(String(creationId)), "position": .int(position)]
+        )
+    }
 }
