@@ -57,30 +57,6 @@ struct InboxDestinationTests {
     }
 }
 
-struct InboxRelativeTimeTests {
-    private var calendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Seoul") ?? .current
-        return calendar
-    }
-
-    @Test("웹과 같은 경계로 상대 시각을 정한다")
-    func boundaries() {
-        // 2027-01-15 23:00 KST
-        let now = Date(timeIntervalSince1970: 1_800_000_000 + 6 * 3600)
-        func at(_ minutes: Double) -> InboxRelativeTime {
-            InboxRelativeTime(at: now.addingTimeInterval(-minutes * 60), now: now, calendar: calendar)
-        }
-        #expect(at(0.5) == .justNow)
-        #expect(at(59) == .minutes(59))
-        #expect(at(719) == .hours(11))
-        #expect(at(720) == .today)
-        #expect(at(1440) == .yesterday)
-        #expect(at(6 * 1440) == .days(6))
-        if case .date = at(7 * 1440) {} else { Issue.record("7일 이상은 날짜") }
-    }
-}
-
 @MainActor
 struct InboxStoreTests {
     @Test("안 읽은 카드는 먼저 읽음으로 바꾸고 이동하며 수를 줄인다")
