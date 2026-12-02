@@ -69,7 +69,8 @@ public struct ChatRoomScreen: View {
                         ChatRoomMenu(
                             balance: store.credits.memberCredit?.balance,
                             hasStory: state.detail?.hasStory == true,
-                            menu: state.menu
+                            menu: state.menu,
+                            isForking: state.isForking
                         ) { store.send(.menu($0)) }
                         .disabled(state.menu.isDeleting)
                     }
@@ -282,11 +283,11 @@ public struct ChatRoomScreen: View {
                             store.send(.turn(.confirm(.edit(turnId: turnId, userInput: edited, laterTurnCount: later))))
                         }
                     }
-                    // `-debugChatFork <ask|confirm>`은 `-debugChatForkTurn <순번>`(기본은 첫 턴) 턴의 여기서 새 채팅을 눌러
-                    // 확인 창을 열고, confirm이면 확정합니다.
+                    // `-debugChatFork <ask|confirm>`은 응답이 있는 턴 가운데 `-debugChatForkTurn <순번>`(기본은 첫 턴) 턴의
+                    // 여기서 새 채팅을 눌러 확인 창을 열고, confirm이면 확정합니다.
                     if hasDetail, !Self.debugChatSendUsed,
                         let mode = UserDefaults.standard.string(forKey: "debugChatFork"),
-                        let turns = store.state.detail?.turns, !turns.isEmpty
+                        let turns = store.state.detail?.turns.filter({ !$0.aiOutput.isBlank }), !turns.isEmpty
                     {
                         Self.debugChatSendUsed = true
                         let order = UserDefaults.standard.integer(forKey: "debugChatForkTurn")
@@ -343,7 +344,7 @@ public struct ChatRoomScreen: View {
                 anchor: state.transcriptAnchor,
                 keepsSpaceAfterGeneration: state.lastGenerationConfirmed,
                 isLocked: state.isGenerating,
-                isForking: state.isForking,
+                isForkLocked: state.isForkLocked,
                 regenerableTurnId: state.regenerableTurnId,
                 editing: state.editing,
                 endEditingRequest: endEditingRequest,

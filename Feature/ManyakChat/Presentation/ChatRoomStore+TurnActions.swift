@@ -205,10 +205,8 @@ extension ChatRoomStore {
         if started { dispatch(.forkChanged(inProgress: true)) }
     }
 
-    /// 생성과 이어받기 중에는 잠급니다. 새 채팅이나 삭제가 방을 바꾸는 중에 새 방을 쌓으면 어느 방이 남을지 정할 수 없어 막습니다.
     private var canFork: Bool {
-        !state.isGenerating && !isRunning(Work.generation) && !state.isForking && !state.menu.isStartingNewChat
-            && !state.menu.isDeleting
+        !state.isForkLocked && !isRunning(Work.generation)
     }
 
     /// 응답이 있는 확정 턴의 위치입니다. 엔딩에 닿은 턴도 포크할 수 있습니다.
@@ -241,6 +239,12 @@ extension ChatRoomStore {
 }
 
 extension ChatRoomState {
+    /// 포크 버튼을 잠급니다. 생성과 이어받기 중, 포크 요청 중이거나 새 채팅이나 삭제가 방을 바꾸는 중입니다.
+    /// 방을 바꾸는 중에 새 방을 쌓으면 어느 방이 남을지 정할 수 없습니다.
+    var isForkLocked: Bool {
+        isGenerating || isForking || menu.isStartingNewChat || menu.isDeleting
+    }
+
     /// 고치던 턴이 상세에서 사라졌으면 편집을 비웁니다. 수정이 끝나면 서버가 그 턴을 새 턴으로 바꾸므로 여기서 함께 비워집니다.
     /// 방 오류로 상세가 없을 때는 판정하지 않습니다.
     mutating func dropEditingIfTargetGone() {

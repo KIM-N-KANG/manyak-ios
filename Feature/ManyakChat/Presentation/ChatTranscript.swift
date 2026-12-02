@@ -17,8 +17,8 @@ struct ChatTranscript: View {
     var keepsSpaceAfterGeneration = true
     /// 생성 중입니다. 추천과 턴 아래 버튼을 누르지 못하게 합니다.
     var isLocked = false
-    /// 포크 요청 중입니다. 포크 버튼만 잠급니다.
-    var isForking = false
+    /// 포크 버튼을 잠급니다. 생성 중이거나 포크 요청 중이거나 방을 바꾸는 중입니다.
+    var isForkLocked = false
     /// 다시 생성 버튼을 둘 턴입니다.
     var regenerableTurnId: Int64?
     /// 고치는 턴과 고치던 입력입니다. 편집기 항목은 `items`의 `editor`입니다.
@@ -271,7 +271,7 @@ struct ChatTranscript: View {
             ChatAIOutput(content: turn.aiOutput, endingName: turn.reachedEnding, onOpenImage: onOpenImage)
             ChatTurnActionRow(
                 isLocked: isLocked,
-                isForkLocked: isLocked || isForking,
+                isForkLocked: isForkLocked,
                 onRegenerate: turn.id == regenerableTurnId ? { onTurn(.regenerate(turnId: turn.id)) } : nil,
                 onFork: { onTurn(.fork(turnId: turn.id)) }
             )

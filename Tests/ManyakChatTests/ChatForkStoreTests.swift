@@ -128,6 +128,28 @@ struct ChatForkStoreTests {
         #expect(analytics.names.filter { $0 == "client_chat_forkButton_clicked" }.count == 1)
     }
 
+    @Test("포크 확인 알림창은 시작하기가 기본 역할인 확정이다")
+    func confirmationAlertCopy() {
+        let copy = ChatTurnConfirmationCopy(.fork(turnId: 1))
+        #expect(copy.title == ChatText.forkConfirmTitle)
+        #expect(copy.message == ChatText.forkConfirmDescription)
+        #expect(copy.confirm == "시작하기")
+        #expect(!copy.isDestructive)
+    }
+
+    @Test("새 채팅이 방을 바꾸는 중에는 포크 버튼을 잠그고 포크하지 않는다")
+    func lockedWhileStartingNewChat() async {
+        let (store, _) = await opened()
+        store.send(.menu(.newChat))
+        #expect(await waitUntil { store.state.menu.isStartingNewChat })
+        #expect(store.state.isForkLocked)
+        store.send(.turn(.fork(turnId: 1)))
+        store.send(.menu(.openHistory))
+        #expect(await waitUntil { store.state.menu.history != nil })
+        #expect(store.state.pendingTurnConfirmation == nil)
+        #expect(!analytics.names.contains("client_chat_forkButton_clicked"))
+    }
+
     @Test("포크 요청 본문은 복사할 마지막 턴 ID 하나다")
     func requestBody() throws {
         let body = try JSONSerialization.jsonObject(
