@@ -18,6 +18,40 @@ struct ChatFilledSuggestion: Equatable, Sendable {
 
 /// 생성 하나를 시작할 때 고정한 값입니다. 결과를 판정할 때 이 값만 봅니다.
 struct ChatGenerationContext: Sendable {
+    /// 서버가 만들고 있던 생성을 이어받습니다. 보낸 입력이 화면에 없으므로 되살릴 입력이 없습니다.
+    init(resuming generating: GeneratingTurn, in detail: ChatDetail) {
+        let view = ChatGenerationView(resuming: generating, realtimeImage: false)
+        kind = view.kind
+        baseTurnCount = detail.turns.count
+        restoring = nil
+        filled = nil
+        turnNumber = Self.turnNumber(of: view.kind, in: detail)
+    }
+
+    init(
+        kind: ChatGenerationView.Kind,
+        baseTurnCount: Int,
+        restoring: ChatComposerDraft?,
+        filled: ChatFilledSuggestion?,
+        turnNumber: Int
+    ) {
+        self.kind = kind
+        self.baseTurnCount = baseTurnCount
+        self.restoring = restoring
+        self.filled = filled
+        self.turnNumber = turnNumber
+    }
+
+    /// 대신하는 턴이 목록에 있으면 그 순번, 아니면 새 턴 번호입니다.
+    static func turnNumber(of kind: ChatGenerationView.Kind, in detail: ChatDetail) -> Int {
+        switch kind {
+        case .regenerate(let id), .edit(let id):
+            (detail.turns.firstIndex { $0.id == id } ?? detail.turns.count) + 1
+        case .continue:
+            detail.turns.count + 1
+        }
+    }
+
     let kind: ChatGenerationView.Kind
     /// 전송 시점의 확정 턴 수입니다. 결과를 모를 때 새 턴이 저장됐는지 가립니다.
     let baseTurnCount: Int
@@ -100,23 +134,50 @@ extension ChatRoomStore {
         )
         startGeneration(
             ChatGenerationView(kind: .continue, userInput: userInput, realtimeImage: realtimeImage),
-            request: request,
+            first: request,
             context: context
         )
     }
 
-    func startGeneration(_ view: ChatGenerationView, request: ChatStreamRequest, context: ChatGenerationContext) {
-        let streams = streams
+    /// 생성을 따라가고 결과를 확인합니다. 확인 단계가 아직 따라가지 않은 생성을 찾으면 같은 작업에서 새 라운드로 이어받습니다.
+    /// - Parameters:
+    ///   - first: 첫 연결 요청입니다. 진입 때 이어받기면 `nil`입니다.
+    ///   - knownGenerationId: 이미 아는 생성 ID입니다.
+    func startGeneration(
+        _ view: ChatGenerationView,
+        first: ChatStreamRequest?,
+        knownGenerationId: String? = nil,
+        context: ChatGenerationContext
+    ) {
+        let follower = ChatGenerationFollower(chatId: chatId, streams: streams, details: details, clock: clock)
         let settler = ChatSettler(chatId: chatId, details: details, clock: clock, analytics: analytics, trials: trials)
+        let realtimeImage = state.realtimeImageEnabled
         let started = launch(Work.generation) { [weak self] output throws(CancellationError) in
-            let end = try await streams.stream(chatId: settler.chatId, request) { event in
-                await output.send(.generation(Self.event(for: event)))
+            var round = (first: first, knownId: knownGenerationId, context: context)
+            var restoredFilled: ChatFilledSuggestion?
+            while true {
+                let (result, followedId) = try await follower.follow(
+                    first: round.first,
+                    knownGenerationId: round.knownId
+                ) { event in
+                    await output.send(.generation(Self.event(for: event)))
+                }
+                // 결과를 확인하는 동안 Store를 붙들지 않아 방을 떠나면 작업과 함께 취소됩니다.
+                let outcome = try await settler.settle(
+                    result,
+                    followedGenerationId: followedId,
+                    context: round.context,
+                    output: output
+                )
+                if outcome.restored, restoredFilled == nil { restoredFilled = round.context.filled }
+                guard let next = outcome.next else { break }
+                let view = ChatGenerationView(resuming: next.generating, realtimeImage: realtimeImage)
+                await output.send(.generation(.started(view)))
+                round = (nil, next.generating.generationId, next.context)
             }
-            // 결과를 확인하는 동안 Store를 붙들지 않아 방을 떠나면 작업과 함께 취소됩니다.
-            let restored = try await settler.settle(end, context: context, output: output)
-            await self?.settled(restoringFilled: restored ? context.filled : nil)
+            await self?.settled(restoringFilled: restoredFilled)
         }
-        if started { dispatch(.generation(.started(view))) }
+        if started { dispatch(.generation(.started(view, clearsComposer: first != nil && view.kind == .continue))) }
     }
 
     private nonisolated static func event(for event: ChatStreamEvent) -> ChatGenerationEvent {
@@ -136,9 +197,20 @@ extension ChatRoomStore {
     // MARK: 추천
 
     /// 진입과 확정 뒤 추천이 켜져 있고 마지막 턴에 추천이 없으면 만듭니다. 생성 중에는 만들지 않습니다.
+    /// 진입한 방에 서버가 만들고 있는 생성이 있으면 들어오자마자 진행 블록을 열고 이어받습니다. 새 생성과 과금은 없습니다.
     func loaded() async {
         // 진입 직후 보낸 전송이 아직 반영되지 않았을 수 있어 생성 작업도 확인합니다.
         guard !isRunning(Work.generation) else { return }
+        await awaitDispatchedEvents()
+        if let detail = state.detail, let generating = detail.generatingTurn {
+            startGeneration(
+                ChatGenerationView(resuming: generating, realtimeImage: state.realtimeImageEnabled),
+                first: nil,
+                knownGenerationId: generating.generationId,
+                context: ChatGenerationContext(resuming: generating, in: detail)
+            )
+            return
+        }
         await generateChoicesIfNeeded()
     }
 
@@ -196,91 +268,5 @@ extension ChatRoomStore {
         analytics.track(.chatChoiceFillButtonClicked(chatId: chatId, turnNumber: nextTurnNumber, position: position))
         filled = ChatFilledSuggestion(text: text, position: position, sourceTurnId: suggestions.sourceTurnId)
         dispatch(.suggestionFilled(text))
-    }
-}
-
-/// 생성 결과를 확인합니다. Store를 붙들지 않도록 필요한 의존만 값으로 가집니다.
-struct ChatSettler: Sendable {
-    /// 확정용 상세를 다시 읽는 간격입니다. 즉시, 1초, 2초, 4초입니다.
-    static let retryDelays: [Duration] = [.zero, .seconds(1), .seconds(2), .seconds(4)]
-
-    let chatId: String
-    let details: any ChatDetailSource
-    let clock: any AppClock
-    let analytics: any AnalyticsTracking
-    let trials: (any TrialsAccess)?
-
-    /// 끝난 방식에 따라 상세를 읽어 확정하거나 되돌립니다. 이프 부족 말고는 모두 상세로 확인합니다.
-    /// - Returns: 보낸 입력을 되살렸는지입니다.
-    func settle(
-        _ end: ChatStreamEnd,
-        context: ChatGenerationContext,
-        output: MviOutput<ChatRoomEvent, ChatRoomEffect>
-    ) async throws(CancellationError) -> Bool {
-        if case .rejected(402, _) = end {
-            await output.send(.generation(.cleared(nil, restoring: context.restoring)))
-            await output.emit(.creditShortage)
-            return true
-        }
-        guard let detail = try await loadDetailWithRetry() else {
-            switch end {
-            case .completed, .failed:
-                await output.send(.generation(.roomFailed))
-                return false
-            case .rejected, .dropped, .unreachable:
-                await output.send(.generation(.cleared(nil, restoring: context.restoring)))
-                await showStreamFailure(context: context, output: output)
-                return true
-            }
-        }
-        switch end {
-        case .completed:
-            await confirm(detail, output: output)
-            return false
-        case .failed:
-            await output.send(.generation(.cleared(detail, restoring: context.restoring)))
-            await showStreamFailure(context: context, output: output)
-            return true
-        case .rejected(let status, _):
-            await output.send(.generation(.cleared(detail, restoring: context.restoring)))
-            // 409는 서버가 받지 않은 요청이라 안내 없이 최신 상태만 보입니다.
-            if status != 409 { await showStreamFailure(context: context, output: output) }
-            return true
-        case .dropped, .unreachable:
-            // 결과를 모르면 전송 시점보다 확정 턴이 늘었는지로 가립니다.
-            if detail.turns.count > context.baseTurnCount {
-                await confirm(detail, output: output)
-                return false
-            }
-            await output.send(.generation(.cleared(detail, restoring: context.restoring)))
-            await showStreamFailure(context: context, output: output)
-            return true
-        }
-    }
-
-    private func confirm(_ detail: ChatDetail, output: MviOutput<ChatRoomEvent, ChatRoomEffect>) async {
-        await output.send(.generation(.confirmed(detail)))
-        // 완료한 턴이 체험 한 회를 썼을 수 있어 비용 표시가 낡은 값을 보지 않게 다시 읽습니다.
-        if let trials {
-            Task { try? await trials.refresh() }
-        }
-    }
-
-    private func showStreamFailure(
-        context: ChatGenerationContext,
-        output: MviOutput<ChatRoomEvent, ChatRoomEffect>
-    ) async {
-        guard !Task.isCancelled else { return }
-        analytics.track(.chatStreamErrorShown(chatId: chatId, turnNumber: context.turnNumber))
-        await output.emit(.streamFailed)
-    }
-
-    /// 상세를 즉시, 1초, 2초, 4초 뒤에 다시 읽습니다. 끝내 못 읽으면 `nil`입니다.
-    func loadDetailWithRetry() async throws(CancellationError) -> ChatDetail? {
-        for delay in Self.retryDelays {
-            if delay > .zero { try await clock.sleep(for: delay) }
-            if case .success(let detail) = try await details.chatDetail(id: chatId) { return detail }
-        }
-        return nil
     }
 }
