@@ -21,9 +21,10 @@ public enum Route: Hashable, Sendable {
 
     // 제작
     case createMethod
-    /// 간편 제작의 세 단계는 같은 초안 ID를 씁니다. `resume`은 제작 탭 카드로 이어서 연 경우입니다.
-    case createKeyword(draftId: String, resume: Bool)
-    case createStoryline(draftId: String, resume: Bool)
+    /// 간편 제작의 세 단계는 같은 초안 ID를 씁니다. `resume`은 제작 탭 카드로 이어서 연 경우의 카드 출처이고
+    /// 새 제작이나 앞 단계에서 넘어왔으면 `nil`입니다.
+    case createKeyword(draftId: String, resume: DraftResume?)
+    case createStoryline(draftId: String, resume: DraftResume?)
     /// 고른 스토리라인의 순번만 싣고 본문은 목적지에서 다시 읽습니다.
     case createAdditionalInfo(draftId: String, storylineIndex: Int)
     case generalCreate(draftId: String, resume: Bool)
@@ -70,4 +71,10 @@ extension MainTab {
     public static func showsTabBar(over stack: [Route]) -> Bool {
         stack.isEmpty
     }
+}
+
+/// 제작 탭에서 이어서 연 카드의 출처입니다. 같은 초안 ID의 기기 기록과 서버 초안이 함께 보일 수 있어 둘을 가립니다.
+public enum DraftResume: Hashable, Sendable {
+    case device
+    case server
 }

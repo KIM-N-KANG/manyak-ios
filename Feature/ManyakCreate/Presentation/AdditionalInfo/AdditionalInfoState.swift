@@ -38,6 +38,7 @@ public struct AdditionalInfoState: Equatable, Sendable {
     /// 화풍을 고르지 않고 완성을 눌렀습니다. 화풍을 고르면 내립니다.
     public var showsArtStyleRequired = false
     public var isReselectConfirmationPresented = false
+    public var draftSave = DraftSaveState()
 
     public var canAddInput: Bool { inputs.count < Self.maxInputCount }
 
@@ -86,6 +87,7 @@ public enum AdditionalInfoEvent: Sendable {
     case visibilityChanged(isPublic: Bool)
     case artStyleRequired
     case reselectConfirmationChanged(Bool)
+    case draftSaveChanged(DraftSaveState)
 }
 
 enum AdditionalInfoReducer {
@@ -131,6 +133,8 @@ enum AdditionalInfoReducer {
             state.showsArtStyleRequired = true
         case .reselectConfirmationChanged(let isPresented):
             state.isReselectConfirmationPresented = isPresented
+        case .draftSaveChanged(let draftSave):
+            state.draftSave = draftSave
         }
         return state
     }

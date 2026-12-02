@@ -225,9 +225,56 @@ final class FakeServerDrafts: ServerDraftList, Sendable {
         var fails = false
         var deleteFails = false
         var deleted: [String] = []
+        var details: [String: ServerDraftDetail] = [:]
+        var detailFails = false
+        var saveResults: [DomainResult<Int64>] = []
+        var saved: [(id: String, body: SimpleDraftSaveBody)] = []
+        var saveDelay: Duration?
     }
 
     private let state = Mutex(State())
+
+    /// 상세 응답입니다. 없는 ID는 404입니다.
+    var details: [String: ServerDraftDetail] {
+        get { state.withLock { $0.details } }
+        set { state.withLock { $0.details = newValue } }
+    }
+    var detailFails: Bool {
+        get { state.withLock { $0.detailFails } }
+        set { state.withLock { $0.detailFails = newValue } }
+    }
+    /// 저장 응답을 앞에서부터 씁니다. 비면 version 1부터 올려 성공합니다.
+    var saveResults: [DomainResult<Int64>] {
+        get { state.withLock { $0.saveResults } }
+        set { state.withLock { $0.saveResults = newValue } }
+    }
+    var saved: [(id: String, body: SimpleDraftSaveBody)] { state.withLock { $0.saved } }
+    /// 저장 요청을 받은 뒤 응답까지 걸리는 시간입니다.
+    var saveDelay: Duration? {
+        get { state.withLock { $0.saveDelay } }
+        set { state.withLock { $0.saveDelay = newValue } }
+    }
+
+    func draft(id: String) async throws(CancellationError) -> DomainResult<ServerDraftDetail> {
+        state.withLock { state in
+            if state.detailFails { return .failure(.network) }
+            guard let detail = state.details[id] else {
+                return .failure(.server(status: 404, code: nil, requestId: nil))
+            }
+            return .success(detail)
+        }
+    }
+
+    func saveDraft(id: String, body: SimpleDraftSaveBody) async throws(CancellationError) -> DomainResult<Int64> {
+        let (result, delay) = state.withLock { state in
+            state.saved.append((id, body))
+            let result: DomainResult<Int64> =
+                state.saveResults.isEmpty ? .success(Int64(state.saved.count)) : state.saveResults.removeFirst()
+            return (result, state.saveDelay)
+        }
+        if let delay { try? await Task.sleep(for: delay) }
+        return result
+    }
 
     var cards: [ServerDraftCard] {
         get { state.withLock { $0.cards } }

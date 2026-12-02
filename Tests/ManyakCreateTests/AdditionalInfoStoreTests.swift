@@ -16,6 +16,7 @@ struct AdditionalInfoStoreTests {
     private let artStyles = FakeArtStyles()
     private let policy = FakePolicy()
     private let trials = FakeTrials()
+    private let clock = ManualClock()
     private let database: CreationRecordStore
     private let repository: CreationProgressRepository
 
@@ -38,7 +39,8 @@ struct AdditionalInfoStoreTests {
             sessions: sessions,
             policy: policy,
             trials: trials,
-            analytics: analytics
+            analytics: analytics,
+            clock: clock
         )
         return (store, CreateCollectedEffects(store.effects()))
     }
@@ -284,7 +286,7 @@ struct AdditionalInfoStoreTests {
 
         let storyline = StorylineStore(
             draftId: "d1",
-            resume: true,
+            resume: .device,
             requests: FakeStorylineRequests(),
             records: repository,
             catalog: FakeKeywordCatalog(),

@@ -11,7 +11,7 @@ public final class CreationProgressRepository: CreationProgressAccess, UserScope
     public nonisolated let storeName = "creation-progress"
 
     let records: CreationRecordStore
-    private let serverDrafts: any ServerDraftList
+    let serverDrafts: any ServerDraftList
     let currentOwnerId: @MainActor () -> String?
     private var serverCache: (ownerId: String, cards: [ServerDraftCard])?
     private var subscribers: [UUID: AsyncStream<CreationProgressChange>.Continuation] = [:]
@@ -140,7 +140,7 @@ public final class CreationProgressRepository: CreationProgressAccess, UserScope
         for continuation in subscribers.values { continuation.yield(change) }
     }
 
-    private func deleteServerDraft(_ draftId: String, ownerId: String) async -> Bool {
+    func deleteServerDraft(_ draftId: String, ownerId: String) async -> Bool {
         guard case .success = try? await serverDrafts.deleteDraft(id: draftId) else { return false }
         if serverCache?.ownerId == ownerId {
             serverCache?.cards.removeAll { $0.draftId == draftId }

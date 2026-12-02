@@ -50,6 +50,31 @@ public struct KeywordState: Equatable, Sendable {
     public var isGenerating = false
     /// 입력이 있는 주변 인물을 지우기 전 확인 대상입니다.
     public var pendingRemoval: Int?
+    /// 카드로 연 초안을 읽는 상태입니다.
+    public var draftLoad: DraftLoad = .ready
+    public var draftSave = DraftSaveState()
+    /// 마지막으로 저장했거나 불러온 입력입니다. 처음 빈 주변 인물 하나만 있는 입력은 저장할 입력으로 보지 않습니다.
+    var savedSnapshot = KeywordState.emptySnapshot
+
+    public enum DraftLoad: Equatable, Sendable {
+        case ready
+        case loading
+        /// 헤더 아래에 오류와 다시 시도를 둡니다.
+        case failed
+    }
+
+    static var emptySnapshot: KeywordDraftSnapshot {
+        var snapshot = KeywordDraftSnapshot()
+        snapshot.supportingCharacters = [KeywordCharacter()]
+        return snapshot
+    }
+
+    var hasUnsavedChanges: Bool { snapshot != savedSnapshot }
+
+    public var canSaveDraft: Bool {
+        draftLoad == .ready && !isGenerating && draftSave.status == .idle && draftSave.conflictVersion == nil
+            && hasUnsavedChanges
+    }
 
     var snapshot: KeywordDraftSnapshot {
         var snapshot = KeywordDraftSnapshot()

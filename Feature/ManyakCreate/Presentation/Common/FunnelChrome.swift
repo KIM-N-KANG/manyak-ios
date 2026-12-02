@@ -30,21 +30,36 @@ struct FunnelStepIndicator: View {
     }
 }
 
+/// 헤더의 임시 저장 버튼입니다.
+struct FunnelDraftSave {
+    let status: DraftSaveState.Status
+    let isEnabled: Bool
+    let action: () -> Void
+}
+
 extension View {
-    /// 간편 제작 화면의 헤더입니다. 뒤로 버튼 없이 가운데 제목과 오른쪽 닫기를 둡니다.
-    func funnelHeader(title: String, onClose: @escaping () -> Void) -> some View {
-        modifier(FunnelHeader(title: title, onClose: onClose))
+    /// 간편 제작 화면의 헤더입니다. 뒤로 버튼 없이 가운데 제목과 오른쪽 임시 저장, 닫기를 둡니다.
+    func funnelHeader(title: String, draftSave: FunnelDraftSave, onClose: @escaping () -> Void) -> some View {
+        modifier(FunnelHeader(title: title, draftSave: draftSave, onClose: onClose))
     }
 }
 
 extension View {
-    /// 간편 제작 화면의 시스템 내비게이션 바입니다. 뒤로 버튼 없이 가운데 제목과 오른쪽 닫기를 둡니다.
+    /// 간편 제작 화면의 시스템 내비게이션 바입니다. 뒤로 버튼 없이 가운데 제목과 오른쪽 임시 저장, 닫기를 둡니다.
     /// 제목과 버튼의 글꼴, 바탕과 터치 영역은 시스템이 줍니다.
-    func funnelNavigationBar(title: String, onClose: @escaping () -> Void) -> some View {
+    func funnelNavigationBar(
+        title: String,
+        draftSave: FunnelDraftSave,
+        onClose: @escaping () -> Void
+    ) -> some View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(true)
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    FunnelDraftSaveButton(draftSave: draftSave)
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     ManyakToolbarButton(
                         .close,
@@ -54,11 +69,58 @@ extension View {
                 }
             }
     }
+
+    /// 다른 곳에서 먼저 저장했을 때의 확인입니다. 닫으면 서버 내용을 남기고, 저장하면 지금 입력으로 덮어씁니다.
+    func funnelDraftConflictAlert(
+        isPresented: Bool,
+        onResolve: @escaping (_ overwrite: Bool) -> Void
+    ) -> some View {
+        manyakConfirmationAlert(
+            CreateText.text("general_editor_draft_conflict_title"),
+            // 두 버튼이 선택을 보내고 Store가 충돌을 지워 닫습니다.
+            isPresented: Binding(get: { isPresented }, set: { _ in }),
+            message: CreateText.text("general_editor_draft_conflict_description"),
+            confirmLabel: CreateText.text("general_editor_draft_conflict_save"),
+            isDestructive: true,
+            onCancel: { onResolve(false) },
+            onConfirm: { onResolve(true) }
+        )
+    }
+
+    /// 앱이 백그라운드로 가면 알립니다. 다른 탭의 스택에 남아 보이지 않는 화면도 받습니다.
+    func onEnterBackground(_ action: @escaping () -> Void) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            action()
+        }
+    }
+}
+
+/// 임시 저장 버튼입니다. 요청 중에는 같은 폭에 진행 표시를 겹쳐, 버튼 폭에 따라 정렬이 바뀌는 시스템 제목이 흔들리지 않게 합니다.
+private struct FunnelDraftSaveButton: View {
+    @Environment(\.manyakTheme) private var theme
+    let draftSave: FunnelDraftSave
+
+    var body: some View {
+        let isSaving = draftSave.status == .saving
+        Button(action: draftSave.action) {
+            Text(CreateText.text("create_draft_save"))
+                .foregroundStyle(draftSave.isEnabled ? theme.colors.text : theme.colors.textDisabled)
+                .opacity(isSaving ? 0 : 1)
+                .overlay {
+                    if isSaving { ProgressView() }
+                }
+        }
+        .font(nil)
+        .lineHeight(nil)
+        .tracking(0)
+        .disabled(!draftSave.isEnabled)
+    }
 }
 
 private struct FunnelHeader: ViewModifier {
     @Environment(\.manyakTheme) private var theme
     let title: String
+    let draftSave: FunnelDraftSave
     let onClose: () -> Void
 
     func body(content: Content) -> some View {
@@ -72,6 +134,10 @@ private struct FunnelHeader: ViewModifier {
                         .foregroundStyle(theme.colors.text)
                         .accessibilityAddTraits(.isHeader)
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    FunnelDraftSaveButton(draftSave: draftSave)
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: onClose) {
                         Image(ManyakIcon.close)

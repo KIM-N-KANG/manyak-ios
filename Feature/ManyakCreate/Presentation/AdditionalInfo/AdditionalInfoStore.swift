@@ -15,6 +15,11 @@ public enum AdditionalInfoIntent: Sendable {
     case reselect
     case confirmReselect
     case dismissReselect
+    case saveDraft
+    /// 앱이 백그라운드로 갔습니다. 바뀐 입력이 있으면 알리지 않고 저장합니다.
+    case enteredBackground
+    /// 저장 충돌 확인의 선택입니다. `true`면 지금 입력으로 덮어씁니다.
+    case resolveDraftConflict(overwrite: Bool)
     case close
 }
 
@@ -23,6 +28,7 @@ public enum AdditionalInfoEffect: Equatable, Sendable {
     case returnToStoryline
     /// 입력을 마치고 완성을 눌렀습니다. 입력은 간편 제작 세션의 진행에 있습니다.
     case complete(draftId: String)
+    case draftNotice(DraftSaveNotice)
     case close
 }
 
@@ -35,7 +41,8 @@ public struct StoryCompletionCost: Equatable, Sendable {
 /// 간편 제작 추가 정보 단계의 Store입니다. 추천과 자유 입력, 화풍과 공개 범위를 받습니다.
 ///
 /// 입력은 바뀔 때마다 간편 제작 세션의 진행에 옮겨 적어 스토리라인 단계와 완성 요청이 같은 값을 읽습니다.
-/// 기기 기록에 쓰는 것은 초안 저장의 몫입니다. 세션이 비어 있으면(앱을 다시 열어 이어 가면) 기기 기록에서 채웁니다.
+/// 기기 기록이나 서버 초안에는 임시 저장과 백그라운드 저장이 씁니다. 세션이 비어 있으면(앱을 다시 열어 이어 가면)
+/// 기기 기록에서 채웁니다.
 @MainActor
 public final class AdditionalInfoStore: MviStore<
     AdditionalInfoIntent, AdditionalInfoEvent, AdditionalInfoState, AdditionalInfoEffect
@@ -44,17 +51,21 @@ public final class AdditionalInfoStore: MviStore<
     private enum Work: Hashable {
         case restore
         case artStyles
+        case draftSave(Int)
+        case draftSaveLock
     }
 
     private let draftId: String
     private let storylineIndex: Int
-    private let records: any StorylineRecords
+    private let records: any SimpleDraftRecords
     private let artStyleSource: any ArtStyleCatalogSource
     private let sessions: SimpleCreationSessions
     private let policy: any CreditPolicyAccess
     private let trials: any TrialsAccess
     private let analytics: any AnalyticsTracking
+    private let clock: any AppClock
     private var hasAppeared = false
+    private var saveCount = 0
     /// 스토리라인 단계로 돌아가거나 닫는 중입니다. 떠나며 비운 진행을 다시 쓰지 않습니다.
     private var isLeaving = false
 
@@ -66,7 +77,8 @@ public final class AdditionalInfoStore: MviStore<
         sessions: SimpleCreationSessions,
         policy: any CreditPolicyAccess,
         trials: any TrialsAccess,
-        analytics: any AnalyticsTracking
+        analytics: any AnalyticsTracking,
+        clock: any AppClock
     ) {
         self.init(
             draftId: draftId,
@@ -76,19 +88,21 @@ public final class AdditionalInfoStore: MviStore<
             sessions: sessions,
             policy: policy,
             trials: trials,
-            analytics: analytics
+            analytics: analytics,
+            clock: clock
         )
     }
 
     init(
         draftId: String,
         storylineIndex: Int,
-        records: any StorylineRecords,
+        records: any SimpleDraftRecords,
         artStyles: any ArtStyleCatalogSource,
         sessions: SimpleCreationSessions,
         policy: any CreditPolicyAccess,
         trials: any TrialsAccess,
-        analytics: any AnalyticsTracking
+        analytics: any AnalyticsTracking,
+        clock: any AppClock
     ) {
         self.draftId = draftId
         self.storylineIndex = storylineIndex
@@ -98,6 +112,7 @@ public final class AdditionalInfoStore: MviStore<
         self.policy = policy
         self.trials = trials
         self.analytics = analytics
+        self.clock = clock
         super.init(initialState: AdditionalInfoState())
         sessions.open(draftId: draftId)
     }
@@ -135,11 +150,32 @@ public final class AdditionalInfoStore: MviStore<
             returnToStoryline()
         case .dismissReselect:
             dispatch(.reselectConfirmationChanged(false))
+        case .saveDraft, .enteredBackground, .resolveDraftConflict:
+            await handleDraft(intent)
         case .close:
             isLeaving = true
             analytics.track(.createExitClicked(stepName: "additionalInfo", stepNumber: 3))
             sessions.leave(draftId: draftId)
             emit(.close)
+        }
+    }
+
+    private func handleDraft(_ intent: AdditionalInfoIntent) async {
+        switch intent {
+        case .saveDraft:
+            await awaitDispatchedEvents()
+            guard canSaveDraft else { return }
+            saveDraft(notify: true)
+        case .enteredBackground:
+            guard !isLeaving else { return }
+            saveDraft(notify: false)
+        case .resolveDraftConflict(let overwrite):
+            await awaitDispatchedEvents()
+            guard let version = state.draftSave.conflictVersion else { return }
+            dispatch(.draftSaveChanged(DraftSaveState()))
+            if overwrite { saveDraft(notify: true, overwriting: version) }
+        default:
+            break
         }
     }
 
@@ -177,6 +213,7 @@ public final class AdditionalInfoStore: MviStore<
                 command: command,
                 progress: progress.clampingActiveIndex(to: generation)
             )
+            sessions.markStorylinesSaved(draftId: draftId)
         }
         guard let kept = result else {
             output.emit(.returnToStoryline)
@@ -263,6 +300,34 @@ public final class AdditionalInfoStore: MviStore<
             return
         }
         emit(.complete(draftId: draftId))
+    }
+
+    // MARK: 임시 저장
+
+    /// 입력을 보이는 동안 마지막으로 남긴 뒤 바뀐 진행이 있고 잠겨 있지 않으면 누를 수 있습니다.
+    public var canSaveDraft: Bool {
+        state.phase == .loaded && !isLeaving && state.draftSave.status == .idle
+            && state.draftSave.conflictVersion == nil && sessions.hasUnsavedStorylines(draftId: draftId)
+    }
+
+    /// 사용자가 누른 저장만 버튼을 잠그고 결과를 알립니다. 백그라운드 저장은 실패와 충돌도 알리지 않습니다.
+    private func saveDraft(notify: Bool, overwriting: Int64? = nil) {
+        if notify { dispatch(.draftSaveChanged(DraftSaveState(status: .saving))) }
+        saveCount += 1
+        let (sessions, records, draftId, clock, analytics) = (sessions, records, draftId, clock, analytics)
+        launch(Work.draftSave(saveCount)) { [weak self] output throws(CancellationError) in
+            let result = await sessions.saveStorylines(draftId: draftId, storage: records, overwriting: overwriting)
+            if case .saved = result { analytics.track(.createDraftSaved(step: "additional-info")) }
+            guard notify else { return }
+            let (next, notice) = DraftSaveState.after(result)
+            await output.send(.draftSaveChanged(next))
+            if let notice { await output.emit(.draftNotice(notice)) }
+            guard next.status == .saved else { return }
+            _ = await self?.launch(Work.draftSaveLock, policy: .restart) { output throws(CancellationError) in
+                try await clock.sleep(for: DraftSaveState.lockDuration)
+                await output.send(.draftSaveChanged(DraftSaveState()))
+            }
+        }
     }
 
     /// 고른 스토리라인과 추가 정보, 추천 선택을 지우고 돌아갑니다. 화풍과 공개 범위는 남깁니다.
