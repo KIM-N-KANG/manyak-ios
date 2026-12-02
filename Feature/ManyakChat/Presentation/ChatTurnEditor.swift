@@ -9,6 +9,7 @@ import SwiftUI
 struct ChatTurnEditor: View {
     @Environment(\.manyakTheme) private var theme
 
+    let turnId: Int64
     let original: String
     let draft: String
     /// 다른 생성이 진행 중입니다. 고칠 수는 있지만 보내지 못합니다.
@@ -25,6 +26,7 @@ struct ChatTurnEditor: View {
     @FocusState private var isFocused: Bool
 
     init(
+        turnId: Int64,
         original: String,
         draft: String,
         isLocked: Bool,
@@ -33,6 +35,7 @@ struct ChatTurnEditor: View {
         onFocusChange: @escaping (Bool) -> Void,
         onIntent: @escaping (ChatTurnIntent) -> Void
     ) {
+        self.turnId = turnId
         self.original = original
         self.draft = draft
         self.isLocked = isLocked
@@ -53,22 +56,20 @@ struct ChatTurnEditor: View {
                 .accessibilityLabel(ChatText.editField)
                 .chatInputField()
             HStack(spacing: theme.spacing.compact) {
-                Button(ChatText.editCancel) { onIntent(.cancelEdit) }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(theme.colors.text)
                 Button {
-                    onIntent(.submitEdit)
+                    onIntent(.cancelEdit)
                 } label: {
-                    Text(ChatText.editSubmit)
-                        .foregroundStyle(canSubmit ? theme.colors.textInverse : theme.colors.textDisabled)
+                    Text(ChatText.editCancel)
+                        .manyakTextStyle(theme.typography.labelSmall)
+                        .foregroundStyle(theme.colors.text)
+                        .padding(.horizontal, theme.spacing.component)
+                        .frame(minHeight: theme.sizes.controlSmall)
+                        .manyakMinimumTouchTarget()
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .tint(theme.colors.backgroundBrandBold)
-                .disabled(!canSubmit)
+                .buttonStyle(.borderless)
+                ManyakButton(ChatText.editSubmit, controlSize: .small) { onIntent(.submitEdit) }
+                    .disabled(!canSubmit)
             }
-            .manyakTextStyle(theme.typography.labelSmall)
-            .controlSize(.small)
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, theme.spacing.gutter)
@@ -96,7 +97,7 @@ struct ChatTurnEditor: View {
             get: { text },
             set: { value in
                 text = value
-                onIntent(.editDraft(value))
+                onIntent(.editDraft(turnId: turnId, text: value))
             }
         )
     }
@@ -140,7 +141,7 @@ private struct ChatTurnConfirmationAlert: ViewModifier {
     @State private var shown: ChatTurnConfirmation?
 
     func body(content: Content) -> some View {
-        let copy = (confirmation ?? shown).map(Copy.init)
+        let copy = (confirmation ?? shown).map(ChatTurnConfirmationCopy.init)
         content
             .manyakConfirmationAlert(
                 copy?.title ?? "",
@@ -158,26 +159,27 @@ private struct ChatTurnConfirmationAlert: ViewModifier {
                 if let value { shown = value }
             }
     }
+}
 
-    private struct Copy {
-        let title: String
-        let message: String
-        let confirm: String
-        let isDestructive: Bool
+/// 턴 확인 알림창의 문구와 역할입니다. 뒤 턴이 사라지는 입력 수정만 파괴 역할입니다.
+struct ChatTurnConfirmationCopy: Equatable {
+    let title: String
+    let message: String
+    let confirm: String
+    let isDestructive: Bool
 
-        init(_ confirmation: ChatTurnConfirmation) {
-            switch confirmation {
-            case .regenerate:
-                title = ChatText.regenerateConfirmTitle
-                message = ChatText.responseReplaced
-                confirm = ChatText.regenerateConfirm
-                isDestructive = false
-            case .edit(_, _, let laterTurnCount):
-                title = ChatText.editConfirmTitle
-                message = laterTurnCount > 0 ? ChatText.editLaterTurns(laterTurnCount) : ChatText.responseReplaced
-                confirm = ChatText.editConfirm
-                isDestructive = laterTurnCount > 0
-            }
+    init(_ confirmation: ChatTurnConfirmation) {
+        switch confirmation {
+        case .regenerate:
+            title = ChatText.regenerateConfirmTitle
+            message = ChatText.responseReplaced
+            confirm = ChatText.regenerateConfirm
+            isDestructive = false
+        case .edit(_, _, let laterTurnCount):
+            title = ChatText.editConfirmTitle
+            message = laterTurnCount > 0 ? ChatText.editLaterTurns(laterTurnCount) : ChatText.responseReplaced
+            confirm = ChatText.editConfirm
+            isDestructive = laterTurnCount > 0
         }
     }
 }

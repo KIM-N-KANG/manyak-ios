@@ -271,7 +271,7 @@ public struct ChatRoomScreen: View {
                         let turnId = turns[index].id
                         let edited = "고친 입력. 문을 천천히 연다"
                         store.send(.turn(.edit(turnId: turnId)))
-                        if mode != "open" { store.send(.turn(.editDraft(edited))) }
+                        if mode != "open" { store.send(.turn(.editDraft(turnId: turnId, text: edited))) }
                         if mode == "ask" || mode == "confirm" { store.send(.turn(.submitEdit)) }
                         if mode == "confirm" {
                             let later = turns.count - 1 - index

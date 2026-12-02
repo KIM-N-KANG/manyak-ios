@@ -46,7 +46,7 @@ struct ChatEditStoreTests {
     /// 편집기를 열고 고친 입력을 보내 확인 창까지 엽니다.
     private func submit(_ store: ChatRoomStore, turnId: Int64 = 1, draft: String = "  고친 입력 ") async {
         store.send(.turn(.edit(turnId: turnId)))
-        store.send(.turn(.editDraft(draft)))
+        store.send(.turn(.editDraft(turnId: turnId, text: draft)))
         store.send(.turn(.submitEdit))
         #expect(await waitUntil { store.state.pendingTurnConfirmation != nil })
     }
@@ -93,7 +93,7 @@ struct ChatEditStoreTests {
         let (store, effects) = await opened()
         store.send(.turn(.edit(turnId: 1)))
         for draft in ["   ", " 입력 1\n"] {
-            store.send(.turn(.editDraft(draft)))
+            store.send(.turn(.editDraft(turnId: 1, text: draft)))
             store.send(.turn(.submitEdit))
         }
         // Intent는 차례로 처리하므로 뒤에 보낸 안내가 오면 앞의 보내기 처리도 끝났습니다.
@@ -212,6 +212,30 @@ struct ChatEditStoreTests {
         #expect(streams.requests == [.reconnect(generationId: "g9")])
         #expect(store.state.generation?.kind == .edit(turnId: 2))
         #expect(turnIds(store.state.transcript) == ["turn-1", "generation"])
+    }
+
+    @Test("확인 알림창은 뒤 턴이 있으면 사라질 턴 수와 파괴 역할, 마지막 턴이면 응답 교체 안내와 기본 역할이다")
+    func confirmationAlertCopy() {
+        let later = ChatTurnConfirmationCopy(.edit(turnId: 1, userInput: "고친 입력", laterTurnCount: 2))
+        #expect(later.title == ChatText.editConfirmTitle)
+        #expect(later.message == ChatText.editLaterTurns(2))
+        #expect(later.message.contains("2턴"))
+        #expect(later.confirm == ChatText.editConfirm)
+        #expect(later.isDestructive)
+        let last = ChatTurnConfirmationCopy(.edit(turnId: 3, userInput: "고친 입력", laterTurnCount: 0))
+        #expect(last.message == ChatText.responseReplaced)
+        #expect(!last.isDestructive)
+        #expect(!ChatTurnConfirmationCopy(.regenerate(turnId: 3)).isDestructive)
+    }
+
+    @Test("다른 턴의 편집기가 늦게 보낸 입력은 지금 편집을 덮지 않는다")
+    func staleDraftIgnored() async {
+        let (store, effects) = await opened()
+        store.send(.turn(.edit(turnId: 2)))
+        store.send(.turn(.editDraft(turnId: 1, text: "늦게 온 입력")))
+        store.send(.composer(.lockedInputTapped))
+        #expect(await waitUntil { effects.received == [.inputLocked] })
+        #expect(store.state.editing == ChatTurnEditing(turnId: 2, draft: "입력 2"))
     }
 
     // MARK: 편집 상태

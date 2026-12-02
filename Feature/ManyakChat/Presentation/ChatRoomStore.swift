@@ -64,7 +64,7 @@ public enum ChatRoomEvent: Sendable {
     case fillConfirmationChanged(position: Int?)
     case turnConfirmationChanged(ChatTurnConfirmation?)
     case editingChanged(ChatTurnEditing?)
-    case editDraftChanged(String)
+    case editDraftChanged(turnId: Int64, text: String)
     case menu(ChatMenuEvent)
     case shortage(CreditShortageEvent)
     case report(StoryReportEvent)

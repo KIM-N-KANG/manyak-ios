@@ -8,7 +8,8 @@ public enum ChatTurnIntent: Sendable {
     case regenerate(turnId: Int64)
     /// 사용자 입력의 입력 수정 버튼입니다. 그 턴 자리에 원래 입력을 채운 편집기를 엽니다.
     case edit(turnId: Int64)
-    case editDraft(String)
+    /// 고치던 입력입니다. 사라지는 편집기가 늦게 보낸 입력이 다른 턴의 편집을 덮지 않게 턴을 싣습니다.
+    case editDraft(turnId: Int64, text: String)
     /// 편집기의 취소입니다. 요청 없이 원래 입력을 보입니다.
     case cancelEdit
     /// 편집기의 보내기입니다. 보낼 수 있으면 확인 창을 엽니다.
@@ -45,8 +46,8 @@ extension ChatRoomStore {
             await requestRegenerate(turnId: turnId)
         case .edit(let turnId):
             await openEditor(turnId: turnId)
-        case .editDraft(let text):
-            dispatch(.editDraftChanged(text))
+        case .editDraft(let turnId, let text):
+            dispatch(.editDraftChanged(turnId: turnId, text: text))
         case .cancelEdit:
             dispatch(.editingChanged(nil))
         case .submitEdit:
@@ -89,7 +90,8 @@ extension ChatRoomStore {
             state.pendingTurnConfirmation = confirmation
         case .editingChanged(let editing):
             state.editing = editing
-        case .editDraftChanged(let text):
+        case .editDraftChanged(let turnId, let text):
+            guard state.editing?.turnId == turnId else { return }
             state.editing?.draft = text
         default:
             break

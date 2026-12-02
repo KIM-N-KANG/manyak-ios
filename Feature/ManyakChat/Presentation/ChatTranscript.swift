@@ -85,7 +85,11 @@ struct ChatTranscript: View {
         }
         .onChange(of: editorItemId) { _, item in
             // 편집기를 열면 끝에 붙여 두던 것을 풀고 편집기를 보이는 곳에 둡니다. 키보드가 올라오면 다시 그 위로 맞춥니다.
-            guard let item else { return }
+            guard let item else {
+                // 편집기를 닫으면 같은 턴을 다시 열 때 초점을 다시 줍니다.
+                memory.focusedEditor = nil
+                return
+            }
             memory.isPinnedToEnd = false
             position.scrollTo(id: item, anchor: .bottom)
         }
@@ -190,7 +194,7 @@ struct ChatTranscript: View {
             if let anchored = pad.anchoredItem {
                 pad.fit(visibleHeight: new.visibleHeight, tailHeight: tailHeight(from: anchored))
             }
-            if let editor = editorItemId {
+            if let editor = editorItemId, memory.isEditorFocused {
                 // 고치는 동안은 읽던 줄 대신 편집기 전체(입력칸과 버튼 행)를 키보드 위에 둡니다.
                 if !memory.isInteracting { position.scrollTo(id: editor, anchor: .bottom) }
             } else if let anchored = pad.anchoredItem, memory.followsAnchor {
@@ -254,6 +258,8 @@ struct ChatTranscript: View {
         var isInteracting = false
         /// 초점을 받은 편집기의 턴입니다. 지연 목록이 다시 그린 편집기는 초점을 다시 가져가지 않습니다.
         var focusedEditor: Int64?
+        /// 편집기에 초점이 있습니다. 아래 입력칸을 쓰는 동안은 편집기로 끌어가지 않습니다.
+        var isEditorFocused = false
     }
 
     @ViewBuilder
@@ -291,6 +297,7 @@ struct ChatTranscript: View {
             }
         case .editor(let turn):
             ChatTurnEditor(
+                turnId: turn.id,
                 original: turn.userInput,
                 draft: editing?.draft ?? turn.userInput,
                 isLocked: isLocked,
@@ -298,6 +305,7 @@ struct ChatTranscript: View {
                 endEditingRequest: endEditingRequest,
                 onFocusChange: { focused in
                     if focused { memory.focusedEditor = turn.id }
+                    memory.isEditorFocused = focused
                     onEditorFocusChange(focused)
                 },
                 onIntent: onTurn
