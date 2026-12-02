@@ -247,6 +247,33 @@ struct StudioCardOptionsTests {
         #expect(store.state.report.form?.storyId == "s1")
     }
 
+    @Test("옵션 시트, 삭제 확인, 신고 시트가 떠 있는 동안에는 첫 진입 안내의 완성 중 단계를 받지 않는다")
+    func tutorialWaitsForOverlays() async {
+        progress.completions = [
+            CompletionRequestSummary(requestId: "r1", status: .completing, submittedAt: .now, createdAt: nil)
+        ]
+        lists.stories = .success([story("s1")])
+        let (store, _) = await loadedStore()
+        let card = StudioCard.story(story("s1"))
+        #expect(await waitUntil { store.state.tutorialScreen == .completing })
+
+        store.send(.card(.openOptions(card)))
+        #expect(await waitUntil { store.state.tutorialScreen == nil })
+        // 시트가 다 닫힌 뒤 고른 항목과 닫기가 이 순서로 옵니다. 그 사이에 조건이 다시 생기지 않습니다.
+        store.send(.card(.choose(card, .delete)))
+        store.send(.card(.closeOptions))
+        #expect(await waitUntil { store.state.optionsTarget == nil && store.state.pendingDelete == card })
+        #expect(store.state.tutorialScreen == nil)
+        store.send(.card(.cancelDelete))
+        #expect(await waitUntil { store.state.tutorialScreen == .completing })
+
+        store.send(.card(.choose(card, .report)))
+        #expect(await waitUntil { store.state.report.isPresented })
+        #expect(store.state.tutorialScreen == nil)
+        store.send(.card(.report(.close)))
+        #expect(await waitUntil { store.state.tutorialScreen == .completing })
+    }
+
     @Test("내 스토리 카드 노출은 제작 구역과 위치로 기록하고 30초 안에는 다시 세지 않는다")
     func storyImpressions() async {
         let (store, _) = makeStore()

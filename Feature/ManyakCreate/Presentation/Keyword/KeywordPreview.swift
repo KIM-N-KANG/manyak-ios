@@ -30,7 +30,8 @@
                     drafts: PreviewDraftRecords(),
                     sessions: SimpleCreationSessions(),
                     analytics: PreviewKeywordAnalytics(),
-                    clock: SystemPreviewClock()
+                    clock: SystemPreviewClock(),
+                    tutorial: PreviewTutorialProgress.fromArguments()
                 )
             )
         }

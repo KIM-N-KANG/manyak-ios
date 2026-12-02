@@ -38,6 +38,9 @@ enum StudioText {
     static var submissionCancelDescription: String { text("studio_submission_cancel_description") }
     static var submissionDeleteTitle: String { text("studio_submission_delete_title") }
     static var submissionDeleteDescription: String { text("studio_submission_delete_description") }
+    static var tutorialCompleting: String { text("studio_tutorial_completing") }
+    static var tutorialOriginals: String { text("studio_tutorial_originals") }
+    static var tutorialClose: String { text("studio_tutorial_close") }
 
     static func draftDescription(_ stage: CreationDraftSummary.Stage) -> String {
         switch stage {

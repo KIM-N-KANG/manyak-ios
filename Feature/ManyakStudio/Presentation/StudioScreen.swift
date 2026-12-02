@@ -23,7 +23,9 @@ public struct StudioScreen: View {
     private let onOpenStory: (String) -> Void
     private let onOpenSubmission: (String) -> Void
     private let onEditStory: (String) -> Void
+    private let onOpenHome: () -> Void
 
+    /// - Parameter onOpenHome: 첫 진입 안내의 "오리지널 스토리 보기"입니다. 탭 바에서 홈을 고른 것처럼 홈 탭으로 갑니다.
     public init(
         store: StudioStore,
         refreshToken: Int,
@@ -31,7 +33,8 @@ public struct StudioScreen: View {
         onResume: @escaping (CreationDraftSummary) -> Void,
         onOpenStory: @escaping (String) -> Void,
         onOpenSubmission: @escaping (String) -> Void,
-        onEditStory: @escaping (String) -> Void
+        onEditStory: @escaping (String) -> Void,
+        onOpenHome: @escaping () -> Void
     ) {
         _store = State(wrappedValue: store)
         self.refreshToken = refreshToken
@@ -40,6 +43,7 @@ public struct StudioScreen: View {
         self.onOpenStory = onOpenStory
         self.onOpenSubmission = onOpenSubmission
         self.onEditStory = onEditStory
+        self.onOpenHome = onOpenHome
     }
 
     public var body: some View {
@@ -57,6 +61,16 @@ public struct StudioScreen: View {
                 }
             }
             .modifier(StudioCardOverlays(store: store, optionsTarget: $optionsTarget, confirmation: $confirmation))
+            // 조건이 바뀌면 작업이 취소되어 기다리던 단계를 열지 않습니다.
+            .task(id: store.state.tutorialScreen) { await store.tutorial.drive(screen: store.state.tutorialScreen) }
+            .manyakTutorialDialog(
+                store.tutorial.stage == .completing ? tutorialContent : nil,
+                onPrimary: {
+                    store.tutorial.primary()
+                    onOpenHome()
+                },
+                onSecondary: { store.tutorial.secondary() }
+            )
             .onAppear { store.send(.appeared) }
             .onDisappear { store.send(.disappeared) }
             .onChange(of: scenePhase) { _, phase in store.send(.foregroundChanged(isActive: phase == .active)) }
@@ -73,6 +87,14 @@ public struct StudioScreen: View {
                     }
                 }
             }
+    }
+
+    private var tutorialContent: ManyakTutorialDialogContent {
+        ManyakTutorialDialogContent(
+            message: StudioText.tutorialCompleting,
+            primary: StudioText.tutorialOriginals,
+            secondary: StudioText.tutorialClose
+        )
     }
 
     @ViewBuilder
@@ -126,14 +148,14 @@ private struct StudioCardOverlays: ViewModifier {
                 kind: { $0.kind },
                 title: { $0.title },
                 options: { $0.sheetOptions(isDeleting: store.state.deletingCardId != nil) },
+                // 시트가 다 닫힌 뒤에 Store의 대상을 비웁니다. 닫히는 동안 첫 진입 안내가 열리지 않고,
+                // 고른 항목의 알림창이나 신고 시트가 먼저 Store에 들어가 그 사이에도 안내 조건이 생기지 않습니다.
+                onDismiss: { if store.state.optionsTarget != nil { store.send(.card(.closeOptions)) } },
                 onChoose: { card, option in store.send(.card(.choose(card, option))) }
             )
-            // 열기와 목록 따라가기만 반영합니다. 끌어내린 뒤 닫기가 반영되기 전의 갱신으로 시트를 다시 띄우지 않습니다.
+            // 열기와 목록 따라가기만 반영합니다. 닫기가 시작된 뒤의 목록 갱신으로 시트를 다시 띄우지 않습니다.
             .onChange(of: state.optionsTarget) { old, new in
                 if old == nil || optionsTarget != nil { optionsTarget = new }
-            }
-            .onChange(of: optionsTarget) { _, target in
-                if target == nil, store.state.optionsTarget != nil { store.send(.card(.closeOptions)) }
             }
             .manyakConfirmationAlert(
                 shown?.title ?? "",

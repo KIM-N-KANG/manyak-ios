@@ -60,6 +60,8 @@ public struct ManyakShapes: Sendable {
     public let thumbnail: RoundedRectangle
     /// 18pt. 셀렉트 칸, 입력창, 탭과 앱이 그리는 버튼
     public let control: RoundedRectangle
+    /// 20pt. 제작 안내 대화창. 웹, Android와 같은 값입니다
+    public let dialog: RoundedRectangle
     /// 22pt. 카드, 목록 항목, 목록 카드의 표지
     public let card: RoundedRectangle
     /// 26pt. 앱이 그리는 떠 있는 판
@@ -75,6 +77,7 @@ public struct ManyakShapes: Sendable {
         menuItem: RoundedRectangle(cornerRadius: 12),
         thumbnail: RoundedRectangle(cornerRadius: 14),
         control: RoundedRectangle(cornerRadius: 18),
+        dialog: RoundedRectangle(cornerRadius: 20),
         card: RoundedRectangle(cornerRadius: 22),
         overlay: RoundedRectangle(cornerRadius: 26),
         textArea: RoundedRectangle(cornerRadius: 22),
@@ -336,6 +339,9 @@ public struct ManyakMotion: Sendable {
     public let tileSwapWaveMaxMillis: Int
     /// 새 표지가 나타나기 시작하는 배율입니다.
     public let tileSwapStartScale: CGFloat
+    /// 제작 안내 대화창이 커지며 나타나는 시간과 시작 배율입니다.
+    public let dialogEnterMillis: Int
+    public let dialogEnterStartScale: CGFloat
     /// 제작 대기의 순환 문구와 글자 위를 지나는 밝은 띠의 한 주기입니다.
     public let shimmerCycleMillis: Int
     /// 채팅 응답 대기 문구가 다음 문구로 넘어가는 간격입니다.
@@ -371,6 +377,8 @@ public struct ManyakMotion: Sendable {
         tileSwapWaveStepMillis: 45,
         tileSwapWaveMaxMillis: 450,
         tileSwapStartScale: 0.96,
+        dialogEnterMillis: 250,
+        dialogEnterStartScale: 0.95,
         shimmerCycleMillis: 4000,
         cyclingPhraseMillis: 4000,
         writingShimmerMillis: 2000,

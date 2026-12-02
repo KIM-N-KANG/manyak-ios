@@ -7,11 +7,14 @@
     /// 제작 탭 확인용 Store입니다. 서버와 기기 기록 없이 탭의 상태를 열어 캡처합니다. 출시 빌드에는 들어가지 않습니다.
     ///
     /// `-studioScenario`로 고릅니다. `loading`(기본)은 목록을 끝내 받지 않아 골격에 머물고, `list`는 표지 없는
-    /// 내 스토리 여섯 개, `empty`는 빈 목록, `cards`는 만들던 스토리, 검토 중과 반려 제출본과 내 스토리입니다.
-    /// 삭제와 신고 요청은 진행 중 모양을 캡처하도록 끝나지 않습니다.
+    /// 내 스토리 여섯 개, `empty`는 빈 목록, `completing`은 내 스토리 앞에 완성 중 카드 하나를 둡니다.
+    /// `cards`는 만들던 스토리, 검토 중과 반려 제출본과 내 스토리 세 개입니다. 삭제와 신고 요청은 진행 중 모양을
+    /// 캡처하도록 끝나지 않습니다.
+    /// `-createTutorialStage additional-info`를 함께 주면 완성 중 카드 위에 첫 진입 안내의 마지막 단계를 엽니다.
+    /// 안내 기록은 기기에 읽거나 쓰지 않습니다.
     public enum StudioPreview {
         private enum Scenario: String {
-            case loading, list, empty, cards
+            case loading, list, empty, completing, cards
         }
 
         @MainActor
@@ -32,11 +35,18 @@
                     )
                 ),
                 analytics: PreviewStudioAnalytics(),
-                clock: PreviewStudioClock()
+                clock: PreviewStudioClock(),
+                tutorial: UserDefaults.standard.string(forKey: "createTutorialStage").map {
+                    PreviewTutorialProgress(finished: $0 == "none" ? nil : $0)
+                }
             )
         }
 
         private static let date = Date(timeIntervalSince1970: 1_796_000_000)
+        private struct PreviewTutorialProgress: CreateTutorialProgress {
+            let finished: String?
+            func recordFinished(_ value: String) {}
+        }
 
         private struct PreviewStudioLists: StudioLists {
             let scenario: Scenario
@@ -47,9 +57,9 @@
                     try await StudioPreview.never()
                 case .empty:
                     .success([])
-                case .list, .cards:
+                case .list, .completing, .cards:
                     .success(
-                        (1...(scenario == .list ? 6 : 3)).map { index in
+                        (1...(scenario == .cards ? 3 : 6)).map { index in
                             StudioStory(
                                 id: "preview-\(index)",
                                 title: "자정의 0호선 \(index)",
@@ -117,7 +127,18 @@
             }
 
             func refreshDrafts() async -> Bool { true }
-            func completionRequests() async -> [CompletionRequestSummary] { [] }
+            func completionRequests() async -> [CompletionRequestSummary] {
+                guard scenario == .completing else { return [] }
+                let submitted = StudioPreview.date
+                return [
+                    CompletionRequestSummary(
+                        requestId: "preview-request",
+                        status: .completing,
+                        submittedAt: submitted,
+                        createdAt: submitted
+                    )
+                ]
+            }
             func refreshCompletionRequests() async {}
             func discard(draftId: String, onServer: Bool) async -> Bool {
                 (try? await StudioPreview.never()) ?? false

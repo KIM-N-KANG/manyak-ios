@@ -124,6 +124,14 @@ public struct StudioState: Equatable, Sendable {
     var needsPolling: Bool {
         completions.contains { $0.status == .completing } || submissions.contains { $0.status == .pending }
     }
+
+    /// 첫 진입 안내의 완성 중 단계를 받을 수 있는 화면입니다. 보이는 동안 완성 중인 요청이 있고,
+    /// 카드 옵션 시트, 삭제 확인, 신고 시트가 떠 있지 않을 때입니다. 다른 모달 위에는 안내를 띄울 수 없습니다.
+    public var tutorialScreen: CreateTutorialStage? {
+        let overlayShown = optionsTarget != nil || pendingDelete != nil || report.isPresented
+        let completing = completions.contains { $0.status == .completing }
+        return isVisible && isForeground && !overlayShown && completing ? .completing : nil
+    }
 }
 
 enum StudioContent: Equatable {
@@ -161,6 +169,8 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
     let report: StoryReportController
     private let clock: any AppClock
     private var impressions: AnalyticsImpressions
+    /// 간편 제작 첫 진입 안내의 마지막 단계입니다. 완성 요청을 보낸 뒤 이 화면에서 엽니다.
+    public let tutorial: CreateTutorialController
     private var hasTrackedView = false
     private var shownBanners: Set<String> = []
     /// 완성 스토리가 아직 내 스토리에 없을 때 요청마다 한 번만 목록을 다시 읽습니다.
@@ -179,8 +189,10 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
         progress: any CreationProgressAccess,
         options: StudioOptionServices,
         analytics: any AnalyticsTracking,
-        clock: any AppClock
+        clock: any AppClock,
+        tutorial: (any CreateTutorialProgress)? = nil
     ) {
+        self.tutorial = CreateTutorialController(progress: tutorial, clock: clock, analytics: analytics)
         self.lists = lists
         self.progress = progress
         self.options = options

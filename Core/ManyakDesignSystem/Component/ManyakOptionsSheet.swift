@@ -109,11 +109,15 @@ extension View {
     }
 
     /// 대상마다 종류 문구가 다른 옵션 시트입니다(예: 제작 탭의 만들던 스토리와 내가 만든 스토리).
+    ///
+    /// - Parameter onDismiss: 고른 항목이 없어도 시트가 다 닫힌 뒤 부릅니다. 고른 항목이 있으면 `onChoose` 다음입니다.
+    ///   바인딩은 닫기가 시작될 때 비므로, 시트가 화면에 남아 있는 동안 다른 모달을 띄우지 않으려면 이 시점을 씁니다.
     public func manyakOptionsSheet<Target: Identifiable, ID: Hashable>(
         for target: Binding<Target?>,
         kind: @escaping (Target) -> String?,
         title: @escaping (Target) -> String,
         options: @escaping (Target) -> [ManyakOption<ID>],
+        onDismiss: @escaping () -> Void = {},
         onChoose: @escaping (Target, ID) -> Void
     ) -> some View {
         modifier(
@@ -123,6 +127,7 @@ extension View {
                 title: title,
                 options: options,
                 onChoose: onChoose,
+                onDismiss: onDismiss,
                 header: { _, _ in EmptyView() }
             )
         )
@@ -170,6 +175,7 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable, Header:
     let title: (Target) -> String
     let options: (Target) -> [ManyakOption<ID>]
     let onChoose: (Target, ID) -> Void
+    var onDismiss: () -> Void = {}
     let header: (Target, @escaping (ID) -> Void) -> Header
 
     private struct Chosen {
@@ -210,9 +216,11 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable, Header:
     }
 
     private func finish() {
-        guard let chosen else { return }
-        self.chosen = nil
-        onChoose(chosen.target, chosen.id)
+        if let chosen {
+            self.chosen = nil
+            onChoose(chosen.target, chosen.id)
+        }
+        onDismiss()
     }
 }
 
