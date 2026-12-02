@@ -17,7 +17,7 @@ struct ChatFilledSuggestion: Equatable, Sendable {
 }
 
 /// 생성 하나를 시작할 때 고정한 값입니다. 결과를 판정할 때 이 값만 봅니다.
-struct ChatGenerationContext: Sendable {
+struct ChatGenerationContext: Equatable, Sendable {
     /// 서버가 만들고 있던 생성을 이어받습니다. 보낸 입력이 화면에 없으므로 되살릴 입력이 없습니다.
     init(resuming generating: GeneratingTurn, in detail: ChatDetail) {
         let view = ChatGenerationView(resuming: generating, realtimeImage: false)
@@ -63,7 +63,57 @@ struct ChatGenerationContext: Sendable {
     let turnNumber: Int
 }
 
+/// 생성 작업이 시작할 자리입니다.
+enum ChatGenerationStep: Sendable {
+    /// 첫 연결 요청이나 아는 생성 ID에서 따라가기부터 합니다.
+    case follow(first: ChatStreamRequest?, knownGenerationId: String?)
+    /// 따라가기가 끝난 결과를 확인합니다.
+    case settle(ChatSettlingResult)
+}
+
+/// 진행 중인 생성을 다시 확인할 때 쓰는 값입니다. 백그라운드에서 작업을 끊어도 메모리에 남아 복귀를 이 값에서 시작합니다.
+public struct ChatGenerationProgress: Equatable, Sendable {
+    let context: ChatGenerationContext
+    /// 마지막으로 받은 생성 ID입니다. 복귀 때 이 ID로 먼저 다시 붙습니다.
+    var generationId: String?
+    /// 확인 중이던 결과입니다. 있으면 복귀 때 다시 따라가지 않고 같은 결과로 확인합니다.
+    var settling: ChatSettlingResult?
+    /// 백그라운드로 작업을 끊었습니다.
+    var isPaused = false
+
+    init(context: ChatGenerationContext, generationId: String? = nil) {
+        self.context = context
+        self.generationId = generationId
+    }
+}
+
+/// 따라가기가 끝난 결과와 그 라운드에서 따라간 생성 ID입니다.
+public struct ChatSettlingResult: Equatable, Sendable {
+    let result: ChatFollowResult
+    let followedGenerationId: String?
+}
+
 extension ChatRoomStore {
+    // MARK: 백그라운드
+
+    /// 시작, 수신, 이어받기와 확인을 모두 끊습니다. 진행 블록과 입력 잠금은 남겨 복귀 판정이 끝날 때까지 다시 보내지 못하게 합니다.
+    /// 취소한 작업이 늦게 보내는 Event는 Store에 닿지 않으므로 남은 값은 화면이 본 마지막 상태와 같습니다.
+    func pauseGeneration() {
+        cancel(Work.generation)
+        dispatch(.generation(.paused))
+    }
+
+    /// 확인 중이던 결과가 있으면 같은 결과로 다시 확인하고, 없으면 새 차례 예산으로 이어받습니다. POST는 다시 보내지 않습니다.
+    func resumeGeneration() async {
+        await awaitDispatchedEvents()
+        guard let progress = state.generationProgress, progress.isPaused, !isRunning(Work.generation) else { return }
+        let step: ChatGenerationStep =
+            progress.settling.map(ChatGenerationStep.settle)
+            ?? .follow(first: nil, knownGenerationId: progress.generationId)
+        runGeneration(from: step, context: progress.context)
+        dispatch(.generation(.resumed))
+    }
+
     // MARK: 전송
 
     func send() async {
@@ -139,7 +189,7 @@ extension ChatRoomStore {
         )
     }
 
-    /// 생성을 따라가고 결과를 확인합니다. 확인 단계가 아직 따라가지 않은 생성을 찾으면 같은 작업에서 새 라운드로 이어받습니다.
+    /// 진행 블록을 열고 생성을 따라가 결과를 확인합니다.
     /// - Parameters:
     ///   - first: 첫 연결 요청입니다. 진입 때 이어받기면 `nil`입니다.
     ///   - knownGenerationId: 이미 아는 생성 ID입니다.
@@ -149,40 +199,57 @@ extension ChatRoomStore {
         knownGenerationId: String? = nil,
         context: ChatGenerationContext
     ) {
+        let step = ChatGenerationStep.follow(first: first, knownGenerationId: knownGenerationId)
+        guard runGeneration(from: step, context: context) else { return }
+        let progress = ChatGenerationProgress(context: context, generationId: knownGenerationId)
+        dispatch(.generation(.started(view, progress, clearsComposer: first != nil && view.kind == .continue)))
+    }
+
+    /// 생성 작업입니다. 확인 단계가 아직 따라가지 않은 생성을 찾으면 같은 작업에서 새 라운드로 이어받습니다.
+    @discardableResult
+    private func runGeneration(from step: ChatGenerationStep, context: ChatGenerationContext) -> Bool {
         let follower = ChatGenerationFollower(chatId: chatId, streams: streams, details: details, clock: clock)
         let settler = ChatSettler(chatId: chatId, details: details, clock: clock, analytics: analytics, trials: trials)
         let realtimeImage = state.realtimeImageEnabled
-        let started = launch(Work.generation) { [weak self] output throws(CancellationError) in
-            var round = (first: first, knownId: knownGenerationId, context: context)
+        return launch(Work.generation) { [weak self] output throws(CancellationError) in
+            var (step, context) = (step, context)
             var restoredFilled: ChatFilledSuggestion?
             while true {
-                let (result, followedId) = try await follower.follow(
-                    first: round.first,
-                    knownGenerationId: round.knownId
-                ) { event in
-                    await output.send(.generation(Self.event(for: event)))
+                let settling: ChatSettlingResult
+                switch step {
+                case .follow(let first, let knownId):
+                    let (result, followedId) = try await follower.follow(first: first, knownGenerationId: knownId) {
+                        event in
+                        await output.send(.generation(Self.event(for: event)))
+                    }
+                    settling = ChatSettlingResult(result: result, followedGenerationId: followedId)
+                    await output.send(.generation(.settling(settling)))
+                case .settle(let pending):
+                    settling = pending
                 }
                 // 결과를 확인하는 동안 Store를 붙들지 않아 방을 떠나면 작업과 함께 취소됩니다.
                 let outcome = try await settler.settle(
-                    result,
-                    followedGenerationId: followedId,
-                    context: round.context,
+                    settling.result,
+                    followedGenerationId: settling.followedGenerationId,
+                    context: context,
                     output: output
                 )
-                if outcome.restored, restoredFilled == nil { restoredFilled = round.context.filled }
+                if outcome.restored, restoredFilled == nil { restoredFilled = context.filled }
                 guard let next = outcome.next else { break }
                 let view = ChatGenerationView(resuming: next.generating, realtimeImage: realtimeImage)
-                await output.send(.generation(.started(view)))
-                round = (nil, next.generating.generationId, next.context)
+                let progress = ChatGenerationProgress(context: next.context, generationId: next.generating.generationId)
+                await output.send(.generation(.started(view, progress)))
+                (step, context) = (.follow(first: nil, knownGenerationId: next.generating.generationId), next.context)
             }
+            // 확인 도중 끊겼으면 확인 결과가 화면에 닿지 않았으므로 복귀가 같은 결과로 다시 확인합니다.
+            guard !Task.isCancelled else { return }
             await self?.settled(restoringFilled: restoredFilled)
         }
-        if started { dispatch(.generation(.started(view, clearsComposer: first != nil && view.kind == .continue))) }
     }
 
     private nonisolated static func event(for event: ChatStreamEvent) -> ChatGenerationEvent {
         switch event {
-        case .started: .restarted
+        case .started(let generationId): .restarted(generationId: generationId)
         case .token(let text): .tokenAppended(text)
         case .characterImage(let name, let url): .imageAppended(name: name, url: url)
         }

@@ -16,6 +16,10 @@ public enum ChatRoomIntent: Sendable {
     /// 전송 버튼입니다. 입력이 비었으면 보이는 추천 가운데 하나를 무작위로 보냅니다.
     case send
     case suggestion(ChatSuggestionIntent)
+    /// 앱이 백그라운드로 갔습니다. 진행 중인 생성 작업을 끊고 복귀에 쓸 값을 남깁니다.
+    case enteredBackground
+    /// 앱이 백그라운드를 벗어났습니다. 끊은 생성이 있으면 남긴 값으로 다시 확인합니다.
+    case leftBackground
     #if DEBUG
         /// 서버에 보내지 않고 진행 블록을 그립니다. 화면을 누를 도구 없이 대기 모양을 캡처할 때만 씁니다.
         case debugPreviewGeneration(ChatGenerationView)
@@ -68,9 +72,15 @@ public enum ChatRoomEvent: Sendable {
 
 public enum ChatGenerationEvent: Sendable {
     /// 진행 블록을 엽니다. 이어쓰기면 보낸 입력을 비웁니다.
-    case started(ChatGenerationView, clearsComposer: Bool = false)
-    /// 스트림이 처음부터 다시 왔습니다. 받은 조각을 비우고 다시 쌓습니다.
-    case restarted
+    case started(ChatGenerationView, ChatGenerationProgress, clearsComposer: Bool = false)
+    /// 스트림이 처음부터 다시 왔습니다. 받은 조각을 비우고 다시 쌓습니다. 생성 ID를 받았으면 복귀에 쓰려고 남깁니다.
+    case restarted(generationId: String?)
+    /// 따라가기가 끝나 결과를 확인합니다. 확인하다 끊기면 복귀 때 같은 결과로 다시 확인합니다.
+    case settling(ChatSettlingResult)
+    /// 백그라운드로 작업을 끊었습니다. 진행 블록과 입력 잠금은 그대로 둡니다.
+    case paused
+    /// 끊었던 생성을 다시 확인하기 시작했습니다.
+    case resumed
     case tokenAppended(String)
     case imageAppended(name: String, url: String)
     /// 확정 턴으로 한 번에 바꿉니다. 진행 조각은 상세를 받은 이 순간에만 지웁니다.
@@ -108,6 +118,8 @@ public struct ChatRoomState: Equatable, Sendable {
     public internal(set) var composer: ChatComposerDraft
     /// 진행 중이거나 결과를 확인 중인 생성의 표시입니다.
     public internal(set) var generation: ChatGenerationView?
+    /// 진행 중인 생성을 다시 확인할 때 쓰는 값입니다. `generation`과 함께 생기고 함께 사라집니다.
+    var generationProgress: ChatGenerationProgress?
     /// 삭제를 확인 중인 칸입니다.
     var pendingBlockRemoval: Int?
     /// 기기 설정의 AI 추천 입력입니다.
@@ -374,20 +386,45 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             await send()
         case .suggestion(let intent):
             await handleSuggestion(intent)
+        case .enteredBackground:
+            pauseGeneration()
+        case .leftBackground:
+            await resumeGeneration()
         #if DEBUG
             case .debugPreviewGeneration(let view):
-                var empty = view
-                empty.pieces = []
-                dispatch(.generation(.started(empty, clearsComposer: empty.kind == .continue)))
-                for piece in view.pieces {
-                    switch piece {
-                    case .text(let text): dispatch(.generation(.tokenAppended(text)))
-                    case .image(let name, let url): dispatch(.generation(.imageAppended(name: name, url: url)))
-                    }
-                }
+                debugPreview(view)
         #endif
         }
     }
+
+    #if DEBUG
+        private func debugPreview(_ view: ChatGenerationView) {
+            var empty = view
+            empty.pieces = []
+            let context = ChatGenerationContext(
+                kind: view.kind,
+                baseTurnCount: 0,
+                restoring: nil,
+                filled: nil,
+                turnNumber: 1
+            )
+            dispatch(
+                .generation(
+                    .started(
+                        empty,
+                        ChatGenerationProgress(context: context),
+                        clearsComposer: view.kind == .continue
+                    )
+                )
+            )
+            for piece in view.pieces {
+                switch piece {
+                case .text(let text): dispatch(.generation(.tokenAppended(text)))
+                case .image(let name, let url): dispatch(.generation(.imageAppended(name: name, url: url)))
+                }
+            }
+        }
+    #endif
 
     private func handleComposer(_ intent: ChatComposerIntent) async {
         switch intent {
@@ -485,15 +522,23 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
 
     private nonisolated static func reduceGeneration(_ state: inout ChatRoomState, _ event: ChatGenerationEvent) {
         switch event {
-        case .started(let view, let clearsComposer):
+        case .started(let view, let progress, let clearsComposer):
             state.generation = view
+            state.generationProgress = progress
             state.choicesProgress = nil
             state.pendingFill = nil
             state.pendingBlockRemoval = nil
             // 보낸 입력만 비웁니다. 이어받는 생성은 되살린 입력을 지우지 않습니다.
             if clearsComposer { state.composer.clear() }
-        case .restarted:
+        case .restarted(let generationId):
             state.generation?.pieces = []
+            if let generationId { state.generationProgress?.generationId = generationId }
+        case .settling(let result):
+            state.generationProgress?.settling = result
+        case .paused:
+            state.generationProgress?.isPaused = true
+        case .resumed:
+            state.generationProgress?.isPaused = false
         case .tokenAppended(let token):
             state.generation?.append(token: token)
         case .imageAppended(let name, let url):
@@ -503,12 +548,15 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         case .confirmed(let detail):
             state.detail = detail
             state.generation = nil
+            state.generationProgress = nil
         case .cleared(let detail, let restoring):
             state.generation = nil
+            state.generationProgress = nil
             if let detail { state.detail = detail }
             if let restoring, !state.composer.hasInput { state.composer.restore(restoring) }
         case .roomFailed:
             state.generation = nil
+            state.generationProgress = nil
             state.detail = nil
             state.loadFailed = true
         }
