@@ -10,6 +10,7 @@
     /// 응답 조각을 `-chatPreviewTokens <개수>`개(기본 60) 0.15초 간격으로 흘린 뒤 확정합니다.
     /// `-chatPreviewGenerating <continue|regenerate>`는 서버가 응답을 만들고 있는 방에 들어와 이어받는 경우입니다.
     /// 재생성은 마지막 턴의 응답을 새로 만듭니다. `-chatPreviewFails YES`면 조각을 다 흘린 뒤 확정하지 않고 실패합니다.
+    /// `-chatPreviewEndingTurn <순번>`은 그 턴(1부터)을 엔딩 도달 턴으로 만듭니다. 마지막 턴이면 다시 생성 버튼이 없습니다.
     public struct ChatRoomPreview: View {
         @State private var store: ChatRoomStore
 
@@ -19,7 +20,11 @@
                 defaults.object(forKey: "chatPreviewTurns") == nil ? 6 : defaults.integer(forKey: "chatPreviewTurns")
             let tokens =
                 defaults.object(forKey: "chatPreviewTokens") == nil ? 60 : defaults.integer(forKey: "chatPreviewTokens")
-            let room = PreviewRoom(turns: turns, generating: defaults.string(forKey: "chatPreviewGenerating"))
+            let room = PreviewRoom(
+                turns: turns,
+                generating: defaults.string(forKey: "chatPreviewGenerating"),
+                endingTurn: defaults.integer(forKey: "chatPreviewEndingTurn")
+            )
             _store = State(
                 wrappedValue: ChatRoomStore(
                     chatId: PreviewRoom.chatId,
@@ -56,7 +61,7 @@
         private let turns: Mutex<[ChatTurn]>
         private let generating: Mutex<GeneratingTurn?>
 
-        init(turns count: Int, generating kind: String?) {
+        init(turns count: Int, generating kind: String?, endingTurn: Int) {
             let last = count > 0 ? Int64(count) : nil
             let resumed: GeneratingTurn? =
                 switch kind {
@@ -74,7 +79,7 @@
                         userInput: "\(index + 1)번째 입력. 조심스럽게 주변을 둘러본다",
                         aiOutput: String(repeating: Self.reply, count: 3),
                         choices: ["문을 연다", "숨을 죽인다", "서린을 부른다"],
-                        reachedEnding: nil
+                        reachedEnding: index + 1 == endingTurn ? "다시 열린 0호선" : nil
                     )
                 }
             )
@@ -113,19 +118,24 @@
                 })
             else { return }
             if resumed.kind == .regenerate, let target = resumed.targetTurnId {
-                turns.withLock { turns in
-                    guard let index = turns.firstIndex(where: { $0.id == target }) else { return }
-                    let old = turns[index]
-                    turns[index] = ChatTurn(
-                        id: old.id,
-                        userInput: old.userInput,
-                        aiOutput: aiOutput,
-                        choices: old.choices,
-                        reachedEnding: nil
-                    )
-                }
+                replace(turnId: target, aiOutput: aiOutput)
             } else {
                 confirm(userInput: resumed.userInput ?? "", aiOutput: aiOutput)
+            }
+        }
+
+        /// 재생성을 확정합니다. 사용자 입력은 두고 응답만 바꿉니다.
+        func replace(turnId: Int64, aiOutput: String) {
+            turns.withLock { turns in
+                guard let index = turns.firstIndex(where: { $0.id == turnId }) else { return }
+                let old = turns[index]
+                turns[index] = ChatTurn(
+                    id: old.id,
+                    userInput: old.userInput,
+                    aiOutput: aiOutput,
+                    choices: old.choices,
+                    reachedEnding: nil
+                )
             }
         }
 
@@ -156,10 +166,12 @@
             onEvent: @escaping @Sendable (ChatStreamEvent) async -> Void
         ) async throws(CancellationError) -> ChatStreamEnd {
             let userInput: String?
+            var regenerating: Int64?
             switch request {
             case .continue(let input, _, _, _): userInput = input
             case .reconnect: userInput = nil
-            case .regenerate, .edit: return .failed
+            case .regenerate(let turnId, _): (userInput, regenerating) = (nil, turnId)
+            case .edit: return .failed
             }
             await onEvent(.started(generationId: "preview"))
             let pieces = (0..<max(1, tokens)).map { index in
@@ -174,7 +186,9 @@
                 await onEvent(.token(piece))
             }
             if fails { return .failed }
-            if let userInput {
+            if let regenerating {
+                room.replace(turnId: regenerating, aiOutput: pieces.joined())
+            } else if let userInput {
                 room.confirm(userInput: userInput, aiOutput: pieces.joined())
             } else {
                 room.confirmResumed(aiOutput: pieces.joined())

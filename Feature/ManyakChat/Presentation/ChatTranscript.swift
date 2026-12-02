@@ -15,8 +15,11 @@ struct ChatTranscript: View {
     let anchor: ChatTranscriptAnchor?
     /// 마지막 생성이 응답을 확정했습니다. 아니면 비워 둔 공간을 받칠 응답이 없습니다.
     var keepsSpaceAfterGeneration = true
-    /// 생성 중입니다. 추천을 누르지 못하게 합니다.
+    /// 생성 중입니다. 추천과 턴 아래 버튼을 누르지 못하게 합니다.
     var isLocked = false
+    /// 다시 생성 버튼을 둘 턴입니다.
+    var regenerableTurnId: Int64?
+    var onRegenerate: (Int64) -> Void = { _ in }
     /// 본문 이미지를 눌렀습니다. 인물 이미지인지 함께 넘깁니다.
     let onOpenImage: (URL, _ isCharacter: Bool) -> Void
     var onSuggestion: (ChatSuggestionIntent) -> Void = { _ in }
@@ -242,6 +245,9 @@ struct ChatTranscript: View {
                 if !turn.aiOutput.isBlank {
                     ChatAIOutput(content: turn.aiOutput, endingName: turn.reachedEnding, onOpenImage: onOpenImage)
                 }
+                if turn.id == regenerableTurnId {
+                    ChatTurnActionRow(isLocked: isLocked) { onRegenerate(turn.id) }
+                }
             }
         case .generation(let generation):
             ChatGenerationBlock(generation: generation, onOpenImage: onOpenImage)
@@ -313,6 +319,36 @@ struct ChatAIOutput: View {
                 }
             }
         }
+    }
+}
+
+/// AI 응답 아래 왼쪽의 버튼 행입니다. 마지막 턴의 다시 생성을 둡니다.
+///
+/// 왼쪽 여백은 본문 여백보다 안쪽이라 글리프가 아니라 눌리는 사각형이 본문 옆에 섭니다.
+/// 아래 여백은 뒤따르는 추천 영역의 위 여백과 합쳐 응답과 추천 사이를 엽니다.
+struct ChatTurnActionRow: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let isLocked: Bool
+    let onRegenerate: () -> Void
+
+    var body: some View {
+        // 버튼이 늘어도 44pt 터치 영역끼리 겹치지 않게 보이는 크기와의 차이만큼 띄웁니다.
+        HStack(spacing: theme.sizes.minimumTouchTarget - theme.sizes.controlSmall) {
+            ManyakIconButton(
+                .refresh,
+                accessibilityName: ChatText.regenerate,
+                size: theme.sizes.controlSmall,
+                iconSize: theme.sizes.iconSmall,
+                scaledLike: theme.typography.bodyReading,
+                tint: \.textSubtle,
+                action: onRegenerate
+            )
+            .disabled(isLocked)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, theme.spacing.component)
+        .padding(.bottom, theme.spacing.passage)
     }
 }
 

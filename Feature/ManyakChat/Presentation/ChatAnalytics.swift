@@ -66,6 +66,14 @@ extension AnalyticsEvent {
     static func chatStreamErrorShown(chatId: String, turnNumber: Int) -> AnalyticsEvent {
         AnalyticsEvent("client_chat_streamError_shown", ["chat_id": .string(chatId), "turn_number": .int(turnNumber)])
     }
+
+    /// 확인 창을 열기 전의 버튼 클릭입니다. 창을 닫거나 이프가 모자라도 셉니다. 턴 번호는 다시 만들 턴입니다.
+    static func chatRegenerateButtonClicked(chatId: String, turnNumber: Int) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_chat_regenerateButton_clicked",
+            ["chat_id": .string(chatId), "turn_number": .int(turnNumber)]
+        )
+    }
 }
 
 extension ChatInputBlock.Kind {
