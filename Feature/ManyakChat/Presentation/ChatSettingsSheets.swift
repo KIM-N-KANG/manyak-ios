@@ -87,7 +87,25 @@ struct ChatSettingsSheetContent: View {
     let showsImageNotice: Bool
     let onIntent: (ChatSettingsIntent) -> Void
 
+    private static let imageRowID = "realtimeImageRow"
+
     var body: some View {
+        // 시트의 스크롤 영역 안에서 찾으므로 안내가 열리면 큰 글자에서도 행과 카드가 보이도록 행을 위로 올립니다.
+        ScrollViewReader { reader in
+            content
+                .onChange(of: isImageGuidePresented, initial: true) { _, presented in
+                    guard presented else { return }
+                    withAnimation(
+                        reduceMotion ? nil : .easeOut(duration: Double(theme.motion.nudgeDimEnterMillis) / 1000)
+                    ) {
+                        // 맨 위에 맞추면 행 제목이 시트 머리글 아래로 들어가므로 조금 내려 둡니다.
+                        reader.scrollTo(Self.imageRowID, anchor: UnitPoint(x: 0.5, y: 0.15))
+                    }
+                }
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: theme.spacing.section) {
             ChatSettingsGroup(ChatText.featuresGroup) {
                 ChatSettingRow(
@@ -109,6 +127,7 @@ struct ChatSettingsSheetContent: View {
                     }
                 }
                 .anchorPreference(key: ImageRowBounds.self, value: .bounds) { $0 }
+                .id(Self.imageRowID)
                 Divider()
                 ChatSettingRow(
                     icon: .aiChat,
@@ -131,7 +150,11 @@ struct ChatSettingsSheetContent: View {
         .overlayPreferenceValue(ImageRowBounds.self) { anchor in
             GeometryReader { proxy in
                 if isImageGuidePresented, let anchor {
-                    guide(row: proxy[anchor], in: proxy.size)
+                    guide(
+                        row: proxy[anchor],
+                        in: proxy.size,
+                        visible: proxy.bounds(of: .scrollView(axis: .vertical))
+                    )
                 }
             }
             .animation(
@@ -148,7 +171,8 @@ struct ChatSettingsSheetContent: View {
     }
 
     /// 덮개는 내용 바깥 여백까지 덮고 시트의 스크롤 영역이 자릅니다. 강조는 시트 좌우에서 compact만큼 안쪽입니다.
-    private func guide(row: CGRect, in size: CGSize) -> some View {
+    /// `visible`은 시트 스크롤 영역에서 지금 보이는 범위입니다. 카드는 그 아래 끝을 넘지 않고 넘치는 글만 카드 안에서 스크롤합니다.
+    private func guide(row: CGRect, in size: CGSize, visible: CGRect?) -> some View {
         let gutter = theme.spacing.sheetGutter
         let highlight = CGRect(
             x: row.minX - gutter + theme.spacing.compact,
@@ -172,6 +196,13 @@ struct ChatSettingsSheetContent: View {
                 .accessibilityHidden(true)
             ChatImageGuideCard { onIntent(.closeImageGuide) }
                 .frame(width: highlight.width)
+                .frame(
+                    maxHeight: max(
+                        (visible?.maxY ?? size.height) - highlight.maxY - theme.spacing.component * 2,
+                        theme.sizes.minimumTouchTarget
+                    )
+                )
+                .fixedSize(horizontal: false, vertical: true)
                 .offset(x: highlight.minX, y: highlight.maxY + theme.spacing.component)
                 // 카드는 덮개가 반쯤 나타났을 때 따로 나타납니다.
                 .transition(
@@ -209,13 +240,10 @@ private struct ChatImageGuideCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.compact) {
-            Text(ChatText.imageGuideTitle)
-                .manyakTextStyle(theme.typography.bodyLargeStrong)
-                .foregroundStyle(theme.colors.text)
-            Text(ChatText.imageGuideDescription)
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(theme.colors.textSubtle)
-                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .vertical) {
+                message
+                ScrollView { message }
+            }
             HStack {
                 Spacer(minLength: 0)
                 Button(action: onConfirm) {
@@ -231,7 +259,22 @@ private struct ChatImageGuideCard: View {
         }
         .padding(theme.spacing.gutter)
         .background(theme.colors.surfaceRaised, in: theme.shapes.card)
+        // 다크에서 덮개와 카드 바탕의 명암 차가 작아 경계를 한 줄 긋습니다.
+        .overlay(theme.shapes.card.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth))
         .accessibilityElement(children: .contain)
+    }
+
+    private var message: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.compact) {
+            Text(ChatText.imageGuideTitle)
+                .manyakTextStyle(theme.typography.bodyLargeStrong)
+                .foregroundStyle(theme.colors.text)
+            Text(ChatText.imageGuideDescription)
+                .manyakTextStyle(theme.typography.bodyMedium)
+                .foregroundStyle(theme.colors.textSubtle)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -356,7 +399,7 @@ private struct ChatSettingRow<Accessory: View>: View {
 }
 
 /// 한 줄에 나란히 두다가 접근성 크기에서는 위아래로 쌓습니다. 라벨 옆의 비용이 라벨을 한 글자씩 꺾지 않게 합니다.
-private struct ChatAdaptiveStack<Content: View>: View {
+struct ChatAdaptiveStack<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let spacing: CGFloat

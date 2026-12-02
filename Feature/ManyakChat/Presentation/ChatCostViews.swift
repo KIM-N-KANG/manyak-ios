@@ -86,6 +86,7 @@ struct ChatCostButton: View {
 /// "한 턴에 쓰는 이프" 팝오버입니다. AI 응답, 켠 경우 실시간 이미지, 구분선, 합계 순입니다.
 private struct ChatCostPanel: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let summary: ChatCostSummary
 
@@ -109,7 +110,8 @@ private struct ChatCostPanel: View {
             .accessibilityElement(children: .combine)
         }
         .padding(theme.spacing.gutter)
-        .frame(width: theme.sizes.tourCardWidth)
+        // 접근성 크기에서는 고정 폭을 풀어 항목을 위아래로 쌓은 글이 한 글자씩 꺾이지 않게 합니다.
+        .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : theme.sizes.tourCardWidth)
     }
 
     private var modelDetail: String? {
@@ -118,9 +120,9 @@ private struct ChatCostPanel: View {
     }
 
     private func row(_ label: String, detail: String?, item: ChatCostItem) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: theme.spacing.component) {
+        ChatAdaptiveStack(spacing: theme.spacing.component) {
             VStack(alignment: .leading, spacing: theme.spacing.hairline) {
-                HStack(alignment: .firstTextBaseline, spacing: theme.spacing.inline) {
+                ChatAdaptiveStack(spacing: theme.spacing.inline) {
                     Text(label)
                         .manyakTextStyle(theme.typography.bodyMedium)
                         .foregroundStyle(theme.colors.text)
