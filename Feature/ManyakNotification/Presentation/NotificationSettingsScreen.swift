@@ -105,15 +105,14 @@ struct NotificationSettingsContent: View {
                             }
                             .contentShape(Rectangle())
                         }
-                        .listRowBackground(theme.colors.surfaceRaised)
+                        .manyakGroupedRow()
                     }
                 }
-                .listStyle(.insetGrouped)
-                .scrollContentBackground(.hidden)
+                .manyakGroupedList()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(theme.colors.surface)
+        .background(theme.colors.surfaceGrouped)
     }
 
     private var deviceOffSection: some View {
@@ -121,7 +120,7 @@ struct NotificationSettingsContent: View {
             Text(SettingsText.deviceOff)
                 .manyakTextStyle(theme.typography.bodyMedium)
                 .foregroundStyle(theme.colors.text)
-                .listRowBackground(theme.colors.surfaceRaised)
+                .manyakGroupedRow()
             Button(action: onEnable) {
                 Text(SettingsText.enable)
                     .manyakTextStyle(theme.typography.bodyLarge)
@@ -129,7 +128,7 @@ struct NotificationSettingsContent: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .listRowBackground(theme.colors.surfaceRaised)
+            .manyakGroupedRow()
         }
     }
 
@@ -160,7 +159,7 @@ struct NotificationSettingsContent: View {
                 }
             }
         }
-        .listRowBackground(theme.colors.surfaceRaised)
+        .manyakGroupedRow()
     }
 }
 
