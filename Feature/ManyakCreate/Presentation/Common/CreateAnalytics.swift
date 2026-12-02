@@ -18,6 +18,20 @@ extension AnalyticsEvent {
         AnalyticsEvent("client_storyCreate_completed", ["story_id": .string(storyId)])
     }
 
+    /// 완성 전 선검사가 이프 부족 시트를 열었습니다. 이름은 웹과 같은 대화상자 이름을 씁니다.
+    static let createShortageShown = AnalyticsEvent(
+        "client_creditShortageDialog_shown",
+        ["trigger": .string("story_create")]
+    )
+    static let createShortageChargeClicked = AnalyticsEvent(
+        "client_creditShortageDialog_chargeButton_clicked",
+        ["trigger": .string("story_create")]
+    )
+    static let createShortageAttendanceClicked = AnalyticsEvent(
+        "client_creditShortageDialog_attendanceButton_clicked",
+        ["trigger": .string("story_create")]
+    )
+
     static func createStepViewed(name: String, number: Int) -> AnalyticsEvent {
         AnalyticsEvent("client_storyCreate_step_viewed", ["step_name": .string(name), "step_number": .int(number)])
     }

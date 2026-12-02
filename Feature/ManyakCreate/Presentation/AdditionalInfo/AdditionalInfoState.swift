@@ -1,4 +1,5 @@
 import Foundation
+import ManyakCommon
 
 /// 추가 정보 단계의 화면 상태입니다.
 public struct AdditionalInfoState: Equatable, Sendable {
@@ -41,6 +42,7 @@ public struct AdditionalInfoState: Equatable, Sendable {
     public var draftSave = DraftSaveState()
     /// 완성 요청을 기기에 남기는 중입니다.
     public var isSubmitting = false
+    public var shortage = CreditShortageState()
 
     public var canAddInput: Bool { inputs.count < Self.maxInputCount }
 
@@ -97,6 +99,7 @@ public enum AdditionalInfoEvent: Sendable {
     case reselectConfirmationChanged(Bool)
     case draftSaveChanged(DraftSaveState)
     case submittingChanged(Bool)
+    case shortage(CreditShortageEvent)
 }
 
 enum AdditionalInfoReducer {
@@ -133,6 +136,12 @@ enum AdditionalInfoReducer {
             state.draftSave = draftSave
         case .submittingChanged(let isSubmitting):
             state.isSubmitting = isSubmitting
+        case .shortage(let event):
+            state.shortage = state.shortage.reduced(event)
+            // 충돌 확인은 퍼널 화면의 알림창이라 시트 위에 뜨지 못합니다. 충전 이동이 충돌로 끝나면 시트를 닫고 확인을 엽니다.
+            if event == .chargeFinished(left: false), state.draftSave.conflictVersion != nil {
+                state.shortage = state.shortage.reduced(.closed)
+            }
         }
         return state
     }

@@ -21,6 +21,9 @@ public enum AdditionalInfoIntent: Sendable {
     /// 저장 충돌 확인의 선택입니다. `true`면 지금 입력으로 덮어씁니다.
     case resolveDraftConflict(overwrite: Bool)
     case close
+    case shortage(CreditShortageIntent)
+    /// 외부 진입이 이 화면 위의 이프 부족 시트를 닫습니다. 입력은 그대로 둡니다.
+    case dismissForExternalEntry
 }
 
 public enum AdditionalInfoEffect: Equatable, Sendable {
@@ -32,6 +35,9 @@ public enum AdditionalInfoEffect: Equatable, Sendable {
     case completionFailed
     case draftNotice(DraftSaveNotice)
     case close
+    /// 초안을 남기고 퍼널을 떠났습니다. 제작 탭 루트 위에 이프 충전을 엽니다.
+    case openCreditCharge
+    case attendance(AttendanceOutcome)
 }
 
 /// 스토리 완성 비용입니다. 체험이 남았으면 정가에 취소선을 긋고 0을 보입니다.
@@ -64,6 +70,8 @@ public final class AdditionalInfoStore: MviStore<
     private let sessions: SimpleCreationSessions
     private let policy: any CreditPolicyAccess
     private let trials: any TrialsAccess
+    private let members: any MemberCreditAccess
+    private let shortageController: CreditShortageController<AdditionalInfoEvent, AdditionalInfoEffect>
     private let analytics: any AnalyticsTracking
     private let clock: any AppClock
     private var hasAppeared = false
@@ -79,6 +87,8 @@ public final class AdditionalInfoStore: MviStore<
         sessions: SimpleCreationSessions,
         policy: any CreditPolicyAccess,
         trials: any TrialsAccess,
+        members: any MemberCreditAccess,
+        attendance: any AttendanceClaimer,
         analytics: any AnalyticsTracking,
         clock: any AppClock
     ) {
@@ -90,6 +100,8 @@ public final class AdditionalInfoStore: MviStore<
             sessions: sessions,
             policy: policy,
             trials: trials,
+            members: members,
+            attendance: attendance,
             analytics: analytics,
             clock: clock
         )
@@ -103,6 +115,8 @@ public final class AdditionalInfoStore: MviStore<
         sessions: SimpleCreationSessions,
         policy: any CreditPolicyAccess,
         trials: any TrialsAccess,
+        members: any MemberCreditAccess,
+        attendance: any AttendanceClaimer,
         analytics: any AnalyticsTracking,
         clock: any AppClock
     ) {
@@ -113,6 +127,13 @@ public final class AdditionalInfoStore: MviStore<
         self.sessions = sessions
         self.policy = policy
         self.trials = trials
+        self.members = members
+        shortageController = CreditShortageController(
+            attendance: attendance,
+            members: members,
+            event: { .shortage($0) },
+            effect: { .attendance($0) }
+        )
         self.analytics = analytics
         self.clock = clock
         super.init(initialState: AdditionalInfoState())
@@ -161,6 +182,10 @@ public final class AdditionalInfoStore: MviStore<
             analytics.track(.createExitClicked(stepName: "additionalInfo", stepNumber: 3))
             sessions.leave(draftId: draftId)
             emit(.close)
+        case .shortage(let intent):
+            await handleShortage(intent)
+        case .dismissForExternalEntry:
+            await handleShortage(.dismissForExternalEntry)
         }
     }
 
@@ -308,7 +333,12 @@ public final class AdditionalInfoStore: MviStore<
             return
         }
         guard var submitted = result, submitted.generation.storylines.indices.contains(storylineIndex) else { return }
-        // 이프 부족 사전 확인은 이프 부족 안내 작업이 이 자리에 더합니다.
+        // 서버도 402로 막지만 그 응답은 제작 탭으로 떠난 뒤에 와서 퍼널 안에서 알릴 수 없습니다.
+        if isKnownCreditShort {
+            analytics.track(.createShortageShown)
+            await handleShortage(.open)
+            return
+        }
         let command = StoryCompletionCommand(
             reusing: submitted.completion,
             simpleCreationId: submitted.generation.simpleCreationId,
@@ -335,6 +365,53 @@ public final class AdditionalInfoStore: MviStore<
             dispatch(.submittingChanged(false))
             analytics.track(.completeErrorShown(stage: "story"))
             emit(.completionFailed)
+        }
+    }
+
+    // MARK: 이프 부족
+
+    /// 체험이 남지 않았고 아는 잔액이 정가에 못 미치는지입니다. 잔액, 정가, 체험 사용량 가운데 하나라도 모르면 막지 않고
+    /// 서버가 판정합니다.
+    private var isKnownCreditShort: Bool {
+        guard let price = policy.policy?.storyCreationCost, let trial = trials.trials?.storyCreation else {
+            return false
+        }
+        return CreditPrecheck.blocks(balance: members.memberCredit?.balance, appliedCost: trial.isFree ? 0 : price)
+    }
+
+    private func handleShortage(_ intent: CreditShortageIntent) async {
+        await awaitDispatchedEvents()
+        switch intent {
+        case .charge: analytics.track(.createShortageChargeClicked)
+        case .claimAttendance: analytics.track(.createShortageAttendanceClicked)
+        case .open, .close, .dismissForExternalEntry: break
+        }
+        shortageController.handle(intent, state: state.shortage, store: self) {
+            [weak self] output throws(CancellationError) in
+            await self?.leaveForCharge(output: output) ?? false
+        }
+    }
+
+    /// 임시 저장 버튼과 같은 저장을 기다려 남았을 때만 퍼널을 떠납니다. 떠나면 편집 상태는 버리고 남긴 초안만
+    /// 제작 탭의 초안 카드로 이어 갑니다. 실패와 충돌은 버튼 저장처럼 알리고 퍼널에 남습니다. 충돌 확인을 띄우려고
+    /// 시트를 닫는 일은 reduce가 합니다.
+    private func leaveForCharge(output: MviOutput<AdditionalInfoEvent, AdditionalInfoEffect>) async -> Bool {
+        guard state.phase == .loaded, !isLeaving else { return false }
+        switch await sessions.saveStorylines(draftId: draftId, storage: records) {
+        case .saved:
+            analytics.track(.createDraftSaved(step: "additional-info"))
+            isLeaving = true
+            sessions.leave(draftId: draftId)
+            await output.emit(.openCreditCharge)
+            return true
+        case .conflict(let version):
+            await output.send(.draftSaveChanged(DraftSaveState(conflictVersion: version)))
+            return false
+        case .failed(let failure):
+            await output.emit(.draftNotice(.failed(failure)))
+            return false
+        case nil:
+            return false
         }
     }
 
@@ -384,7 +461,7 @@ extension AdditionalInfoIntent {
         case .toggleRecommendation, .addInput, .editInput, .removeInput, .selectArtStyle, .setPublic, .reselect, .close:
             true
         case .appeared, .retryArtStyles, .complete, .confirmReselect, .dismissReselect, .saveDraft, .enteredBackground,
-            .resolveDraftConflict:
+            .resolveDraftConflict, .shortage, .dismissForExternalEntry:
             false
         }
     }
