@@ -56,6 +56,8 @@ public struct ChatRoomScreen: View {
             .background(theme.colors.surface)
             .navigationTitle(state.title ?? "")
             .navigationBarTitleDisplayMode(.inline)
+            // 제목을 가운데가 아니라 시스템 뒤로 버튼 바로 오른쪽에 둡니다.
+            .toolbarRole(.editor)
             .toolbar {
                 if state.content == .room {
                     if let model = state.selectedModel {
