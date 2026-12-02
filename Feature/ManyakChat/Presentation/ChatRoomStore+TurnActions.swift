@@ -14,6 +14,8 @@ public enum ChatTurnIntent: Sendable {
     case cancelEdit
     /// 편집기의 보내기입니다. 보낼 수 있으면 확인 창을 엽니다.
     case submitEdit
+    /// AI 응답 아래의 여기서 새 채팅 버튼입니다. 그 턴까지 복사한 새 채팅을 만들지 확인 창을 엽니다.
+    case fork(turnId: Int64)
     /// 확인 창의 확정입니다. 확인창이 닫히며 보내는 취소와 순서가 바뀌어도 되도록 대상을 싣습니다.
     case confirm(ChatTurnConfirmation)
     case cancelConfirmation
@@ -25,6 +27,8 @@ public enum ChatTurnConfirmation: Equatable, Sendable {
     case regenerate(turnId: Int64)
     /// 고친 입력(앞뒤 공백을 뺌)으로 그 턴부터 새 턴 하나를 만듭니다. 뒤에 이어진 턴 수만큼 사라진다고 알립니다.
     case edit(turnId: Int64, userInput: String, laterTurnCount: Int)
+    /// 그 턴의 응답까지 복사한 새 채팅을 만들어 지금 방 위에 엽니다. 지금 방은 바뀌지 않습니다.
+    case fork(turnId: Int64)
 }
 
 /// 사용자 입력을 그 자리에서 고치는 중인 턴과 고치던 입력입니다.
@@ -52,6 +56,8 @@ extension ChatRoomStore {
             dispatch(.editingChanged(nil))
         case .submitEdit:
             await submitEdit()
+        case .fork(let turnId):
+            await requestFork(turnId: turnId)
         case .confirm(let confirmation):
             await confirmTurn(confirmation)
         case .cancelConfirmation:
@@ -81,6 +87,8 @@ extension ChatRoomStore {
             regenerate(turnId: turnId)
         case .edit(let turnId, let userInput, _):
             edit(turnId: turnId, userInput: userInput)
+        case .fork(let turnId):
+            fork(turnId: turnId)
         }
     }
 
@@ -93,6 +101,8 @@ extension ChatRoomStore {
         case .editDraftChanged(let turnId, let text):
             guard state.editing?.turnId == turnId else { return }
             state.editing?.draft = text
+        case .forkChanged(let inProgress):
+            state.isForking = inProgress
         default:
             break
         }
@@ -168,6 +178,45 @@ extension ChatRoomStore {
         )
     }
 
+    // MARK: 포크
+
+    /// 클릭은 확인 창을 열기 전에 셉니다.
+    private func requestFork(turnId: Int64) async {
+        await awaitDispatchedEvents()
+        guard canFork, let index = forkableIndex(of: turnId) else { return }
+        analytics.track(.chatForkButtonClicked(chatId: chatId, turnNumber: index + 1))
+        dispatch(.turnConfirmationChanged(.fork(turnId: turnId)))
+    }
+
+    /// 지금 방은 새 방 아래에 남으므로 성공해도 잠금을 풉니다. 돌아왔을 때 포크 버튼이 잠겨 있으면 안 됩니다.
+    private func fork(turnId: Int64) {
+        guard canFork, forkableIndex(of: turnId) != nil else { return }
+        let actions = menuServices.actions
+        let chatId = chatId
+        let started = launch(Work.fork) { output throws(CancellationError) in
+            switch try await actions.forkChat(chatId: chatId, turnId: turnId) {
+            case .success(let forkedChatId):
+                await output.emit(.openForkedChat(chatId: forkedChatId))
+            case .failure:
+                await output.emit(.forkFailed)
+            }
+            await output.send(.forkChanged(inProgress: false))
+        }
+        if started { dispatch(.forkChanged(inProgress: true)) }
+    }
+
+    private var canFork: Bool {
+        !state.isForkLocked && !isRunning(Work.generation)
+    }
+
+    /// 응답이 있는 확정 턴의 위치입니다. 엔딩에 닿은 턴도 포크할 수 있습니다.
+    private func forkableIndex(of turnId: Int64) -> Int? {
+        guard let turns = state.detail?.turns, let index = turns.firstIndex(where: { $0.id == turnId }),
+            !turns[index].aiOutput.isBlank
+        else { return nil }
+        return index
+    }
+
     // MARK: 확인 전 점검
 
     /// 이프를 쓰는 생성의 확인 창을 열어도 되는지입니다. 생성 중이면 버리고, 이프가 확실히 모자라면 확인 없이
@@ -190,6 +239,12 @@ extension ChatRoomStore {
 }
 
 extension ChatRoomState {
+    /// 포크 버튼을 잠급니다. 생성과 이어받기 중, 포크 요청 중이거나 새 채팅이나 삭제가 방을 바꾸는 중입니다.
+    /// 방을 바꾸는 중에 새 방을 쌓으면 어느 방이 남을지 정할 수 없습니다.
+    var isForkLocked: Bool {
+        isGenerating || isForking || menu.isStartingNewChat || menu.isDeleting
+    }
+
     /// 고치던 턴이 상세에서 사라졌으면 편집을 비웁니다. 수정이 끝나면 서버가 그 턴을 새 턴으로 바꾸므로 여기서 함께 비워집니다.
     /// 방 오류로 상세가 없을 때는 판정하지 않습니다.
     mutating func dropEditingIfTargetGone() {

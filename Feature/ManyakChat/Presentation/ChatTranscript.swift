@@ -17,6 +17,8 @@ struct ChatTranscript: View {
     var keepsSpaceAfterGeneration = true
     /// 생성 중입니다. 추천과 턴 아래 버튼을 누르지 못하게 합니다.
     var isLocked = false
+    /// 포크 버튼을 잠급니다. 생성 중이거나 포크 요청 중이거나 방을 바꾸는 중입니다.
+    var isForkLocked = false
     /// 다시 생성 버튼을 둘 턴입니다.
     var regenerableTurnId: Int64?
     /// 고치는 턴과 고치던 입력입니다. 편집기 항목은 `items`의 `editor`입니다.
@@ -24,7 +26,7 @@ struct ChatTranscript: View {
     /// 늘 때마다 편집기의 초점을 뺍니다.
     var endEditingRequest = 0
     var onEditorFocusChange: (Bool) -> Void = { _ in }
-    /// 다시 생성, 입력 수정과 편집기 조작입니다.
+    /// 다시 생성, 입력 수정, 편집기와 포크 조작입니다.
     var onTurn: (ChatTurnIntent) -> Void = { _ in }
     /// 본문 이미지를 눌렀습니다. 인물 이미지인지 함께 넘깁니다.
     let onOpenImage: (URL, _ isCharacter: Bool) -> Void
@@ -264,11 +266,15 @@ struct ChatTranscript: View {
 
     @ViewBuilder
     private func response(_ turn: ChatTurn) -> some View {
+        // 응답이 없는 턴은 포크할 것이 없고 마지막 턴이어도 다시 생성할 응답이 없습니다.
         if !turn.aiOutput.isBlank {
             ChatAIOutput(content: turn.aiOutput, endingName: turn.reachedEnding, onOpenImage: onOpenImage)
-        }
-        if turn.id == regenerableTurnId {
-            ChatTurnActionRow(isLocked: isLocked) { onTurn(.regenerate(turnId: turn.id)) }
+            ChatTurnActionRow(
+                isLocked: isLocked,
+                isForkLocked: isForkLocked,
+                onRegenerate: turn.id == regenerableTurnId ? { onTurn(.regenerate(turnId: turn.id)) } : nil,
+                onFork: { onTurn(.fork(turnId: turn.id)) }
+            )
         }
     }
 
@@ -401,7 +407,7 @@ struct ChatAIOutput: View {
     }
 }
 
-/// AI 응답 아래 왼쪽의 버튼 행입니다. 마지막 턴의 다시 생성을 둡니다.
+/// AI 응답 아래 왼쪽의 버튼 행입니다. 마지막 턴의 다시 생성, 여기서 새 채팅 순입니다.
 ///
 /// 왼쪽 여백은 본문 여백보다 안쪽이라 글리프가 아니라 눌리는 사각형이 본문 옆에 섭니다.
 /// 아래 여백은 뒤따르는 추천 영역의 위 여백과 합쳐 응답과 추천 사이를 엽니다.
@@ -409,25 +415,36 @@ struct ChatTurnActionRow: View {
     @Environment(\.manyakTheme) private var theme
 
     let isLocked: Bool
-    let onRegenerate: () -> Void
+    let isForkLocked: Bool
+    /// 마지막 턴에만 있습니다.
+    let onRegenerate: (() -> Void)?
+    let onFork: () -> Void
 
     var body: some View {
         // 버튼이 늘어도 44pt 터치 영역끼리 겹치지 않게 보이는 크기와의 차이만큼 띄웁니다.
         HStack(spacing: theme.sizes.minimumTouchTarget - theme.sizes.controlSmall) {
-            ManyakIconButton(
-                .refresh,
-                accessibilityName: ChatText.regenerate,
-                size: theme.sizes.controlSmall,
-                iconSize: theme.sizes.iconSmall,
-                scaledLike: theme.typography.bodyReading,
-                tint: \.textSubtle,
-                action: onRegenerate
-            )
-            .disabled(isLocked)
+            if let onRegenerate {
+                button(.refresh, ChatText.regenerate, action: onRegenerate)
+                    .disabled(isLocked)
+            }
+            button(.split, ChatText.fork, action: onFork)
+                .disabled(isForkLocked)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, theme.spacing.component)
         .padding(.bottom, theme.spacing.passage)
+    }
+
+    private func button(_ icon: ManyakIcon, _ name: String, action: @escaping () -> Void) -> some View {
+        ManyakIconButton(
+            icon,
+            accessibilityName: name,
+            size: theme.sizes.controlSmall,
+            iconSize: theme.sizes.iconSmall,
+            scaledLike: theme.typography.bodyReading,
+            tint: \.textSubtle,
+            action: action
+        )
     }
 }
 
