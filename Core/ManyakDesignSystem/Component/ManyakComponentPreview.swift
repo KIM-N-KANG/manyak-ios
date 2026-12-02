@@ -11,7 +11,6 @@
         @Environment(\.manyakTheme) private var theme
         @Environment(\.manyakToast) private var toast
         @State private var isSheetPresented = false
-        @State private var isOptionsPresented = false
         @State private var isLongSheetPresented = false
         @State private var isAlertPresented = false
         @State private var isLocked = false
@@ -38,7 +37,6 @@
             }
             .background(theme.colors.surface)
             .sheet(isPresented: $isSheetPresented) { sheet }
-            .sheet(isPresented: $isOptionsPresented) { options }
             .sheet(isPresented: $isLongSheetPresented) { longSheet }
             .manyakConfirmationAlert(
                 "스토리를 삭제할까요?",
@@ -76,7 +74,6 @@
         private var presentations: some View {
             VStack(alignment: .leading, spacing: theme.spacing.compact) {
                 ManyakButton("시트", role: .neutral) { isSheetPresented = true }
-                ManyakButton("옵션 시트", role: .neutral) { isOptionsPresented = true }
                 ManyakButton("긴 시트", role: .neutral) { isLongSheetPresented = true }
                 ManyakButton("확인 알림창", role: .neutral) { isAlertPresented = true }
                 ManyakButton("짧은 토스트", role: .neutral) { toast?.show("저장했어요") }
@@ -112,16 +109,6 @@
                 }
             }
             .manyakSheetContent(title: "시트 제목", isLocked: isLocked) { isSheetPresented = false }
-        }
-
-        private var options: some View {
-            ManyakOptionsSheet(kind: "스토리", title: "0호선") {
-                ManyakOptionRow("공유하기", icon: .share) { isOptionsPresented = false }
-                ManyakOptionRow("새 채팅 시작", icon: .commentPlus, isInProgress: true) {}
-                ManyakOptionRow("신고하기", icon: .alertTriangle) {}
-                ManyakOptionRow("삭제하기", icon: .delete, isDestructive: true) {}
-            }
-            .manyakSheetContent()
         }
 
         private var longSheet: some View {
