@@ -134,7 +134,8 @@ struct ChatReconnectStoreTests {
         )
         #expect(await waitUntil { streams.calls.waitingCount == 1 })
         #expect(streams.requests.last == .reconnect(generationId: "other"))
-        #expect(store.state.generation?.userInput == "다른 기기 입력")
+        // 이어받기 요청이 나간 뒤에 진행 블록 반영이 도착할 수 있습니다.
+        #expect(await waitUntil { store.state.generation?.userInput == "다른 기기 입력" })
         #expect(store.state.composer.userInput == "문을 연다")
         streams.calls.resolve(.success(.completed))
         #expect(await waitUntil { details.calls.waitingCount == 1 })

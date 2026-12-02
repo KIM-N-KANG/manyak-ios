@@ -174,7 +174,10 @@ public struct ChatRoomScreen: View {
                 onClose: { store.send(.shortage(.close)) }
             )
             .storyReportSheet(state.report) { store.send(.report($0)) }
-            .manyakOnExternalEntry { store.send(.dismissForExternalEntry) }
+            .manyakOnExternalEntry {
+                shareMessage = nil
+                store.send(.dismissForExternalEntry)
+            }
             .background {
                 ChatSharePresenter(message: shareMessage) { shareMessage = nil }
                     .accessibilityHidden(true)

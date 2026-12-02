@@ -71,7 +71,7 @@ enum ChatText {
 
     // MARK: 메뉴
 
-    /// 메뉴 묶음 머리글의 잔액입니다. 잔액을 모르면 "내 이프"만 둡니다.
+    /// 메뉴 묶음 머리글의 잔액입니다. 잔액을 모르면 머리글을 두지 않습니다.
     static func creditBalance(_ amount: String) -> String {
         String(format: String(localized: "chat_room_menu_credit_balance", bundle: .module), amount)
     }

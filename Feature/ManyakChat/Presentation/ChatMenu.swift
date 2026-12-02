@@ -38,6 +38,7 @@ struct ChatRoomMenu: View {
             }
             Section {
                 item(ChatText.delete, icon: .delete, role: .destructive) { onIntent(.delete) }
+                    .disabled(menu.isStartingNewChat)
             }
         } label: {
             Image(ManyakIcon.moreHorizontal)
@@ -173,6 +174,7 @@ struct ChatSharePresenter: UIViewControllerRepresentable {
     final class Coordinator {
         /// 띄운 글입니다. 공유 시트가 닫혀 글이 비면 함께 비웁니다.
         var presented: ChatShareMessage?
+        weak var activity: UIActivityViewController?
     }
 
     func makeCoordinator() -> Coordinator {
@@ -184,16 +186,41 @@ struct ChatSharePresenter: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ host: UIViewController, context: Context) {
+        let coordinator = context.coordinator
         guard let message else {
-            context.coordinator.presented = nil
+            coordinator.presented = nil
+            // 외부 진입이 글을 비우면 떠 있는 공유 시트도 걷습니다.
+            if let activity = coordinator.activity, activity.presentingViewController != nil {
+                activity.dismiss(animated: false)
+            }
             return
         }
-        guard context.coordinator.presented == nil else { return }
-        context.coordinator.presented = message
+        guard coordinator.presented == nil else { return }
+        coordinator.presented = message
         let activity = UIActivityViewController(activityItems: [ChatShareItem(message)], applicationActivities: nil)
         activity.completionWithItemsHandler = { _, _, _, _ in onFinish() }
+        coordinator.activity = activity
         // 갱신 중에는 띄울 수 없어 다음 차례로 미룹니다.
-        DispatchQueue.main.async { host.present(activity, animated: true) }
+        DispatchQueue.main.async {
+            // 발급 사이에 내역이나 신고 시트가 떴으면 그 위에 띄웁니다.
+            guard let top = Self.topPresenter(from: host) else {
+                onFinish()
+                return
+            }
+            top.present(activity, animated: true)
+        }
+    }
+
+    /// 닫히는 중인 화면 위에는 띄울 수 없어 그 아래에서 멈춥니다. 띄울 곳이 없으면 `nil`입니다.
+    private static func topPresenter(from host: UIViewController) -> UIViewController? {
+        guard host.viewIfLoaded?.window != nil else { return nil }
+        var top: UIViewController = host
+        while let parent = top.parent ?? top.presentingViewController { top = parent }
+        while let presented = top.presentedViewController {
+            guard !presented.isBeingDismissed else { return presented.presentingViewController }
+            top = presented
+        }
+        return top.isBeingDismissed ? nil : top
     }
 }
 

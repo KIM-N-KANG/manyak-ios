@@ -145,7 +145,7 @@ extension ChatRoomStore {
             guard let detail = state.detail, detail.hasStory else { return }
             report.handle(.open(storyId: detail.storyId), state: state.report, store: self) { .report($0) }
         case .delete:
-            guard !state.menu.isDeleting else { return }
+            guard canDelete else { return }
             dispatch(.menu(.deleteConfirmationChanged(true)))
         case .confirmDelete:
             dispatch(.menu(.deleteConfirmationChanged(false)))
@@ -207,8 +207,14 @@ extension ChatRoomStore {
         dispatch(.menu(.shareChanged(inProgress: true)))
     }
 
+    /// 새 채팅이 방을 바꾸는 중에 지우면 어느 쪽이 먼저 끝나도 남은 쪽 결과를 알릴 수 없어 막습니다.
+    private var canDelete: Bool {
+        !state.menu.isDeleting && !state.menu.isStartingNewChat
+    }
+
     /// 진행 중인 생성은 끊지 않습니다. 삭제가 실패하면 방을 그대로 이어 써야 하기 때문입니다.
     private func delete() {
+        guard canDelete else { return }
         let actions = menuServices.actions
         let chatId = chatId
         let started = launch(Work.delete) { output throws(CancellationError) in

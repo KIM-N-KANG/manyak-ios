@@ -206,6 +206,20 @@ struct ChatMenuStoreTests {
         #expect(await waitUntil { effects.received.last == .deleted })
     }
 
+    @Test("새 채팅을 만드는 동안에는 삭제를 시작하지 않는다")
+    func deleteWaitsForNewChat() async {
+        let menu = ChatMenuFakes()
+        let (store, _) = await opened(menu: menu)
+        store.send(.menu(.newChat))
+        #expect(await waitUntil { menu.actions.starts.waitingCount == 1 && store.state.menu.isStartingNewChat })
+        store.send(.menu(.delete))
+        store.send(.menu(.confirmDelete))
+        await store.awaitDispatchedEvents()
+        #expect(!store.state.menu.isDeleteConfirmPresented)
+        #expect(!store.state.menu.isDeleting)
+        #expect(menu.actions.deletes.waitingCount == 0)
+    }
+
     @Test("외부 진입은 이프 부족 시트, 내역과 삭제 확인을 닫는다")
     func externalEntry() async {
         let menu = ChatMenuFakes()
