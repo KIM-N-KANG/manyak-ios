@@ -10,6 +10,7 @@ public struct StorylineScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var store: StorylineStore
     @State private var isVisible = false
     private let onOpenAdditionalInfo: (String, Int) -> Void
@@ -42,7 +43,9 @@ public struct StorylineScreen: View {
             case .generating:
                 StorylineGeneratingView(delayHints: state.delayHints)
             case .loaded:
-                StorylineResultView(state: state) { store.send($0) }
+                StorylineResultView(state: state, showsKeywordsButton: dynamicTypeSize.isAccessibilitySize) {
+                    store.send($0)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -88,13 +91,18 @@ public struct StorylineScreen: View {
     }
 
     private func footer(_ state: StorylineState) -> some View {
-        VStack(spacing: theme.spacing.compact) {
-            if state.hasKeywords {
-                ManyakTextButton(CreateText.text("create_storyline_view_keywords"), tone: .subtle, fillsWidth: true) {
-                    store.send(.showKeywords)
-                }
+        // 접근성 글자 크기에서는 버튼 문구가 몇 글자씩 꺾이지 않게 세로로 쌓고, 막대가 본문을 덮지 않게
+        // 키워드 보기는 본문 끝으로 옮깁니다.
+        let isAccessibilitySize = dynamicTypeSize.isAccessibilitySize
+        let buttons =
+            isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: theme.spacing.compact))
+            : AnyLayout(HStackLayout(spacing: theme.spacing.compact))
+        return VStack(spacing: theme.spacing.compact) {
+            if state.hasKeywords, !isAccessibilitySize {
+                KeywordsButton { store.send(.showKeywords) }
             }
-            HStack(spacing: theme.spacing.compact) {
+            buttons {
                 ManyakButton(CreateText.text("create_cta_regenerate"), role: .neutral, fillsWidth: true) {
                     store.send(.regenerate)
                 }
@@ -113,6 +121,7 @@ public struct StorylineScreen: View {
 private struct StorylineResultView: View {
     @Environment(\.manyakTheme) private var theme
     let state: StorylineState
+    let showsKeywordsButton: Bool
     let onIntent: (StorylineIntent) -> Void
 
     var body: some View {
@@ -209,8 +218,25 @@ private struct StorylineResultView: View {
                     .manyakTextStyle(theme.typography.bodyMedium)
                     .foregroundStyle(theme.colors.textSubtle)
             }
+            if showsKeywordsButton, state.hasKeywords {
+                KeywordsButton { onIntent(.showKeywords) }
+            }
         }
         .padding(theme.spacing.gutter)
+    }
+}
+
+/// 선택한 키워드 보기 시트를 여는 글자 버튼입니다.
+private struct KeywordsButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        ManyakTextButton(
+            CreateText.text("create_storyline_view_keywords"),
+            tone: .subtle,
+            fillsWidth: true,
+            action: action
+        )
     }
 }
 
