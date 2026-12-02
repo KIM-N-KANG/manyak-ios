@@ -22,6 +22,8 @@ struct ChatReconnectStoreTests {
             choices: FakeChoices(),
             preferences: FakeChatPreferences(choicesEnabled: false),
             trials: nil,
+            credits: StubMemberCredit(),
+            menu: ChatMenuFakes().services,
             analytics: analytics,
             clock: clock
         )

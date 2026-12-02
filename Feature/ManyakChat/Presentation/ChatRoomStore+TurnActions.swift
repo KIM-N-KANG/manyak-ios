@@ -81,7 +81,7 @@ extension ChatRoomStore {
     private func canConfirmGeneration() -> Bool {
         guard !state.isGenerating, !isRunning(Work.generation) else { return false }
         if isKnownCreditShort {
-            emit(.creditShortage)
+            openCreditShortage()
             return false
         }
         return true
@@ -96,7 +96,7 @@ extension ChatRoomStore {
             trials: trials?.trials,
             realtimeImage: state.realtimeImageEnabled
         )
-        guard let balance = credits?.memberCredit?.balance, let required = cost.applied else { return false }
+        guard let balance = credits.memberCredit?.balance, let required = cost.applied else { return false }
         return balance < required
     }
 }

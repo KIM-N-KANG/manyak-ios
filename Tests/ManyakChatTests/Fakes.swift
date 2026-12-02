@@ -1,6 +1,9 @@
+import Foundation
 import ManyakAnalytics
 import ManyakCommon
+import ManyakReport
 import ManyakTesting
+import Observation
 import Synchronization
 
 @testable import ManyakChat
@@ -136,5 +139,94 @@ final class FakeChoices: ChatChoicesGenerating {
 
     func generateChoices(chatId: String, turnId: Int64) async throws(CancellationError) -> DomainResult<Void> {
         try await calls.call()
+    }
+}
+
+/// 채팅 메뉴의 서버 요청 대역입니다. 결과는 각 `calls.resolve(_:)`로 줍니다.
+final class FakeChatMenuActions: ChatMenuActions, ChatStarter {
+    let deletes = PendingCalls<Void>()
+    let shares = PendingCalls<String>()
+    let starts = PendingCalls<String>()
+    private let started = Mutex<[String]>([])
+
+    /// 새 채팅을 만든 스토리입니다.
+    var startedStoryIds: [String] {
+        started.withLock { $0 }
+    }
+
+    func deleteChat(id: String) async throws(CancellationError) -> DomainResult<Void> {
+        try await deletes.call()
+    }
+
+    func createShare(chatId: String) async throws(CancellationError) -> DomainResult<String> {
+        try await shares.call()
+    }
+
+    func startChat(
+        storyId: String,
+        startSettingId: String?,
+        personaId: String?
+    ) async throws(CancellationError) -> DomainResult<String> {
+        // 기본 시작 설정과 기본 주인공이라 두 값은 보내지 않습니다.
+        precondition(startSettingId == nil && personaId == nil)
+        started.withLock { $0.append(storyId) }
+        return try await starts.call()
+    }
+}
+
+/// 채팅방 메뉴와 이프 부족 시트가 쓰는 대역 묶음입니다.
+@MainActor
+final class ChatMenuFakes {
+    let actions = FakeChatMenuActions()
+    let attendance = FakeAttendanceClaimer()
+    let transactions = FakeCreditTransactionReader()
+    let reports = FakeStoryReports()
+    let webURL: URL?
+
+    init(webURL: URL? = URL(string: "https://manyak.app")) {
+        self.webURL = webURL
+    }
+
+    var services: ChatRoomMenuServices {
+        ChatRoomMenuServices(
+            actions: actions,
+            starter: actions,
+            attendance: attendance,
+            transactions: transactions,
+            reports: StoryReportSubmitter(
+                reports: reports,
+                analytics: AnalyticsLog(),
+                crashes: NoCrashes(),
+                showToast: { _ in }
+            ),
+            webURL: webURL
+        )
+    }
+}
+
+final class FakeStoryReports: StoryReporting {
+    let calls = PendingCalls<Void>()
+
+    func report(_ submission: StoryReportSubmission) async throws(CancellationError) -> DomainResult<Void> {
+        try await calls.call()
+    }
+}
+
+struct NoCrashes: CrashReporting {
+    func setCrashKeys(_ keys: CrashKeys) {}
+    func recordNonFatal(_ error: DomainError) {}
+}
+
+/// 다시 읽기가 곧바로 끝나는 회원 잔액입니다. 진입이 시작한 다시 읽기를 기다리지 않는 테스트가 씁니다.
+@Observable
+final class StubMemberCredit: MemberCreditAccess {
+    var memberCredit: MemberCredit?
+
+    init(_ memberCredit: MemberCredit? = nil) {
+        self.memberCredit = memberCredit
+    }
+
+    func refreshMemberCredit() async throws(CancellationError) -> DomainResult<MemberCredit> {
+        memberCredit.map { .success($0) } ?? .failure(.unknown)
     }
 }

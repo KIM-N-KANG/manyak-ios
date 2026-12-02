@@ -1,0 +1,230 @@
+import Foundation
+import ManyakTesting
+import Testing
+
+@testable import ManyakChat
+@testable import ManyakCommon
+
+@MainActor
+@Suite("채팅 메뉴와 이프 부족")
+struct ChatMenuStoreTests {
+    private let analytics = AnalyticsLog()
+    private let details = FakeChatDetails()
+    private let streams = FakeStreams()
+    private let credits = StubMemberCredit(MemberCredit(balance: 1200, attendedToday: false))
+
+    private func opened(
+        _ detail: ChatDetail = chatDetail(turns: [turn(1), turn(2)]),
+        menu: ChatMenuFakes
+    ) async -> (ChatRoomStore, CollectedEffects<ChatRoomEffect>) {
+        let store = ChatRoomStore(
+            chatId: "chat-1",
+            details: details,
+            models: FakeChatModels(),
+            streams: streams,
+            choices: FakeChoices(),
+            preferences: FakeChatPreferences(choicesEnabled: false),
+            trials: nil,
+            credits: credits,
+            menu: menu.services,
+            analytics: analytics,
+            clock: ManualClock()
+        )
+        let effects = CollectedEffects(store.effects())
+        store.send(.appeared)
+        _ = await waitUntil { details.calls.waitingCount == 1 }
+        details.calls.resolve(.success(detail))
+        _ = await waitUntil { store.state.content == .room }
+        return (store, effects)
+    }
+
+    // MARK: 이프 부족
+
+    @Test("서버 402는 이프 부족 시트를 열고 충전은 시트를 닫으며 충전 화면으로 보낸다")
+    func shortageCharge() async {
+        let menu = ChatMenuFakes()
+        let (store, effects) = await opened(menu: menu)
+        let id = store.state.composer.blocks.last?.id ?? 0
+        store.send(.composer(.editBlock(id: id, text: "문을 연다")))
+        store.send(.send)
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        streams.calls.resolve(.success(.rejected(status: 402, error: .server(status: 402, code: nil, requestId: nil))))
+        #expect(await waitUntil { store.state.shortage.sheet?.showsAttendance == true })
+        #expect(analytics.names.contains("client_creditShortageDialog_shown"))
+        #expect(store.state.composer.userInput == "문을 연다")
+
+        store.send(.shortage(.charge))
+        #expect(await waitUntil { effects.received == [.openCreditCharge] && !store.state.shortage.isPresented })
+        #expect(analytics.names.last == "client_creditShortageDialog_chargeButton_clicked")
+        // 되살린 입력은 충전에서 돌아와 다시 보낼 수 있게 남깁니다.
+        #expect(store.state.composer.userInput == "문을 연다")
+    }
+
+    @Test("시트의 출석은 보상을 알리고 시트를 닫는다")
+    func shortageAttendance() async {
+        let menu = ChatMenuFakes()
+        let (store, effects) = await opened(menu: menu)
+        store.send(.shortage(.open))
+        #expect(await waitUntil { store.state.shortage.sheet?.showsAttendance == true })
+        store.send(.shortage(.claimAttendance))
+        #expect(await waitUntil { menu.attendance.calls.waitingCount == 1 })
+        #expect(store.state.shortage.sheet?.phase == .claimingAttendance)
+        menu.attendance.calls.resolve(.success(.rewarded(amount: 100)))
+        #expect(await waitUntil { effects.received == [.attendance(.rewarded(amount: 100))] })
+        #expect(!store.state.shortage.isPresented)
+    }
+
+    // MARK: 이프 내역
+
+    @Test("내역은 열 때마다 첫 페이지부터 읽고 닫으면 읽던 조회를 버린다")
+    func history() async {
+        let menu = ChatMenuFakes()
+        let (store, _) = await opened(menu: menu)
+        store.send(.menu(.openHistory))
+        #expect(await waitUntil { menu.transactions.calls.waitingCount == 1 })
+        #expect(store.state.menu.history?.content == .loading)
+        menu.transactions.calls.resolve(.success(CreditTransactionPage(items: [], nextCursor: nil)))
+        #expect(await waitUntil { if case .loaded = store.state.menu.history?.content { true } else { false } })
+
+        store.send(.menu(.history(.refresh)))
+        #expect(await waitUntil { menu.transactions.calls.waitingCount == 1 })
+        #expect(store.state.menu.historyRefreshCount == 1)
+
+        store.send(.menu(.closeHistory))
+        // 읽던 새로고침은 취소되어 늦은 응답이 닫은 내역을 되살리지 않습니다.
+        #expect(await waitUntil { store.state.menu.history == nil && menu.transactions.calls.waitingCount == 0 })
+
+        store.send(.menu(.openHistory))
+        #expect(await waitUntil { menu.transactions.calls.waitingCount == 1 })
+        #expect(menu.transactions.cursors == [nil, nil, nil])
+        #expect(store.state.menu.history?.content == .loading)
+    }
+
+    // MARK: 새 채팅, 공유, 신고, 삭제
+
+    @Test("새 채팅은 같은 스토리로 만들어 방을 바꾸고, 실패하면 진행을 풀고 알린다")
+    func newChat() async {
+        let menu = ChatMenuFakes()
+        let (store, effects) = await opened(menu: menu)
+        store.send(.menu(.newChat))
+        #expect(await waitUntil { menu.actions.starts.waitingCount == 1 && store.state.menu.isStartingNewChat })
+        #expect(menu.actions.startedStoryIds == ["story-1"])
+        menu.actions.starts.resolve(.failure(.network))
+        #expect(await waitUntil { effects.received == [.newChatFailed] && !store.state.menu.isStartingNewChat })
+
+        store.send(.menu(.newChat))
+        #expect(await waitUntil { menu.actions.starts.waitingCount == 1 })
+        menu.actions.starts.resolve(.success("chat-2"))
+        #expect(await waitUntil { effects.received.last == .openChat(chatId: "chat-2") })
+    }
+
+    @Test("참조 스토리가 없으면 새 채팅과 신고를 보내지 않는다")
+    func noStory() async {
+        let menu = ChatMenuFakes()
+        let (store, _) = await opened(chatDetail(turns: [turn(1)], storyTitle: nil), menu: menu)
+        store.send(.menu(.newChat))
+        store.send(.menu(.report))
+        await store.awaitDispatchedEvents()
+        #expect(menu.actions.startedStoryIds.isEmpty)
+        #expect(!store.state.report.isPresented)
+    }
+
+    @Test("공유는 발급한 링크와 턴 수를 담은 글을 넘기고, 실패하면 알린다")
+    func share() async {
+        let menu = ChatMenuFakes()
+        let (store, effects) = await opened(menu: menu)
+        store.send(.menu(.share))
+        #expect(await waitUntil { menu.actions.shares.waitingCount == 1 && store.state.menu.isSharing })
+        #expect(analytics.names.last == "client_chat_shareButton_clicked")
+        menu.actions.shares.resolve(.success("s-1"))
+        #expect(
+            await waitUntil {
+                effects.received == [
+                    .share(
+                        ChatShareMessage(
+                            title: "스토리",
+                            text: "「스토리」에 제 선택을 좀 섞어봤어요.\n\n2턴 뒤에 어떻게 됐냐면요… 👀\n\n링크: https://manyak.app/share/s-1"
+                        )
+                    )
+                ]
+            }
+        )
+        #expect(!store.state.menu.isSharing)
+
+        store.send(.menu(.share))
+        #expect(await waitUntil { menu.actions.shares.waitingCount == 1 })
+        menu.actions.shares.resolve(.failure(.network))
+        #expect(await waitUntil { effects.received.last == .shareFailed })
+    }
+
+    @Test("턴이 없는 방은 이야기 소개 글을 넘긴다")
+    func sharePrologue() async {
+        let menu = ChatMenuFakes()
+        let (store, effects) = await opened(chatDetail(turns: []), menu: menu)
+        store.send(.menu(.share))
+        #expect(await waitUntil { menu.actions.shares.waitingCount == 1 })
+        menu.actions.shares.resolve(.success("s-1"))
+        #expect(
+            await waitUntil {
+                effects.received == [
+                    .share(
+                        ChatShareMessage(
+                            title: "스토리",
+                            text: "「스토리」에 들어와 봤어요.\n\n어떤 이야기냐면요… 👀\n\n링크: https://manyak.app/share/s-1"
+                        )
+                    )
+                ]
+            }
+        )
+    }
+
+    @Test("신고는 참조 스토리의 신고 시트를 연다")
+    func report() async {
+        let menu = ChatMenuFakes()
+        let (store, _) = await opened(menu: menu)
+        store.send(.menu(.report))
+        #expect(await waitUntil { store.state.report.isPresented })
+    }
+
+    @Test("삭제는 확인 뒤 방을 잠그고, 성공하면 방을 떠나며 실패하면 잠금을 풀고 알린다")
+    func delete() async {
+        let menu = ChatMenuFakes()
+        let (store, effects) = await opened(menu: menu)
+        store.send(.menu(.delete))
+        #expect(await waitUntil { store.state.menu.isDeleteConfirmPresented })
+        // 알림창이 닫히며 보낸 취소가 확정보다 먼저 와도 삭제는 진행합니다.
+        store.send(.menu(.cancelDelete))
+        store.send(.menu(.confirmDelete))
+        #expect(await waitUntil { menu.actions.deletes.waitingCount == 1 && store.state.menu.isDeleting })
+        #expect(!store.state.menu.isDeleteConfirmPresented)
+        menu.actions.deletes.resolve(.failure(.network))
+        #expect(await waitUntil { effects.received == [.deleteFailed] && !store.state.menu.isDeleting })
+
+        store.send(.menu(.confirmDelete))
+        #expect(await waitUntil { menu.actions.deletes.waitingCount == 1 })
+        menu.actions.deletes.resolve(.success(()))
+        #expect(await waitUntil { effects.received.last == .deleted })
+    }
+
+    @Test("외부 진입은 이프 부족 시트, 내역과 삭제 확인을 닫는다")
+    func externalEntry() async {
+        let menu = ChatMenuFakes()
+        let (store, _) = await opened(menu: menu)
+        store.send(.shortage(.open))
+        store.send(.menu(.openHistory))
+        store.send(.menu(.delete))
+        #expect(
+            await waitUntil {
+                store.state.shortage.isPresented && store.state.menu.history != nil
+                    && store.state.menu.isDeleteConfirmPresented
+            }
+        )
+        store.send(.dismissForExternalEntry)
+        #expect(
+            await waitUntil {
+                !store.state.shortage.isPresented && store.state.menu.history == nil
+                    && !store.state.menu.isDeleteConfirmPresented
+            }
+        )
+    }
+}

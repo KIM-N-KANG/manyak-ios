@@ -1,6 +1,7 @@
 #if DEBUG
     import ManyakAnalytics
     import ManyakCommon
+    import ManyakReport
     import SwiftUI
     import Synchronization
 
@@ -11,6 +12,7 @@
     /// `-chatPreviewGenerating <continue|regenerate>`는 서버가 응답을 만들고 있는 방에 들어와 이어받는 경우입니다.
     /// 재생성은 마지막 턴의 응답을 새로 만듭니다. `-chatPreviewFails YES`면 조각을 다 흘린 뒤 확정하지 않고 실패합니다.
     /// `-chatPreviewEndingTurn <순번>`은 그 턴(1부터)을 엔딩 도달 턴으로 만듭니다. 마지막 턴이면 다시 생성 버튼이 없습니다.
+    /// 회원 잔액은 `-chatPreviewBalance <잔액>`(기본 1200)이고 오늘 출석하지 않은 회원입니다. 메뉴의 서버 요청은 끝나지 않습니다.
     public struct ChatRoomPreview: View {
         @State private var store: ChatRoomStore
 
@@ -38,6 +40,26 @@
                     choices: room,
                     preferences: PreviewPreferences(),
                     trials: nil,
+                    credits: PreviewCredit(
+                        MemberCredit(
+                            balance: defaults.object(forKey: "chatPreviewBalance") == nil
+                                ? 1200 : defaults.integer(forKey: "chatPreviewBalance"),
+                            attendedToday: false
+                        )
+                    ),
+                    menu: ChatRoomMenuServices(
+                        actions: PreviewMenu(),
+                        starter: PreviewMenu(),
+                        attendance: PreviewMenu(),
+                        transactions: PreviewMenu(),
+                        reports: StoryReportSubmitter(
+                            reports: PreviewMenu(),
+                            analytics: PreviewAnalytics(),
+                            crashes: PreviewAnalytics(),
+                            showToast: { _ in }
+                        ),
+                        webURL: URL(string: "https://manyak.app")
+                    ),
                     analytics: PreviewAnalytics(),
                     clock: SystemClock()
                 )
@@ -46,7 +68,7 @@
 
         public var body: some View {
             NavigationStack {
-                ChatRoomScreen(store: store)
+                ChatRoomScreen(store: store) { _ in }
             }
         }
     }
@@ -209,7 +231,92 @@
         func setRealtimeImageEnabled(_ enabled: Bool) {}
     }
 
-    private struct PreviewAnalytics: AnalyticsTracking {
+    private struct PreviewAnalytics: AnalyticsTracking, CrashReporting {
         func track(_ event: AnalyticsEvent) {}
+        func setCrashKeys(_ keys: CrashKeys) {}
+        func recordNonFatal(_ error: DomainError) {}
+    }
+
+    @Observable
+    private final class PreviewCredit: MemberCreditAccess {
+        var memberCredit: MemberCredit?
+
+        init(_ credit: MemberCredit) {
+            memberCredit = credit
+        }
+
+        func refreshMemberCredit() async throws(CancellationError) -> DomainResult<MemberCredit> {
+            memberCredit.map { .success($0) } ?? .failure(.unknown)
+        }
+    }
+
+    /// 메뉴의 서버 요청입니다. 내역은 한 페이지를 주고 나머지 요청은 진행 중 모양을 캡처하도록 끝나지 않습니다.
+    private struct PreviewMenu: ChatMenuActions, ChatStarter, AttendanceClaimer, CreditTransactionReader, StoryReporting
+    {
+        func deleteChat(id: String) async throws(CancellationError) -> DomainResult<Void> {
+            try await Self.never()
+        }
+
+        func createShare(chatId: String) async throws(CancellationError) -> DomainResult<String> {
+            try await Self.never()
+        }
+
+        func startChat(
+            storyId: String,
+            startSettingId: String?,
+            personaId: String?
+        ) async throws(CancellationError) -> DomainResult<String> {
+            try await Self.never()
+        }
+
+        func claimAttendance() async throws(CancellationError) -> DomainResult<AttendanceResult> {
+            try await Self.never()
+        }
+
+        func report(_ submission: StoryReportSubmission) async throws(CancellationError) -> DomainResult<Void> {
+            try await Self.never()
+        }
+
+        func transactions(
+            after cursor: CreditHistoryCursor?
+        ) async throws(CancellationError) -> DomainResult<CreditTransactionPage> {
+            let now = Date()
+            let items = [
+                CreditTransaction(
+                    type: .spend,
+                    reason: .chatTurn,
+                    amount: 30,
+                    title: "검은 숲의 기사",
+                    createdAt: now,
+                    expiresAt: nil
+                ),
+                CreditTransaction(
+                    type: .earn,
+                    reason: .attendanceReward,
+                    amount: 100,
+                    title: nil,
+                    createdAt: now.addingTimeInterval(-86_400),
+                    expiresAt: nil
+                ),
+                CreditTransaction(
+                    type: .earn,
+                    reason: .signupReward,
+                    amount: 1000,
+                    title: nil,
+                    createdAt: now.addingTimeInterval(-172_800),
+                    expiresAt: nil
+                ),
+            ]
+            return .success(CreditTransactionPage(items: items, nextCursor: nil))
+        }
+
+        private static func never<Value>() async throws(CancellationError) -> Value {
+            do {
+                try await Task.sleep(for: .seconds(3600))
+            } catch {
+                throw CancellationError()
+            }
+            throw CancellationError()
+        }
     }
 #endif

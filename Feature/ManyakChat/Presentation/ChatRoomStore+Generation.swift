@@ -232,6 +232,7 @@ extension ChatRoomStore {
         return launch(Work.generation) { [weak self] output throws(CancellationError) in
             var (step, context) = (step, context)
             var restoredFilled: ChatFilledSuggestion?
+            var creditShort = false
             while true {
                 let settling: ChatSettlingResult
                 switch step {
@@ -253,13 +254,14 @@ extension ChatRoomStore {
                     output: output
                 )
                 if outcome.restored, restoredFilled == nil { restoredFilled = context.filled }
+                if outcome.creditShort { creditShort = true }
                 // 다음 라운드의 진행 블록은 확인 단계가 결과와 함께 열었습니다.
                 guard let next = outcome.next else { break }
                 (step, context) = (.follow(first: nil, knownGenerationId: next.generating.generationId), next.context)
             }
             // 끊긴 작업의 뒤처리는 복귀가 이어서 합니다.
             guard !Task.isCancelled else { return }
-            await self?.settled(restoringFilled: restoredFilled)
+            await self?.settled(restoringFilled: restoredFilled, creditShort: creditShort)
         }
     }
 
@@ -272,8 +274,9 @@ extension ChatRoomStore {
     }
 
     /// 결과 확인이 끝났습니다. 보낸 입력을 되살렸으면 채웠던 추천도 되살려 다시 보낼 때 출처가 유지되게 합니다.
-    private func settled(restoringFilled filled: ChatFilledSuggestion?) async {
+    private func settled(restoringFilled filled: ChatFilledSuggestion?, creditShort: Bool) async {
         if let filled, self.filled == nil { self.filled = filled }
+        if creditShort { openCreditShortage() }
         await generateChoicesIfNeeded()
     }
 
