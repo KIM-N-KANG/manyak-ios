@@ -273,8 +273,12 @@ struct StoryDetailStoreTests {
         store.send(.chooseOption(.delete))
         store.send(.confirmDelete)
         #expect(await waitUntil { deletion.calls.waitingCount == 1 })
+        // 삭제 중에 고른 메뉴 항목은 무시합니다.
+        store.send(.chooseOption(.edit))
+        store.send(.chooseOption(.report))
         deletion.calls.resolve(.success(()))
         #expect(await waitUntil { effects.received == [.deleteFailed, .deleted] })
+        #expect(!store.state.report.isPresented)
         #expect(analytics.names.last == "client_storyDetail_story_deleted")
     }
 

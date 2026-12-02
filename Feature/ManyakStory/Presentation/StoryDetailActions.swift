@@ -33,6 +33,7 @@ struct StoryLikeButton: View {
 /// 메뉴가 닫힌 뒤 항목을 처리하므로 다음 시트나 알림창과 겹치지 않습니다.
 struct StoryDetailOptionsMenu: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
 
     let isOwner: Bool
     let onChoose: (StoryDetailOption) -> Void
@@ -52,7 +53,7 @@ struct StoryDetailOptionsMenu: View {
             Image(ManyakIcon.moreHorizontal)
                 .resizable()
                 .frame(width: theme.sizes.toolbarIcon, height: theme.sizes.toolbarIcon)
-                .foregroundStyle(theme.colors.text)
+                .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
         }
         .accessibilityLabel(StoryDetailText.options)
     }
