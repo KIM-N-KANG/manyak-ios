@@ -20,6 +20,7 @@
     /// `-chatPreviewImages YES`면 프롤로그에 장면 이미지, 마지막 턴에 인물 이미지를 두고 응답 조각 세 번째 뒤에 인물 이미지가
     /// 도착합니다. `-debugChatImageViewer <scene|character|streamed>`는 그 그림의 뷰어를 누르기 없이 엽니다(`streamed`는
     /// 진행 조각의 이미지가 도착한 뒤). 누른 자리가 없어 시스템 기본 확대로 열립니다.
+    /// 입력 영역은 `-chatPreviewBlocks`, `-chatPreviewGrowBlocks`(아래 설명)와 `-debugChatFocus YES`(첫 입력칸에 초점, 키보드)로 캡처합니다.
     public struct ChatRoomPreview: View {
         @State private var store: ChatRoomStore
 
@@ -81,6 +82,28 @@
                 ChatRoomScreen(store: store) { _ in }
             }
             .task { await openViewerIfRequested() }
+            .task { await fillBlocksIfRequested() }
+        }
+
+        /// `-chatPreviewBlocks <개수>`는 방이 열리면 블럭 입력을 그 개수까지 상황과 대사를 번갈아 늘립니다.
+        /// `-chatPreviewGrowBlocks <개수>`는 그 뒤 2초를 기다렸다가 칸을 더 늘려 입력 영역이 자랄 때의 대화 위치를 캡처합니다.
+        private func fillBlocksIfRequested() async {
+            let defaults = UserDefaults.standard
+            let target = defaults.integer(forKey: "chatPreviewBlocks")
+            let grow = defaults.integer(forKey: "chatPreviewGrowBlocks")
+            guard target > 0 || grow > 0 else { return }
+            while store.state.detail == nil {
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            }
+            func add(_ count: Int) {
+                for index in 0..<max(0, count) {
+                    store.send(.composer(.addBlock(index.isMultiple(of: 2) ? .situation : .dialogue)))
+                }
+            }
+            add(target - store.state.composer.blocks.count)
+            guard grow > 0 else { return }
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            add(grow)
         }
 
         private func openViewerIfRequested() async {
