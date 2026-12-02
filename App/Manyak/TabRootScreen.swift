@@ -134,7 +134,7 @@ extension CreationDraftSummary {
     /// 단계를 읽은 스토리라인 단계가 추가 정보로 넘어갑니다.
     fileprivate var resumeRoutes: [Route] {
         let source: DraftResume = onServer ? .server : .device
-        switch resumePoint {
+        return switch resumePoint {
         case .keyword:
             [.createKeyword(draftId: draftId, resume: source)]
         case .storyline:
