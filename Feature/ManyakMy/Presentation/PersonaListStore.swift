@@ -8,10 +8,8 @@ public enum PersonaListIntent: Sendable {
     case appeared
     case retry
     case add
-    case openOptions(Persona)
-    case dismissOptions
     case edit(Persona)
-    /// 옵션 시트의 삭제하기입니다. 시트를 닫고 확인창을 띄웁니다.
+    /// 메뉴나 밀어서 고른 삭제하기입니다. 확인창을 띄웁니다.
     case requestDelete(Persona)
     case cancelDelete
     /// 확인창의 삭제하기입니다. 확인창이 닫히며 보내는 취소와 순서가 바뀌어도 되도록 대상을 싣습니다.
@@ -21,7 +19,6 @@ public enum PersonaListIntent: Sendable {
 public enum PersonaListEvent: Sendable {
     case inputsChanged(personas: [Persona]?)
     case loadChanged(PersonaListLoad)
-    case optionsChanged(Persona?)
     case deleteTargetChanged(Persona?)
     case deletingChanged(Bool)
 }
@@ -43,7 +40,6 @@ public struct PersonaListState: Equatable, Sendable {
     /// 저장소의 목록입니다. 받지 못했으면 `nil`입니다.
     var personas: [Persona]?
     var load = PersonaListLoad.loading
-    var optionsTarget: Persona?
     var deleteTarget: Persona?
     var isDeleting = false
 
@@ -65,7 +61,7 @@ enum PersonaListContent: Equatable {
 
 /// 페르소나 관리 목록의 Store입니다. 목록의 정본은 `PersonaRepository`이고 이 Store는 그 값을 비춥니다.
 ///
-/// 펼침은 화면 상태이고 옵션 시트와 삭제 대상은 Store가 가집니다.
+/// 펼침과 옵션 메뉴는 화면 상태이고 삭제 대상은 Store가 가집니다.
 @MainActor
 public final class PersonaListStore: MviStore<PersonaListIntent, PersonaListEvent, PersonaListState, PersonaListEffect>
 {
@@ -108,15 +104,9 @@ public final class PersonaListStore: MviStore<PersonaListIntent, PersonaListEven
             } else {
                 emit(.open(.personaCreate(originStoryId: nil)))
             }
-        case .openOptions(let persona):
-            dispatch(.optionsChanged(persona))
-        case .dismissOptions:
-            dispatch(.optionsChanged(nil))
         case .edit(let persona):
-            dispatch(.optionsChanged(nil))
             emit(.open(.personaEdit(personaId: persona.id)))
         case .requestDelete(let persona):
-            dispatch(.optionsChanged(nil))
             dispatch(.deleteTargetChanged(persona))
         case .cancelDelete:
             // 삭제 중에는 확인창이 이미 닫혀 있어 이 Intent가 오지 않습니다. 삭제 작업이 대상을 비웁니다.
@@ -136,8 +126,6 @@ public final class PersonaListStore: MviStore<PersonaListIntent, PersonaListEven
             state.personas = personas
         case .loadChanged(let load):
             state.load = load
-        case .optionsChanged(let persona):
-            state.optionsTarget = persona
         case .deleteTargetChanged(let persona):
             state.deleteTarget = persona
         case .deletingChanged(let isDeleting):

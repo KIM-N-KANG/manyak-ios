@@ -54,18 +54,16 @@ struct PersonaListStoreTests {
         #expect(await waitUntil { effects.received == [.open(.personaCreate(originStoryId: nil))] })
     }
 
-    @Test("옵션의 삭제하기는 시트를 닫고 확인창을 띄우며 확인하면 지우고 알린다")
+    @Test("삭제하기는 확인창을 띄우고 확인하면 지우고 알린다")
     func deletesAfterConfirm() async {
         let personas = FakePersonas(personas: [persona(1), persona(2)])
         let (store, effects) = makeStore(personas)
 
-        store.send(.openOptions(persona(1)))
         store.send(.requestDelete(persona(1)))
         store.send(.confirmDelete(persona(1)))
 
         #expect(await waitUntil { effects.received == [.deleted] && store.state.deleteTarget == nil })
         #expect(personas.deleted == ["p1"])
-        #expect(store.state.optionsTarget == nil)
         #expect(!store.state.isDeleting)
         #expect(analytics.names.last == "client_personaList_persona_deleted")
     }
