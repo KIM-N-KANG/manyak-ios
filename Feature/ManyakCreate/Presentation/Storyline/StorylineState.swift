@@ -1,4 +1,5 @@
 import Foundation
+import ManyakCommon
 
 /// 스토리라인 단계의 화면 상태입니다.
 public struct StorylineState: Equatable, Sendable {
@@ -39,6 +40,8 @@ public struct StorylineState: Equatable, Sendable {
     public var exitPrompt: CreateExitWarning?
     /// 키워드 단계로 돌아가는 중입니다. 떠나는 화면이 바뀌어 보이지 않게 상태를 더 바꾸지 않습니다.
     var isLeaving = false
+    /// 카드로 이어서 열어 이 단계를 거쳐 갔습니다. 돌아와도 첫 진입 안내를 열지 않습니다.
+    var skipsTutorial = false
 
     var storylines: [StorylineGeneration.Storyline] { generation?.storylines ?? [] }
 
@@ -50,6 +53,14 @@ public struct StorylineState: Equatable, Sendable {
     public var tabCount: Int { storylines.isEmpty ? Self.expectedStorylineCount : storylines.count }
 
     public var canSelect: Bool { phase == .loaded && activeStoryline != nil }
+
+    /// 첫 진입 안내를 받을 수 있는 화면입니다. 결과 세 개가 보이고 생성 실패, 키워드 시트, 저장 충돌 확인, 이탈 확인이 없을 때입니다.
+    public var tutorialScreen: CreateTutorialStage? {
+        let isReady = phase == .loaded && !storylines.isEmpty && !hasGenerationError
+        let isBlocked =
+            keywordsSheet != nil || draftSave.conflictVersion != nil || exitPrompt != nil || isLeaving || skipsTutorial
+        return isReady && !isBlocked ? .storyline : nil
+    }
 }
 
 /// 선택한 키워드 보기 시트의 묶음 하나입니다. 이름을 모르는 키워드는 빠집니다.
@@ -115,10 +126,20 @@ enum StorylineReducer {
             state.phase = .restoring
         case .draftSaveChanged(let draftSave):
             state.draftSave = draftSave
-        case .exitPromptChanged(let prompt):
-            state.exitPrompt = prompt
-        case .leaving:
-            state.isLeaving = true
+        case .exitPromptChanged, .leaving, .tutorialSkipped:
+            state = reduceExit(state, event)
+        }
+        return state
+    }
+
+    /// 이탈 확인, 떠남, 첫 진입 안내 건너뛰기입니다.
+    private static func reduceExit(_ state: StorylineState, _ event: StorylineEvent) -> StorylineState {
+        var state = state
+        switch event {
+        case .exitPromptChanged(let prompt): state.exitPrompt = prompt
+        case .leaving: state.isLeaving = true
+        case .tutorialSkipped: state.skipsTutorial = true
+        default: break
         }
         return state
     }

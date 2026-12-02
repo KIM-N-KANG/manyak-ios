@@ -76,7 +76,8 @@
                     ),
                     attendance: PreviewAttendance(),
                     analytics: PreviewAnalytics(),
-                    clock: SystemClock()
+                    clock: SystemClock(),
+                    tutorial: PreviewTutorialProgress.fromArguments()
                 )
             )
         }

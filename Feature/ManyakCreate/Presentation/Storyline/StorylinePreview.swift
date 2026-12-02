@@ -60,9 +60,13 @@
                     catalog: PreviewCatalog(fails: scenario == .keywordsFailed),
                     sessions: sessions,
                     analytics: PreviewAnalytics(),
-                    clock: PreviewClock(scale: fast ? 0.1 : 1)
+                    clock: PreviewClock(scale: fast ? 0.1 : 1),
+                    tutorial: PreviewTutorialProgress.fromArguments()
                 )
             )
+            // 첫 진입 안내 문구가 장르 이름을 넣도록 키워드 단계에서 넘어온 것처럼 이름을 남깁니다. Store가 세션을 연 뒤에
+            // 남겨야 지워지지 않습니다.
+            sessions.rememberTagNames([1: "로맨스", 2: "판타지"])
         }
 
         public var body: some View {

@@ -81,6 +81,7 @@ public struct StorylineScreen: View {
         ) {
             SelectedKeywordsSheet(sheet: store.state.keywordsSheet ?? .loading) { store.send(.retryKeywords) }
         }
+        .createTutorial(store.tutorial, screen: isVisible ? state.tutorialScreen : nil) { store.tutorialGenres }
         .onAppear {
             isVisible = true
             store.send(.appeared)

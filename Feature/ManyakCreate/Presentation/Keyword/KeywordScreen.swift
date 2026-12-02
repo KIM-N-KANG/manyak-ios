@@ -75,6 +75,7 @@ public struct KeywordScreen: View {
         ) {
             if let id = store.state.pendingRemoval { store.send(.confirmRemoval(id: id)) }
         }
+        .createTutorial(store.tutorial, screen: addKeywordTarget == nil ? state.tutorialScreen : nil)
         .onAppear { store.send(.appeared) }
         #if DEBUG
             // 누르기 도구 없이 직접 넣는 키워드 시트를 캡처하도록 실행 인자 `-debugAddKeyword YES`로 엽니다.

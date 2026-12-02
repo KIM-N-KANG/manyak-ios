@@ -16,14 +16,17 @@ public struct StudioScreen: View {
     private let onResume: (CreationDraftSummary) -> Void
     private let onOpenStory: (String) -> Void
     private let onOpenSubmission: (String) -> Void
+    private let onOpenHome: () -> Void
 
+    /// - Parameter onOpenHome: 첫 진입 안내의 "오리지널 스토리 보기"입니다. 탭 바에서 홈을 고른 것처럼 홈 탭으로 갑니다.
     public init(
         store: StudioStore,
         refreshToken: Int,
         onCreate: @escaping () -> Void,
         onResume: @escaping (CreationDraftSummary) -> Void,
         onOpenStory: @escaping (String) -> Void,
-        onOpenSubmission: @escaping (String) -> Void
+        onOpenSubmission: @escaping (String) -> Void,
+        onOpenHome: @escaping () -> Void
     ) {
         _store = State(wrappedValue: store)
         self.refreshToken = refreshToken
@@ -31,6 +34,7 @@ public struct StudioScreen: View {
         self.onResume = onResume
         self.onOpenStory = onOpenStory
         self.onOpenSubmission = onOpenSubmission
+        self.onOpenHome = onOpenHome
     }
 
     public var body: some View {
@@ -47,6 +51,16 @@ public struct StudioScreen: View {
                     }
                 }
             }
+            // 조건이 바뀌면 작업이 취소되어 기다리던 단계를 열지 않습니다.
+            .task(id: store.state.tutorialScreen) { await store.tutorial.drive(screen: store.state.tutorialScreen) }
+            .manyakTutorialDialog(
+                store.tutorial.stage == .completing ? tutorialContent : nil,
+                onPrimary: {
+                    store.tutorial.primary()
+                    onOpenHome()
+                },
+                onSecondary: { store.tutorial.secondary() }
+            )
             .onAppear { store.send(.appeared) }
             .onDisappear { store.send(.disappeared) }
             .onChange(of: scenePhase) { _, phase in store.send(.foregroundChanged(isActive: phase == .active)) }
@@ -62,6 +76,14 @@ public struct StudioScreen: View {
                     }
                 }
             }
+    }
+
+    private var tutorialContent: ManyakTutorialDialogContent {
+        ManyakTutorialDialogContent(
+            message: StudioText.tutorialCompleting,
+            primary: StudioText.tutorialOriginals,
+            secondary: StudioText.tutorialClose
+        )
     }
 
     @ViewBuilder

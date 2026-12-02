@@ -116,7 +116,8 @@
                     onCreate: {},
                     onResume: { _ in },
                     onOpenStory: { _ in },
-                    onOpenSubmission: { _ in }
+                    onOpenSubmission: { _ in },
+                    onOpenHome: {}
                 )
                 .tabRootHeader(.studio)
                 .toolbar {

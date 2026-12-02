@@ -64,6 +64,15 @@ public struct AdditionalInfoState: Equatable, Sendable {
     var visibilityValue: String? { isPublic ? nil : Self.privateVisibility }
 
     static let privateVisibility = "PRIVATE"
+
+    /// 첫 진입 안내를 받을 수 있는 화면입니다. 복구를 마쳤고 완성 요청, 다시 고르기 확인, 이프 부족 시트, 저장 충돌 확인,
+    /// 이탈 확인이 없을 때입니다.
+    public var tutorialScreen: CreateTutorialStage? {
+        let isBlocked =
+            isSubmitting || isReselectConfirmationPresented || shortage.isPresented || draftSave.conflictVersion != nil
+            || exitPrompt != nil
+        return phase == .loaded && !isBlocked ? .additionalInfo : nil
+    }
 }
 
 /// 세션이나 기기 기록에서 읽은 단계 입력입니다.

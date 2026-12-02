@@ -209,6 +209,29 @@ struct StudioStoreTests {
         #expect(await waitUntil { store.state.drafts.count == 1 })
     }
 
+    @Test("보이는 동안 완성 중인 요청이 있으면 첫 진입 안내의 완성 중 단계를 받는다")
+    func tutorialScreenWhileCompleting() async {
+        progress.completions = [
+            CompletionRequestSummary(requestId: "r1", status: .completing, submittedAt: .now, createdAt: nil)
+        ]
+        let (store, _) = makeStore()
+        #expect(store.state.tutorialScreen == nil)
+        store.send(.appeared)
+        #expect(await waitUntil { store.state.tutorialScreen == .completing })
+        store.send(.foregroundChanged(isActive: false))
+        #expect(await waitUntil { store.state.tutorialScreen == nil })
+        store.send(.foregroundChanged(isActive: true))
+        #expect(await waitUntil { store.state.tutorialScreen == .completing })
+        store.send(.disappeared)
+        #expect(await waitUntil { store.state.tutorialScreen == nil })
+
+        progress.completions = [completed("r1", storyId: "s1")]
+        store.send(.appeared)
+        store.send(.refreshRequested)
+        #expect(await waitUntil { store.state.completions.first?.status != .completing })
+        #expect(store.state.tutorialScreen == nil)
+    }
+
     private func draft(_ id: String, stage: CreationDraftSummary.Stage) -> CreationDraftSummary {
         let resume: CreationDraftSummary.ResumePoint =
             switch stage {

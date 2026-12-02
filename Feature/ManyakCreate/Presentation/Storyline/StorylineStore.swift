@@ -38,6 +38,7 @@ public enum StorylineEvent: Sendable {
     case draftSaveChanged(DraftSaveState)
     case exitPromptChanged(CreateExitWarning?)
     case leaving
+    case tutorialSkipped
 }
 
 public enum StorylineEffect: Equatable, Sendable {
@@ -59,7 +60,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
     nonisolated static let ratingSyncDelay = Duration.milliseconds(300)
     nonisolated static let delayHintTimes = [Duration.seconds(15), Duration.seconds(30)]
 
-    private enum Work: Hashable {
+    enum Work: Hashable {
         case restore
         case generate
         case recovery
@@ -75,17 +76,18 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
     private let resume: SimpleDraftResume?
     private let requests: any StorylineRequests
     private let records: any SimpleDraftRecords
-    private let catalog: any KeywordCatalogSource
-    private let sessions: SimpleCreationSessions
+    let catalog: any KeywordCatalogSource
+    let sessions: SimpleCreationSessions
     private let analytics: any AnalyticsTracking
     private let clock: any AppClock
+    public let tutorial: CreateTutorialController
     private var hasAppeared = false
     private var isVisible = false
     private var isForeground = true
     private var saveCount = 0
 
     /// 마지막으로 보낸 요청입니다. 실패 뒤 다시 만들기는 이것을 그대로 다시 보냅니다.
-    private var lastCommand: StorylineGenerationCommand?
+    private(set) var lastCommand: StorylineGenerationCommand?
     /// 보여 주는 결과와 그 결과를 만든 요청, 진행입니다. 추가 정보 단계도 같은 진행을 바꾸므로 세션에 하나만 둡니다.
     private var result: StorylineSessionResult? {
         get { sessions.storylines(draftId: draftId) }
@@ -104,6 +106,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         requests: any StorylineRequests,
         progress: CreationProgressRepository,
         catalog: any KeywordCatalogSource,
+        tutorial: any CreateTutorialProgress,
         sessions: SimpleCreationSessions,
         analytics: any AnalyticsTracking,
         clock: any AppClock
@@ -116,7 +119,8 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
             catalog: catalog,
             sessions: sessions,
             analytics: analytics,
-            clock: clock
+            clock: clock,
+            tutorial: tutorial
         )
     }
 
@@ -128,8 +132,10 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         catalog: any KeywordCatalogSource,
         sessions: SimpleCreationSessions,
         analytics: any AnalyticsTracking,
-        clock: any AppClock
+        clock: any AppClock,
+        tutorial: (any CreateTutorialProgress)? = nil
     ) {
+        self.tutorial = CreateTutorialController(progress: tutorial, clock: clock, analytics: analytics)
         self.draftId = draftId
         self.resume = resume
         self.requests = requests
@@ -268,6 +274,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
                 sessions.markStorylinesSaved(draftId: draftId)
             }
             guard let shown = result else { return }
+            if resume != nil, shown.progress.selectedStorylineIndex != nil { output.send(.tutorialSkipped) }
             output.send(.generated(shown.generation, activeIndex: shown.progress.activeStorylineIndex))
             // 서버 카드는 추가 정보 단계를 쌓지 않고 열리므로 고른 스토리라인이 있으면 여기서 넘어갑니다.
             if resume == .server, let index = shown.progress.selectedStorylineIndex {
@@ -560,39 +567,5 @@ extension StorylineStore {
                 await output.send(.draftSaveChanged(DraftSaveState()))
             }
         }
-    }
-}
-
-// MARK: 선택한 키워드
-
-extension StorylineStore {
-    /// 마지막으로 보낸 요청의 키워드입니다. 첫 생성이 실패해 결과가 없어도 보입니다.
-    private func showKeywords() {
-        guard let command = lastCommand else { return }
-        let ids = command.genreTagIds + ([command.protagonist] + command.supportingCharacters).flatMap(\.featureTagIds)
-        if ids.allSatisfy({ sessions.tagNames[$0] != nil }) {
-            dispatch(.keywordsSheetChanged(.loaded(Self.keywordGroups(command, names: sessions.tagNames))))
-            return
-        }
-        dispatch(.keywordsSheetChanged(.loading))
-        let catalog = catalog
-        launch(Work.keywords, policy: .restart) { [weak self] output throws(CancellationError) in
-            let tagResult = try await catalog.keywordTags()
-            let genreResult = try await catalog.genres(query: "")
-            guard case .success(let tagList) = tagResult, case .success(let genreCatalog) = genreResult else {
-                await output.send(.keywordsSheetChanged(.failed))
-                return
-            }
-            var names: [Int64: String] = [:]
-            for tag in tagList { names[tag.id] = tag.name }
-            for genre in genreCatalog.genres + genreCatalog.featured { names[genre.id] = genre.name }
-            guard let merged = await self?.rememberTagNames(names) else { return }
-            await output.send(.keywordsSheetChanged(.loaded(Self.keywordGroups(command, names: merged))))
-        }
-    }
-
-    private func rememberTagNames(_ names: [Int64: String]) -> [Int64: String] {
-        sessions.rememberTagNames(names)
-        return sessions.tagNames
     }
 }

@@ -22,6 +22,9 @@ enum StudioText {
     static var visibilityPrivate: String { text("studio_story_visibility_private") }
     static var submissionFallbackTitle: String { text("studio_submission_fallback_title") }
     static var editStory: String { text("studio_edit_story") }
+    static var tutorialCompleting: String { text("studio_tutorial_completing") }
+    static var tutorialOriginals: String { text("studio_tutorial_originals") }
+    static var tutorialClose: String { text("studio_tutorial_close") }
 
     static func draftDescription(_ stage: CreationDraftSummary.Stage) -> String {
         switch stage {
