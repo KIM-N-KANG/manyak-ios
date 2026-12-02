@@ -39,19 +39,21 @@ struct FunnelDraftSave {
 
 extension View {
     /// 간편 제작 화면의 시스템 내비게이션 바입니다. 뒤로 버튼 없이 왼쪽 제목과 오른쪽 임시 저장, 닫기를 둡니다.
-    /// 버튼의 바탕과 터치 영역은 시스템이 줍니다.
+    /// 임시 저장이 없는 화면(재제출, 수정)은 닫기만 둡니다. 버튼의 바탕과 터치 영역은 시스템이 줍니다.
     func funnelNavigationBar(
         title: String,
-        draftSave: FunnelDraftSave,
+        draftSave: FunnelDraftSave?,
         onClose: @escaping () -> Void
     ) -> some View {
         navigationBarBackButtonHidden(true)
             .createLeadingTitle(title)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    FunnelDraftSaveButton(draftSave: draftSave)
+                if let draftSave {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        FunnelDraftSaveButton(draftSave: draftSave)
+                    }
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     ManyakToolbarButton(
                         .close,

@@ -142,7 +142,8 @@ struct GeneralImageField: View {
     var body: some View {
         let image = context.state.form.image(at: slot)
         let isBusy = context.state.uploading.contains(slot)
-        let isInvalid = context.state.invalidImages.contains(slot)
+        let reviewError = context.message(slot.reviewTarget)
+        let isInvalid = context.state.invalidImages.contains(slot) || reviewError != nil
         let isEnabled = context.isEnabled && !isBusy
         VStack(alignment: .leading, spacing: theme.spacing.compact) {
             KeywordSectionLabel(text: label)
@@ -180,13 +181,16 @@ struct GeneralImageField: View {
                     .foregroundStyle(theme.colors.textSubtle)
                 }
             }
-            if isInvalid {
+            if context.state.invalidImages.contains(slot) {
                 GeneralFieldHint(error: CreateText.text("general_image_invalid"))
+            } else if let reviewError {
+                GeneralFieldHint(error: reviewError)
             }
             if let description {
                 GeneralFieldHint(error: nil, hint: description)
             }
         }
+        .id(slot.reviewTarget)
         .onChange(of: item) { _, picked in
             guard let picked else { return }
             item = nil
@@ -352,5 +356,15 @@ struct GeneralNotice: View {
         .padding(.horizontal, theme.spacing.gutter)
         .padding(.vertical, theme.spacing.component)
         .background(theme.colors.backgroundNeutral, in: theme.shapes.card)
+    }
+}
+
+extension GeneralImageSlot {
+    /// 이 자리에 검수 사유를 붙이는 칸입니다. 스크롤도 이 칸으로 옮깁니다.
+    var reviewTarget: GeneralFieldTarget {
+        switch self {
+        case .cover: GeneralFieldTarget(.cover)
+        case .character(let id): .character(.characterImage, id)
+        }
     }
 }

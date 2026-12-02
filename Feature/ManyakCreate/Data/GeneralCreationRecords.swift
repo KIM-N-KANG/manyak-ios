@@ -10,6 +10,8 @@ protocol GeneralCreationRecords: AnyObject, Sendable {
     func isGeneralDraftAccepted(_ draftId: String) async -> Bool?
     /// 접수를 남기고 제작 탭에 제출 변화를 알립니다. 남기지 못하면 `false`입니다.
     func recordGeneralAcceptance(draftId: String, submissionId: String, ownerId: String) async -> Bool
+    /// 재제출과 수정이 접수되거나 반영됐습니다. 제작 탭이 제출본 목록을 다시 읽습니다.
+    func notifySubmissionChanged()
 }
 
 extension CreationProgressRepository: GeneralCreationRecords {
@@ -32,6 +34,10 @@ extension CreationProgressRepository: GeneralCreationRecords {
         publish(.submissionChanged)
         publish(.recordsChanged)
         return true
+    }
+
+    func notifySubmissionChanged() {
+        publish(.submissionChanged)
     }
 
     /// 접수한 일반 제작 초안 ID입니다. 서버가 아직 지우지 않은 그 초안 카드를 제작 탭에서 뺍니다.

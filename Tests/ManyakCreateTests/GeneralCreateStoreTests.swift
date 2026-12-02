@@ -18,8 +18,7 @@ struct GeneralCreateStoreTests {
 
     private func makeStore(resume: Bool = false) -> (GeneralCreateStore, CreateCollectedEffects<GeneralCreateEffect>) {
         let store = GeneralCreateStore(
-            draftId: "d1",
-            resume: resume,
+            entry: .create(draftId: "d1", resume: resume),
             drafts: drafts,
             stories: stories,
             records: records,
@@ -364,121 +363,6 @@ extension CreateCollectedEffects where Effect == GeneralCreateEffect {
     }
 }
 
-final class FakeGeneralDrafts: GeneralDraftRequests {
-    private struct State {
-        var detail: DomainResult<GeneralDraftDetail> = .failure(.network)
-        var detailCount = 0
-        var saveResults: [DomainResult<Int64>] = []
-        var savedBodies: [GeneralDraftSaveBody] = []
-    }
-
-    private let state = Mutex(State())
-    /// 저장 응답을 붙잡아 둡니다.
-    let gate = FakeGate()
-    var detail: DomainResult<GeneralDraftDetail> {
-        get { state.withLock { $0.detail } }
-        set { state.withLock { $0.detail = newValue } }
-    }
-    var saveResults: [DomainResult<Int64>] {
-        get { state.withLock { $0.saveResults } }
-        set { state.withLock { $0.saveResults = newValue } }
-    }
-    var detailCount: Int { state.withLock { $0.detailCount } }
-    var savedBodies: [GeneralDraftSaveBody] { state.withLock { $0.savedBodies } }
-
-    func generalDraft(id: String) async throws(CancellationError) -> DomainResult<GeneralDraftDetail> {
-        state.withLock { state in
-            state.detailCount += 1
-            return state.detail
-        }
-    }
-
-    func saveGeneralDraft(id: String, body: GeneralDraftSaveBody) async throws(CancellationError) -> DomainResult<Int64>
-    {
-        state.withLock { $0.savedBodies.append(body) }
-        await gate.pass()
-        return state.withLock { state in
-            state.saveResults.isEmpty ? .success(Int64(state.savedBodies.count) + 10) : state.saveResults.removeFirst()
-        }
-    }
-}
-
-final class FakeGeneralStories: GeneralStoryRequests {
-    private struct State {
-        var presignResult: DomainResult<ImagePresign> = .success(
-            ImagePresign(uploadUrl: "https://upload.example.com/put", objectKey: "uploaded")
-        )
-        var registerResult: DomainResult<String> = .success("s1")
-        var uploads = 0
-        var registered: [GeneralStoryRequest] = []
-    }
-
-    private let state = Mutex(State())
-    /// 등록 응답을 붙잡아 둡니다.
-    let gate = FakeGate()
-    var presignResult: DomainResult<ImagePresign> {
-        get { state.withLock { $0.presignResult } }
-        set { state.withLock { $0.presignResult = newValue } }
-    }
-    var registerResult: DomainResult<String> {
-        get { state.withLock { $0.registerResult } }
-        set { state.withLock { $0.registerResult = newValue } }
-    }
-    var uploads: Int { state.withLock { $0.uploads } }
-    var registered: [GeneralStoryRequest] { state.withLock { $0.registered } }
-
-    func presign(
-        kind: GeneralImageKind,
-        contentLength: Int
-    ) async throws(CancellationError) -> DomainResult<ImagePresign> {
-        presignResult
-    }
-
-    func upload(_ data: Data, to url: URL) async throws(CancellationError) -> DomainResult<Void> {
-        state.withLock { $0.uploads += 1 }
-        return .success(())
-    }
-
-    func register(_ request: GeneralStoryRequest) async throws(CancellationError) -> DomainResult<String> {
-        state.withLock { $0.registered.append(request) }
-        await gate.pass()
-        return registerResult
-    }
-}
-
-/// 붙잡은 동안 지나가려는 호출을 세워 두는 문입니다.
-final class FakeGate: Sendable {
-    private struct State {
-        var isHeld = false
-        var waiters: [CheckedContinuation<Void, Never>] = []
-    }
-
-    private let state = Mutex(State())
-
-    func hold() {
-        state.withLock { $0.isHeld = true }
-    }
-
-    func release() {
-        let waiters = state.withLock { state in
-            state.isHeld = false
-            defer { state.waiters = [] }
-            return state.waiters
-        }
-        for waiter in waiters { waiter.resume() }
-    }
-
-    func pass() async {
-        await withCheckedContinuation { continuation in
-            let waits = state.withLock { state in
-                if state.isHeld { state.waiters.append(continuation) }
-                return state.isHeld
-            }
-            if !waits { continuation.resume() }
-        }
-    }
-}
-
 @MainActor
 @Suite("일반 제작 임시 파일")
 struct GeneralImageFilesTests {
@@ -506,27 +390,5 @@ struct GeneralImageFilesTests {
 
     private func exists(_ url: URL) -> Bool {
         FileManager.default.fileExists(atPath: url.path)
-    }
-}
-
-@MainActor
-final class FakeGeneralRecords: GeneralCreationRecords {
-    var memberId: String? = "a"
-    var acceptedValue: Bool? = false
-    var recordResults: [Bool] = []
-    private(set) var accepted: [String] = []
-    private(set) var recordCalls = 0
-    private(set) var acceptedChecks = 0
-
-    func isGeneralDraftAccepted(_ draftId: String) async -> Bool? {
-        acceptedChecks += 1
-        return acceptedValue
-    }
-
-    func recordGeneralAcceptance(draftId: String, submissionId: String, ownerId: String) async -> Bool {
-        recordCalls += 1
-        let succeeded = recordResults.isEmpty ? true : recordResults.removeFirst()
-        if succeeded { accepted.append(draftId) }
-        return succeeded
     }
 }

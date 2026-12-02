@@ -39,17 +39,22 @@ public enum GeneralCreateIntent: Sendable {
     case enteredBackground
     case submit
     case retryAcceptance
+    /// 화면이 보이는지와 앱이 앞에 있는지입니다. 둘 다일 때만 검수 결과를 조회합니다.
+    case visibilityChanged(isVisible: Bool, isForeground: Bool)
     case close
 }
 
 public enum GeneralCreateEffect: Sendable {
     case toast(String)
     case close
+    /// 신규 등록이 승인됐습니다. 만든 채팅이 있으면 그 위에 엽니다.
+    case openStory(storyId: String, chatId: String?)
 }
 
 /// 일반 제작 폼입니다. 새 제작은 빈 입력으로, 제작 탭 카드로 이어서 열면 서버 초안을 읽어 엽니다.
+/// 반려된 제출본의 재제출과 기존 스토리 수정도 같은 폼으로 엽니다.
 ///
-/// 등록이 접수되면 입력과 저장을 잠급니다. 검수 결과 조회와 그 뒤 처리는 아직 하지 않습니다.
+/// 접수되면 입력을 잠그고 화면이 보이는 동안 검수 결과를 1초마다 조회합니다. 조회는 접수 시점부터 60초까지입니다.
 @MainActor
 public final class GeneralCreateStore: MviStore<
     GeneralCreateIntent, GeneralCreateEvent, GeneralCreateState, GeneralCreateEffect
@@ -57,72 +62,110 @@ public final class GeneralCreateStore: MviStore<
 {
     static let acceptanceAttempts = 3
     static let acceptanceRetryDelay = Duration.seconds(1)
+    nonisolated static let reviewInterval = Duration.seconds(1)
+    nonisolated static let reviewLimit = Duration.seconds(60)
 
-    private enum Work: Hashable {
+    /// 결과를 기다리는 접수입니다. 조회는 화면이 보일 때만 돌고 상한은 접수 시점부터 잽니다.
+    struct PendingReview {
+        let submissionId: String
+        let acceptedAt: ContinuousClock.Instant
+        let ownerId: String
+        /// 보낸 입력입니다. 사유 경로를 이 입력 기준으로 칸에 붙입니다.
+        let submitted: GeneralRestoredForm
+    }
+
+    enum ReviewOutcome: Sendable {
+        case finished(GeneralSubmission)
+        case timedOut
+    }
+
+    enum Work: Hashable {
         case load
         case genreSearch
         case image(GeneralImageSlot)
         case save
         case saveLock
         case submit
+        case review
+        case approve
     }
 
+    let entry: GeneralFormEntry
     let draftId: String
-    private let resume: Bool
     private let drafts: any GeneralDraftRequests
-    private let stories: any GeneralStoryRequests
-    private let records: any GeneralCreationRecords
-    private let catalog: any KeywordCatalogSource
-    private let analytics: any AnalyticsTracking
-    private let clock: any AppClock
-    private let saver: GeneralDraftSaver
+    let stories: any GeneralStoryRequests
+    let records: any GeneralCreationRecords
+    let catalog: any KeywordCatalogSource
+    let chats: (any ChatStarter)?
+    let watch: GeneralReviewWatch?
+    let analytics: any AnalyticsTracking
+    let clock: any AppClock
+    let saver: GeneralDraftSaver
     private let files = GeneralImageFiles()
     private var hasAppeared = false
-    private var validationCount = 0
+    var validationCount = 0
     private var genreCache: [(query: String, results: [Genre])] = []
+    private(set) var isVisible = false
+    private(set) var isForeground = true
+    var pendingReview: PendingReview?
+    var watchedSubmissionId: String?
+    /// 신규 등록이 접수된 때입니다. 접수를 기기에 남기지 못해 다시 시도할 때 조회 상한의 기준입니다.
+    var acceptedAt: ContinuousClock.Instant?
 
     public convenience init(
-        draftId: String,
-        resume: Bool,
+        entry: GeneralFormEntry,
         client: AuthorizedHTTPClient,
         catalog: any KeywordCatalogSource,
         progress: CreationProgressRepository,
+        chats: any ChatStarter,
+        watch: GeneralReviewWatch,
         analytics: any AnalyticsTracking,
         clock: any AppClock
     ) {
         self.init(
-            draftId: draftId,
-            resume: resume,
+            entry: entry,
             drafts: StoryDraftAPI(client: client),
             stories: GeneralStoryAPI(client: client),
             records: progress,
             catalog: catalog,
+            chats: chats,
+            watch: watch,
             analytics: analytics,
             clock: clock
         )
     }
 
     init(
-        draftId: String,
-        resume: Bool,
+        entry: GeneralFormEntry,
         drafts: any GeneralDraftRequests,
         stories: any GeneralStoryRequests,
         records: any GeneralCreationRecords,
         catalog: any KeywordCatalogSource,
+        chats: (any ChatStarter)? = nil,
+        watch: GeneralReviewWatch? = nil,
         analytics: any AnalyticsTracking,
         clock: any AppClock,
         initialState: GeneralCreateState = GeneralCreateState()
     ) {
-        self.draftId = draftId
-        self.resume = resume
+        self.entry = entry
+        draftId = if case .create(let draftId, _) = entry { draftId } else { "" }
         self.drafts = drafts
         self.stories = stories
         self.records = records
         self.catalog = catalog
+        self.chats = chats
+        self.watch = watch
         self.analytics = analytics
         self.clock = clock
         saver = GeneralDraftSaver(draftId: draftId, requests: drafts)
-        super.init(initialState: initialState)
+        var state = initialState
+        state.mode = entry.mode
+        super.init(initialState: state)
+    }
+
+    // 닫힌 화면의 Store가 사라짐 알림을 처리하기 전에 해제되면 앞쪽 알림이 계속 숨겨지므로 여기서 관찰을 끝냅니다.
+    isolated deinit {
+        if let watchedSubmissionId { watch?.end(watchedSubmissionId) }
     }
 
     public override nonisolated static func reduce(
@@ -142,8 +185,12 @@ public final class GeneralCreateStore: MviStore<
         case .appeared:
             guard !hasAppeared else { return }
             hasAppeared = true
-            analytics.track(.generalCreateViewed)
+            if entry.mode == .create { analytics.track(.generalCreateViewed) }
             load()
+        case .visibilityChanged(let isVisible, let isForeground):
+            self.isVisible = isVisible
+            self.isForeground = isForeground
+            updateReviewPolling()
         case .retryLoad:
             dispatch(.reloading)
             load()
@@ -191,12 +238,17 @@ public final class GeneralCreateStore: MviStore<
                 !isRunning(Work.submit)
             else { return }
             let form = state.form
+            let acceptedAt = acceptedAt ?? clock.continuousNow()
             launch(Work.submit) { [weak self] output throws(CancellationError) in
                 guard let self else { return }
                 let submission = await self.recordAcceptance(submissionId, ownerId: ownerId)
                 await output.send(.submitFinished(submission, form: form))
+                if case .reviewing = submission {
+                    await self.beginReview(submissionId, acceptedAt: acceptedAt, ownerId: ownerId, form: form)
+                }
             }
         case .close:
+            stopReviewPolling()
             emit(.close)
         }
     }
@@ -204,8 +256,16 @@ public final class GeneralCreateStore: MviStore<
     // MARK: 열기
 
     private func load() {
+        switch entry {
+        case .create(_, let resume): loadDraft(resume: resume)
+        case .resubmission(let submissionId): loadSubmission(submissionId)
+        case .edit(let storyId): loadEdit(storyId)
+        }
+    }
+
+    private func loadDraft(resume: Bool) {
         launch(Work.load, policy: .restart) {
-            [weak self, catalog, drafts, draftId, resume] output throws(CancellationError) in
+            [weak self, catalog, drafts, draftId] output throws(CancellationError) in
             async let catalogResult = catalog.genres(query: "")
             if !resume {
                 let loaded = try? await catalogResult.get()
@@ -266,7 +326,7 @@ public final class GeneralCreateStore: MviStore<
 
     // MARK: 장르
 
-    private func handleGenre(_ intent: GeneralCreateIntent) async {
+    func handleGenre(_ intent: GeneralCreateIntent) async {
         switch intent {
         case .toggleGenre(let id):
             await awaitDispatchedEvents()
@@ -376,6 +436,7 @@ public final class GeneralCreateStore: MviStore<
     /// 자르고 임시 파일에 쓴 뒤 presign과 PUT으로 올립니다. 실패하면 이전 이미지를 그대로 두고 파일을 지웁니다.
     private func upload(_ request: GeneralCropRequest, rect: CGRect) {
         let slot = request.slot
+        let storyId: String? = if case .edit(let storyId) = entry { storyId } else { nil }
         launch(Work.image(slot), policy: .restart) { [weak self, stories] output throws(CancellationError) in
             guard let data = await Self.crop(request.source, rect: rect) else {
                 await output.send(.uploadFinished(slot, nil))
@@ -389,7 +450,7 @@ public final class GeneralCreateStore: MviStore<
             }
             var image: GeneralStoryImage?
             do {
-                let presign = try await stories.presign(kind: slot.kind, contentLength: data.count)
+                let presign = try await stories.presign(kind: slot.kind, contentLength: data.count, storyId: storyId)
                 if case .success(let target) = presign, let url = URL(string: target.uploadUrl),
                     case .success = try await stories.upload(data, to: url)
                 {
@@ -412,9 +473,11 @@ public final class GeneralCreateStore: MviStore<
             await output.send(.uploadFinished(slot, image))
         }
     }
+}
 
-    // MARK: 임시 저장
+// MARK: 임시 저장
 
+extension GeneralCreateStore {
     private func handleDraft(_ intent: GeneralCreateIntent) async {
         await awaitDispatchedEvents()
         switch intent {
@@ -423,7 +486,8 @@ public final class GeneralCreateStore: MviStore<
             save(state.form, manual: true)
         case .enteredBackground:
             // 백그라운드 저장은 알리지 않고 잠금도 두지 않습니다. 진행 중인 저장은 결과 알림과 충돌 확인을 잃지 않게 그대로 둡니다.
-            guard state.isEditable, state.uploading.isEmpty, state.form.hasInput, state.form != state.savedForm,
+            guard state.mode == .create, state.isEditable, state.uploading.isEmpty, state.form.hasInput,
+                state.form != state.savedForm,
                 !isRunning(Work.save)
             else { return }
             save(state.form, manual: false)
@@ -466,88 +530,5 @@ public final class GeneralCreateStore: MviStore<
             try await clock.sleep(for: DraftSaveState.lockDuration)
             await output.send(.draftLockEnded)
         }
-    }
-}
-
-extension GeneralCreateStore {
-    // MARK: 등록
-
-    private func submit() async {
-        await awaitDispatchedEvents()
-        guard state.canRegister, !isRunning(Work.submit) else { return }
-        validationCount += 1
-        if let first = state.firstError() {
-            dispatch(.validationFailed(first, sequence: validationCount))
-            return
-        }
-        // 제공 장르를 확인하지 못했거나 회원을 모르면 보내지 않습니다. 카탈로그는 다시 받습니다.
-        guard state.genre.catalog != nil, let ownerId = records.memberId else {
-            if state.genre.catalog == nil { await handleGenre(.retryGenres) }
-            analytics.track(.generalCreateRegisterErrorShown(status: 0))
-            emit(.toast(CreateText.text("general_editor_register_failed")))
-            return
-        }
-        let form = state.form
-        dispatch(.submitting)
-        launch(Work.submit) { [weak self, stories, analytics, draftId] output throws(CancellationError) in
-            guard let self else { return }
-            await self.saver.suspend()
-            let result = try await stories.register(GeneralStoryRequest(form: form, draftId: draftId))
-            guard await self.records.memberId == ownerId else {
-                // 기다리는 동안 다른 회원이 되었으면 이전 회원의 결과를 보이지 않고, 같은 입력을 다시 보내지 않게 잠가 둡니다.
-                await output.send(.submitFinished(.uncertain, form: form))
-                return
-            }
-            let submission: GeneralCreateState.Submission
-            switch result {
-            case .success(let submissionId):
-                analytics.track(.generalCreateCompleted(submissionId: submissionId, form: form))
-                submission = await self.recordAcceptance(submissionId, ownerId: ownerId)
-            case .failure(let error):
-                analytics.track(.generalCreateRegisterErrorShown(status: error.httpStatus))
-                // 결과를 모르면 폼 위 안내가 남으므로 토스트를 겹쳐 띄우지 않습니다.
-                submission = Self.isUncertain(error) ? .uncertain : .idle
-                if submission == .idle { await output.emit(.toast(Self.failureText(error))) }
-            }
-            if submission == .idle { await self.saver.resume() }
-            await output.send(.submitFinished(submission, form: form))
-        }
-    }
-
-    /// 접수를 기기에 남깁니다. 실패하면 잠시 뒤 다시 시도하고 끝내 남기지 못하면 다시 시도할 수 있게 둡니다.
-    private func recordAcceptance(_ submissionId: String, ownerId: String) async -> GeneralCreateState.Submission {
-        for attempt in 1...Self.acceptanceAttempts {
-            if await records.recordGeneralAcceptance(draftId: draftId, submissionId: submissionId, ownerId: ownerId) {
-                emit(.toast(CreateText.text("general_editor_reviewing")))
-                return .reviewing(submissionId: submissionId)
-            }
-            if attempt < Self.acceptanceAttempts { try? await clock.sleep(for: Self.acceptanceRetryDelay) }
-        }
-        return .acceptanceFailed(submissionId: submissionId)
-    }
-
-    private nonisolated static func failureText(_ error: DomainError) -> String {
-        switch error {
-        case .server(_, "IMAGES_TOO_LARGE", _): CreateText.text("general_editor_images_too_large")
-        case .server(_, "UPLOAD_NOT_FOUND", _): CreateText.text("general_editor_upload_not_found")
-        case .server(409, _, _): CreateText.text("general_editor_pending")
-        default: CreateText.text("general_editor_register_failed")
-        }
-    }
-
-    /// 요청이 서버에 닿았는지 모르는 실패입니다. 신규 등록은 자동으로 다시 보내지 않습니다.
-    private nonisolated static func isUncertain(_ error: DomainError) -> Bool {
-        switch error {
-        case .network, .serialization: true
-        case .server(let status, _, _): status >= 500
-        default: false
-        }
-    }
-}
-
-extension DomainError {
-    /// 분석에 싣는 HTTP 상태입니다. 응답이 없으면 0입니다.
-    fileprivate var httpStatus: Int {
-        if case .server(let status, _, _) = self { status } else { 0 }
     }
 }

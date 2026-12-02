@@ -25,6 +25,17 @@ public struct AuthorizedHTTPClient: Sendable {
         try await exchange(request, as: Data.self).flatMap { $0.noContent(for: request) }
     }
 
+    /// 성공 상태 코드와 본문을 함께 돌려줍니다. 성공 상태마다 뜻이 다른 응답에 씁니다.
+    /// 본문은 상태마다 다른 모양을 모두 받는 값으로 읽습니다.
+    public func sendWithStatus<Response: Decodable & Sendable>(
+        _ request: HTTPRequest,
+        decoding type: Response.Type
+    ) async throws(CancellationError) -> DomainResult<HTTPSuccess<Response>> {
+        try await exchange(request, as: Data.self).flatMap { exchange in
+            exchange.decoded(type, for: request).map { HTTPSuccess(status: exchange.response.statusCode, body: $0) }
+        }
+    }
+
     public func stream(_ request: HTTPRequest) async throws(CancellationError) -> DomainResult<URLSession.AsyncBytes> {
         switch try await exchange(request, as: URLSession.AsyncBytes.self) {
         case .success(let exchange): try await exchange.stream(for: request)
@@ -54,5 +65,16 @@ public struct AuthorizedHTTPClient: Sendable {
         case .failure(let error):
             return .failure(error)
         }
+    }
+}
+
+/// 성공 응답의 상태 코드와 본문입니다.
+public struct HTTPSuccess<Body: Sendable>: Sendable {
+    public let status: Int
+    public let body: Body
+
+    public init(status: Int, body: Body) {
+        self.status = status
+        self.body = body
     }
 }

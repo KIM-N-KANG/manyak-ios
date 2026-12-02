@@ -24,6 +24,18 @@ struct AuthorizedHTTPClientTests {
         #expect(tokens.rejected.isEmpty)
     }
 
+    @Test("성공 상태 코드를 본문과 함께 돌려준다", arguments: [200, 202])
+    func returnsSuccessStatus(status: Int) async throws {
+        let stub = HTTPStub { _ in .json(#"{"id":"a","createdAt":"2026-11-29T01:02:03Z"}"#, status: status) }
+
+        let result = try await authorized(stub, tokens: FakeAccessTokenProvider())
+            .sendWithStatus(HTTPRequest(.patch, "stories/a"), decoding: Item.self)
+
+        let success = try result.get()
+        #expect(success.status == status)
+        #expect(success.body.id == "a")
+    }
+
     @Test("토큰을 얻지 못하면 요청을 보내지 않고 그 실패를 돌려준다", arguments: [DomainError.unauthorized, .network])
     func doesNotSendWithoutToken(error: DomainError) async throws {
         let stub = HTTPStub { _ in .init(status: 204) }

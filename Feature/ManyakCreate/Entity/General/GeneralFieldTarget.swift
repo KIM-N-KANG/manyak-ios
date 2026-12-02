@@ -21,13 +21,17 @@ public enum GeneralField: Hashable, Sendable {
     case endingName, minTurns, condition, epilogue
     case eventName, eventDescription, keySentence
     case genres, description
+    /// 이미지 자리입니다. 검수 사유만 붙습니다.
+    case cover, characterImage
 
     var tab: GeneralTab {
         switch self {
-        case .title, .intro: .profile
+        case .title, .intro, .cover: .profile
         case .world, .progression: .settings
         case .protagonistName, .protagonistGender, .protagonistFeature: .protagonist
-        case .supportingCount, .characterName, .characterGender, .characterDescription, .characterFeature: .supporting
+        case .supportingCount, .characterName, .characterGender, .characterDescription, .characterFeature,
+            .characterImage:
+            .supporting
         case .startName, .prologue, .situation, .suggestedInput, .endingName, .minTurns, .condition, .epilogue: .start
         case .eventName, .eventDescription, .keySentence: .events
         case .genres, .description: .publish
@@ -48,7 +52,7 @@ public enum GeneralField: Hashable, Sendable {
         case .suggestedInput, .keySentence: 200
         case .condition, .epilogue: 500
         case .minTurns: 2
-        case .protagonistGender, .characterGender, .supportingCount, .genres: nil
+        case .protagonistGender, .characterGender, .supportingCount, .genres, .cover, .characterImage: nil
         }
     }
 
@@ -168,7 +172,7 @@ extension GeneralStoryForm {
         case .eventDescription: return mainEvents.first { $0.id == id }?.description ?? ""
         case .keySentence: return mainEvents.first { $0.id == id }?.keySentence ?? ""
         case .description: return description
-        case .protagonistGender, .characterGender, .supportingCount, .genres: return ""
+        case .protagonistGender, .characterGender, .supportingCount, .genres, .cover, .characterImage: return ""
         }
     }
 
@@ -206,7 +210,7 @@ extension GeneralStoryForm {
         case .eventDescription: updateEvent(id) { $0.description = value }
         case .keySentence: updateEvent(id) { $0.keySentence = value }
         case .description: description = value
-        case .protagonistGender, .characterGender, .supportingCount, .genres: break
+        case .protagonistGender, .characterGender, .supportingCount, .genres, .cover, .characterImage: break
         }
     }
 
