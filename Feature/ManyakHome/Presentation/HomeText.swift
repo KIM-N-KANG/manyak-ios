@@ -6,7 +6,6 @@ enum HomeText {
     static var storiesEmpty: String { String(localized: "home_stories_empty", bundle: .module) }
     static var searchLabel: String { String(localized: "search_label", bundle: .module) }
     static var searchPlaceholder: String { String(localized: "search_placeholder", bundle: .module) }
-    static var searchClear: String { String(localized: "search_clear", bundle: .module) }
     static var searchQueryTooShort: String { String(localized: "search_query_too_short", bundle: .module) }
     static var searchEmpty: String { String(localized: "search_empty", bundle: .module) }
     static var searchLoadFailed: String { String(localized: "search_load_failed", bundle: .module) }
