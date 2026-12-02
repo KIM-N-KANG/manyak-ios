@@ -107,6 +107,8 @@ public final class PersonaListStore: MviStore<PersonaListIntent, PersonaListEven
         case .edit(let persona):
             emit(.open(.personaEdit(personaId: persona.id)))
         case .requestDelete(let persona):
+            // 앞 삭제가 끝나기 전에는 다른 대상을 받지 않습니다. 받으면 앞 삭제가 끝나며 새 대상을 비워 요청이 사라집니다.
+            guard !isRunning(Work.delete) else { return }
             dispatch(.deleteTargetChanged(persona))
         case .cancelDelete:
             // 삭제 중에는 확인창이 이미 닫혀 있어 이 Intent가 오지 않습니다. 삭제 작업이 대상을 비웁니다.

@@ -1,4 +1,5 @@
 import ManyakCommon
+import ManyakTesting
 import Observation
 
 @testable import ManyakMy
@@ -19,6 +20,8 @@ final class FakePersonas: PersonaEditing {
     @ObservationIgnored var refreshResult: DomainResult<[Persona]>?
     @ObservationIgnored var saveResult: DomainResult<Persona> = .failure(.network)
     @ObservationIgnored var deleteResult: DomainResult<Void> = .success(())
+    /// 있으면 삭제가 이 호출의 결과를 기다립니다. 삭제 중 상태를 보는 테스트가 씁니다.
+    @ObservationIgnored var pendingDeletes: PendingCalls<Void>?
     @ObservationIgnored private(set) var refreshCount = 0
     @ObservationIgnored private(set) var created: [SaveRequest] = []
     @ObservationIgnored private(set) var updated: [SaveRequest] = []
@@ -54,6 +57,7 @@ final class FakePersonas: PersonaEditing {
 
     func delete(id: String) async throws(CancellationError) -> DomainResult<Void> {
         deleted.append(id)
+        let deleteResult = try await pendingDeletes?.call() ?? deleteResult
         if case .success = deleteResult {
             personas = personas?.filter { $0.id != id }
         }

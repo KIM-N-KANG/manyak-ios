@@ -95,6 +95,8 @@ struct PersonaListContentView: View {
                             onEdit: { onEdit(persona) },
                             onDelete: { onDelete(persona) }
                         )
+                        // 삭제 요청 중에는 다른 행의 수정과 삭제를 막습니다.
+                        .disabled(state.isDeleting)
                         .plainListRow(theme)
                         // 확인창을 거치므로 끝까지 밀어 바로 지우지 않습니다. 파괴 역할을 주면 확인 전에 행이 사라져 보입니다.
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -138,6 +140,7 @@ extension View {
 /// 오른쪽 더보기 메뉴와 길게 누른 컨텍스트 메뉴는 같은 항목입니다.
 private struct PersonaRow: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
 
     let persona: Persona
     let isExpanded: Bool
@@ -176,11 +179,14 @@ private struct PersonaRow: View {
                 Image(ManyakIcon.more)
                     .resizable()
                     .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLargeStrong)
-                    .foregroundStyle(theme.colors.textSubtle)
+                    .foregroundStyle(isEnabled ? theme.colors.textSubtle : theme.colors.textDisabled)
                     .frame(minWidth: theme.sizes.controlSmall, minHeight: theme.sizes.controlSmall)
-                    .contentShape(.rect)
+                    // 보이는 틀은 그대로 두고 누르는 영역만 44pt로 넓힙니다.
+                    .contentShape(.rect.inset(by: -(theme.sizes.minimumTouchTarget - theme.sizes.controlSmall) / 2))
             }
-            .manyakMinimumTouchTarget()
+            // 기본 모양이면 목록이 행의 빈 곳 누르기를 이 메뉴로 보냅니다. 아이콘 자리만 받게 합니다.
+            .menuStyle(.button)
+            .buttonStyle(.borderless)
             .accessibilityLabel(MyText.personaOptions(persona.name))
             .padding(.top, theme.spacing.compact)
             .padding(.trailing, theme.spacing.compact)
