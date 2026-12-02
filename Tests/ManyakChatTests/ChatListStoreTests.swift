@@ -224,6 +224,8 @@ struct ChatListOptionsTests {
         store.send(.cancelDelete)
         store.send(.confirmDelete(chats[0]))
         #expect(await waitUntil { actions.deletes.waitingCount == 1 })
+        // 요청이 먼저 닿고 잠금 Event는 그 뒤에 반영될 수 있어 반영을 기다립니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.pendingDelete == nil)
         #expect(store.state.deletingChatId == "a")
         // 지우는 동안에는 다른 카드의 삭제도 받지 않습니다.
@@ -258,6 +260,7 @@ struct ChatListOptionsTests {
         let (store, effects) = await loaded([deleted, chatSummary("b", turns: 3)])
         store.send(.share(deleted))
         #expect(await waitUntil { actions.shares.waitingCount == 1 })
+        await store.awaitDispatchedEvents()
         #expect(store.state.isSharing)
         store.send(.share(deleted))
         await store.awaitDispatchedEvents()
