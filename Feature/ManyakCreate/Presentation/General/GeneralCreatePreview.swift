@@ -50,7 +50,13 @@
                     GeneralReview(
                         submissionId: "preview-submission",
                         status: .failed,
-                        issues: [GeneralReview.Issue(path: "startSettings[0].prologue", reason: "")]
+                        issues: [GeneralReview.Issue(path: "startSettings[0].prologue", reason: "")],
+                        imageErrors: [
+                            GeneralReview.ImageError(
+                                path: "characters[0].images[0].objectKey",
+                                errorCode: "IMAGE_INVALID"
+                            )
+                        ]
                     )
                 case .editPending: GeneralReview(submissionId: "preview-submission", status: .pending)
                 default: nil
@@ -183,9 +189,6 @@
                 issues: [
                     GeneralReview.Issue(path: "title", reason: "실존 인물을 떠올리게 하는 제목이에요."),
                     GeneralReview.Issue(path: "storySettings.userRoleSetting", reason: "주인공 설정에 폭력적인 표현이 있어요."),
-                ],
-                imageErrors: [
-                    GeneralReview.ImageError(path: "characters[0].images[0].objectKey", errorCode: "IMAGE_INVALID")
                 ]
             )
         }

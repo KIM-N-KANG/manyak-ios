@@ -279,6 +279,67 @@ struct GeneralReviewStoreTests {
         #expect(await waitUntil { effects.toasts.last == CreateText.text("general_editor_rejected_toast") })
     }
 
+    @Test("신규 등록이 화면에서 반려되면 다음 등록은 같은 제출본을 다시 보내고 임시 저장을 막는다")
+    func createRejectedResubmits() async throws {
+        drafts.detail = .success(
+            GeneralDraftDetail(
+                version: 3,
+                payload: GeneralDraftPayload(
+                    json: GeneralDraftPayload.json(GeneralCreateStoreTests.validForm),
+                    imageURLs: [:]
+                )
+            )
+        )
+        let (store, _) = makeStore(.create(draftId: "d1", resume: true))
+        store.send(.appeared)
+        _ = await waitUntil { store.state.phase == .editing && store.state.genre.catalog != nil }
+        store.send(.visibilityChanged(isVisible: true, isForeground: true))
+        store.send(.submit)
+        #expect(await waitUntil { store.state.submission == .reviewing(submissionId: "s1") })
+        stories.submissionFallback = .success(
+            try GeneralReviewFixtures.submission(.rejected, id: "s1", issues: [.init(path: "title", reason: "제목 사유")])
+        )
+        await tick()
+        #expect(await waitUntil { store.state.submission == .idle })
+        #expect(store.state.mode == .resubmission)
+        store.send(.edit(GeneralFieldTarget(.title), "고친 제목"))
+        #expect(await waitUntil { store.state.form.title == "고친 제목" })
+        #expect(!store.state.canSaveDraft)
+        store.send(.submit)
+        #expect(await waitUntil { store.state.submission == .reviewing(submissionId: "s1") })
+        #expect(stories.registered.count == 1)
+        #expect(stories.resubmitted.map(\.id) == ["s1"])
+        #expect(stories.resubmitted.first?.request.draftId == nil)
+        #expect(records.accepted == ["d1"])
+    }
+
+    @Test("검토 중에 닫으면 조회와 알림 숨김을 끝낸다")
+    func closeEndsWatch() async throws {
+        let (store, effects) = try await rejectedStore()
+        stories.submissionFallback = .success(try GeneralReviewFixtures.submission(.pending))
+        store.send(.visibilityChanged(isVisible: true, isForeground: true))
+        store.send(.submit)
+        #expect(await waitUntil { watch.suppressesNotification(submissionId: "s9", status: "APPROVED") })
+        store.send(.close)
+        #expect(await waitUntil { effects.closes == 1 })
+        #expect(!watch.suppressesNotification(submissionId: "s9", status: "APPROVED"))
+        #expect(await waitUntil { clock.pendingSleepCount == 0 })
+    }
+
+    @Test("조회를 기다리는 사이 회원이 바뀌면 결과를 보이지 않고 잠근다")
+    func memberChangedDuringReview() async throws {
+        let (store, effects) = try await rejectedStore()
+        store.send(.visibilityChanged(isVisible: true, isForeground: true))
+        store.send(.submit)
+        #expect(await waitUntil { store.state.submission == .reviewing(submissionId: "s9") })
+        stories.submissionFallback = .success(try GeneralReviewFixtures.submission(.approved, storyId: "st1"))
+        records.memberId = "b"
+        await tick()
+        #expect(await waitUntil { store.state.submission == .uncertain })
+        #expect(effects.openedStory == nil)
+        #expect(chats.storyIds.isEmpty)
+    }
+
     @Test("수정은 바뀐 필드만 보내고 바로 반영되면 알리고 닫는다")
     func editUpdated() async throws {
         let (store, effects) = try await editStore()

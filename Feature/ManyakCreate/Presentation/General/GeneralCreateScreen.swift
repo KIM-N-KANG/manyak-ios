@@ -241,10 +241,14 @@ private struct GeneralSubmissionBanner: View {
                             .manyakTextStyle(theme.typography.bodyMedium)
                             .foregroundStyle(theme.colors.textSubtle)
                     }
+                    // 사유 목록은 열린 동안 바뀌지 않아 순번을 식별자로 씁니다.
                     ForEach(Array(content.notes.enumerated()), id: \.offset) { _, note in
-                        Text("• \(note)")
-                            .manyakTextStyle(theme.typography.bodyMedium)
-                            .foregroundStyle(theme.colors.text)
+                        HStack(alignment: .firstTextBaseline, spacing: theme.spacing.compact) {
+                            Text(verbatim: "•")
+                            Text(note)
+                        }
+                        .manyakTextStyle(theme.typography.bodyMedium)
+                        .foregroundStyle(theme.colors.textSubtle)
                     }
                     if content.retries {
                         // 누르는 영역은 그대로 두고 글자만 문구 왼쪽 끝에 맞춥니다.
@@ -296,12 +300,12 @@ private struct GeneralSubmissionBanner: View {
     private static func message(_ notice: GeneralReviewNotice, isEdit: Bool) -> String {
         let key =
             switch (notice.kind, notice.hasImageErrors, isEdit) {
-            case (.failed, _, false): "general_editor_failed_create"
-            case (.failed, _, true): "general_editor_failed_edit"
-            case (.rejected, true, false): "general_editor_image_create"
-            case (.rejected, true, true): "general_editor_image_edit"
-            case (.rejected, false, false): "general_editor_rejected_create"
-            case (.rejected, false, true): "general_editor_rejected_edit"
+            case (.rejected, _, false): "general_editor_rejected_create"
+            case (.rejected, _, true): "general_editor_rejected_edit"
+            case (.failed, true, false): "general_editor_image_create"
+            case (.failed, true, true): "general_editor_image_edit"
+            case (.failed, false, false): "general_editor_failed_create"
+            case (.failed, false, true): "general_editor_failed_edit"
             }
         return CreateText.text(key: key)
     }

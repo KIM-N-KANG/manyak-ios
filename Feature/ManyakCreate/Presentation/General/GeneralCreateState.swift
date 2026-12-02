@@ -104,6 +104,8 @@ public struct GeneralCreateState: Equatable {
     var reviewReasons = GeneralReviewReasons()
     /// 사유를 받은 때의 입력입니다. 칸마다 이 값과 비교해 고쳤는지 봅니다.
     var reviewForm: GeneralStoryForm?
+    /// 신규 등록이 이 화면에서 반려되거나 실패한 제출본입니다. 다음 등록은 새로 만들지 않고 이 제출본을 다시 보냅니다.
+    var resubmissionId: String?
     /// 첫 오류 칸으로 스크롤할 요청입니다. 같은 칸이어도 누를 때마다 바뀌도록 순번을 둡니다.
     public internal(set) var scrollRequest: GeneralScrollRequest?
 

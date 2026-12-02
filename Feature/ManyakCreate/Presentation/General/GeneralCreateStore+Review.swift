@@ -84,7 +84,12 @@ extension GeneralCreateStore {
         let form = state.form
         dispatch(.submitting)
         switch entry {
-        case .create: register(form, ownerId: ownerId)
+        case .create:
+            if let submissionId = state.resubmissionId {
+                resubmit(submissionId, form: form, ownerId: ownerId)
+            } else {
+                register(form, ownerId: ownerId)
+            }
         case .resubmission(let submissionId): resubmit(submissionId, form: form, ownerId: ownerId)
         case .edit(let storyId):
             guard let base = state.editBase else { return }
@@ -162,7 +167,7 @@ extension GeneralCreateStore {
             }
             let patch = base.patch(form)
             guard !patch.isEmpty else {
-                // 표지만 지웠으면 검수 없이 끝났습니다.
+                // 보낼 필드가 없습니다. 표지만 지웠거나 서버가 그대로 두는 값(빈 주인공 이름)만 바꿨습니다.
                 await self.records.notifySubmissionChanged()
                 await output.emit(.toast(CreateText.text("general_editor_updated")))
                 await output.emit(.close)
@@ -271,7 +276,7 @@ extension GeneralCreateStore {
         }
     }
 
-    private func stopReviewPolling() {
+    func stopReviewPolling() {
         cancel(Work.review)
         if let watchedSubmissionId { watch?.end(watchedSubmissionId) }
         watchedSubmissionId = nil
@@ -301,10 +306,16 @@ extension GeneralCreateStore {
         review: PendingReview,
         output: MviOutput<GeneralCreateEvent, GeneralCreateEffect>
     ) {
+        // 결과를 받은 직후 화면이 숨었으면 결과를 버리지 않고 다시 보일 때 남은 시간만 조회합니다.
+        guard !Task.isCancelled else { return }
         if let watchedSubmissionId { watch?.end(watchedSubmissionId) }
         watchedSubmissionId = nil
         pendingReview = nil
-        guard records.memberId == review.ownerId else { return }
+        guard records.memberId == review.ownerId else {
+            // 다른 회원이 되었으면 이전 회원의 결과를 보이지 않고 같은 입력을 다시 보내지 않게 잠가 둡니다.
+            output.send(.submitFinished(.uncertain, form: review.submitted.form))
+            return
+        }
         let mode = entry.mode
         guard case .finished(let submission) = outcome else {
             // 화면 대기만 끝났고 서버 검수는 계속됩니다. 신규는 제작 탭, 수정은 진입한 화면에서 이어 봅니다.

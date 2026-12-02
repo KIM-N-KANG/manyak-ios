@@ -163,6 +163,11 @@ public final class GeneralCreateStore: MviStore<
         super.init(initialState: state)
     }
 
+    // 닫힌 화면의 Store가 사라짐 알림을 처리하기 전에 해제되면 앞쪽 알림이 계속 숨겨지므로 여기서 관찰을 끝냅니다.
+    isolated deinit {
+        if let watchedSubmissionId { watch?.end(watchedSubmissionId) }
+    }
+
     public override nonisolated static func reduce(
         _ state: GeneralCreateState,
         _ event: GeneralCreateEvent
@@ -243,6 +248,7 @@ public final class GeneralCreateStore: MviStore<
                 }
             }
         case .close:
+            stopReviewPolling()
             emit(.close)
         }
     }

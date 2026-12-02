@@ -73,6 +73,10 @@ enum GeneralCreateReducer {
         case .reviewRejected(let review, let submitted, let sequence):
             state.submission = .idle
             state.editBase?.sendAll = true
+            if state.mode == .create {
+                state.mode = .resubmission
+                state.resubmissionId = review.submissionId
+            }
             applyRejection(&state, review, submitted: submitted)
             showFirstReason(&state, sequence: sequence)
         case .coverDeleted:
