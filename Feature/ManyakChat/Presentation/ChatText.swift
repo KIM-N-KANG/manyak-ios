@@ -7,6 +7,7 @@ enum ChatText {
     static var back: String { String(localized: "chat_room_back", bundle: .module) }
     static var deletedStory: String { String(localized: "chat_list_deleted_story", bundle: .module) }
     static var loadError: String { String(localized: "chat_room_load_error", bundle: .module) }
+    static var scrollToBottom: String { String(localized: "chat_room_scroll_to_bottom", bundle: .module) }
 
     static func endingBadge(_ name: String) -> String {
         String(format: String(localized: "chat_room_ending_badge", bundle: .module), name)

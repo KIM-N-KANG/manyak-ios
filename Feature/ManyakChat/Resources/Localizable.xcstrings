@@ -331,6 +331,17 @@
         }
       }
     },
+    "chat_room_scroll_to_bottom": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "맨 아래로 이동"
+          }
+        }
+      }
+    },
     "chat_room_stream_error": {
       "extractionState": "manual",
       "localizations": {
