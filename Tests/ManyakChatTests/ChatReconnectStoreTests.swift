@@ -92,6 +92,34 @@ struct ChatReconnectStoreTests {
         #expect(store.state.composer.userInput == "문을 연다")
     }
 
+    @Test("생성 ID를 모르면 상세로 찾고, 상세를 못 읽은 차례는 넘기며, 상세에 생성이 없으면 결과를 상세로 판정한다")
+    func reconnectFindsGenerationThroughDetail() async {
+        let (store, effects) = await opened(chatDetail(turns: [turn(1)]))
+        await send(store, "문을 연다")
+        // started 없이 끊겨 생성 ID를 모릅니다.
+        streams.calls.resolve(.success(.dropped))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.failure(.network))
+        #expect(await waitUntil { clock.pendingSleepCount == 1 })
+        #expect(streams.calls.waitingCount == 0)
+        clock.advance(by: .seconds(1))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)], generating: generating("g1"))))
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        #expect(streams.requests.last == .reconnect(generationId: "g1"))
+        streams.calls.resolve(.success(.dropped))
+        #expect(await waitUntil { clock.pendingSleepCount == 1 })
+        clock.advance(by: .seconds(2))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)])))
+        // 확인 단계의 상세에 새 확정 턴이 있으면 완료입니다.
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1), turn(2)])))
+        #expect(await waitUntil { !store.state.isGenerating && store.state.detail?.turns.count == 2 })
+        #expect(effects.received.isEmpty)
+        #expect(streams.requests.filter { $0 == .reconnect(generationId: "g1") }.count == 1)
+    }
+
     @Test("409 거절 뒤 상세에 다른 생성이 진행 중이면 입력을 되살리고 그 생성을 이어받는다")
     func conflictResumesOtherGeneration() async {
         let (store, effects) = await opened(chatDetail(turns: [turn(1)]))
