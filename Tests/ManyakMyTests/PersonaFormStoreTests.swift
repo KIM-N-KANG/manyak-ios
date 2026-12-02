@@ -81,6 +81,8 @@ struct PersonaFormStoreTests {
         store.send(.submit)
 
         #expect(await waitUntil { effects.received == [.limitReached] && !store.state.isSubmitting })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.name == "이름")
     }
 

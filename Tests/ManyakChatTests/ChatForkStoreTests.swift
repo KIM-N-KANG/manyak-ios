@@ -112,6 +112,8 @@ struct ChatForkStoreTests {
         store.send(.turn(.confirm(.fork(turnId: 1))))
         store.send(.composer(.lockedInputTapped))
         #expect(await waitUntil { effects.received == [.inputLocked] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.pendingTurnConfirmation == nil)
         #expect(!store.state.isForking)
         #expect(menu.actions.forks.callCount == 0)
