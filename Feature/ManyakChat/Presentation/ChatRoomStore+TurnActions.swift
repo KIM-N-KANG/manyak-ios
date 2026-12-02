@@ -42,10 +42,10 @@ extension ChatRoomStore {
     }
 
     private func confirmTurn(_ confirmation: ChatTurnConfirmation) async {
-        await awaitDispatchedEvents()
-        // 연타로 두 번 들어온 확정은 이미 닫힌 창의 것입니다.
-        guard state.pendingTurnConfirmation == confirmation else { return }
+        // 알림창이 닫히며 보낸 취소가 먼저 와도 확정은 실린 대상으로 진행합니다.
+        // 연타로 두 번 들어온 확정은 시작 조건(마지막 턴, 생성 중 아님)이 막습니다.
         dispatch(.turnConfirmationChanged(nil))
+        await awaitDispatchedEvents()
         switch confirmation {
         case .regenerate(let turnId):
             regenerate(turnId: turnId)

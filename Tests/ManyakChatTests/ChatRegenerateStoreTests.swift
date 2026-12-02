@@ -124,6 +124,17 @@ struct ChatRegenerateStoreTests {
         #expect(streams.requests.count == 1)
     }
 
+    @Test("알림창이 닫히며 보낸 취소가 확정보다 먼저 와도 재생성을 시작한다")
+    func cancelBeforeConfirm() async {
+        let (store, _) = await opened()
+        store.send(.turn(.regenerate(turnId: 2)))
+        #expect(await waitUntil { store.state.pendingTurnConfirmation == .regenerate(turnId: 2) })
+        store.send(.turn(.cancelConfirmation))
+        store.send(.turn(.confirm(.regenerate(turnId: 2))))
+        #expect(await waitUntil { streams.calls.waitingCount == 1 && store.state.isGenerating })
+        #expect(store.state.pendingTurnConfirmation == nil)
+    }
+
     // MARK: 진행과 결과
 
     @Test("확정하면 마지막 턴 응답 자리에 진행 블록을 두고 쓰던 입력은 그대로 둔 채 새 응답으로 바꾼다")
