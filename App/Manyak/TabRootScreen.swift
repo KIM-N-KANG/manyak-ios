@@ -37,7 +37,7 @@ struct TabRootScreen: View {
             .tabRootHeader(.home)
             .notificationBell(services: services, navigator: navigator)
         case .chat:
-            ChatListScreen(
+            ChatListRoute(
                 store: ChatListStore(
                     source: ChatListAPI(client: services.authorizedClient),
                     changes: services.chatListChanges,
@@ -114,6 +114,25 @@ extension View {
                 }
             }
         }
+    }
+}
+
+/// 채팅 목록에 장면 단계를 전달합니다. 알림 센터나 앱 전환기처럼 `inactive`에만 머무는 전환은 복귀로 세지 않습니다.
+private struct ChatListRoute: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var store: ChatListStore
+    let onOpenChat: (String) -> Void
+
+    init(store: ChatListStore, onOpenChat: @escaping (String) -> Void) {
+        _store = State(wrappedValue: store)
+        self.onOpenChat = onOpenChat
+    }
+
+    var body: some View {
+        ChatListScreen(store: store, onOpenChat: onOpenChat)
+            .onChange(of: scenePhase) { old, _ in
+                if old == .background { store.send(.leftBackground) }
+            }
     }
 }
 

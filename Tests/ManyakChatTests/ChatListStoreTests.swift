@@ -46,7 +46,7 @@ struct ChatListStoreTests {
         return (store, effects)
     }
 
-    @Test("처음 보이면 골격 뒤 서버 순서 그대로 카드를 두고 다시 보여도 다시 읽지 않는다")
+    @Test("처음 보이면 골격 뒤 서버 순서 그대로 카드를 두고 사라지지 않은 채 다시 보이면 읽지 않는다")
     func firstAppearLoadsOnce() async {
         let store = ChatListStore(source: source, changes: listChanges, analytics: analytics, clock: clock)
         store.send(.appeared)
@@ -206,18 +206,16 @@ struct ChatListRefreshTests {
         #expect(analytics.names == ["client_chatList_viewed"])
     }
 
-    @Test("보이는 동안 앱이 앞으로 돌아오면 조용히 다시 읽고 가려져 있으면 읽지 않는다")
+    @Test("보이는 동안 백그라운드에서 돌아오면 조용히 다시 읽고 가려져 있으면 읽지 않는다")
     func foregroundReturn() async {
         let (store, _) = await loaded([chatSummary("a")])
-        store.send(.foregroundChanged(isActive: false))
-        store.send(.foregroundChanged(isActive: true))
+        store.send(.leftBackground)
         #expect(await waitUntil { source.calls.callCount == 2 })
         source.calls.resolve(.success([chatSummary("a")]))
         _ = await waitUntil { !store.isRunning(ChatListStore.Work.load) }
 
         store.send(.disappeared)
-        store.send(.foregroundChanged(isActive: false))
-        store.send(.foregroundChanged(isActive: true))
+        store.send(.leftBackground)
         await store.awaitDispatchedEvents()
         #expect(source.calls.callCount == 2)
     }

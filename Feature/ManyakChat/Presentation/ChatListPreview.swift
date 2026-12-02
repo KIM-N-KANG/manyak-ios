@@ -22,7 +22,7 @@
                     scenario: scenario,
                     refreshFails: defaults.bool(forKey: "chatListRefreshFails")
                 ),
-                changes: ChatListChanges(),
+                changes: PreviewChatListChanges(),
                 analytics: PreviewChatListAnalytics(),
                 clock: SystemClock()
             )
@@ -99,6 +99,10 @@
                     return .success(ChatListPreview.chats)
                 }
             }
+        }
+
+        private struct PreviewChatListChanges: ChatListChangeObserving {
+            func changes() -> AsyncStream<Void> { AsyncStream { _ in } }
         }
 
         private struct PreviewChatListAnalytics: AnalyticsTracking {

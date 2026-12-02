@@ -6,8 +6,8 @@ public enum ChatListIntent: Sendable {
     /// 화면이 보였습니다. 처음에는 골격을 깔고 읽고, 다른 화면에서 돌아오면 조용히 다시 읽습니다.
     case appeared
     case disappeared
-    /// 앱이 앞으로 오거나 뒤로 갔습니다. 보이는 동안 앞으로 오면 조용히 다시 읽습니다.
-    case foregroundChanged(isActive: Bool)
+    /// 앱이 백그라운드에서 돌아왔습니다. 보이는 동안이면 조용히 다시 읽습니다.
+    case leftBackground
     case retry
     case pullToRefresh
     /// 카드가 유효 노출됐습니다. 같은 카드는 30초 안에 다시 세지 않습니다.
@@ -81,7 +81,6 @@ public final class ChatListStore: MviStore<ChatListIntent, ChatListEvent, ChatLi
     private let analytics: any AnalyticsTracking
     private var hasAppeared = false
     private var isVisible = false
-    private var isForeground = true
     /// 진행 중인 조회의 종류입니다. 새 조회가 이를 이어받아 앞 요청의 실패 안내와 새로고침 표시를 잃지 않습니다.
     private var inFlightMode: ChatListLoadMode = .silent
     private var impressions: AnalyticsImpressions
@@ -114,10 +113,8 @@ public final class ChatListStore: MviStore<ChatListIntent, ChatListEvent, ChatLi
             }
         case .disappeared:
             isVisible = false
-        case .foregroundChanged(let isActive):
-            let wasForeground = isForeground
-            isForeground = isActive
-            if isActive, !wasForeground, isVisible { load(.silent) }
+        case .leftBackground:
+            if isVisible { load(.silent) }
         case .retry:
             load(.blocking)
         case .pullToRefresh:
