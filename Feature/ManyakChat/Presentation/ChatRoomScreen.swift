@@ -259,6 +259,25 @@ public struct ChatRoomScreen: View {
                         store.send(.turn(.regenerate(turnId: turnId)))
                         if mode == "confirm" { store.send(.turn(.confirm(.regenerate(turnId: turnId)))) }
                     }
+                    // `-debugChatEdit <open|draft|ask|confirm>`은 `-debugChatEditTurn <순번>`(기본은 끝에서 두 번째) 턴의
+                    // 입력 수정 버튼을 눌러 편집기를 열고, draft면 입력을 고치고, ask면 보내기로 확인 창을 열고, confirm이면 확정합니다.
+                    if hasDetail, !Self.debugChatSendUsed,
+                        let mode = UserDefaults.standard.string(forKey: "debugChatEdit"),
+                        let turns = store.state.detail?.turns, !turns.isEmpty
+                    {
+                        Self.debugChatSendUsed = true
+                        let order = UserDefaults.standard.integer(forKey: "debugChatEditTurn")
+                        let index = min(max(order > 0 ? order - 1 : turns.count - 2, 0), turns.count - 1)
+                        let turnId = turns[index].id
+                        let edited = "고친 입력. 문을 천천히 연다"
+                        store.send(.turn(.edit(turnId: turnId)))
+                        if mode != "open" { store.send(.turn(.editDraft(edited))) }
+                        if mode == "ask" || mode == "confirm" { store.send(.turn(.submitEdit)) }
+                        if mode == "confirm" {
+                            let later = turns.count - 1 - index
+                            store.send(.turn(.confirm(.edit(turnId: turnId, userInput: edited, laterTurnCount: later))))
+                        }
+                    }
                     // `-debugChatSettings <response|settings>`는 헤더의 모델 버튼이나 입력 영역의 설정 버튼을 누른 뒤의 시트를 엽니다.
                     if hasDetail, !Self.debugChatSendUsed,
                         let sheet = UserDefaults.standard.string(forKey: "debugChatSettings")

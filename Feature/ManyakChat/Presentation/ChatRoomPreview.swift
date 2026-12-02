@@ -9,7 +9,8 @@
     ///
     /// `-chatPreviewTurns <개수>`로 턴 수(기본 6, 0이면 프롤로그만)를 고릅니다. 방의 `-debugChatSend "<입력>"`으로 보내면
     /// 응답 조각을 `-chatPreviewTokens <개수>`개(기본 60) 0.15초 간격으로 흘린 뒤 확정합니다.
-    /// `-chatPreviewGenerating <continue|regenerate>`는 서버가 응답을 만들고 있는 방에 들어와 이어받는 경우입니다.
+    /// `-chatPreviewGenerating <continue|regenerate|edit>`는 서버가 응답을 만들고 있는 방에 들어와 이어받는 경우입니다.
+    /// 입력 수정은 첫 턴을 고친 생성입니다.
     /// 재생성은 마지막 턴의 응답을 새로 만듭니다. `-chatPreviewFails YES`면 조각을 다 흘린 뒤 확정하지 않고 실패합니다.
     /// `-chatPreviewEndingTurn <순번>`은 그 턴(1부터)을 엔딩 도달 턴으로 만듭니다. 마지막 턴이면 다시 생성 버튼이 없습니다.
     /// 회원 잔액은 `-chatPreviewBalance <잔액>`(기본 1200)이고 오늘 출석하지 않은 회원입니다. 메뉴의 서버 요청은 끝나지 않습니다.
@@ -130,6 +131,13 @@
                     GeneratingTurn(kind: .continue, userInput: "들어오기 전에 보낸 입력", targetTurnId: nil, generationId: "g")
                 case "regenerate":
                     GeneratingTurn(kind: .regenerate, userInput: nil, targetTurnId: last, generationId: "g")
+                case "edit":
+                    GeneratingTurn(
+                        kind: .edit,
+                        userInput: "고친 입력. 문을 천천히 연다",
+                        targetTurnId: last == nil ? nil : 1,
+                        generationId: "g"
+                    )
                 default: nil
                 }
             generating = Mutex(resumed)
@@ -204,6 +212,8 @@
             else { return }
             if resumed.kind == .regenerate, let target = resumed.targetTurnId {
                 replace(turnId: target, aiOutput: aiOutput)
+            } else if resumed.kind == .edit, let target = resumed.targetTurnId {
+                edit(turnId: target, userInput: resumed.userInput ?? "", aiOutput: aiOutput)
             } else {
                 confirm(userInput: resumed.userInput ?? "", aiOutput: aiOutput)
             }
@@ -220,6 +230,24 @@
                     aiOutput: aiOutput,
                     choices: old.choices,
                     reachedEnding: nil
+                )
+            }
+        }
+
+        /// 입력 수정을 확정합니다. 고친 턴부터 지우고 새 ID의 턴 하나를 둡니다.
+        func edit(turnId: Int64, userInput: String, aiOutput: String) {
+            turns.withLock { turns in
+                guard let index = turns.firstIndex(where: { $0.id == turnId }) else { return }
+                let nextId = (turns.map(\.id).max() ?? 0) + 1
+                turns.removeSubrange(index...)
+                turns.append(
+                    ChatTurn(
+                        id: nextId,
+                        userInput: userInput,
+                        aiOutput: aiOutput,
+                        choices: ["문을 연다", "숨을 죽인다", "서린을 부른다"],
+                        reachedEnding: nil
+                    )
                 )
             }
         }
@@ -253,11 +281,12 @@
         ) async throws(CancellationError) -> ChatStreamEnd {
             let userInput: String?
             var regenerating: Int64?
+            var editing: Int64?
             switch request {
             case .continue(let input, _, _, _): userInput = input
             case .reconnect: userInput = nil
             case .regenerate(let turnId, _): (userInput, regenerating) = (nil, turnId)
-            case .edit: return .failed
+            case .edit(let turnId, let input, _): (userInput, editing) = (input, turnId)
             }
             await onEvent(.started(generationId: "preview"))
             let pieces = (0..<max(1, tokens)).map { index in
@@ -285,6 +314,8 @@
             }
             if let regenerating {
                 room.replace(turnId: regenerating, aiOutput: output)
+            } else if let editing, let userInput {
+                room.edit(turnId: editing, userInput: userInput, aiOutput: output)
             } else if let userInput {
                 room.confirm(userInput: userInput, aiOutput: output)
             } else {
