@@ -29,22 +29,45 @@ struct StoryLikeButton: View {
     }
 }
 
-/// 상세 옵션 시트입니다. 소유자에게만 수정하기와 삭제하기를 두고 신고하기는 늘 둡니다.
-struct StoryDetailOptionsSheet: View {
-    let detail: StoryDetail
+/// 상세 더보기의 시스템 메뉴입니다. 소유자에게만 수정하기와 삭제하기를 두고 신고하기는 늘 둡니다.
+/// 메뉴가 닫힌 뒤 항목을 처리하므로 다음 시트나 알림창과 겹치지 않습니다.
+struct StoryDetailOptionsMenu: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let isOwner: Bool
     let onChoose: (StoryDetailOption) -> Void
 
     var body: some View {
-        ManyakOptionsSheet(
-            kind: detail.isOwner ? StoryDetailText.kindMine : StoryDetailText.kindStory,
-            title: detail.title
-        ) {
-            if detail.isOwner {
-                ManyakOptionRow(StoryDetailText.edit, icon: .edit) { onChoose(.edit) }
+        Menu {
+            if isOwner {
+                item(StoryDetailText.edit, icon: .edit) { onChoose(.edit) }
             }
-            ManyakOptionRow(StoryReportLabels.action, icon: .alertTriangle) { onChoose(.report) }
-            if detail.isOwner {
-                ManyakOptionRow(StoryDetailText.delete, icon: .delete, isDestructive: true) { onChoose(.delete) }
+            item(StoryReportLabels.action, icon: .alertTriangle) { onChoose(.report) }
+            if isOwner {
+                Section {
+                    item(StoryDetailText.delete, icon: .delete, role: .destructive) { onChoose(.delete) }
+                }
+            }
+        } label: {
+            Image(ManyakIcon.moreHorizontal)
+                .resizable()
+                .frame(width: theme.sizes.toolbarIcon, height: theme.sizes.toolbarIcon)
+                .foregroundStyle(theme.colors.text)
+        }
+        .accessibilityLabel(StoryDetailText.options)
+    }
+
+    private func item(
+        _ title: String,
+        icon: ManyakIcon,
+        role: ButtonRole? = nil,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(role: role, action: action) {
+            Label {
+                Text(title)
+            } icon: {
+                Image(icon)
             }
         }
     }

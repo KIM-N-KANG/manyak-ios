@@ -100,28 +100,6 @@
         }
       }
     },
-    "story_detail_kind_mine": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "내가 만든 스토리"
-          }
-        }
-      }
-    },
-    "story_detail_kind_story": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "스토리"
-          }
-        }
-      }
-    },
     "story_detail_like": {
       "extractionState": "manual",
       "localizations": {

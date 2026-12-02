@@ -16,13 +16,8 @@ public enum StoryDetailIntent: Sendable {
     case closeImageViewer
     /// 소유자가 아닌 스토리의 좋아요 누르기입니다. 요청 중과 응답 뒤 0.5초 동안 다시 누르면 무시합니다.
     case toggleLike
-    case openOptions
-    /// 항목을 고르지 않고 옵션 시트를 끌어 닫았습니다.
-    case dismissOptions
-    /// 옵션 시트의 항목입니다. 시트가 다 닫힌 뒤 동작해 다음 시트나 알림창과 겹치지 않습니다.
+    /// 더보기 메뉴의 항목입니다. 시스템 메뉴가 닫히면서 보내므로 다음 시트나 알림창과 겹치지 않습니다.
     case chooseOption(StoryDetailOption)
-    /// 옵션 시트가 다 닫혔습니다. 화면이 보냅니다.
-    case optionsDismissed
     case cancelDelete
     case confirmDelete
     case report(StoryReportIntent)
@@ -55,8 +50,6 @@ public enum StoryDetailEvent: Sendable {
     /// 좋아요 값과 요청 중 잠금을 한 번에 바꿔 둘 중 하나만 바뀐 상태가 보이지 않게 합니다.
     case likeChanged((isLiked: Bool, likeCount: Int), isRequesting: Bool)
     case likeRequestChanged(Bool)
-    case optionsChanged(Bool)
-    case pendingOptionChanged(StoryDetailOption?)
     case deleteConfirmChanged(Bool)
     case deletingChanged(Bool)
     /// 삭제가 실패했습니다. 확인창과 삭제 중 상태를 한 번에 닫아 그 사이에 확인창이 다시 뜨지 않게 합니다.
@@ -101,9 +94,6 @@ public struct StoryDetailState: Equatable, Sendable {
     /// 열린 이미지 뷰어의 주소입니다. 저장소와 라우트에 넣지 않아 프로세스가 끝나면 다시 열리지 않습니다.
     var imageViewerURL: URL?
     var isTogglingLike = false
-    var isOptionsPresented = false
-    /// 옵션 시트가 닫히면 할 일입니다.
-    var pendingOption: StoryDetailOption?
     var isDeleteConfirmPresented = false
     var isDeleting = false
     public internal(set) var report = StoryReportState()
@@ -233,7 +223,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         switch intent {
         case .toggleLike:
             await toggleLike()
-        case .openOptions, .dismissOptions, .chooseOption, .optionsDismissed, .cancelDelete, .confirmDelete:
+        case .chooseOption, .cancelDelete, .confirmDelete:
             await handleOptions(intent)
         case .openStartSheet, .closeStartSheet, .toggleSheetRow, .selectPersona, .createPersona, .startChat:
             await handleChatStart(intent)
@@ -420,17 +410,8 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
     private func handleOptions(_ intent: StoryDetailIntent) async {
         await awaitDispatchedEvents()
         switch intent {
-        case .openOptions:
-            guard state.detail != nil, !state.isDeleting else { return }
-            dispatch(.optionsChanged(true))
-        case .dismissOptions:
-            dispatch(.optionsChanged(false))
         case .chooseOption(let option):
-            dispatch(.pendingOptionChanged(option))
-            dispatch(.optionsChanged(false))
-        case .optionsDismissed:
-            guard let option = state.pendingOption else { return }
-            dispatch(.pendingOptionChanged(nil))
+            guard !state.isDeleting else { return }
             perform(option)
         case .cancelDelete:
             if !state.isDeleting { dispatch(.deleteConfirmChanged(false)) }
@@ -521,10 +502,6 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
             state.isTogglingLike = isRequesting
         case .likeRequestChanged(let isRequesting):
             state.isTogglingLike = isRequesting
-        case .optionsChanged(let isPresented):
-            state.isOptionsPresented = isPresented
-        case .pendingOptionChanged(let option):
-            state.pendingOption = option
         case .deleteConfirmChanged(let isPresented):
             state.isDeleteConfirmPresented = isPresented
         case .deletingChanged(let isDeleting):
@@ -533,11 +510,9 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
             state.isDeleteConfirmPresented = false
             state.isDeleting = false
         case .dismissedForExternalEntry:
-            state.isOptionsPresented = false
             state.isStartSheetPresented = false
             state.expandedSheetRow = nil
             state.isStartingChat = false
-            state.pendingOption = nil
             state.imageViewerURL = nil
             // 보낸 삭제는 끝까지 기다립니다. 확인만 띄운 상태면 닫습니다.
             if !state.isDeleting { state.isDeleteConfirmPresented = false }

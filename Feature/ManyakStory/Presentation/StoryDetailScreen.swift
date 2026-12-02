@@ -55,9 +55,10 @@ public struct StoryDetailScreen: View {
             .toolbar {
                 if state.detail != nil {
                     ToolbarItem(placement: .topBarTrailing) {
-                        ManyakToolbarButton(.moreHorizontal, accessibilityName: StoryDetailText.options) {
-                            store.send(.openOptions)
+                        StoryDetailOptionsMenu(isOwner: state.detail?.isOwner == true) {
+                            store.send(.chooseOption($0))
                         }
+                        .disabled(state.isDeleting)
                     }
                 }
             }
@@ -91,19 +92,6 @@ public struct StoryDetailScreen: View {
                 #endif
             }
             .manyakImageViewer(url: state.imageViewerURL) { store.send(.closeImageViewer) }
-            .sheet(
-                isPresented: Binding(
-                    get: { store.state.isOptionsPresented },
-                    set: { if !$0 { store.send(.dismissOptions) } }
-                ),
-                onDismiss: { store.send(.optionsDismissed) },
-                content: {
-                    if let detail = state.detail {
-                        StoryDetailOptionsSheet(detail: detail) { store.send(.chooseOption($0)) }
-                            .manyakSheetContent()
-                    }
-                }
-            )
             .sheet(
                 isPresented: Binding(
                     get: { store.state.isStartSheetPresented },
