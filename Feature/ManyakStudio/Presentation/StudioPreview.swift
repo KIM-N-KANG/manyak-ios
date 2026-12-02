@@ -2,27 +2,41 @@
     import Foundation
     import ManyakAnalytics
     import ManyakCommon
+    import ManyakReport
 
     /// 제작 탭 확인용 Store입니다. 서버와 기기 기록 없이 탭의 상태를 열어 캡처합니다. 출시 빌드에는 들어가지 않습니다.
     ///
     /// `-studioScenario`로 고릅니다. `loading`(기본)은 목록을 끝내 받지 않아 골격에 머물고, `list`는 표지 없는
-    /// 내 스토리 여섯 개, `empty`는 빈 목록입니다.
+    /// 내 스토리 여섯 개, `empty`는 빈 목록, `cards`는 만들던 스토리, 검토 중과 반려 제출본과 내 스토리입니다.
+    /// 삭제와 신고 요청은 진행 중 모양을 캡처하도록 끝나지 않습니다.
     public enum StudioPreview {
         private enum Scenario: String {
-            case loading, list, empty
+            case loading, list, empty, cards
         }
 
         @MainActor
         public static func makeStore() -> StudioStore {
             let scenario =
                 UserDefaults.standard.string(forKey: "studioScenario").flatMap(Scenario.init(rawValue:)) ?? .loading
+            let actions = PreviewStudioActions()
             return StudioStore(
                 lists: PreviewStudioLists(scenario: scenario),
-                progress: PreviewCreationProgress(),
+                progress: PreviewCreationProgress(scenario: scenario),
+                options: StudioOptionServices(
+                    deletion: actions,
+                    reports: StoryReportSubmitter(
+                        reports: actions,
+                        analytics: PreviewStudioAnalytics(),
+                        crashes: PreviewStudioAnalytics(),
+                        showToast: { _ in }
+                    )
+                ),
                 analytics: PreviewStudioAnalytics(),
                 clock: PreviewStudioClock()
             )
         }
+
+        private static let date = Date(timeIntervalSince1970: 1_796_000_000)
 
         private struct PreviewStudioLists: StudioLists {
             let scenario: Scenario
@@ -30,13 +44,12 @@
             func myStories() async throws(CancellationError) -> DomainResult<[StudioStory]> {
                 switch scenario {
                 case .loading:
-                    do { try await Task.sleep(for: .seconds(3600)) } catch { throw CancellationError() }
-                    return .success([])
+                    try await StudioPreview.never()
                 case .empty:
-                    return .success([])
-                case .list:
-                    return .success(
-                        (1...6).map { index in
+                    .success([])
+                case .list, .cards:
+                    .success(
+                        (1...(scenario == .list ? 6 : 3)).map { index in
                             StudioStory(
                                 id: "preview-\(index)",
                                 title: "자정의 0호선 \(index)",
@@ -45,7 +58,7 @@
                                 thumbnailURL: nil,
                                 likeCount: index * 3,
                                 turnCount: index * 12,
-                                createdAt: Date(timeIntervalSince1970: 1_796_000_000),
+                                createdAt: StudioPreview.date,
                                 visibility: index.isMultiple(of: 2) ? .private : .public
                             )
                         }
@@ -54,23 +67,79 @@
             }
 
             func submissions() async throws(CancellationError) -> DomainResult<[StorySubmission]> {
-                .success([])
+                guard scenario == .cards else { return .success([]) }
+                return .success([
+                    StorySubmission(
+                        id: "preview-pending",
+                        status: .pending,
+                        title: "검은 우산의 계절",
+                        thumbnailURL: nil,
+                        submittedAt: StudioPreview.date,
+                        issueCount: 0,
+                        hasImageError: false
+                    ),
+                    StorySubmission(
+                        id: "preview-rejected",
+                        status: .rejected,
+                        title: "",
+                        thumbnailURL: nil,
+                        submittedAt: StudioPreview.date,
+                        issueCount: 2,
+                        hasImageError: false
+                    ),
+                ])
+            }
+
+            func deleteSubmission(id: String) async throws(CancellationError) -> DomainResult<Void> {
+                try await StudioPreview.never()
             }
         }
 
         @MainActor
         private final class PreviewCreationProgress: CreationProgressAccess {
-            func drafts() async -> [CreationDraftSummary] { [] }
+            let scenario: Scenario
+
+            init(scenario: Scenario) {
+                self.scenario = scenario
+            }
+
+            func drafts() async -> [CreationDraftSummary] {
+                guard scenario == .cards else { return [] }
+                return [
+                    CreationDraftSummary(
+                        draftId: "preview-draft",
+                        stage: .keyword,
+                        resumePoint: .keyword,
+                        createdAt: StudioPreview.date,
+                        onServer: false
+                    )
+                ]
+            }
+
             func refreshDrafts() async -> Bool { true }
             func completionRequests() async -> [CompletionRequestSummary] { [] }
             func refreshCompletionRequests() async {}
-            func discard(draftId: String, onServer: Bool) async -> Bool { false }
+            func discard(draftId: String, onServer: Bool) async -> Bool {
+                (try? await StudioPreview.never()) ?? false
+            }
             func deleteCompletionRequest(requestId: String) async -> Bool { false }
             func changes() -> AsyncStream<CreationProgressChange> { AsyncStream { _ in } }
         }
 
-        private struct PreviewStudioAnalytics: AnalyticsTracking {
+        private struct PreviewStudioActions: StoryDeletion, StoryReporting {
+            func deleteStory(id: String) async throws(CancellationError) -> DomainResult<Void> {
+                try await StudioPreview.never()
+            }
+
+            func report(_ submission: StoryReportSubmission) async throws(CancellationError) -> DomainResult<Void> {
+                try await StudioPreview.never()
+            }
+        }
+
+        private struct PreviewStudioAnalytics: AnalyticsTracking, CrashReporting {
             func track(_ event: AnalyticsEvent) {}
+            func setCrashKeys(_ keys: CrashKeys) {}
+            func recordNonFatal(_ error: DomainError) {}
         }
 
         private struct PreviewStudioClock: AppClock {
@@ -79,6 +148,15 @@
             func sleep(for duration: Duration) async throws(CancellationError) {
                 do { try await Task.sleep(for: duration) } catch { throw CancellationError() }
             }
+        }
+
+        private static func never<Value>() async throws(CancellationError) -> Value {
+            do {
+                try await Task.sleep(for: .seconds(3600))
+            } catch {
+                throw CancellationError()
+            }
+            throw CancellationError()
         }
     }
 #endif

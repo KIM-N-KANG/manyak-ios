@@ -117,21 +117,25 @@ struct StudioMetaChip: View {
     }
 }
 
-/// 만들던 스토리 카드입니다. 서버 카드와 기기 카드는 모양이 같습니다.
+/// 만들던 스토리 카드입니다. 서버 카드와 기기 카드는 모양이 같습니다. 제목 줄 끝에 더보기가 있습니다.
 struct StudioDraftCard: View {
     @Environment(\.manyakTheme) private var theme
 
     let draft: CreationDraftSummary
+    let isDeleting: Bool
     let onResume: () -> Void
+    let onOptions: () -> Void
 
     var body: some View {
         StudioCardRow {
             StudioRemoteCover(url: draft.thumbnailURL)
         } top: {
-            Text(draft.title ?? StudioText.draftTitle)
-                .manyakTextStyle(theme.typography.bodyLargeStrong)
-                .foregroundStyle(theme.colors.textSubtle)
-                .lineLimit(2)
+            StudioTitleLine {
+                Text(draft.title ?? StudioText.draftTitle)
+                    .manyakTextStyle(theme.typography.bodyLargeStrong)
+                    .foregroundStyle(theme.colors.textSubtle)
+                    .lineLimit(2)
+            }
             Text(draft.oneLineIntro ?? StudioText.draftDescription(draft.stage))
                 .manyakTextStyle(theme.typography.bodyMedium)
                 .foregroundStyle(theme.colors.textSubtle)
@@ -146,6 +150,7 @@ struct StudioDraftCard: View {
                 ManyakButton(StudioText.resume, role: .neutral, fillsWidth: true, action: onResume)
             }
         }
+        .studioMoreButton(isDeleting: isDeleting, label: StudioText.more, action: onOptions)
     }
 }
 
@@ -169,7 +174,7 @@ struct StudioCompletionCard: View {
                 row(title: StudioText.completedTitle, description: StudioText.completedDescription, completing: false)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.manyakPressable(Rectangle()))
+        // 기본 스타일이라 시스템 목록이 행 전체의 눌림을 줍니다.
         }
     }
 
@@ -202,19 +207,21 @@ struct StudioCompletionCard: View {
     }
 }
 
-/// 검수 제출본 카드입니다. 검토 중이 아니면 수정하기로 다시 등록합니다.
+/// 검수 제출본 카드입니다. 검토 중이 아니면 수정하기로 다시 등록합니다. 상태 줄 끝에 더보기가 있습니다.
 struct StudioSubmissionCard: View {
     @Environment(\.manyakTheme) private var theme
 
     let submission: StorySubmission
+    let isDeleting: Bool
     let onEdit: () -> Void
+    let onOptions: () -> Void
 
     var body: some View {
         StudioCardRow {
             StudioRemoteCover(url: submission.thumbnailURL)
         } top: {
             VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                statusBadge
+                StudioTitleLine { statusBadge }
                 Text(submission.title.isEmpty ? StudioText.submissionFallbackTitle : submission.title)
                     .manyakTextStyle(theme.typography.bodyLargeStrong)
                     .foregroundStyle(theme.colors.text)
@@ -234,6 +241,12 @@ struct StudioSubmissionCard: View {
                 }
             }
         }
+        .studioMoreButton(
+            isDeleting: isDeleting,
+            label: StudioText.submissionMore,
+            deletingLabel: submission.status == .pending ? StudioText.submissionCanceling : StudioText.deleting,
+            action: onOptions
+        )
     }
 
     private var statusBadge: some View {
@@ -250,13 +263,15 @@ struct StudioSubmissionCard: View {
     }
 }
 
-/// 내 스토리 카드입니다. 누르면 상세로 갑니다.
+/// 내 스토리 카드입니다. 누르면 상세로 가고 제목 줄 끝에 더보기가 있습니다.
 struct StudioStoryCard: View {
     @Environment(\.manyakTheme) private var theme
 
     let story: StudioStory
     let now: Date
+    let isDeleting: Bool
     let onTap: () -> Void
+    let onOptions: () -> Void
 
     var body: some View {
         Button(action: onTap) {
@@ -277,10 +292,12 @@ struct StudioStoryCard: View {
                         .padding(theme.spacing.compact)
                     }
             } top: {
-                Text(story.title)
-                    .manyakTextStyle(theme.typography.bodyLargeStrong)
-                    .foregroundStyle(theme.colors.text)
-                    .lineLimit(2)
+                StudioTitleLine {
+                    Text(story.title)
+                        .manyakTextStyle(theme.typography.bodyLargeStrong)
+                        .foregroundStyle(theme.colors.text)
+                        .lineLimit(2)
+                }
                 if !story.oneLineIntro.trimmingCharacters(in: .whitespaces).isEmpty {
                     Text(story.oneLineIntro)
                         .manyakTextStyle(theme.typography.bodyMedium)
@@ -300,7 +317,8 @@ struct StudioStoryCard: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.manyakPressable(Rectangle()))
+        // 기본 스타일이라 시스템 목록이 행 전체의 눌림을 줍니다. 더보기는 버튼 밖에 겹쳐 따로 누릅니다.
+        .studioMoreButton(isDeleting: isDeleting, label: StudioText.more, action: onOptions)
     }
 }
 
@@ -392,5 +410,84 @@ struct StudioSkeletonCard: View {
                 .frame(width: theme.sizes.skeletonGenreBarWidth, height: theme.sizes.skeletonLineBar)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
+    }
+}
+
+/// 카드 제목 줄입니다. 겹쳐 둔 더보기 자리를 글자 크기에 맞춰 비웁니다.
+/// 접근성 글자 크기에서는 글이 표지 아래로 가고 더보기는 표지 옆에 있어 비우지 않습니다.
+struct StudioTitleLine<Content: View>: View {
+    @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            content
+        } else {
+            HStack(alignment: .top, spacing: theme.spacing.compact) {
+                content.frame(maxWidth: .infinity, alignment: .leading)
+                StudioMoreIcon().hidden()
+            }
+        }
+    }
+}
+
+/// 카드 더보기 아이콘입니다. 제목 글자 크기를 따라 커집니다.
+struct StudioMoreIcon: View {
+    @Environment(\.manyakTheme) private var theme
+
+    var body: some View {
+        Image(ManyakIcon.more)
+            .resizable()
+            .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLargeStrong)
+    }
+}
+
+extension View {
+    /// 카드 오른쪽 위에 더보기를 겹칩니다. 지우는 중에는 그 자리에 진행 표시를 두고 카드 조작을 잠급니다.
+    func studioMoreButton(
+        isDeleting: Bool,
+        label: String,
+        deletingLabel: String = StudioText.deleting,
+        action: @escaping () -> Void
+    ) -> some View {
+        modifier(StudioMoreButton(isDeleting: isDeleting, label: label, deletingLabel: deletingLabel, action: action))
+    }
+}
+
+private struct StudioMoreButton: ViewModifier {
+    @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let isDeleting: Bool
+    let label: String
+    let deletingLabel: String
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .disabled(isDeleting)
+            .overlay(alignment: .topTrailing) {
+                Group {
+                    if isDeleting {
+                        ManyakProgressView()
+                            .accessibilityLabel(deletingLabel)
+                            .manyakAppearsAfterDelay()
+                    } else {
+                        Button(action: action) {
+                            StudioMoreIcon()
+                                .foregroundStyle(theme.colors.textSubtle)
+                                // 보이는 틀은 그대로 두고 누르는 영역만 44pt로 넓힙니다.
+                                .contentShape(.rect.inset(by: -(theme.sizes.minimumTouchTarget - theme.sizes.icon) / 2))
+                        }
+                        // 기본 모양이면 목록이 행의 빈 곳 누르기를 이 버튼으로 보냅니다. 아이콘 자리만 받게 합니다.
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(label)
+                    }
+                }
+                // 표지 옆 글 영역의 제목 줄 높이에 맞춥니다. 접근성 글자 크기에서는 표지 위쪽 끝입니다.
+                .padding(.top, theme.spacing.compact + (dynamicTypeSize.isAccessibilitySize ? 0 : theme.spacing.inline))
+                .padding(.trailing, theme.spacing.gutter)
+            }
     }
 }

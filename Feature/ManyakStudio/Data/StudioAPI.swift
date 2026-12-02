@@ -29,6 +29,10 @@ public struct StudioAPI: StudioLists {
                 .map(\.element)
             }
     }
+
+    public func deleteSubmission(id: String) async throws(CancellationError) -> DomainResult<Void> {
+        try await client.send(HTTPRequest(.delete, "stories/submissions/\(id)"))
+    }
 }
 
 struct StudioStoryDTO: Decodable, Sendable {

@@ -14,7 +14,13 @@ struct StudioStoreTests {
     private let clock = ManualClock()
 
     private func makeStore() -> (StudioStore, CollectedEffects<StudioEffect>) {
-        let store = StudioStore(lists: lists, progress: progress, analytics: analytics, clock: clock)
+        let store = StudioStore(
+            lists: lists,
+            progress: progress,
+            options: studioOptions(),
+            analytics: analytics,
+            clock: clock
+        )
         return (store, CollectedEffects(store.effects()))
     }
 
@@ -207,51 +213,5 @@ struct StudioStoreTests {
         progress.drafts = [draft("d1", stage: .keyword)]
         progress.send(.memberChanged)
         #expect(await waitUntil { store.state.drafts.count == 1 })
-    }
-
-    private func draft(_ id: String, stage: CreationDraftSummary.Stage) -> CreationDraftSummary {
-        let resume: CreationDraftSummary.ResumePoint =
-            switch stage {
-            case .keyword: .keyword
-            case .generatingStorylines, .storyline: .storyline
-            case .additionalInfo: .additionalInfo(storylineIndex: 0)
-            case .general: .general
-            }
-        return CreationDraftSummary(draftId: id, stage: stage, resumePoint: resume, createdAt: nil, onServer: false)
-    }
-
-    private func completed(_ requestId: String, storyId: String) -> CompletionRequestSummary {
-        CompletionRequestSummary(
-            requestId: requestId,
-            status: .completed(storyId: storyId, title: "제목"),
-            submittedAt: .now,
-            createdAt: nil
-        )
-    }
-
-    private func story(_ id: String) -> StudioStory {
-        StudioStory(
-            id: id,
-            title: "제목",
-            oneLineIntro: "",
-            genres: [],
-            thumbnailURL: nil,
-            likeCount: 0,
-            turnCount: 0,
-            createdAt: nil,
-            visibility: .public
-        )
-    }
-
-    private func submission(_ id: String, _ status: StorySubmission.Status) -> StorySubmission {
-        StorySubmission(
-            id: id,
-            status: status,
-            title: "",
-            thumbnailURL: nil,
-            submittedAt: nil,
-            issueCount: 0,
-            hasImageError: false
-        )
     }
 }

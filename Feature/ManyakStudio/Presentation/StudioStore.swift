@@ -1,5 +1,6 @@
 import ManyakAnalytics
 import ManyakCommon
+import ManyakReport
 import Observation
 
 public enum StudioIntent: Sendable {
@@ -15,8 +16,23 @@ public enum StudioIntent: Sendable {
     case createTapped
     case resumeTapped(CreationDraftSummary)
     case storyTapped(storyId: String, position: Int)
+    /// 내 스토리 카드가 절반 넘게 1초 보였습니다. 위치는 내 스토리 안에서 0부터입니다.
+    case storyShown(storyId: String, position: Int)
     case completedStoryTapped(storyId: String)
-    case submissionEditTapped(StorySubmission)
+    /// 카드 옵션과 제출본 카드의 수정하기입니다.
+    case card(StudioCardIntent)
+}
+
+public enum StudioCardIntent: Sendable {
+    /// 더보기로 옵션 시트를 엽니다.
+    case openOptions(StudioCard)
+    case closeOptions
+    /// 옵션 시트, 길게 누른 메뉴, 밀어서 나온 동작이나 제출본 카드의 수정하기 버튼에서 항목을 골랐습니다.
+    case choose(StudioCard, StudioCardOption)
+    /// 알림창을 연 카드를 넘깁니다. 알림창이 닫히며 보내는 취소보다 늦게 처리돼도 그 카드를 지웁니다.
+    case confirmDelete(StudioCard)
+    case cancelDelete
+    case report(StoryReportIntent)
 }
 
 public enum StudioEvent: Sendable {
@@ -30,6 +46,15 @@ public enum StudioEvent: Sendable {
     case storiesLoaded([StudioStory])
     case storiesFailed
     case refreshFinished
+    case card(StudioCardEvent)
+}
+
+public enum StudioCardEvent: Sendable {
+    case optionsChanged(StudioCard?)
+    case deleteConfirmationChanged(StudioCard?)
+    case deleteStarted(cardId: String)
+    case deleteFinished(StudioCard, removed: Bool)
+    case report(StoryReportEvent)
 }
 
 public enum StudioEffect: Equatable, Sendable {
@@ -37,6 +62,7 @@ public enum StudioEffect: Equatable, Sendable {
     case resume(CreationDraftSummary)
     case openStory(storyId: String)
     case openSubmission(submissionId: String)
+    case editStory(storyId: String)
     case showMessage(StudioMessage)
 }
 
@@ -44,6 +70,10 @@ public enum StudioMessage: Equatable, Sendable {
     case draftLimit
     case refreshFailed
     case completionFailed(CompletionFailure)
+    case storyDeleted
+    case deleteFailed
+    case submissionCanceled
+    case submissionCancelFailed
 }
 
 public struct StudioState: Equatable, Sendable {
@@ -60,6 +90,13 @@ public struct StudioState: Equatable, Sendable {
     var refreshCompletions = 0
     var isVisible = false
     var isForeground = true
+    /// 옵션 시트를 연 카드입니다. 목록을 다시 받으면 같은 카드의 새 값으로 바꾸고 목록에서 빠졌으면 닫습니다.
+    public internal(set) var optionsTarget: StudioCard?
+    /// 삭제 확인 알림창을 연 카드입니다. 옵션 시트처럼 목록을 따라갑니다.
+    public internal(set) var pendingDelete: StudioCard?
+    /// 지우는 중인 카드의 `StudioCard.id`입니다. 그 카드에만 진행 표시와 잠금을 둡니다.
+    public internal(set) var deletingCardId: String?
+    public internal(set) var report = StoryReportState()
 
     /// 내 스토리, 서버 초안과 제출본을 한 골격으로 준비하는 동안입니다.
     var isListLoading: Bool { isLoading || !draftsReady || !submissionsReady }
@@ -103,7 +140,7 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
     static let draftLimit = 5
     static let pollInterval = Duration.seconds(5)
 
-    private enum Work: Hashable {
+    enum Work: Hashable {
         case progress
         case serverDrafts
         case completionCheck
@@ -112,12 +149,18 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
         case changes
         case poll
         case reconcile(String)
+        case delete
+        /// 제출본 삭제입니다. 도는 동안 제출본 목록 조회를 시작하지 않습니다.
+        case deleteSubmission
     }
 
-    private let lists: any StudioLists
-    private let progress: any CreationProgressAccess
-    private let analytics: any AnalyticsTracking
+    let lists: any StudioLists
+    let progress: any CreationProgressAccess
+    let analytics: any AnalyticsTracking
+    let options: StudioOptionServices
+    let report: StoryReportController
     private let clock: any AppClock
+    private var impressions: AnalyticsImpressions
     private var hasTrackedView = false
     private var shownBanners: Set<String> = []
     /// 완성 스토리가 아직 내 스토리에 없을 때 요청마다 한 번만 목록을 다시 읽습니다.
@@ -128,17 +171,23 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
     private var blockingStoriesPending = false
     /// 서버 초안 목록을 한 번이라도 다시 받아 봤습니다. 그 뒤의 카드 읽기는 모두 첫 골격을 걷을 수 있습니다.
     private var hasCheckedServerDrafts = false
+    /// 직전에 받은 제출본 ID입니다. 다음 목록에서 빠진 제출본이 있으면 승인됐을 수 있어 내 스토리를 다시 읽습니다.
+    var knownSubmissionIds: Set<String>?
 
     public init(
         lists: any StudioLists,
         progress: any CreationProgressAccess,
+        options: StudioOptionServices,
         analytics: any AnalyticsTracking,
         clock: any AppClock
     ) {
         self.lists = lists
         self.progress = progress
+        self.options = options
         self.analytics = analytics
         self.clock = clock
+        impressions = AnalyticsImpressions(clock: clock)
+        report = StoryReportController(source: .studio, submitter: options.reports, analytics: analytics)
         super.init(initialState: StudioState())
     }
 
@@ -168,11 +217,13 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
         case .storyTapped(let storyId, let position):
             analytics.track(.studioStoryCardClicked(storyId: storyId, position: position))
             emit(.openStory(storyId: storyId))
+        case .storyShown(let storyId, let position):
+            guard impressions.shouldRecord(storyId) else { return }
+            analytics.track(.studioStoryCardImpressed(storyId: storyId, position: position))
         case .completedStoryTapped(let storyId):
             emit(.openStory(storyId: storyId))
-        case .submissionEditTapped(let submission):
-            analytics.track(.submissionCardClicked(submission, action: "edit"))
-            emit(.openSubmission(submissionId: submission.id))
+        case .card(let intent):
+            await handleCard(intent)
         }
     }
 
@@ -209,7 +260,11 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
             state.refreshCompletions += 1
         case .refreshFinished:
             state.refreshCompletions += 1
+        case .card(let event):
+            state.reduce(event)
+            return state
         }
+        state.followListedCards()
         return state
     }
 
@@ -241,7 +296,7 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
 
     // MARK: 조회
 
-    private enum StoriesMode {
+    enum StoriesMode {
         /// 첫 조회와 다시 시도입니다. 실패하면 오류 화면입니다.
         case blocking
         /// 화면 복귀처럼 보던 목록을 두고 조용히 맞춥니다. 실패는 알리지 않습니다.
@@ -259,7 +314,7 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
     }
 
     /// 기기 기록과 마지막으로 받은 서버 초안 목록으로 카드를 다시 읽습니다. 서버를 부르지 않습니다.
-    private func loadLocalProgress() {
+    func loadLocalProgress() {
         let progress = progress
         let serverChecked = hasCheckedServerDrafts
         launch(Work.progress, policy: .restart) { [weak self] output throws(CancellationError) in
@@ -302,15 +357,27 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
         reconcileCompletedRequests()
     }
 
-    private func loadSubmissions(policy: LaunchPolicy) {
+    /// - Parameter afterDelete: 제출본 삭제가 끝나며 부릅니다. 삭제가 도는 동안의 다른 조회는 시작하지 않습니다.
+    func loadSubmissions(policy: LaunchPolicy, afterDelete: Bool = false) {
+        // 삭제 전에 받은 목록이 지운 카드를 되살리지 않게 삭제가 끝난 뒤에만 다시 읽습니다.
+        guard afterDelete || !isRunning(Work.deleteSubmission) else { return }
         let lists = lists
-        launch(Work.submissions, policy: policy) { output throws(CancellationError) in
+        launch(Work.submissions, policy: policy) { [weak self] output throws(CancellationError) in
             let result = try await lists.submissions()
-            await output.send(.submissionsLoaded(try? result.get()))
+            let submissions = try? result.get()
+            if let submissions, !Task.isCancelled { await self?.submissionsReceived(submissions) }
+            await output.send(.submissionsLoaded(submissions))
         }
     }
 
-    private func loadStories(_ requested: StoriesMode) {
+    /// 직전 목록에 있던 제출본이 빠졌으면 승인되어 스토리가 생겼을 수 있으므로 내 스토리를 조용히 다시 읽습니다.
+    private func submissionsReceived(_ submissions: [StorySubmission]) {
+        let ids = Set(submissions.map(\.id))
+        if let known = knownSubmissionIds, !known.isSubset(of: ids) { loadStories(.silent) }
+        knownSubmissionIds = ids
+    }
+
+    func loadStories(_ requested: StoriesMode) {
         if requested == .blocking {
             blockingStoriesPending = true
             dispatch(.storiesLoadStarted)
