@@ -189,7 +189,7 @@ private struct ConsentRow: View {
     }
 }
 
-/// 원형 체크와 이름을 한 줄로 그리는 토글입니다. 줄 전체를 누를 수 있고 눌림은 시스템 `.plain`이 줍니다.
+/// 원형 체크와 이름을 한 줄로 그리는 토글입니다. 체크 표시가 반응을 맡으므로 눌림 표시를 두지 않습니다.
 private struct ConsentCheckStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button {
@@ -199,7 +199,7 @@ private struct ConsentCheckStyle: ToggleStyle {
                 configuration.label
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(UnhighlightedButtonStyle())
         // 직접 그린 토글이라 VoiceOver에는 시스템 토글로 켜짐과 꺼짐을 알립니다.
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) {
@@ -223,6 +223,12 @@ private struct ConsentCheckRow<Label: View>: View {
         }
         .frame(minHeight: theme.sizes.control)
         .contentShape(Rectangle())
+    }
+}
+
+private struct UnhighlightedButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
     }
 }
 
