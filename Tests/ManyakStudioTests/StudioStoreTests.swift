@@ -146,12 +146,19 @@ struct StudioStoreTests {
         ]
         let (store, _) = makeStore()
         store.send(.appeared)
-        #expect(await waitUntil { progress.refreshCompletionCalls == 1 && clock.pendingSleepCount == 1 })
+        // 첫 확인 작업이 끝나고 카드가 반영될 때까지 기다립니다. 주기가 그보다 먼저 오면 진행 중인 확인과 겹친다고 보고
+        // 새 확인을 시작하지 않습니다. 남는 작업은 변화 관찰과 주기 조회 둘입니다.
+        #expect(
+            await waitUntil {
+                progress.refreshCompletionCalls == 1 && clock.pendingSleepCount == 1 && store.runningTaskCount == 2
+                    && store.state.completions.count == 1
+            }
+        )
         clock.advance(by: .seconds(5))
         #expect(await waitUntil { progress.refreshCompletionCalls == 2 })
 
         store.send(.disappeared)
-        #expect(await waitUntil { clock.pendingSleepCount == 0 })
+        #expect(await waitUntil { clock.pendingSleepCount == 0 && store.runningTaskCount == 1 })
         clock.advance(by: .seconds(5))
         #expect(progress.refreshCompletionCalls == 2)
     }
