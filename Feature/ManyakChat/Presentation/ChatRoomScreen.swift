@@ -37,8 +37,6 @@ public struct ChatRoomScreen: View {
     @State private var failureCount = 0
     /// 공유 시트에 넘길 글입니다. 공유 시트가 닫히면 비웁니다.
     @State private var shareMessage: ChatShareMessage?
-    /// 메뉴 시트에서 누른 항목입니다. 시트가 다 닫힌 뒤 보내고 비웁니다.
-    @State private var menuChoice: ChatMenuIntent?
     private let onNavigate: (ChatRoomDestination) -> Void
     #if DEBUG
         @MainActor private static var debugChatSendUsed = false
@@ -58,8 +56,6 @@ public struct ChatRoomScreen: View {
             .background(theme.colors.surface)
             .navigationTitle(state.title ?? "")
             .navigationBarTitleDisplayMode(.inline)
-            // 제목을 가운데가 아니라 시스템 뒤로 버튼 바로 오른쪽에 둡니다.
-            .toolbarRole(.editor)
             .toolbar {
                 if state.content == .room {
                     if let model = state.selectedModel {
@@ -150,29 +146,20 @@ public struct ChatRoomScreen: View {
             ) {
                 store.send(.menu(.confirmDelete))
             }
-            .sheet(
+            .manyakOptionsSheet(
                 isPresented: Binding(
                     get: { store.state.menu.isPresented },
                     set: { if !$0 { store.send(.menu(.close)) } }
                 ),
-                onDismiss: {
-                    // 닫히는 중에는 다른 시트와 알림창을 띄울 수 없어 다 닫힌 뒤 항목을 보냅니다.
-                    guard let choice = menuChoice else { return }
-                    menuChoice = nil
-                    store.send(.menu(choice))
-                },
-                content: {
-                    ChatMenuSheet(
-                        balance: store.credits.memberCredit?.balance,
-                        hasStory: store.state.detail?.hasStory == true,
-                        menu: store.state.menu,
-                        isForking: store.state.isForking
-                    ) { choice in
-                        menuChoice = choice
-                        store.send(.menu(.close))
-                    }
-                    .manyakSheetContent()
-                    .presentationBackground(theme.colors.surfaceRaised)
+                title: ChatText.menu,
+                options: ChatMenuItem.options(
+                    hasStory: state.detail?.hasStory == true,
+                    menu: state.menu,
+                    isForking: state.isForking
+                ),
+                onChoose: { store.send(.menu($0.intent)) },
+                header: { choose in
+                    ChatMenuCreditCard(balance: store.credits.memberCredit?.balance, onChoose: choose)
                 }
             )
             .sheet(
@@ -234,7 +221,6 @@ public struct ChatRoomScreen: View {
             .storyReportSheet(state.report) { store.send(.report($0)) }
             .manyakOnExternalEntry {
                 shareMessage = nil
-                menuChoice = nil
                 store.send(.dismissForExternalEntry)
             }
             .background {

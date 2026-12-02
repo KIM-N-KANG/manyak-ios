@@ -5,47 +5,57 @@ import ManyakDesignSystem
 import ManyakReport
 import SwiftUI
 
-/// 헤더 더보기가 여는 채팅 메뉴 시트의 내용입니다. 왼쪽 정렬 제목, 잔액 카드, 새 채팅과 공유와 신고, 삭제 순입니다.
-///
-/// 항목을 누르면 화면이 시트를 먼저 닫고 다 닫힌 뒤 그 항목을 보냅니다. 닫히는 중에 다른 시트를 띄우면 시스템이 무시합니다.
-/// 아이콘과 글자는 본문 글자색이고 삭제만 위험 색입니다. 요청 중인 항목은 진행 표시 대신 비활성으로 둡니다.
-struct ChatMenuSheet: View {
+/// 헤더 더보기가 여는 채팅 메뉴 시트의 항목입니다. 시트는 공용 옵션 시트이고 머리 내용은 잔액 카드입니다.
+enum ChatMenuItem: Hashable {
+    case history
+    case charge
+    case newChat
+    case share
+    case report
+    case delete
+
+    var intent: ChatMenuIntent {
+        switch self {
+        case .history: .openHistory
+        case .charge: .charge
+        case .newChat: .newChat
+        case .share: .share
+        case .report: .report
+        case .delete: .delete
+        }
+    }
+
+    /// 새 채팅과 공유와 신고, 삭제 순입니다. 요청 중인 항목은 진행 표시 대신 비활성으로 둡니다.
+    ///
+    /// - Parameters:
+    ///   - hasStory: 참조 스토리가 있을 때만 새 채팅과 신고를 둡니다.
+    ///   - isForking: 포크한 방이 쌓이는 중에는 방을 바꾸는 새 채팅과 삭제를 막습니다.
+    static func options(hasStory: Bool, menu: ChatMenuState, isForking: Bool) -> [ManyakOption<ChatMenuItem>] {
+        let changesRoom = menu.isStartingNewChat || isForking
+        var options: [ManyakOption<ChatMenuItem>] = []
+        if hasStory {
+            options.append(ManyakOption(.newChat, label: ChatText.newChat, icon: .commentPlus, isDisabled: changesRoom))
+        }
+        options.append(ManyakOption(.share, label: ChatText.share, icon: .share, isDisabled: menu.isSharing))
+        if hasStory {
+            options.append(ManyakOption(.report, label: StoryReportLabels.action, icon: .alertTriangle))
+        }
+        options.append(
+            ManyakOption(.delete, label: ChatText.delete, icon: .delete, isDestructive: true, isDisabled: changesRoom)
+        )
+        return options
+    }
+}
+
+/// 채팅 메뉴 시트 머리의 잔액 카드입니다. 내역과 충전 버튼을 두고 접근성 크기에서는 버튼을 잔액 아래로 내립니다.
+struct ChatMenuCreditCard: View {
     @Environment(\.manyakTheme) private var theme
 
     /// 모르면 숫자 자리에 자리표시를 둡니다. 0으로 바꿔 보이지 않습니다.
     let balance: Int?
-    /// 참조 스토리가 있을 때만 새 채팅과 신고를 둡니다.
-    let hasStory: Bool
-    let menu: ChatMenuState
-    /// 포크한 방이 쌓이는 중에는 방을 바꾸는 새 채팅과 삭제를 막습니다.
-    let isForking: Bool
-    let onChoose: (ChatMenuIntent) -> Void
+    let onChoose: (ChatMenuItem) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.gutter) {
-            Text(ChatText.menu)
-                .manyakTextStyle(theme.typography.titleLarge)
-                .foregroundStyle(theme.colors.text)
-                .accessibilityAddTraits(.isHeader)
-            creditCard
-            VStack(spacing: 0) {
-                if hasStory {
-                    ChatMenuRow(ChatText.newChat, icon: .commentPlus) { onChoose(.newChat) }
-                        .disabled(menu.isStartingNewChat || isForking)
-                }
-                ChatMenuRow(ChatText.share, icon: .share) { onChoose(.share) }
-                    .disabled(menu.isSharing)
-                if hasStory {
-                    ChatMenuRow(StoryReportLabels.action, icon: .alertTriangle) { onChoose(.report) }
-                }
-                ChatMenuRow(ChatText.delete, icon: .delete, isDestructive: true) { onChoose(.delete) }
-                    .disabled(menu.isStartingNewChat || isForking)
-            }
-        }
-    }
-
-    /// 잔액과 내역, 충전 버튼입니다. 접근성 크기에서는 버튼을 잔액 아래로 내립니다.
-    private var creditCard: some View {
         ChatAdaptiveStack(spacing: theme.spacing.component) {
             VStack(alignment: .leading, spacing: theme.spacing.inline) {
                 Text(ChatText.creditLabel)
@@ -57,7 +67,7 @@ struct ChatMenuSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: theme.spacing.compact) {
                 ManyakButton(ChatText.creditHistoryButton, role: .neutral, controlSize: .regular) {
-                    onChoose(.openHistory)
+                    onChoose(.history)
                 }
                 .accessibilityLabel(ChatText.creditHistory)
                 ManyakButton(ChatText.creditChargeButton, controlSize: .regular) { onChoose(.charge) }
@@ -66,51 +76,6 @@ struct ChatMenuSheet: View {
         }
         .padding(theme.spacing.gutter)
         .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.card)
-    }
-}
-
-/// 메뉴 시트의 항목 한 줄입니다. 아이콘과 글자는 본문 글자색, 위험 항목은 둘 다 textDanger, 비활성이면 textDisabled입니다.
-private struct ChatMenuRow: View {
-    @Environment(\.manyakTheme) private var theme
-    @Environment(\.isEnabled) private var isEnabled
-
-    let label: String
-    let icon: ManyakIcon
-    let isDestructive: Bool
-    let action: () -> Void
-
-    init(_ label: String, icon: ManyakIcon, isDestructive: Bool = false, action: @escaping () -> Void) {
-        self.label = label
-        self.icon = icon
-        self.isDestructive = isDestructive
-        self.action = action
-    }
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: theme.spacing.component) {
-                Image(icon)
-                    .resizable()
-                    .renderingMode(.template)
-                    .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
-                    .accessibilityHidden(true)
-                Text(label)
-                    .manyakTextStyle(theme.typography.bodyLarge)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .foregroundStyle(color)
-            .padding(.horizontal, theme.spacing.compact)
-            .padding(.vertical, theme.spacing.controlVertical)
-            .frame(minHeight: theme.sizes.control)
-            .contentShape(theme.shapes.menuItem)
-        }
-        .buttonStyle(.manyakPressable(theme.shapes.menuItem))
-    }
-
-    private var color: Color {
-        guard isEnabled else { return theme.colors.textDisabled }
-        return isDestructive ? theme.colors.textDanger : theme.colors.text
     }
 }
 
