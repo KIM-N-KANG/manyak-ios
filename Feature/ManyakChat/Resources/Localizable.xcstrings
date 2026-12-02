@@ -177,6 +177,17 @@
         }
       }
     },
+    "chat_model_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 모델 선택, %@"
+          }
+        }
+      }
+    },
     "chat_room_ai_notice": {
       "extractionState": "manual",
       "localizations": {
@@ -184,17 +195,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "이 채팅은 AI로 생성된 가상의 내용이에요"
-          }
-        }
-      }
-    },
-    "chat_room_back": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "뒤로"
           }
         }
       }
@@ -272,6 +272,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "채팅을 불러오지 못했어요"
+          }
+        }
+      }
+    },
+    "chat_room_menu": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅 메뉴"
           }
         }
       }

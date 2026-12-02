@@ -2,27 +2,30 @@ import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
 
-/// 채팅방입니다. 시스템 내비게이션 바를 숨기고 대화 위에 겹쳐 그린 헤더를 둡니다.
+/// 채팅방입니다. 헤더는 시스템 내비게이션 바이고 입력 영역은 시스템 하단 막대라 대화가 둘 뒤로 지나갑니다.
 ///
-/// 대화는 화면 끝까지 그리고 헤더의 실제 높이만큼 위 여백을 둬 첫 본문이 헤더에 가리지 않게 합니다.
+/// 대화의 빈 곳을 누르면 키보드가 열려 있을 때는 키보드만 닫고, 아니면 내비게이션 바를 숨기거나 보입니다.
 public struct ChatRoomScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var store: ChatRoomStore
-    /// 키보드 위에 남은 채팅방 높이입니다. 입력 영역은 내용만큼 자라고 이 높이를 넘으면 그 안에서 스크롤합니다.
+    /// 키보드 위에 남은 채팅방 높이입니다. 입력 영역은 이 높이의 일부까지만 자라고 넘으면 그 안에서 스크롤합니다.
     @State private var visibleHeight: CGFloat = 0
-    /// 겹침 헤더의 실제 높이입니다. 글자 크기가 바뀌면 다시 잽니다.
-    @State private var headerHeight: CGFloat = 0
-    private let onBack: () -> Void
-
-    /// - Parameter onBack: 헤더의 뒤로 버튼입니다. 방을 연 화면으로 돌아갑니다.
+    /// 빈 곳을 눌러 내비게이션 바를 숨겼습니다. 방을 열기 전에는 숨기지 않습니다.
+    @State private var headerHidden = false
+    /// 입력칸에 초점이 있습니다.
+    @State private var isEditing = false
+    /// 늘 때마다 입력칸의 초점을 뺍니다.
+    @State private var endEditingRequest = 0
+    /// 실패를 알릴 때마다 늘려 햅틱을 줍니다.
+    @State private var failureCount = 0
     #if DEBUG
         @MainActor private static var debugChatSendUsed = false
     #endif
 
-    public init(store: ChatRoomStore, onBack: @escaping () -> Void) {
+    public init(store: ChatRoomStore) {
         _store = State(wrappedValue: store)
-        self.onBack = onBack
     }
 
     public var body: some View {
@@ -32,17 +35,42 @@ public struct ChatRoomScreen: View {
             // 키보드가 열리면 이 높이가 줄어듭니다.
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { visibleHeight = $0 }
             .background(theme.colors.surface)
-            .overlay(alignment: .top) {
-                ChatRoomHeader(title: state.title, onBack: onBack)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { headerHeight = $0 }
+            .navigationTitle(state.title ?? "")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if state.content == .room {
+                    if let model = state.selectedModel {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            ChatModelButton(name: model.name) { store.send(.modelTapped) }
+                        }
+                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        ManyakToolbarButton(.moreHorizontal, accessibilityName: ChatText.menu) {
+                            store.send(.menuTapped)
+                        }
+                    }
+                }
             }
-            .toolbar(.hidden, for: .navigationBar)
+            .toolbarVisibility(headerHidden && state.content == .room ? .hidden : .visible, for: .navigationBar)
+            .animation(
+                reduceMotion ? nil : .easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000),
+                value: headerHidden
+            )
+            .sensoryFeedback(.impact(flexibility: .soft), trigger: state.sentCount)
+            .sensoryFeedback(.error, trigger: failureCount)
+            // 입력 중에 방이 실패로 바뀌면 입력 영역이 초점을 알리지 못한 채 사라집니다.
+            .onChange(of: state.content == .room) { _, isRoom in
+                if !isRoom { isEditing = false }
+            }
             .onAppear { store.send(.appeared) }
             .task {
                 for await effect in store.effects() {
                     switch effect {
                     case .inputLocked: toast?.show(ChatText.inputLocked, length: .short)
-                    case .streamFailed: toast?.show(ChatText.streamError, length: .short)
+                    case .streamFailed:
+                        failureCount += 1
+                        toast?.show(ChatText.streamError, length: .short)
                     // 이프 부족 시트는 채팅 메뉴 작업에서 붙입니다. 보낸 입력은 이미 되살렸습니다.
                     case .creditShortage: break
                     }
@@ -119,56 +147,56 @@ public struct ChatRoomScreen: View {
                 keepsSpaceAfterGeneration: state.lastGenerationConfirmed,
                 isLocked: state.isGenerating,
                 onOpenImage: { url, isCharacter in store.send(.openImage(url, isCharacter: isCharacter)) },
-                onSuggestion: { store.send(.suggestion($0)) }
+                onSuggestion: { store.send(.suggestion($0)) },
+                onEmptyTap: {
+                    if isEditing {
+                        endEditingRequest += 1
+                    } else {
+                        headerHidden.toggle()
+                    }
+                }
             )
-            // 헤더 높이를 안전 영역으로 넘겨 대화는 헤더 밑까지 그리되 맨 위에 붙이는 위치는 헤더 아래가 되게 합니다.
-            .safeAreaPadding(.top, headerHeight)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            .safeAreaBar(edge: .bottom, spacing: 0) {
                 ChatComposer(
                     draft: state.composer,
                     isLocked: state.isGenerating,
                     randomSendAvailability: state.randomSendAvailability,
-                    maxInputHeight: max(
-                        theme.sizes.input,
-                        visibleHeight - headerHeight - theme.sizes.minimumTouchTarget * 2
-                    ),
+                    // 큰 글자에서도 대화가 보이도록 입력 영역은 남은 높이의 일부까지만 자랍니다.
+                    maxInputHeight: max(theme.sizes.input, visibleHeight * theme.sizes.chatComposerMaxHeightRatio),
+                    endEditingRequest: endEditingRequest,
+                    onEditingChange: { isEditing = $0 },
                     onIntent: { store.send(.composer($0)) },
                     onSend: { store.send(.send) }
                 )
-                .background(theme.colors.surface)
             }
         }
     }
 }
 
-/// 대화 위에 겹친 헤더입니다. 바탕은 상태 바 영역까지 덮고 버튼과 제목은 안전 영역 안에 둡니다.
-struct ChatRoomHeader: View {
+/// 헤더의 모델 버튼입니다. 지금 모델 이름을 보이고 누르면 모델을 고릅니다.
+///
+/// 앱 글자 스타일을 풀어 시스템 막대 글자로 보입니다. 바탕, 터치 영역과 간격은 시스템이 줍니다.
+private struct ChatModelButton: View {
     @Environment(\.manyakTheme) private var theme
 
-    let title: String?
-    let onBack: () -> Void
+    let name: String
+    let action: () -> Void
 
     var body: some View {
-        HStack(spacing: theme.spacing.inline) {
-            ManyakIconButton(
-                .arrowBack,
-                accessibilityName: ChatText.back,
-                size: theme.sizes.minimumTouchTarget,
-                iconSize: theme.sizes.tabIcon,
-                // 내비게이션 바 자리라 시스템 막대 버튼처럼 크기를 고정합니다.
-                scaledLike: nil,
-                action: onBack
-            )
-            Text(title ?? "")
-                .manyakTextStyle(theme.typography.bodyLargeStrong)
-                .foregroundStyle(theme.colors.text)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
+        Button(action: action) {
+            HStack(spacing: theme.spacing.inline) {
+                Text(name)
+                    .lineLimit(1)
+                    .foregroundStyle(theme.colors.text)
+                Image(ManyakIcon.chevronDown)
+                    .resizable()
+                    .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
+                    .foregroundStyle(theme.colors.textSubtle)
+            }
         }
-        .padding(.horizontal, theme.spacing.dense)
-        .frame(minHeight: theme.sizes.minimumTouchTarget)
-        .padding(.vertical, theme.spacing.inline)
-        .background(theme.colors.surface.ignoresSafeArea(edges: .top))
+        .font(nil)
+        .lineHeight(nil)
+        .tracking(0)
+        .accessibilityLabel(ChatText.modelOpen(name))
     }
 }

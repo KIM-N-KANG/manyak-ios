@@ -13,6 +13,7 @@ struct ChatComposerStoreTests {
         ChatRoomStore(
             chatId: "chat-1",
             details: FakeChatDetails(),
+            models: FakeChatModels(),
             streams: FakeStreams(),
             choices: FakeChoices(),
             preferences: FakeChatPreferences(inputMode: mode),

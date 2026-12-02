@@ -20,6 +20,8 @@ struct ChatTranscript: View {
     /// 본문 이미지를 눌렀습니다. 인물 이미지인지 함께 넘깁니다.
     let onOpenImage: (URL, _ isCharacter: Bool) -> Void
     var onSuggestion: (ChatSuggestionIntent) -> Void = { _ in }
+    /// 버튼, 추천과 이미지가 받지 않은 탭입니다.
+    var onEmptyTap: () -> Void = {}
 
     @State private var position = ScrollPosition(idType: String.self)
     @State private var pad = ChatAnchorPad()
@@ -42,13 +44,24 @@ struct ChatTranscript: View {
             }
         }
         .scrollPosition($position)
-        .scrollDismissesKeyboard(.never)
+        // 메시지 앱처럼 대화를 끌어 내리면 키보드가 손가락을 따라 내려갑니다.
+        .scrollDismissesKeyboard(.interactively)
+        // 입력 영역의 유리 캡슐 뒤로 지나가는 본문이 입력 글자와 겹쳐 읽히지 않게 아래 가장자리를 고르게 흐립니다.
+        .scrollEdgeEffectStyle(.hard, for: .bottom)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onEmptyTap)
         .onScrollGeometryChange(for: ChatScrollFrame.self, of: ChatScrollFrame.init) { old, new in
             scrolled(from: old, to: new)
         }
         .onScrollPhaseChange { _, phase in
             // 사용자가 직접 끌어 고른 위치는 이번 생성이 끝날 때까지 앵커로 되돌리지 않습니다.
             if phase == .interacting { memory.followsAnchor = false }
+            // 손을 뗀 뒤 키보드가 마저 내려가는 동안도 끌던 중으로 봐 본문이 튀지 않게 합니다.
+            if phase == .interacting {
+                memory.isInteracting = true
+            } else if phase == .idle {
+                memory.isInteracting = false
+            }
         }
         .onChange(of: anchor, initial: true) { _, anchor in anchorChanged(to: anchor) }
         .onChange(of: pad.anchoredItem.map(tailHeight(from:))) { _, height in
@@ -151,7 +164,8 @@ struct ChatTranscript: View {
             }
             if let anchored = pad.anchoredItem, memory.followsAnchor {
                 reanchor(anchored)
-            } else {
+            } else if !memory.isInteracting {
+                // 끌어서 키보드를 내리는 동안에는 본문이 손가락을 따라가야 해서 위치를 옮기지 않습니다.
                 position.scrollTo(y: new.scrollYKeepingBottom(after: old))
             }
             return
@@ -204,6 +218,8 @@ struct ChatTranscript: View {
         var followsAnchor = false
         /// 지금 붙인 생성입니다.
         var anchor: ChatTranscriptAnchor?
+        /// 사용자가 대화를 끌기 시작해 스크롤이 아직 멈추지 않았습니다.
+        var isInteracting = false
     }
 
     @ViewBuilder
@@ -249,6 +265,7 @@ struct ChatUserBand: View {
     var body: some View {
         ManyakEmphasizedText(text, style: theme.typography.bodyReading)
             .foregroundStyle(theme.colors.text)
+            .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, theme.spacing.gutter)
             .padding(.vertical, theme.spacing.passage)
@@ -285,6 +302,7 @@ struct ChatAIOutput: View {
                 case .text(let text):
                     ManyakEmphasizedText(text, style: theme.typography.bodyReading)
                         .foregroundStyle(theme.colors.text)
+                        .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 case .characterImage(let name, let url):
                     ManyakCharacterImage(name: name, imageURL: url) { onOpenImage($0, true) }

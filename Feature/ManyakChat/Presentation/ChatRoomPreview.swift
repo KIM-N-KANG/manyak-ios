@@ -24,6 +24,7 @@
                 wrappedValue: ChatRoomStore(
                     chatId: PreviewRoom.chatId,
                     details: room,
+                    models: room,
                     streams: PreviewStreams(
                         room: room,
                         tokens: tokens,
@@ -40,13 +41,13 @@
 
         public var body: some View {
             NavigationStack {
-                ChatRoomScreen(store: store, onBack: {})
+                ChatRoomScreen(store: store)
             }
         }
     }
 
     /// 방의 확정 상세입니다. 응답을 확정하면 턴을 하나 더합니다.
-    private final class PreviewRoom: ChatDetailSource, ChatChoicesGenerating {
+    private final class PreviewRoom: ChatDetailSource, ChatChoicesGenerating, ChatModelSource {
         static let chatId = "preview"
         private static let reply =
             "검사장은 한순간 숨소리조차 사라진 듯 *조용해졌다.* 서린은 천천히 고개를 들어 문 쪽을 바라보았다. "
@@ -97,6 +98,10 @@
 
         func generateChoices(chatId: String, turnId: Int64) async throws(CancellationError) -> DomainResult<Void> {
             .success(())
+        }
+
+        func chatModels() async throws(CancellationError) -> DomainResult<[ChatModel]> {
+            .success([ChatModel(code: "LITE", name: "라이트"), ChatModel(code: "AURORA", name: "오로라")])
         }
 
         /// 이어받던 생성을 확정합니다. 재생성은 대상 턴의 응답을 바꾸고 이어쓰기는 턴을 하나 더합니다.
@@ -179,7 +184,10 @@
     }
 
     private final class PreviewPreferences: ChatDevicePreferences {
-        var inputMode: ChatInputMode { .block }
+        /// 실행 인자 `-chat_input_mode PLAIN`이면 일반 입력으로 엽니다.
+        var inputMode: ChatInputMode {
+            UserDefaults.standard.string(forKey: "chat_input_mode") == "PLAIN" ? .plain : .block
+        }
         func setInputMode(_ mode: ChatInputMode) {}
         var choicesEnabled: Bool { true }
         func setChoicesEnabled(_ enabled: Bool) {}

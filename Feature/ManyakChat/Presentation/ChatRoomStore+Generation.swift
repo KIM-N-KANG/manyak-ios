@@ -353,3 +353,54 @@ extension ChatRoomStore {
         dispatch(.suggestionFilled(text))
     }
 }
+
+/// 진행 블록의 표시입니다. 받은 조각을 도착 순서대로 쌓습니다.
+public struct ChatGenerationView: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case `continue`
+        case regenerate(turnId: Int64)
+        case edit(turnId: Int64)
+    }
+
+    public let kind: Kind
+    /// 이어쓰기와 입력 수정에서 보일 사용자 입력입니다.
+    public let userInput: String?
+    /// 요청을 시작할 때 고정한 실시간 이미지 설정입니다. 대기 모양을 고릅니다.
+    public let realtimeImage: Bool
+    public internal(set) var pieces: [ChatStreamPiece] = []
+
+    public init(kind: Kind, userInput: String?, realtimeImage: Bool) {
+        self.kind = kind
+        self.userInput = userInput
+        self.realtimeImage = realtimeImage
+    }
+
+    /// 서버가 만들고 있는 생성의 표시입니다. 대상 턴이 없는 재생성과 입력 수정은 이어쓰기처럼 목록 끝에 그립니다.
+    /// 서버가 실시간 이미지 여부를 알려 주지 않아 지금 설정으로 대기 모양만 고릅니다.
+    init(resuming generating: GeneratingTurn, realtimeImage: Bool) {
+        let input = generating.userInput
+        switch (generating.kind, generating.targetTurnId) {
+        case (.regenerate, let target?):
+            self.init(kind: .regenerate(turnId: target), userInput: nil, realtimeImage: realtimeImage)
+        case (.edit, let target?):
+            self.init(kind: .edit(turnId: target), userInput: input, realtimeImage: realtimeImage)
+        default:
+            self.init(kind: .continue, userInput: input, realtimeImage: realtimeImage)
+        }
+    }
+
+    mutating func append(token: String) {
+        guard !token.isEmpty else { return }
+        if case .text(let text) = pieces.last {
+            pieces[pieces.count - 1] = .text(text + token)
+        } else {
+            pieces.append(.text(token))
+        }
+    }
+}
+
+/// 진행 응답의 조각입니다. 이미지 다음의 글자는 새 글자 조각으로 시작합니다.
+public enum ChatStreamPiece: Equatable, Sendable {
+    case text(String)
+    case image(name: String, url: String)
+}
