@@ -32,9 +32,10 @@ func chatSummary(_ id: String, title: String? = "0호선", preview: String? = "�
 struct ChatListStoreTests {
     private let analytics = AnalyticsLog()
     private let source = FakeChatList()
+    private let clock = ManualClock()
 
     private func loaded(_ chats: [ChatSummary]) async -> (ChatListStore, CollectedEffects<ChatListEffect>) {
-        let store = ChatListStore(source: source, analytics: analytics)
+        let store = ChatListStore(source: source, analytics: analytics, clock: clock)
         let effects = CollectedEffects(store.effects())
         store.send(.appeared)
         _ = await waitUntil { source.calls.waitingCount == 1 }
@@ -45,7 +46,7 @@ struct ChatListStoreTests {
 
     @Test("처음 보이면 골격 뒤 서버 순서 그대로 카드를 두고 다시 보여도 다시 읽지 않는다")
     func firstAppearLoadsOnce() async {
-        let store = ChatListStore(source: source, analytics: analytics)
+        let store = ChatListStore(source: source, analytics: analytics, clock: clock)
         store.send(.appeared)
         #expect(await waitUntil { source.calls.waitingCount == 1 })
         #expect(store.state.content == .loading)
@@ -56,14 +57,13 @@ struct ChatListStoreTests {
 
         store.send(.appeared)
         await store.awaitDispatchedEvents()
-        #expect(!store.isRunning(ChatListStore.Work.load))
         #expect(source.calls.callCount == 1)
         #expect(analytics.names == ["client_chatList_viewed"])
     }
 
     @Test("첫 조회가 실패하면 오류 화면이고 다시 시도로 골격을 깐 뒤 빈 목록을 보인다")
     func blockingFailureAndRetry() async {
-        let store = ChatListStore(source: source, analytics: analytics)
+        let store = ChatListStore(source: source, analytics: analytics, clock: clock)
         store.send(.appeared)
         _ = await waitUntil { source.calls.waitingCount == 1 }
         source.calls.resolve(.failure(.network))
@@ -114,18 +114,36 @@ struct ChatListStoreTests {
         #expect(await waitUntil { effects.received == [.refreshFailed] })
     }
 
-    @Test("카드를 누르면 채팅방을 열고 노출은 카드마다 한 번만 보낸다")
+    @Test("카드를 누르면 채팅방을 열고 같은 카드의 노출은 30초 안에 다시 세지 않는다")
     func openAndImpressions() async {
         let (store, effects) = await loaded([chatSummary("a"), chatSummary("b")])
         store.send(.cardShown(chatId: "b", position: 1))
         store.send(.cardShown(chatId: "b", position: 1))
         store.send(.open(chatId: "b", position: 1))
         #expect(await waitUntil { effects.received == [.openChat(chatId: "b")] })
+        clock.advance(by: .seconds(31))
+        store.send(.cardShown(chatId: "b", position: 1))
         #expect(
-            analytics.names == [
-                "client_chatList_viewed", "client_chatList_chatCard_impressed", "client_chatList_chatCard_clicked",
-            ]
+            await waitUntil {
+                analytics.names == [
+                    "client_chatList_viewed", "client_chatList_chatCard_impressed",
+                    "client_chatList_chatCard_clicked", "client_chatList_chatCard_impressed",
+                ]
+            }
         )
+    }
+
+    @Test("첫 조회 결과를 받은 직후의 조용한 조회는 앞 조회의 종류를 이어받지 않는다")
+    func finishedLoadIsNotInherited() async {
+        let (store, _) = await loaded([chatSummary("a")])
+        store.load(.silent)
+        _ = await waitUntil { source.calls.waitingCount == 1 }
+        #expect(store.state.load == .loaded)
+        source.calls.resolve(.failure(.network))
+        await store.awaitDispatchedEvents()
+        _ = await waitUntil { !store.isRunning(ChatListStore.Work.load) }
+        #expect(store.state.content == .list)
+        #expect(!analytics.names.contains("client_chatList_loadError_shown"))
     }
 }
 

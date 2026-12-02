@@ -40,7 +40,8 @@ struct TabRootScreen: View {
             ChatListScreen(
                 store: ChatListStore(
                     source: ChatListAPI(client: services.authorizedClient),
-                    analytics: services.analytics
+                    analytics: services.analytics,
+                    clock: services.clock
                 ),
                 onOpenChat: { navigator.push(.chatRoom(chatId: $0)) }
             )

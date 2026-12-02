@@ -79,11 +79,12 @@ struct ChatListContentView: View {
         List {
             ForEach(Array(state.chats.enumerated()), id: \.element.id) { position, chat in
                 ChatListCard(chat: chat, now: now) { onOpen(chat, position) }
+                    .manyakImpression(id: chat.id) { onShown(chat, position) }
                     .manyakFeedRow()
-                    .onAppear { onShown(chat, position) }
             }
         }
         .manyakFeedList()
+        .contentMargins(.bottom, theme.spacing.compact, for: .scrollContent)
         // 서버 순서가 바뀌면 카드가 새 자리로 옮겨 갑니다. 동작 줄이기에서는 옮기지 않고 바꿉니다.
         .animation(reduceMotion ? nil : .default, value: state.chats.map(\.id))
         .manyakRefreshable(action: onRefresh)
@@ -93,12 +94,15 @@ struct ChatListContentView: View {
 /// 표지, 스토리 제목, 마지막 장면과 턴 수, 활동 시각입니다. 카드 전체가 채팅방으로 갑니다.
 struct ChatListCard: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let chat: ChatSummary
     let now: Date
     let onTap: () -> Void
 
     var body: some View {
+        // 접근성 글자 크기에서는 제목과 미리보기를 줄이지 않고 카드를 늘립니다.
+        let lineLimit = dynamicTypeSize.isAccessibilitySize ? nil : 1
         // 기본 스타일이라 시스템 목록이 행 전체의 눌림을 줍니다.
         Button(action: onTap) {
             ChatListCardLayout {
@@ -107,11 +111,11 @@ struct ChatListCard: View {
                 Text(chat.storyTitle ?? ChatText.deletedStory)
                     .manyakTextStyle(theme.typography.bodyLargeStrong)
                     .foregroundStyle(chat.storyTitle == nil ? theme.colors.textSubtlest : theme.colors.text)
-                    .lineLimit(1)
+                    .lineLimit(lineLimit)
                 Text(chat.lastStoryPreview ?? ChatListText.emptyPreview)
                     .manyakTextStyle(theme.typography.bodyMedium)
                     .foregroundStyle(chat.lastStoryPreview == nil ? theme.colors.textSubtlest : theme.colors.textSubtle)
-                    .lineLimit(1)
+                    .lineLimit(lineLimit)
             } meta: {
                 let turns = chat.turnCount.formatted(.number)
                 ChatListMetaChip(icon: .commentDots, text: turns, accessibilityText: ChatListText.turnCount(turns))

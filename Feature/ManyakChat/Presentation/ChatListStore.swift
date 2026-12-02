@@ -7,6 +7,7 @@ public enum ChatListIntent: Sendable {
     case appeared
     case retry
     case pullToRefresh
+    /// 카드가 유효 노출됐습니다. 같은 카드는 30초 안에 다시 세지 않습니다.
     case cardShown(chatId: String, position: Int)
     case open(chatId: String, position: Int)
 }
@@ -76,11 +77,12 @@ public final class ChatListStore: MviStore<ChatListIntent, ChatListEvent, ChatLi
     private var hasAppeared = false
     /// 진행 중인 조회의 종류입니다. 새 조회가 이를 이어받아 앞 요청의 실패 안내와 새로고침 표시를 잃지 않습니다.
     private var inFlightMode: ChatListLoadMode = .silent
-    private var impressed: Set<String> = []
+    private var impressions: AnalyticsImpressions
 
-    public init(source: any ChatListSource, analytics: any AnalyticsTracking) {
+    public init(source: any ChatListSource, analytics: any AnalyticsTracking, clock: any AppClock) {
         self.source = source
         self.analytics = analytics
+        impressions = AnalyticsImpressions(clock: clock)
         super.init(initialState: ChatListState())
     }
 
@@ -96,7 +98,7 @@ public final class ChatListStore: MviStore<ChatListIntent, ChatListEvent, ChatLi
         case .pullToRefresh:
             load(.refresh)
         case .cardShown(let chatId, let position):
-            guard impressed.insert(chatId).inserted else { return }
+            guard impressions.shouldRecord(chatId) else { return }
             analytics.track(.chatListCardImpressed(chatId: chatId, position: position))
         case .open(let chatId, let position):
             analytics.track(.chatListCardClicked(chatId: chatId, position: position))
@@ -127,17 +129,22 @@ public final class ChatListStore: MviStore<ChatListIntent, ChatListEvent, ChatLi
         if mode == .blocking { dispatch(.loadStarted) }
         let source = source
         let analytics = analytics
-        launch(Work.load, policy: .restart) { output throws(CancellationError) in
-            switch try await source.myChats() {
-            case .success(let chats):
-                await output.send(.loaded(chats, mode))
-            case .failure:
-                guard !Task.isCancelled else { throw CancellationError() }
-                await output.send(.loadFailed(mode))
-                switch mode {
-                case .silent: break
-                case .blocking: analytics.track(.chatListLoadErrorShown)
-                case .refresh: await output.emit(.refreshFailed)
+        launch(Work.load, policy: .restart) { [weak self] output throws(CancellationError) in
+            let result = try await source.myChats()
+            // 결과 전달과 종류 해제를 메인 액터의 한 차례에 묶습니다. 결과를 이미 보낸 조회의 종류를 다음 조회가 이어받지 않습니다.
+            await MainActor.run {
+                guard !Task.isCancelled else { return }
+                self?.inFlightMode = .silent
+                switch result {
+                case .success(let chats):
+                    output.send(.loaded(chats, mode))
+                case .failure:
+                    output.send(.loadFailed(mode))
+                    switch mode {
+                    case .silent: break
+                    case .blocking: analytics.track(.chatListLoadErrorShown)
+                    case .refresh: output.emit(.refreshFailed)
+                    }
                 }
             }
         }

@@ -22,7 +22,8 @@
                     scenario: scenario,
                     refreshFails: defaults.bool(forKey: "chatListRefreshFails")
                 ),
-                analytics: PreviewChatListAnalytics()
+                analytics: PreviewChatListAnalytics(),
+                clock: SystemClock()
             )
         }
 
