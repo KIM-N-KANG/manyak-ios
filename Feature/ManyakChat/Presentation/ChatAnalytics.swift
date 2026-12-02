@@ -75,6 +75,14 @@ extension AnalyticsEvent {
         )
     }
 
+    /// 사용자 입력의 입력 수정 버튼입니다. 편집기를 여는 순간 보내고 확인, 성공과 취소는 따로 보내지 않습니다.
+    static func chatEditButtonClicked(chatId: String, turnNumber: Int) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_chat_editButton_clicked",
+            ["chat_id": .string(chatId), "turn_number": .int(turnNumber)]
+        )
+    }
+
     /// 메뉴의 공유하기입니다. 턴 번호는 지금 확정 턴 수입니다.
     static func chatShareButtonClicked(chatId: String, turnNumber: Int) -> AnalyticsEvent {
         AnalyticsEvent(

@@ -68,6 +68,17 @@ enum ChatText {
     static var regenerateConfirm: String {
         String(localized: "chat_room_regenerate_confirm_confirm", bundle: .module)
     }
+    static var edit: String { String(localized: "chat_room_edit", bundle: .module) }
+    static var editField: String { String(localized: "chat_room_edit_field", bundle: .module) }
+    static var editCancel: String { String(localized: "chat_room_edit_cancel", bundle: .module) }
+    static var editSubmit: String { String(localized: "chat_room_edit_submit", bundle: .module) }
+    static var editConfirmTitle: String { String(localized: "chat_room_edit_confirm_title", bundle: .module) }
+    static var editConfirm: String { String(localized: "chat_room_edit_confirm_confirm", bundle: .module) }
+
+    /// 고친 턴 뒤에 이어진 턴이 사라진다는 안내입니다.
+    static func editLaterTurns(_ count: Int) -> String {
+        String(format: String(localized: "chat_room_edit_confirm_later_turns", bundle: .module), count)
+    }
 
     // MARK: 메뉴
 

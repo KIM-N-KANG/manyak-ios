@@ -19,7 +19,13 @@ struct ChatTranscript: View {
     var isLocked = false
     /// 다시 생성 버튼을 둘 턴입니다.
     var regenerableTurnId: Int64?
-    var onRegenerate: (Int64) -> Void = { _ in }
+    /// 고치는 턴과 고치던 입력입니다. 편집기 항목은 `items`의 `editor`입니다.
+    var editing: ChatTurnEditing?
+    /// 늘 때마다 편집기의 초점을 뺍니다.
+    var endEditingRequest = 0
+    var onEditorFocusChange: (Bool) -> Void = { _ in }
+    /// 다시 생성, 입력 수정과 편집기 조작입니다.
+    var onTurn: (ChatTurnIntent) -> Void = { _ in }
     /// 본문 이미지를 눌렀습니다. 인물 이미지인지 함께 넘깁니다.
     let onOpenImage: (URL, _ isCharacter: Bool) -> Void
     var onSuggestion: (ChatSuggestionIntent) -> Void = { _ in }
@@ -37,8 +43,11 @@ struct ChatTranscript: View {
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 0) {
+                let dimmed = dimmedItemIds
                 ForEach(items) { item in
                     row(item)
+                        // 고치는 턴의 응답과 그 뒤 턴, 추천은 흐리게 보입니다.
+                        .opacity(dimmed.contains(item.id) ? theme.sizes.chatEditingDimmedOpacity : 1)
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) { rowHeights[item.id] = $0 }
                 }
                 Color.clear
@@ -74,6 +83,16 @@ struct ChatTranscript: View {
             // 앵커 항목이 줄어 빈 공간이 늘었으면 끝에 걸려 있던 앵커를 다시 맨 위로 올립니다.
             if pad.height > before { reanchor(anchored) }
         }
+        .onChange(of: editorItemId) { _, item in
+            // 편집기를 열면 끝에 붙여 두던 것을 풀고 편집기를 보이는 곳에 둡니다. 키보드가 올라오면 다시 그 위로 맞춥니다.
+            guard let item else {
+                // 편집기를 닫으면 같은 턴을 다시 열 때 초점을 다시 줍니다.
+                memory.focusedEditor = nil
+                return
+            }
+            memory.isPinnedToEnd = false
+            position.scrollTo(id: item, anchor: .bottom)
+        }
         .onChange(of: items.map(\.id)) { _, ids in
             // 사라진 항목의 높이를 지워 같은 ID로 다시 생기는 진행 블록이 지난 높이를 쓰지 않게 합니다.
             rowHeights = rowHeights.filter { ids.contains($0.key) }
@@ -86,6 +105,16 @@ struct ChatTranscript: View {
             memory.hasSettled = true
             memory.isPinnedToEnd = anchor == nil && hasTurns
         }
+    }
+
+    /// 편집기 항목입니다. 키보드가 바뀌면 이 항목 전체가 키보드 위에 보이게 스크롤합니다.
+    private var editorItemId: String? {
+        items.first { if case .editor = $0 { true } else { false } }?.id
+    }
+
+    private var dimmedItemIds: Set<String> {
+        guard let start = items.firstIndex(where: { if case .editor = $0 { true } else { false } }) else { return [] }
+        return Set(items[(start + 1)...].map(\.id))
     }
 
     private var hasTurns: Bool {
@@ -165,7 +194,10 @@ struct ChatTranscript: View {
             if let anchored = pad.anchoredItem {
                 pad.fit(visibleHeight: new.visibleHeight, tailHeight: tailHeight(from: anchored))
             }
-            if let anchored = pad.anchoredItem, memory.followsAnchor {
+            if let editor = editorItemId, memory.isEditorFocused {
+                // 고치는 동안은 읽던 줄 대신 편집기 전체(입력칸과 버튼 행)를 키보드 위에 둡니다.
+                if !memory.isInteracting { position.scrollTo(id: editor, anchor: .bottom) }
+            } else if let anchored = pad.anchoredItem, memory.followsAnchor {
                 reanchor(anchored)
             } else if !memory.isInteracting {
                 // 끌어서 키보드를 내리는 동안에는 본문이 손가락을 따라가야 해서 위치를 옮기지 않습니다.
@@ -178,7 +210,8 @@ struct ChatTranscript: View {
 
     private var scrollToBottomButton: some View {
         Group {
-            if showsScrollToBottom {
+            // 고치는 동안은 편집기가 키보드 바로 위에 서므로 버튼이 편집기 버튼 행을 가리지 않게 숨깁니다.
+            if showsScrollToBottom, editorItemId == nil {
                 Button {
                     // 사용자가 고른 위치라 키보드가 바뀌어도 앵커로 되돌리지 않습니다.
                     memory.followsAnchor = false
@@ -223,6 +256,20 @@ struct ChatTranscript: View {
         var anchor: ChatTranscriptAnchor?
         /// 사용자가 대화를 끌기 시작해 스크롤이 아직 멈추지 않았습니다.
         var isInteracting = false
+        /// 초점을 받은 편집기의 턴입니다. 지연 목록이 다시 그린 편집기는 초점을 다시 가져가지 않습니다.
+        var focusedEditor: Int64?
+        /// 편집기에 초점이 있습니다. 아래 입력칸을 쓰는 동안은 편집기로 끌어가지 않습니다.
+        var isEditorFocused = false
+    }
+
+    @ViewBuilder
+    private func response(_ turn: ChatTurn) -> some View {
+        if !turn.aiOutput.isBlank {
+            ChatAIOutput(content: turn.aiOutput, endingName: turn.reachedEnding, onOpenImage: onOpenImage)
+        }
+        if turn.id == regenerableTurnId {
+            ChatTurnActionRow(isLocked: isLocked) { onTurn(.regenerate(turnId: turn.id)) }
+        }
     }
 
     @ViewBuilder
@@ -241,14 +288,30 @@ struct ChatTranscript: View {
         case .turn(let turn):
             // 비어 있는 입력이나 응답은 빈 밴드와 여백을 남기지 않도록 그리지 않습니다.
             VStack(spacing: 0) {
-                if !turn.userInput.isBlank { ChatUserBand(text: turn.userInput) }
-                if !turn.aiOutput.isBlank {
-                    ChatAIOutput(content: turn.aiOutput, endingName: turn.reachedEnding, onOpenImage: onOpenImage)
+                if !turn.userInput.isBlank {
+                    ChatUserBand(text: turn.userInput) {
+                        ChatEditButton(isLocked: isLocked) { onTurn(.edit(turnId: turn.id)) }
+                    }
                 }
-                if turn.id == regenerableTurnId {
-                    ChatTurnActionRow(isLocked: isLocked) { onRegenerate(turn.id) }
-                }
+                response(turn)
             }
+        case .editor(let turn):
+            ChatTurnEditor(
+                turnId: turn.id,
+                original: turn.userInput,
+                draft: editing?.draft ?? turn.userInput,
+                isLocked: isLocked,
+                focusesOnAppear: memory.focusedEditor != turn.id,
+                endEditingRequest: endEditingRequest,
+                onFocusChange: { focused in
+                    if focused { memory.focusedEditor = turn.id }
+                    memory.isEditorFocused = focused
+                    onEditorFocusChange(focused)
+                },
+                onIntent: onTurn
+            )
+        case .response(let turn):
+            response(turn)
         case .generation(let generation):
             ChatGenerationBlock(generation: generation, onOpenImage: onOpenImage)
         case .regenerating(let turn, let generation):
@@ -263,19 +326,35 @@ struct ChatTranscript: View {
 }
 
 /// 사용자 입력입니다. 말풍선이 아니라 화면 폭을 다 쓰는 밴드이며 AI 응답과는 바탕으로만 가릅니다.
-struct ChatUserBand: View {
+/// 확정 턴은 본문 아래 오른쪽에 입력 수정 버튼을 둡니다.
+struct ChatUserBand<Action: View>: View {
     @Environment(\.manyakTheme) private var theme
 
     let text: String
+    @ViewBuilder let action: () -> Action
 
     var body: some View {
-        ManyakEmphasizedText(text, style: theme.typography.bodyReading)
-            .foregroundStyle(theme.colors.text)
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, theme.spacing.gutter)
-            .padding(.vertical, theme.spacing.passage)
-            .background(theme.colors.backgroundNeutral)
+        VStack(alignment: .trailing, spacing: 0) {
+            ManyakEmphasizedText(text, style: theme.typography.bodyReading)
+                .foregroundStyle(theme.colors.text)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, theme.spacing.gutter)
+            if Action.self != EmptyView.self {
+                // 버튼은 본문 여백보다 안쪽이라 글리프가 아니라 눌리는 사각형이 오른쪽 끝에 섭니다.
+                action()
+                    .padding(.trailing, theme.spacing.component)
+                    .padding(.top, theme.spacing.passage)
+            }
+        }
+        .padding(.vertical, theme.spacing.passage)
+        .background(theme.colors.backgroundNeutral)
+    }
+}
+
+extension ChatUserBand where Action == EmptyView {
+    init(text: String) {
+        self.init(text: text) { EmptyView() }
     }
 }
 
