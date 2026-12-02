@@ -111,9 +111,9 @@ struct ChatTourStoreTests {
         #expect(tourEvents.isEmpty)
     }
 
-    @Test("서버가 응답을 만들고 있는 방은 이어받는 동안 열지 않는다")
+    @Test("서버가 응답을 만들고 있는 방은 이어받는 동안 투어를 열지 않고 보이지 않은 추천 안내를 기록하지 않는다")
     func generatingRoomSkips() async {
-        let preferences = FakeChatPreferences(tourSeen: false)
+        let preferences = FakeChatPreferences(tourSeen: false, choicesHintSeen: false)
         let generating = GeneratingTurn(kind: .continue, userInput: "입력", targetTurnId: nil, generationId: "g")
         let store = await opened(chatDetail(generating: generating), preferences: preferences)
         #expect(await waitUntil { store.state.isGenerating })
@@ -121,6 +121,7 @@ struct ChatTourStoreTests {
         await store.awaitDispatchedEvents()
         #expect(store.state.tour == nil)
         #expect(preferences.tourMarks == 0)
+        #expect(preferences.hintMarks == 0)
     }
 
     // MARK: 스텝과 종료

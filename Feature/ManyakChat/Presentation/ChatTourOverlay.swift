@@ -9,6 +9,8 @@ import SwiftUI
 @Observable
 final class ChatTourTargets {
     var frames: [ChatTourTarget: CGRect] = [:]
+    /// 지금 스텝이 가리키는 대상입니다. 가로로 밀리는 도구 줄이 이 대상을 화면 안으로 옮깁니다.
+    var focused: [ChatTourTarget] = []
 }
 
 extension EnvironmentValues {
@@ -64,6 +66,10 @@ struct ChatTourOverlay: View {
             }
         }
         .accessibilityAction(.escape) { onIntent(.skip) }
+        .onChange(of: tour.current, initial: true) { _, current in
+            targets.focused = current.map { tour.steps[$0].targets } ?? []
+        }
+        .onDisappear { targets.focused = [] }
         .task(id: window) {
             // 창 크기를 잰 뒤 첫 스텝을 고릅니다. 같은 방에서 다시 그려도 이미 고른 스텝은 그대로 둡니다.
             guard tour.current == nil, window != .zero else { return }
@@ -217,13 +223,19 @@ private struct ChatTourCard: View {
         VStack(alignment: .leading, spacing: theme.spacing.component) {
             ViewThatFits(in: .vertical) {
                 message
+                // 큰 글자에서 남은 높이를 넘으면 설명을 스크롤로 보이고, 더 있다는 것을 막대로 한 번 알립니다.
                 ScrollView { message }
+                    .scrollIndicatorsFlash(onAppear: true)
             }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: theme.spacing.inline) {
                     dots
                     Spacer(minLength: theme.spacing.compact)
-                    buttons
+                    HStack(spacing: theme.spacing.inline) { buttons }
+                }
+                VStack(alignment: .trailing, spacing: theme.spacing.compact) {
+                    dots.frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: theme.spacing.inline) { buttons }
                 }
                 VStack(alignment: .trailing, spacing: theme.spacing.compact) {
                     dots.frame(maxWidth: .infinity, alignment: .leading)
@@ -272,18 +284,21 @@ private struct ChatTourCard: View {
     }
 
     /// 건너뛰기는 바탕 없는 글자 버튼, 다음과 완료는 작은 주 버튼입니다. 둘 다 터치 영역은 44pt입니다.
+    /// 줄을 바꾸지 않아 폭이 모자라면 위의 `ViewThatFits`가 다음 배치로 넘어갑니다.
+    @ViewBuilder
     private var buttons: some View {
-        HStack(spacing: theme.spacing.inline) {
-            Button(action: onSkip) {
-                Text(ChatText.tourSkip)
-                    .manyakTextStyle(theme.typography.labelSmall)
-                    .foregroundStyle(theme.colors.text)
-                    .padding(.horizontal, theme.spacing.component)
-                    .frame(minHeight: theme.sizes.controlSmall)
-                    .manyakMinimumTouchTarget()
-            }
-            .buttonStyle(.borderless)
-            ManyakButton(hasNext ? ChatText.tourNext : ChatText.tourDone, controlSize: .small, action: onNext)
+        Button(action: onSkip) {
+            Text(ChatText.tourSkip)
+                .manyakTextStyle(theme.typography.labelSmall)
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(theme.colors.text)
+                .padding(.horizontal, theme.spacing.component)
+                .frame(minHeight: theme.sizes.controlSmall)
+                .manyakMinimumTouchTarget()
         }
+        .buttonStyle(.borderless)
+        ManyakButton(hasNext ? ChatText.tourNext : ChatText.tourDone, controlSize: .small, action: onNext)
+            .fixedSize()
     }
 }

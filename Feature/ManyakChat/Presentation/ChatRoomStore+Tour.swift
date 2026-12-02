@@ -65,7 +65,11 @@ extension ChatRoomStore {
     func prepareFirstChatGuides() async {
         await awaitDispatchedEvents()
         guard state.detail?.turns.isEmpty == true else { return }
-        if state.suggestions.showsHint, state.suggestions.hasCandidate, !preferences.choicesHintSeen {
+        // 이어받는 동안은 추천 자리에 진행 표시가 있어 안내가 보이지 않습니다.
+        let showsSuggestions = state.detail?.generatingTurn == nil && !state.isGenerating
+        if showsSuggestions, state.suggestions.showsHint, state.suggestions.hasCandidate,
+            !preferences.choicesHintSeen
+        {
             preferences.markChoicesHintSeen()
         }
         guard tourUnseen, !isRunning(Work.tour) else { return }
@@ -80,7 +84,9 @@ extension ChatRoomStore {
     /// 다음 새 채팅에서 다시 판정합니다. 열면 끝까지 보지 않고 나가도 다시 열지 않도록 그 순간 기록합니다.
     private func openTour() async {
         await awaitDispatchedEvents()
-        guard tourUnseen, state.tour == nil, state.content == .room, state.detail?.turns.isEmpty == true,
+        // 기다리는 사이 외부 진입이 판정을 취소했으면 열지 않습니다.
+        guard !Task.isCancelled, tourUnseen, state.tour == nil, state.content == .room,
+            state.detail?.turns.isEmpty == true,
             !state.isGenerating, !isRunning(Work.generation), state.settings.sheet == nil, !state.hasOtherPresentation
         else { return }
         tourUnseen = false

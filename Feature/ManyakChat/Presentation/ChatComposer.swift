@@ -12,6 +12,7 @@ import SwiftUI
 struct ChatComposer: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.chatTourTargets) private var tourTargets
     @State private var blockTexts: [Int: String] = [:]
     @State private var plainText = ""
     @State private var plainSelection: TextSelection?
@@ -277,7 +278,19 @@ struct ChatComposer: View {
     }
 
     /// 작성 칩과 설정 버튼의 가로 스크롤 줄입니다. 밀 수 있는 쪽 끝을 흐립니다.
+    ///
+    /// 큰 글자에서는 설정 버튼이 줄 밖으로 밀리므로 투어가 가리키는 버튼을 화면 안으로 옮깁니다.
     private var chipScroll: some View {
+        ScrollViewReader { proxy in
+            chipRow
+                .onChange(of: tourTargets?.focused ?? []) { _, focused in
+                    guard let target = focused.first else { return }
+                    withAnimation { proxy.scrollTo(target) }
+                }
+        }
+    }
+
+    private var chipRow: some View {
         ScrollView(.horizontal) {
             HStack(spacing: theme.spacing.compact) { chips }
                 // 넓힌 터치 영역이 스크롤 영역 밖으로 잘리지 않을 만큼 띄웁니다.
@@ -322,13 +335,16 @@ struct ChatComposer: View {
         }
         .disabled(isLocked || (draft.mode == .block && !draft.canAddBlock))
         .chatTourTarget(.situation)
+        .id(ChatTourTarget.situation)
         if draft.mode == .block {
             ChatComposerChip(ChatText.addDialogue) { onIntent(.addBlock(.dialogue)) }
                 .disabled(isLocked || !draft.canAddBlock)
                 .chatTourTarget(.dialogue)
+                .id(ChatTourTarget.dialogue)
         }
         ChatSettingsButton(action: onSettings)
             .chatTourTarget(.settings)
+            .id(ChatTourTarget.settings)
     }
 
     private var sendButton: some View {
