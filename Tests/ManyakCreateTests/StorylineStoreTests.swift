@@ -315,10 +315,12 @@ struct StorylineStoreTests {
     @Test("결과 기록으로 이어 가면 저장한 탭을 열고 기준 version을 이어 쓴다")
     func resumeResult() async {
         _ = await repository.saveResult(
+            StorylineSessionResult(
+                generation: Fixture.generation,
+                command: Fixture.command,
+                progress: CreationProgress(activeStorylineIndex: 1, artStyle: "WEBTOON")
+            ),
             draftId: "d1",
-            generation: Fixture.generation,
-            command: Fixture.command,
-            progress: CreationProgress(activeStorylineIndex: 1, artStyle: "WEBTOON"),
             serverDraftVersion: 7
         )
         let (store, _) = makeStore(resume: .device)

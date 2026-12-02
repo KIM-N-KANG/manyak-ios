@@ -551,6 +551,61 @@
         }
       }
     },
+    "chat_room_fork": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "여기서 새 채팅"
+          }
+        }
+      }
+    },
+    "chat_room_fork_confirm_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작하기"
+          }
+        }
+      }
+    },
+    "chat_room_fork_confirm_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 채팅은 그대로 두고 이 장면까지 복사해서 시작해요"
+          }
+        }
+      }
+    },
+    "chat_room_fork_confirm_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "여기서 새 채팅을 시작할까요?"
+          }
+        }
+      }
+    },
+    "chat_room_fork_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 채팅을 시작하지 못했어요"
+          }
+        }
+      }
+    },
     "chat_room_load_error": {
       "extractionState": "manual",
       "localizations": {

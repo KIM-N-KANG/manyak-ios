@@ -26,8 +26,10 @@ public enum AdditionalInfoIntent: Sendable {
 public enum AdditionalInfoEffect: Equatable, Sendable {
     /// 추가 정보 라우트를 걷고 아래의 스토리라인 단계로 돌아갑니다. 고른 스토리라인을 찾지 못했을 때도 씁니다.
     case returnToStoryline
-    /// 입력을 마치고 완성을 눌렀습니다. 입력은 간편 제작 세션의 진행에 있습니다.
+    /// 완성 요청을 기기에 남기고 보냈습니다. 결과는 제작 탭이 보입니다.
     case complete(draftId: String)
+    /// 완성 요청을 기기에 남기지 못해 보내지 않았습니다. 입력은 그대로입니다.
+    case completionFailed
     case draftNotice(DraftSaveNotice)
     case close
 }
@@ -57,7 +59,7 @@ public final class AdditionalInfoStore: MviStore<
 
     private let draftId: String
     private let storylineIndex: Int
-    private let records: any SimpleDraftRecords
+    private let records: any AdditionalInfoRecords
     private let artStyleSource: any ArtStyleCatalogSource
     private let sessions: SimpleCreationSessions
     private let policy: any CreditPolicyAccess
@@ -96,7 +98,7 @@ public final class AdditionalInfoStore: MviStore<
     init(
         draftId: String,
         storylineIndex: Int,
-        records: any SimpleDraftRecords,
+        records: any AdditionalInfoRecords,
         artStyles: any ArtStyleCatalogSource,
         sessions: SimpleCreationSessions,
         policy: any CreditPolicyAccess,
@@ -130,6 +132,8 @@ public final class AdditionalInfoStore: MviStore<
     }
 
     public override func handle(_ intent: AdditionalInfoIntent) async {
+        // 완성 요청을 남기는 동안 바꾼 입력은 요청 행에 담기지 않으니 받지 않습니다. 닫기도 그 요청의 결과를 기다립니다.
+        if isLeaving, intent.editsOrLeaves { return }
         switch intent {
         case .appeared:
             appeared()
@@ -204,14 +208,15 @@ public final class AdditionalInfoStore: MviStore<
 
     /// 세션이 비었으면 기기 기록의 결과로 채웁니다. 결과가 없으면 스토리라인 단계가 기록을 다시 판정합니다.
     private func restore(output: MviOutput<AdditionalInfoEvent, AdditionalInfoEffect>) async {
-        if case .result(let generation, let command, let progress, let version) = await records.storylineRecord(
-            draftId: draftId
-        ), result == nil {
+        if case .result(let generation, let command, let progress, let completion, let version) =
+            await records.storylineRecord(draftId: draftId), result == nil
+        {
             sessions.serverDraftVersion = version
             result = StorylineSessionResult(
                 generation: generation,
                 command: command,
-                progress: progress.clampingActiveIndex(to: generation)
+                progress: progress.clampingActiveIndex(to: generation),
+                completion: completion
             )
             sessions.markStorylinesSaved(draftId: draftId)
         }
@@ -292,6 +297,9 @@ public final class AdditionalInfoStore: MviStore<
         result?.progress.visibility = state.visibilityValue
     }
 
+    /// 앞에 선 임시 저장이 끝난 뒤 완성 요청을 기기에 남기고 보냅니다. 남기지 못하면 보내지 않고 입력을 그대로 둡니다.
+    ///
+    /// 명령은 세션 결과에 먼저 적어, 남기지 못해 다시 누르거나 나중에 이어 와도 같은 입력이면 같은 요청이 됩니다.
     private func complete() async {
         await awaitDispatchedEvents()
         guard state.phase == .loaded, !isLeaving else { return }
@@ -299,7 +307,35 @@ public final class AdditionalInfoStore: MviStore<
             dispatch(.artStyleRequired)
             return
         }
-        emit(.complete(draftId: draftId))
+        guard var submitted = result, submitted.generation.storylines.indices.contains(storylineIndex) else { return }
+        // 이프 부족 사전 확인은 이프 부족 안내 작업이 이 자리에 더합니다.
+        let command = StoryCompletionCommand(
+            reusing: submitted.completion,
+            simpleCreationId: submitted.generation.simpleCreationId,
+            storylineId: submitted.generation.storylines[storylineIndex].id,
+            additionalInfos: state.completionInfos,
+            artStyle: state.artStyle,
+            visibility: state.isPublic
+                ? StoryCompletionCommand.publicVisibility : StoryCompletionCommand.privateVisibility,
+            draftId: draftId
+        )
+        submitted.completion = command
+        result = submitted
+        isLeaving = true
+        dispatch(.submittingChanged(true))
+        analytics.track(.storyCompletionRequested(creationId: command.simpleCreationId))
+        let (records, submission) = (records, submitted)
+        let submittedNow = await sessions.submitCompletion(draftId: draftId) { version in
+            await records.submitCompletion(submission, command: command, serverDraftVersion: version)
+        }
+        if submittedNow {
+            emit(.complete(draftId: draftId))
+        } else {
+            isLeaving = false
+            dispatch(.submittingChanged(false))
+            analytics.track(.completeErrorShown(stage: "story"))
+            emit(.completionFailed)
+        }
     }
 
     // MARK: 임시 저장
@@ -339,5 +375,17 @@ public final class AdditionalInfoStore: MviStore<
         result?.progress.additionalInfoInputs = []
         result?.progress.selectedRecommendations = []
         emit(.returnToStoryline)
+    }
+}
+
+extension AdditionalInfoIntent {
+    fileprivate var editsOrLeaves: Bool {
+        switch self {
+        case .toggleRecommendation, .addInput, .editInput, .removeInput, .selectArtStyle, .setPublic, .reselect, .close:
+            true
+        case .appeared, .retryArtStyles, .complete, .confirmReselect, .dismissReselect, .saveDraft, .enteredBackground,
+            .resolveDraftConflict:
+            false
+        }
     }
 }

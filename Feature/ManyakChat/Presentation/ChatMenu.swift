@@ -17,6 +17,8 @@ struct ChatRoomMenu: View {
     /// 참조 스토리가 있을 때만 새 채팅과 신고를 둡니다.
     let hasStory: Bool
     let menu: ChatMenuState
+    /// 포크한 방이 쌓이는 중에는 방을 바꾸는 새 채팅과 삭제를 막습니다.
+    let isForking: Bool
     let onIntent: (ChatMenuIntent) -> Void
 
     var body: some View {
@@ -28,7 +30,7 @@ struct ChatRoomMenu: View {
             Section {
                 if hasStory {
                     item(ChatText.newChat, icon: .commentPlus) { onIntent(.newChat) }
-                        .disabled(menu.isStartingNewChat)
+                        .disabled(menu.isStartingNewChat || isForking)
                 }
                 item(ChatText.share, icon: .share) { onIntent(.share) }
                     .disabled(menu.isSharing)
@@ -38,7 +40,7 @@ struct ChatRoomMenu: View {
             }
             Section {
                 item(ChatText.delete, icon: .delete, role: .destructive) { onIntent(.delete) }
-                    .disabled(menu.isStartingNewChat)
+                    .disabled(menu.isStartingNewChat || isForking)
             }
         } label: {
             Image(ManyakIcon.moreHorizontal)

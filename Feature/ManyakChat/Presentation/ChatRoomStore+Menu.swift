@@ -167,9 +167,9 @@ extension ChatRoomStore {
 
     /// 성공하면 이 방이 새 방으로 바뀌므로 진행 표시를 풀지 않습니다.
     private func startNewChat() {
-        guard let detail = state.detail, detail.hasStory, let storyId = detail.storyId, !state.menu.isDeleting else {
-            return
-        }
+        guard let detail = state.detail, detail.hasStory, let storyId = detail.storyId, !state.menu.isDeleting,
+            !state.isForking
+        else { return }
         let starter = menuServices.starter
         let started = launch(Work.newChat) { output throws(CancellationError) in
             switch try await starter.startChat(storyId: storyId, startSettingId: nil, personaId: nil) {
@@ -207,9 +207,9 @@ extension ChatRoomStore {
         dispatch(.menu(.shareChanged(inProgress: true)))
     }
 
-    /// 새 채팅이 방을 바꾸는 중에 지우면 어느 쪽이 먼저 끝나도 남은 쪽 결과를 알릴 수 없어 막습니다.
+    /// 새 채팅이나 포크가 방을 바꾸는 중에 지우면 어느 쪽이 먼저 끝나도 남은 쪽 결과를 알릴 수 없어 막습니다.
     private var canDelete: Bool {
-        !state.menu.isDeleting && !state.menu.isStartingNewChat
+        !state.menu.isDeleting && !state.menu.isStartingNewChat && !state.isForking
     }
 
     /// 진행 중인 생성은 끊지 않습니다. 삭제가 실패하면 방을 그대로 이어 써야 하기 때문입니다.

@@ -83,6 +83,14 @@ extension AnalyticsEvent {
         )
     }
 
+    /// 여기서 새 채팅 버튼입니다. 턴 번호는 포크할 턴의 순번입니다. 확인과 성공은 따로 보내지 않습니다.
+    static func chatForkButtonClicked(chatId: String, turnNumber: Int) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_chat_forkButton_clicked",
+            ["chat_id": .string(chatId), "turn_number": .int(turnNumber)]
+        )
+    }
+
     /// 메뉴의 공유하기입니다. 턴 번호는 지금 확정 턴 수입니다.
     static func chatShareButtonClicked(chatId: String, turnNumber: Int) -> AnalyticsEvent {
         AnalyticsEvent(

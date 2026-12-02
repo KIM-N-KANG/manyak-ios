@@ -344,10 +344,15 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
             switch record {
             case .generating(_, let version):
                 sessions.serverDraftVersion = version
-            case .result(let generation, let command, let progress, let version):
+            case .result(let generation, let command, let progress, let completion, let version):
                 sessions.serverDraftVersion = version
                 sessions.updateStorylines(
-                    StorylineSessionResult(generation: generation, command: command, progress: progress),
+                    StorylineSessionResult(
+                        generation: generation,
+                        command: command,
+                        progress: progress,
+                        completion: completion
+                    ),
                     draftId: draftId
                 )
                 sessions.markStorylinesSaved(draftId: draftId)

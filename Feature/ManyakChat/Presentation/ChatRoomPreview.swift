@@ -58,7 +58,7 @@
                     ),
                     policies: PreviewCreditData(),
                     menu: ChatRoomMenuServices(
-                        actions: PreviewMenu(),
+                        actions: PreviewMenu(forkFails: defaults.bool(forKey: "chatPreviewFails")),
                         starter: PreviewMenu(),
                         attendance: PreviewMenu(),
                         transactions: PreviewMenu(),
@@ -390,14 +390,27 @@
     }
 
     /// 메뉴의 서버 요청입니다. 내역은 한 페이지를 주고 나머지 요청은 진행 중 모양을 캡처하도록 끝나지 않습니다.
+    /// 포크는 `-chatPreviewFails YES`면 1초 뒤 실패합니다.
     private struct PreviewMenu: ChatMenuActions, ChatStarter, AttendanceClaimer, CreditTransactionReader, StoryReporting
     {
+        var forkFails = false
+
         func deleteChat(id: String) async throws(CancellationError) -> DomainResult<Void> {
             try await Self.never()
         }
 
         func createShare(chatId: String) async throws(CancellationError) -> DomainResult<String> {
             try await Self.never()
+        }
+
+        func forkChat(chatId: String, turnId: Int64) async throws(CancellationError) -> DomainResult<String> {
+            guard forkFails else { return try await Self.never() }
+            do {
+                try await Task.sleep(for: .seconds(1))
+            } catch {
+                throw CancellationError()
+            }
+            return .failure(.unknown)
         }
 
         func startChat(

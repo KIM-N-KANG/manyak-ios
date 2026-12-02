@@ -27,11 +27,12 @@ public protocol StorylineRequests: Sendable {
 enum StorylineRecord: Equatable, Sendable {
     /// 생성 요청을 보냈고 결과를 아직 받지 못했습니다.
     case generating(StorylineGenerationCommand, serverDraftVersion: Int64?)
-    /// 생성 결과와 그 결과를 만든 요청입니다.
+    /// 생성 결과와 그 결과를 만든 요청입니다. `completion`은 확정 실패에서 되돌린 완성 요청입니다.
     case result(
         StorylineGeneration,
         command: StorylineGenerationCommand,
         progress: CreationProgress,
+        completion: StoryCompletionCommand? = nil,
         serverDraftVersion: Int64?
     )
 }
@@ -45,13 +46,7 @@ protocol StorylineRecords: AnyObject, Sendable {
         command: StorylineGenerationCommand,
         serverDraftVersion: Int64?
     ) async -> Bool
-    func saveResult(
-        draftId: String,
-        generation: StorylineGeneration,
-        command: StorylineGenerationCommand,
-        progress: CreationProgress,
-        serverDraftVersion: Int64?
-    ) async -> Bool
+    func saveResult(_ result: StorylineSessionResult, draftId: String, serverDraftVersion: Int64?) async -> Bool
     func removeDraftRecord(draftId: String) async -> Bool
 }
 
@@ -113,3 +108,18 @@ protocol SimpleDraftStorage: AnyObject, Sendable {
 
 /// 스토리라인과 추가 정보 단계가 쓰는 기기 기록과 초안 저장입니다.
 typealias SimpleDraftRecords = StorylineRecords & SimpleDraftStorage
+
+/// 추가 정보 단계가 완성 요청을 남기고 보내는 통로입니다.
+@MainActor
+protocol CompletionSubmission: AnyObject, Sendable {
+    /// 요청 행을 저장하고 그 초안(`command.draftId`)의 편집 행을 지운 뒤 보냅니다. 응답은 기다리지 않습니다.
+    /// 저장하지 못하면 보내지 않고 `false`입니다.
+    func submitCompletion(
+        _ result: StorylineSessionResult,
+        command: StoryCompletionCommand,
+        serverDraftVersion: Int64?
+    ) async -> Bool
+}
+
+/// 추가 정보 단계의 기기 기록, 초안 저장과 완성 요청입니다.
+typealias AdditionalInfoRecords = SimpleDraftRecords & CompletionSubmission
