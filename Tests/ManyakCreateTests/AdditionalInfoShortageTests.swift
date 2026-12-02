@@ -161,6 +161,25 @@ struct AdditionalInfoShortageTests {
         #expect(try await database.completionRequests(ownerId: "a").isEmpty)
     }
 
+    @Test("충전 저장을 기다리는 사이 외부 진입이 오면 저장은 끝내되 떠나지 않고 시트만 닫아 퍼널을 계속 쓴다")
+    func externalEntryCancelsChargeWhileSaving() async {
+        let (store, effects) = await shortStore()
+        serverDrafts.saveDelay = .milliseconds(300)
+        store.send(.shortage(.charge))
+        #expect(await waitUntil { store.state.shortage.sheet?.phase == .charging })
+        store.send(.dismissForExternalEntry)
+
+        #expect(await waitUntil { !store.state.shortage.isPresented })
+        #expect(await waitUntil { serverDrafts.saved.count == 1 })
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(!effects.received.contains(.openCreditCharge))
+        #expect(sessions.storylines(draftId: "d1") != nil)
+        store.send(.editInput(id: 0, text: "부산이 배경"))
+        #expect(await waitUntil { store.state.inputs.map(\.text) == ["부산이 배경"] })
+        store.send(.close)
+        #expect(await waitUntil { effects.received.contains(.close) })
+    }
+
     @Test("저장이 실패하면 알리고 시트를 두며, 충돌이면 시트를 닫고 확인을 연다. 둘 다 떠나지 않고 입력을 둔다")
     func chargeKeepsSheetWhenSaveFails() async {
         let (store, effects) = await shortStore()

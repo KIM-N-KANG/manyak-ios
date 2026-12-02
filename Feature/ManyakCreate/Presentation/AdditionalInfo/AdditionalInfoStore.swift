@@ -185,7 +185,10 @@ public final class AdditionalInfoStore: MviStore<
         case .shortage(let intent):
             await handleShortage(intent)
         case .dismissForExternalEntry:
-            await handleShortage(.dismissForExternalEntry)
+            // 앞 Intent를 기다리는 사이 충전 이동이 끝나면 방금 연 목적지를 걷어 내므로 바로 취소합니다.
+            shortageController.handle(.dismissForExternalEntry, state: state.shortage, store: self) {
+                _ throws(CancellationError) in false
+            }
         }
     }
 
@@ -335,7 +338,6 @@ public final class AdditionalInfoStore: MviStore<
         guard var submitted = result, submitted.generation.storylines.indices.contains(storylineIndex) else { return }
         // 서버도 402로 막지만 그 응답은 제작 탭으로 떠난 뒤에 와서 퍼널 안에서 알릴 수 없습니다.
         if isKnownCreditShort {
-            analytics.track(.createShortageShown)
             await handleShortage(.open)
             return
         }
@@ -381,25 +383,33 @@ public final class AdditionalInfoStore: MviStore<
 
     private func handleShortage(_ intent: CreditShortageIntent) async {
         await awaitDispatchedEvents()
+        let isIdle = state.shortage.sheet?.isBusy == false
         switch intent {
-        case .charge: analytics.track(.createShortageChargeClicked)
-        case .claimAttendance: analytics.track(.createShortageAttendanceClicked)
-        case .open, .close, .dismissForExternalEntry: break
+        case .open where !state.shortage.isPresented: analytics.track(.createShortageShown)
+        case .charge where isIdle: analytics.track(.createShortageChargeClicked)
+        case .claimAttendance where isIdle: analytics.track(.createShortageAttendanceClicked)
+        default: break
         }
         shortageController.handle(intent, state: state.shortage, store: self) {
             [weak self] output throws(CancellationError) in
-            await self?.leaveForCharge(output: output) ?? false
+            try await self?.leaveForCharge(output: output) ?? false
         }
     }
 
     /// 임시 저장 버튼과 같은 저장을 기다려 남았을 때만 퍼널을 떠납니다. 떠나면 편집 상태는 버리고 남긴 초안만
     /// 제작 탭의 초안 카드로 이어 갑니다. 실패와 충돌은 버튼 저장처럼 알리고 퍼널에 남습니다. 충돌 확인을 띄우려고
     /// 시트를 닫는 일은 reduce가 합니다.
-    private func leaveForCharge(output: MviOutput<AdditionalInfoEvent, AdditionalInfoEffect>) async -> Bool {
+    private func leaveForCharge(
+        output: MviOutput<AdditionalInfoEvent, AdditionalInfoEffect>
+    ) async throws(CancellationError) -> Bool {
         guard state.phase == .loaded, !isLeaving else { return false }
-        switch await sessions.saveStorylines(draftId: draftId, storage: records) {
+        let hasChanges = sessions.hasUnsavedStorylines(draftId: draftId)
+        let saved = await sessions.saveStorylines(draftId: draftId, storage: records)
+        // 저장은 취소돼도 끝까지 갑니다. 외부 진입이 이동을 취소했으면 남은 초안만 두고 퍼널에 머뭅니다.
+        if Task.isCancelled { throw CancellationError() }
+        switch saved {
         case .saved:
-            analytics.track(.createDraftSaved(step: "additional-info"))
+            if hasChanges { analytics.track(.createDraftSaved(step: "additional-info")) }
             isLeaving = true
             sessions.leave(draftId: draftId)
             await output.emit(.openCreditCharge)
