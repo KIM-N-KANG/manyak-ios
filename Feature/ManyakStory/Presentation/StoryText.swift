@@ -27,6 +27,8 @@ enum StoryDetailText {
     static var unlike: String { String(localized: "story_detail_unlike", bundle: .module) }
     static var likeFailed: String { String(localized: "story_detail_like_failed", bundle: .module) }
     static var options: String { String(localized: "story_detail_options", bundle: .module) }
+    static var kindMine: String { String(localized: "story_detail_kind_mine", bundle: .module) }
+    static var kindStory: String { String(localized: "story_detail_kind_story", bundle: .module) }
     static var edit: String { String(localized: "story_edit_action", bundle: .module) }
     static var delete: String { String(localized: "studio_story_delete", bundle: .module) }
     static var deleteTitle: String { String(localized: "studio_delete_dialog_title", bundle: .module) }

@@ -19,6 +19,7 @@ public struct StoryDetailScreen: View {
     @State private var barHeight: CGFloat = 0
     /// 표지 그림을 받지 못한 주소입니다. 받지 못한 표지는 뷰어로 열지 않습니다.
     @State private var failedCoverURL: URL?
+    @State private var isOptionsPresented = false
     private let onEdit: (String) -> Void
     private let onDeleted: () -> Void
     private let onOpenChat: (String) -> Void
@@ -55,35 +56,49 @@ public struct StoryDetailScreen: View {
             .toolbar {
                 if state.detail != nil {
                     ToolbarItem(placement: .topBarTrailing) {
-                        StoryDetailOptionsMenu(isOwner: state.detail?.isOwner == true) {
-                            store.send(.chooseOption($0))
+                        ManyakToolbarButton(.moreHorizontal, accessibilityName: StoryDetailText.options) {
+                            isOptionsPresented = true
                         }
                         .disabled(state.isDeleting)
                     }
                 }
             }
-            // 시스템 하단 막대입니다. 본문이 막대 아래로 들어가면 시스템이 가장자리 효과를 그립니다.
+            // 고른 항목은 시트가 다 닫힌 뒤 처리하므로 신고 시트나 삭제 확인과 겹치지 않습니다.
+            .manyakOptionsSheet(
+                isPresented: $isOptionsPresented,
+                kind: state.detail?.isOwner == true ? StoryDetailText.kindMine : StoryDetailText.kindStory,
+                title: state.detail?.title ?? "",
+                options: StoryDetailOptions.options(isOwner: state.detail?.isOwner == true),
+                onChoose: { store.send(.chooseOption($0)) }
+            )
+            // 시스템 하단 막대입니다. 본문이 막대 아래로 들어가면 시스템이 hard 가장자리 효과로 막대 바탕을 깝니다.
             .safeAreaBar(edge: .bottom, spacing: 0) {
                 if let detail = state.detail {
-                    HStack(spacing: theme.spacing.gutter) {
+                    HStack(spacing: theme.spacing.component) {
                         if state.canLike {
                             StoryLikeButton(isLiked: detail.isLiked, isEnabled: !state.isTogglingLike) {
                                 store.send(.toggleLike)
                             }
                         }
                         // 이 버튼은 바로 만들지 않고 시트를 엽니다. 진행 표시는 시트 안 버튼에 둡니다.
-                        ManyakButton(StoryDetailText.startChat, fillsWidth: true) { store.send(.openStartSheet) }
-                            // 채팅방으로 넘어가는 동안에는 시트를 다시 열지 않습니다.
-                            .disabled(state.isStartingChat)
+                        ManyakButton(StoryDetailText.startChat, fillsWidth: true, controlSize: .extraLarge) {
+                            store.send(.openStartSheet)
+                        }
+                        // 채팅방으로 넘어가는 동안에는 시트를 다시 열지 않습니다.
+                        .disabled(state.isStartingChat)
                     }
                     .padding(.horizontal, theme.spacing.gutter)
-                    .padding(.bottom, theme.spacing.gutter)
+                    .padding(.vertical, theme.spacing.compact)
                 }
             }
             .onAppear { store.send(.appeared) }
             .onChange(of: state.detail != nil) { _, hasDetail in
                 #if DEBUG
                     // 화면 누르기 도구 없이 시작 시트를 확인하도록 `-storyDetailOpenStartSheet <persona|startSetting|closed>`로 엽니다.
+                    // `-storyDetailOpenOptions YES`는 더보기 옵션 시트를 엽니다.
+                    if hasDetail, UserDefaults.standard.bool(forKey: "storyDetailOpenOptions") {
+                        isOptionsPresented = true
+                    }
                     if hasDetail, let row = UserDefaults.standard.string(forKey: "storyDetailOpenStartSheet") {
                         store.send(.openStartSheet)
                         if row == "persona" { store.send(.toggleSheetRow(.persona)) }
@@ -170,8 +185,9 @@ public struct StoryDetailScreen: View {
                 }
                 // 표지는 상태 바와 막대 아래까지 채웁니다. 막대 위 가장자리 효과는 앱 루트가 지정한 soft 모양입니다.
                 .ignoresSafeArea(edges: .top)
-                // 막대 아래로 들어가는 본문은 위쪽 막대와 같은 soft 모양으로 흐립니다. 자동이면 경계선이 있는 hard가 됩니다.
-                .scrollEdgeEffectStyle(.soft, for: .bottom)
+                // 하단 막대 뒤는 경계선이 있는 hard 모양으로 본문을 가립니다. soft면 그림 위에서 버튼 바탕이 비쳐
+                // 좋아요 하트가 묻힙니다.
+                .scrollEdgeEffectStyle(.hard, for: .bottom)
                 .defaultScrollAnchor(Self.debugInitialAnchor)
             }
         }
