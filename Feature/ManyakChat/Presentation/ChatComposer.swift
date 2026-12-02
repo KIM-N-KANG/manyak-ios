@@ -2,10 +2,10 @@ import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
 
-/// 채팅방 아래의 입력 영역입니다. 메시지 앱처럼 입력칸은 유리 캡슐이고 전송은 원형 버튼입니다.
+/// 채팅방 아래의 입력 영역입니다. AI 채팅 앱처럼 둥근 입력 상자 하나에 입력과 도구 줄을 함께 담습니다.
 ///
-/// 블럭 입력은 칸마다 캡슐이 따로이고 그 아래 줄에 작성 버튼과 전송 버튼을 둡니다. 일반 입력은 작성 버튼 줄 아래에
-/// 입력칸과 전송 버튼을 나란히 둡니다.
+/// 상자 위쪽은 블럭 입력이면 칸 목록, 일반 입력이면 입력칸입니다. 아래쪽 도구 줄은 두 모드가 같아서 왼쪽에 작성 버튼과
+/// 설정, 오른쪽 끝에 비용과 전송을 둡니다(Android 배치). 입력 영역 바탕은 불투명이라 대화가 비쳐 보이지 않습니다.
 ///
 /// 입력칸은 화면 안의 글자를 기준으로 그리고 바뀔 때마다 Store에 알립니다. Store가 내용을 통째로 바꾸면(`revision`)
 /// 그때만 Store의 글자를 받아 한글 조합 중인 글자를 덮어쓰지 않습니다. 키보드의 줄바꿈은 줄바꿈이고 전송은 버튼으로만 합니다.
@@ -18,6 +18,8 @@ struct ChatComposer: View {
     @State private var appliedRevision: Int?
     /// 블럭 목록 내용의 높이입니다. 최대 높이까지만 목록을 키우고 넘치면 목록 안에서 스크롤합니다.
     @State private var blockListHeight: CGFloat = 0
+    /// 작성 칩 줄이 앞뒤로 더 밀 수 있는지입니다. 밀 수 있는 쪽 끝을 흐려 옆에 칩이 더 있음을 보입니다.
+    @State private var chipEdges = ChipEdges()
     @FocusState private var focus: ChatComposerFocus?
 
     let draft: ChatComposerDraft
@@ -38,13 +40,18 @@ struct ChatComposer: View {
     let onSend: () -> Void
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
             switch draft.mode {
-            case .block: blockComposer
-            case .plain: plainComposer
+            case .block: blockList
+            case .plain: plainField
             }
+            toolRow
         }
+        .chatInputBox(isFocused: focus != nil)
+        .padding(.horizontal, theme.spacing.gutter)
         .padding(.vertical, theme.spacing.compact)
+        // 대화가 입력 영역 뒤로 비치지 않게 화면 아래 끝까지 불투명한 바탕을 깝니다.
+        .background(theme.colors.surface, ignoresSafeAreaEdges: .bottom)
         .onChange(of: endEditingRequest) { focus = nil }
         .onChange(of: focus != nil) { _, editing in onEditingChange(editing) }
         .onChange(of: draft.revision, initial: true) { _, revision in
@@ -63,52 +70,56 @@ struct ChatComposer: View {
             // 전송으로 잠기면 편집을 끝냅니다.
             if locked { focus = nil }
         }
+        #if DEBUG
+            // `-debugChatFocus YES`는 화면을 누를 도구 없이 키보드가 올라온 입력 영역을 캡처하도록 첫 입력칸에 초점을 줍니다.
+            .task {
+                guard UserDefaults.standard.bool(forKey: "debugChatFocus") else { return }
+                try? await Task.sleep(for: .seconds(1))
+                focus = draft.mode == .plain ? .plain : draft.blocks.first.map { .block($0.id) }
+            }
+        #endif
     }
 
     // MARK: 블럭 입력
 
-    private var blockComposer: some View {
-        VStack(spacing: theme.spacing.compact) {
-            if !draft.blocks.isEmpty {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(spacing: theme.spacing.compact) {
-                            ForEach(draft.blocks) { block in
+    /// 칸 목록입니다. 칸 사이는 구분선으로 나누고, 최대 높이를 넘으면 상자 안에서 스크롤합니다. 칸이 없으면 그리지 않습니다.
+    @ViewBuilder
+    private var blockList: some View {
+        if !draft.blocks.isEmpty {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(draft.blocks) { block in
+                            VStack(spacing: 0) {
+                                if block.id != draft.blocks.first?.id {
+                                    Divider().overlay(theme.colors.border)
+                                }
                                 blockRow(block)
-                                    .id(block.id)
-                                    .transition(.asymmetric(insertion: .move(edge: .bottom), removal: .opacity))
                             }
+                            .id(block.id)
+                            .transition(.asymmetric(insertion: .move(edge: .bottom), removal: .opacity))
                         }
-                        // 칸 추가와 삭제만 움직이고 내용을 통째로 바꿀 때(`revision`)는 칸별 모션 없이 바꿉니다.
-                        .animation(
-                            appliedRevision == draft.revision
-                                ? .easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000) : nil,
-                            value: draft.blocks.map(\.id)
-                        )
-                        // 목록은 화면 폭을 다 쓰고 여백을 안쪽에 둬 유리 둘레의 그림자가 스크롤 영역 끝에서 잘리지 않게 합니다.
-                        .padding(.horizontal, theme.spacing.gutter)
-                        .padding(.vertical, theme.spacing.inline)
-                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { blockListHeight = $0 }
                     }
-                    .scrollBounceBehavior(.basedOnSize)
-                    // 스크롤 영역의 이상 높이는 최대 높이를 넘을 수 있어 잰 내용 높이로 직접 정합니다.
-                    .frame(height: min(blockListHeight, maxInputHeight))
-                    .onChange(of: draft.blocks.last?.id) { old, new in
-                        // 새 칸이 생기면 목록 끝까지 따라 내려갑니다.
-                        guard let new, let old, new > old else { return }
-                        withAnimation(.easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000)) {
-                            proxy.scrollTo(new, anchor: .bottom)
-                        }
+                    // 칸 추가와 삭제만 움직이고 내용을 통째로 바꿀 때(`revision`)는 칸별 모션 없이 바꿉니다.
+                    .animation(
+                        appliedRevision == draft.revision
+                            ? .easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000) : nil,
+                        value: draft.blocks.map(\.id)
+                    )
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { blockListHeight = $0 }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                // 스크롤 영역의 이상 높이는 최대 높이를 넘을 수 있어 잰 내용 높이로 직접 정합니다.
+                .frame(height: min(blockListHeight, maxInputHeight))
+                .onChange(of: draft.blocks.last?.id) { old, new in
+                    // 새 칸이 생기면 목록 끝까지 따라 내려갑니다.
+                    guard let new, let old, new > old else { return }
+                    withAnimation(.easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000)) {
+                        proxy.scrollTo(new, anchor: .bottom)
                     }
                 }
             }
-            HStack(spacing: theme.spacing.compact) {
-                chipRow
-                ChatCostButton(summary: cost)
-                    .padding(.trailing, theme.spacing.inline - theme.spacing.compact)
-                sendButton
-            }
-            .padding(.horizontal, theme.spacing.gutter)
+            Divider().overlay(theme.colors.border)
         }
     }
 
@@ -140,7 +151,9 @@ struct ChatComposer: View {
                     }
                 }
             }
-            .chatInputField()
+            .padding(.leading, theme.spacing.controlHorizontal)
+            .padding(.vertical, theme.spacing.controlVertical)
+            .frame(maxWidth: .infinity, minHeight: theme.sizes.input, alignment: .leading)
             ManyakIconButton(
                 .close,
                 accessibilityName: ChatText.removeBlock,
@@ -153,6 +166,7 @@ struct ChatComposer: View {
             }
             .accessibilityValue(blockName(block))
             .disabled(isLocked)
+            .padding(.trailing, theme.spacing.compact)
         }
         .lockedTapTarget(isLocked) { onIntent(.lockedInputTapped) }
     }
@@ -195,37 +209,29 @@ struct ChatComposer: View {
 
     // MARK: 일반 입력
 
-    // 유리 묶음(`GlassEffectContainer`)은 스크롤 영역의 잘림을 무시하고 그려 쓰지 않습니다.
-    private var plainComposer: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.compact) {
-            // 일반 입력은 입력칸이 전송 왼쪽을 쓰므로 비용 버튼을 전송 바로 위, 작성 버튼 줄 끝에 둡니다.
-            HStack(spacing: theme.spacing.compact) {
-                chipRow
-                ChatCostButton(summary: cost)
-            }
-            HStack(alignment: .bottom, spacing: theme.spacing.compact) {
-                ComposerTextField(
-                    text: Binding(
-                        get: { plainText },
-                        set: { text in
-                            plainText = text
-                            onIntent(.editPlain(text))
-                        }
-                    ),
-                    selection: $plainSelection,
-                    prompt: ChatText.plainPlaceholder,
-                    lineLimit: plainMaxLines,
-                    tint: theme.colors.text,
-                    isLocked: isLocked,
-                    focus: $focus,
-                    focusValue: .plain
-                )
-                .chatInputField()
-                .lockedTapTarget(isLocked) { onIntent(.lockedInputTapped) }
-                sendButton
-            }
-        }
-        .padding(.horizontal, theme.spacing.gutter)
+    /// 상자 위쪽의 입력칸입니다. 최대 높이까지 자라고 넘치면 칸 안에서 스크롤합니다.
+    private var plainField: some View {
+        ComposerTextField(
+            text: Binding(
+                get: { plainText },
+                set: { text in
+                    plainText = text
+                    onIntent(.editPlain(text))
+                }
+            ),
+            selection: $plainSelection,
+            prompt: ChatText.plainPlaceholder,
+            lineLimit: plainMaxLines,
+            tint: theme.colors.text,
+            isLocked: isLocked,
+            focus: $focus,
+            focusValue: .plain
+        )
+        .padding(.horizontal, theme.spacing.controlHorizontal)
+        .padding(.top, theme.spacing.component)
+        .padding(.bottom, theme.spacing.inline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lockedTapTarget(isLocked) { onIntent(.lockedInputTapped) }
     }
 
     /// 일반 입력칸이 자랄 수 있는 줄 수입니다. 최대 높이를 본문 글자 한 줄 높이로 나눠 잡고 넘치면 칸 안에서 스크롤합니다.
@@ -249,18 +255,61 @@ struct ChatComposer: View {
         onIntent(.situationInserted)
     }
 
-    // MARK: 작성 버튼과 전송
+    // MARK: 도구 줄
 
-    /// 작성 버튼 줄입니다. 큰 글자에서 한 줄에 들어가지 않으면 줄을 바꾸지 않고 옆으로 밀어 봅니다.
-    private var chipRow: some View {
+    /// 상자 아래쪽 도구 줄입니다. 왼쪽 작성 버튼과 설정은 큰 글자에서 한 줄에 들어가지 않으면 옆으로 밀어 보고,
+    /// 밀 수 있는 쪽 끝을 흐립니다. 비용과 전송은 오른쪽 끝에 고정합니다. 칩, 설정과 전송의 보이는 높이는 같고
+    /// (기본 controlSmall, 큰 글자에서는 labelSmall 비율로 함께 커짐) 사이는 compact입니다.
+    private var toolRow: some View {
+        // 접근성 글자 크기에서는 비용과 전송이 줄을 다 차지하므로 칩 아래 오른쪽 줄로 내립니다.
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: theme.spacing.compact))
+            : AnyLayout(HStackLayout(spacing: theme.spacing.compact))
+        return layout {
+            chipScroll
+            HStack(spacing: theme.spacing.compact) {
+                ChatCostButton(summary: cost)
+                sendButton
+            }
+        }
+        .padding(theme.spacing.compact)
+    }
+
+    /// 작성 칩과 설정 버튼의 가로 스크롤 줄입니다. 밀 수 있는 쪽 끝을 흐립니다.
+    private var chipScroll: some View {
         ScrollView(.horizontal) {
             HStack(spacing: theme.spacing.compact) { chips }
-                // 유리 둘레의 그림자가 스크롤 영역 위아래에서 잘리지 않을 만큼 띄웁니다.
-                .padding(.vertical, theme.spacing.inline)
+                // 넓힌 터치 영역이 스크롤 영역 밖으로 잘리지 않을 만큼 띄웁니다.
+                .padding(.vertical, touchInset)
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .padding(.vertical, -theme.spacing.inline)
+        .onScrollGeometryChange(for: ChipEdges.self) { geometry in
+            ChipEdges(
+                hasLeading: geometry.visibleRect.minX > 1,
+                hasTrailing: geometry.visibleRect.maxX < geometry.contentSize.width - 1
+            )
+        } action: { _, edges in
+            chipEdges = edges
+        }
+        .mask {
+            // 가리개는 불투명도만 씁니다. 색은 아무 불투명 토큰이나 같습니다.
+            let opaque = theme.colors.text
+            HStack(spacing: 0) {
+                LinearGradient(colors: [opaque.opacity(0), opaque], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: chipEdges.hasLeading ? theme.sizes.edgeFadeWidth : 0)
+                opaque
+                LinearGradient(colors: [opaque, opaque.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: chipEdges.hasTrailing ? theme.sizes.edgeFadeWidth : 0)
+            }
+        }
+        .padding(.vertical, -touchInset)
+    }
+
+    /// 도구 줄 버튼의 터치 영역을 최소 터치 영역까지 넓히는 위아래 여백입니다.
+    private var touchInset: CGFloat {
+        max(0, (theme.sizes.minimumTouchTarget - theme.chatToolSide(dynamicTypeSize)) / 2)
     }
 
     @ViewBuilder
@@ -382,6 +431,7 @@ private struct ComposerTextField: View {
 private struct ChatComposerChip: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let label: String
     let action: () -> Void
@@ -398,38 +448,39 @@ private struct ChatComposerChip: View {
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
-                .frame(minHeight: theme.sizes.controlSmall)
+                .padding(.horizontal, theme.spacing.component)
+                .frame(minHeight: theme.chatToolSide(dynamicTypeSize))
+                .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.pill)
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.capsule)
-        .controlSize(.small)
+        .buttonStyle(.manyakPressable(theme.shapes.pill))
     }
 }
 
-/// 채팅 설정을 여는 톱니 버튼입니다. 작성 버튼과 같은 유리 모양이고 생성 중에도 누를 수 있습니다.
+/// 채팅 설정을 여는 톱니 버튼입니다. 작성 버튼과 같은 바탕과 높이의 원이고 생성 중에도 누를 수 있습니다.
 private struct ChatSettingsButton: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let action: () -> Void
 
     var body: some View {
+        let side = theme.chatToolSide(dynamicTypeSize)
         Button(action: action) {
             Image(ManyakIcon.gear)
                 .resizable()
                 .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.labelSmall)
                 .foregroundStyle(theme.colors.text)
-                .frame(minHeight: theme.sizes.controlSmall)
+                .frame(width: side, height: side)
+                .background(theme.colors.backgroundNeutralRaised, in: Circle())
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .controlSize(.small)
+        .buttonStyle(.manyakPressable(Circle()))
         .accessibilityLabel(ChatText.settingsOpen)
     }
 }
 
 /// 전송 버튼입니다. 입력이 있으면 위쪽 화살표, 비었으면 추천 무작위 전송, 생성 중이면 진행 표시입니다.
 ///
-/// 메시지 앱처럼 강조색 유리 원이고 한 줄 입력칸과 높이가 같습니다. 큰 글자에서는 아이콘이 커진 만큼 함께 커집니다.
+/// 보낼 수 있으면 brand 원, 아니면 비활성 바탕의 원이고 작성 버튼과 높이가 같습니다.
 struct ChatSendButton: View {
     enum Kind: Equatable {
         case send
@@ -445,9 +496,7 @@ struct ChatSendButton: View {
     let action: () -> Void
 
     var body: some View {
-        let iconGrowth =
-            theme.typography.bodyMedium.scaled(theme.sizes.iconSmall, for: dynamicTypeSize) - theme.sizes.iconSmall
-        let side = theme.sizes.input + iconGrowth
+        let side = theme.chatToolSide(dynamicTypeSize)
         Button(action: action) {
             ZStack {
                 switch kind {
@@ -456,18 +505,14 @@ struct ChatSendButton: View {
                 case .send, .random:
                     Image(kind == .send ? ManyakIcon.arrowUp : ManyakIcon.playFilled)
                         .resizable()
-                        .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
+                        .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.labelSmall)
                         .foregroundStyle(isEnabled ? theme.colors.textInverse : theme.colors.textDisabled)
                 }
             }
             .frame(width: side, height: side)
-            .contentShape(Circle())
+            .background(isEnabled ? theme.colors.brand : theme.colors.backgroundDisabled, in: Circle())
         }
-        .buttonStyle(.plain)
-        .glassEffect(
-            isEnabled ? .regular.tint(theme.colors.brand).interactive() : .regular,
-            in: Circle()
-        )
+        .buttonStyle(.manyakPressable(Circle()))
         .disabled(!isEnabled)
         .accessibilityLabel(accessibilityName)
     }
@@ -481,10 +526,24 @@ struct ChatSendButton: View {
     }
 }
 
+private struct ChipEdges: Equatable {
+    var hasLeading = false
+    var hasTrailing = false
+}
+
+extension ManyakTheme {
+    /// 도구 줄 버튼(작성 칩, 설정, 전송)의 보이는 높이입니다. 기본은 controlSmall이고 큰 글자에서는 칩 글자(labelSmall)가
+    /// 커진 비율만큼 셋이 함께 커집니다.
+    fileprivate func chatToolSide(_ size: DynamicTypeSize) -> CGFloat {
+        typography.labelSmall.scaled(sizes.controlSmall, for: size)
+    }
+}
+
 extension View {
-    /// 입력칸의 유리 캡슐입니다. 여러 줄로 자라면 둥근 사각형이 됩니다. 입력 수정 편집기도 같은 입력칸을 씁니다.
-    func chatInputField() -> some View {
-        modifier(ComposerField())
+    /// 입력 상자의 바탕과 테두리입니다. 다른 화면의 입력칸처럼 불투명한 바탕에 얇은 테두리이고 초점이 있으면 테두리가
+    /// 진해집니다. 입력 영역과 입력 수정 편집기가 함께 씁니다.
+    func chatInputBox(isFocused: Bool) -> some View {
+        modifier(ChatInputBox(isFocused: isFocused))
     }
 
     /// 잠긴 입력칸을 누르면 생성 중 안내를 띄우도록 위에 투명한 층을 둡니다.
@@ -499,14 +558,20 @@ extension View {
     }
 }
 
-private struct ComposerField: ViewModifier {
+private struct ChatInputBox: ViewModifier {
     @Environment(\.manyakTheme) private var theme
+
+    let isFocused: Bool
 
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, theme.spacing.controlHorizontal)
-            .padding(.vertical, theme.spacing.controlVertical)
-            .frame(maxWidth: .infinity, minHeight: theme.sizes.input, alignment: .leading)
-            .glassEffect(.regular, in: theme.shapes.textArea)
+            .background(theme.colors.surfaceRaised, in: theme.shapes.textArea)
+            .clipShape(theme.shapes.textArea)
+            .overlay {
+                theme.shapes.textArea.strokeBorder(
+                    isFocused ? theme.colors.borderInput : theme.colors.borderInputSubtle,
+                    lineWidth: theme.sizes.inputBorderWidth
+                )
+            }
     }
 }

@@ -57,7 +57,7 @@ struct ChatResponseSheet: View {
                 Image(ManyakIcon.check)
                     .resizable()
                     .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
-                    .foregroundStyle(theme.colors.textBrand)
+                    .foregroundStyle(theme.colors.text)
                     .opacity(isSelected ? 1 : 0)
             }
             .padding(.vertical, theme.spacing.controlVertical)

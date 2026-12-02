@@ -89,9 +89,13 @@ enum ChatText {
 
     // MARK: 메뉴
 
-    /// 메뉴 묶음 머리글의 잔액입니다. 잔액을 모르면 머리글을 두지 않습니다.
-    static func creditBalance(_ amount: String) -> String {
-        String(format: String(localized: "chat_room_menu_credit_balance", bundle: .module), amount)
+    /// 메뉴 잔액 카드의 머리글과 버튼입니다. 버튼은 짧은 문구라 VoiceOver에는 creditHistory, creditCharge를 읽힙니다.
+    static var creditLabel: String { String(localized: "chat_room_menu_credit_label", bundle: .module) }
+    static var creditHistoryButton: String {
+        String(localized: "chat_room_menu_credit_history_button", bundle: .module)
+    }
+    static var creditChargeButton: String {
+        String(localized: "chat_room_menu_credit_charge_button", bundle: .module)
     }
     static var creditHistory: String { String(localized: "chat_room_menu_credit_history", bundle: .module) }
     static var creditCharge: String { String(localized: "chat_room_menu_credit_charge", bundle: .module) }

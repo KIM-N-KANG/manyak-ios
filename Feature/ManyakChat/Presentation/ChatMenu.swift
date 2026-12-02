@@ -5,70 +5,77 @@ import ManyakDesignSystem
 import ManyakReport
 import SwiftUI
 
-/// 헤더 더보기의 시스템 메뉴입니다. 잔액 묶음, 새 채팅과 공유와 신고, 삭제 순입니다.
-///
-/// 시스템 메뉴는 항목을 누르면 바로 닫히므로 요청 중인 항목은 진행 표시 대신 다시 누를 수 없게 둡니다.
-struct ChatRoomMenu: View {
-    @Environment(\.manyakTheme) private var theme
-    @Environment(\.isEnabled) private var isEnabled
+/// 헤더 더보기가 여는 채팅 메뉴 시트의 항목입니다. 시트는 공용 옵션 시트이고 머리 내용은 잔액 카드입니다.
+enum ChatMenuItem: Hashable {
+    case history
+    case charge
+    case newChat
+    case share
+    case report
+    case delete
 
-    /// 모르면 머리글 없이 둡니다. 0으로 바꿔 보이지 않습니다.
+    var intent: ChatMenuIntent {
+        switch self {
+        case .history: .openHistory
+        case .charge: .charge
+        case .newChat: .newChat
+        case .share: .share
+        case .report: .report
+        case .delete: .delete
+        }
+    }
+
+    /// 새 채팅과 공유와 신고, 삭제 순입니다. 요청 중인 항목은 진행 표시 대신 비활성으로 둡니다.
+    ///
+    /// - Parameters:
+    ///   - hasStory: 참조 스토리가 있을 때만 새 채팅과 신고를 둡니다.
+    ///   - isForking: 포크한 방이 쌓이는 중에는 방을 바꾸는 새 채팅과 삭제를 막습니다.
+    static func options(hasStory: Bool, menu: ChatMenuState, isForking: Bool) -> [ManyakOption<ChatMenuItem>] {
+        let changesRoom = menu.isStartingNewChat || isForking
+        var options: [ManyakOption<ChatMenuItem>] = []
+        if hasStory {
+            options.append(ManyakOption(.newChat, label: ChatText.newChat, icon: .commentPlus, isDisabled: changesRoom))
+        }
+        options.append(ManyakOption(.share, label: ChatText.share, icon: .share, isDisabled: menu.isSharing))
+        if hasStory {
+            options.append(ManyakOption(.report, label: StoryReportLabels.action, icon: .alertTriangle))
+        }
+        options.append(
+            ManyakOption(.delete, label: ChatText.delete, icon: .delete, isDestructive: true, isDisabled: changesRoom)
+        )
+        return options
+    }
+}
+
+/// 채팅 메뉴 시트 머리의 잔액 카드입니다. 내역과 충전 버튼을 두고 접근성 크기에서는 버튼을 잔액 아래로 내립니다.
+struct ChatMenuCreditCard: View {
+    @Environment(\.manyakTheme) private var theme
+
+    /// 모르면 숫자 자리에 자리표시를 둡니다. 0으로 바꿔 보이지 않습니다.
     let balance: Int?
-    /// 참조 스토리가 있을 때만 새 채팅과 신고를 둡니다.
-    let hasStory: Bool
-    let menu: ChatMenuState
-    /// 포크한 방이 쌓이는 중에는 방을 바꾸는 새 채팅과 삭제를 막습니다.
-    let isForking: Bool
-    let onIntent: (ChatMenuIntent) -> Void
+    let onChoose: (ChatMenuItem) -> Void
 
     var body: some View {
-        Menu {
-            Section(balance.map { ChatText.creditBalance(Self.formatted($0)) } ?? "") {
-                item(ChatText.creditHistory, icon: .form) { onIntent(.openHistory) }
-                item(ChatText.creditCharge, icon: .add) { onIntent(.charge) }
+        ChatAdaptiveStack(spacing: theme.spacing.component) {
+            VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                Text(ChatText.creditLabel)
+                    .manyakTextStyle(theme.typography.bodyMedium)
+                    .foregroundStyle(theme.colors.textSubtle)
+                ManyakCreditAmount(balance, style: \.titleMediumStrong)
             }
-            Section {
-                if hasStory {
-                    item(ChatText.newChat, icon: .commentPlus) { onIntent(.newChat) }
-                        .disabled(menu.isStartingNewChat || isForking)
+            .accessibilityElement(children: .combine)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: theme.spacing.compact) {
+                ManyakButton(ChatText.creditHistoryButton, role: .neutral, controlSize: .regular) {
+                    onChoose(.history)
                 }
-                item(ChatText.share, icon: .share) { onIntent(.share) }
-                    .disabled(menu.isSharing)
-                if hasStory {
-                    item(StoryReportLabels.action, icon: .alertTriangle) { onIntent(.report) }
-                }
-            }
-            Section {
-                item(ChatText.delete, icon: .delete, role: .destructive) { onIntent(.delete) }
-                    .disabled(menu.isStartingNewChat || isForking)
-            }
-        } label: {
-            Image(ManyakIcon.moreHorizontal)
-                .resizable()
-                .frame(width: theme.sizes.toolbarIcon, height: theme.sizes.toolbarIcon)
-                .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
-        }
-        .accessibilityLabel(ChatText.menu)
-    }
-
-    private func item(
-        _ title: String,
-        icon: ManyakIcon,
-        role: ButtonRole? = nil,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(role: role, action: action) {
-            Label {
-                Text(title)
-            } icon: {
-                Image(icon)
+                .accessibilityLabel(ChatText.creditHistory)
+                ManyakButton(ChatText.creditChargeButton, controlSize: .regular) { onChoose(.charge) }
+                    .accessibilityLabel(ChatText.creditCharge)
             }
         }
-    }
-
-    /// 문구가 한국어 하나뿐이라 기기 지역 설정과 관계없이 한국어 규칙으로 천 단위를 끊습니다.
-    private static func formatted(_ amount: Int) -> String {
-        amount.formatted(.number.grouping(.automatic).locale(Locale(identifier: "ko_KR")))
+        .padding(theme.spacing.gutter)
+        .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.card)
     }
 }
 

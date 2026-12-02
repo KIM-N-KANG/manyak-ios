@@ -66,12 +66,9 @@ public struct ChatRoomScreen: View {
                         ToolbarSpacer(.fixed, placement: .topBarTrailing)
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        ChatRoomMenu(
-                            balance: store.credits.memberCredit?.balance,
-                            hasStory: state.detail?.hasStory == true,
-                            menu: state.menu,
-                            isForking: state.isForking
-                        ) { store.send(.menu($0)) }
+                        ManyakToolbarButton(.moreHorizontal, accessibilityName: ChatText.menu) {
+                            store.send(.menu(.open))
+                        }
                         .disabled(state.menu.isDeleting)
                     }
                 }
@@ -149,6 +146,22 @@ public struct ChatRoomScreen: View {
             ) {
                 store.send(.menu(.confirmDelete))
             }
+            .manyakOptionsSheet(
+                isPresented: Binding(
+                    get: { store.state.menu.isPresented },
+                    set: { if !$0 { store.send(.menu(.close)) } }
+                ),
+                title: ChatText.menu,
+                options: ChatMenuItem.options(
+                    hasStory: state.detail?.hasStory == true,
+                    menu: state.menu,
+                    isForking: state.isForking
+                ),
+                onChoose: { store.send(.menu($0.intent)) },
+                header: { choose in
+                    ChatMenuCreditCard(balance: store.credits.memberCredit?.balance, onChoose: choose)
+                }
+            )
             .sheet(
                 isPresented: Binding(
                     get: { store.state.menu.history != nil },
@@ -302,13 +315,14 @@ public struct ChatRoomScreen: View {
                         Self.debugChatSendUsed = true
                         store.send(.settings(sheet == "response" ? .openResponse : .openSettings))
                     }
-                    // `-debugChatMenu <history|shortage|delete|deleting|report>`는 메뉴 항목을 누른 뒤의 화면을 엽니다.
-                    // 시스템 메뉴 자체는 화면을 눌러야 열려 이 인자로는 열지 않습니다.
+                    // `-debugChatMenu <open|history|shortage|delete|deleting|report>`는 메뉴 시트를 열거나
+                    // 메뉴 항목을 누른 뒤의 화면을 엽니다.
                     if hasDetail, !Self.debugChatSendUsed,
                         let item = UserDefaults.standard.string(forKey: "debugChatMenu")
                     {
                         Self.debugChatSendUsed = true
                         switch item {
+                        case "open": store.send(.menu(.open))
                         case "history": store.send(.menu(.openHistory))
                         case "shortage": store.send(.shortage(.open))
                         case "delete": store.send(.menu(.delete))

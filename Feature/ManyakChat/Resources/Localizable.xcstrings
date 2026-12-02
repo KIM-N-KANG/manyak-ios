@@ -683,17 +683,6 @@
         }
       }
     },
-    "chat_room_menu_credit_balance": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "내 이프 %@"
-          }
-        }
-      }
-    },
     "chat_room_menu_credit_charge": {
       "extractionState": "manual",
       "localizations": {
@@ -705,6 +694,17 @@
         }
       }
     },
+    "chat_room_menu_credit_charge_button": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "충전"
+          }
+        }
+      }
+    },
     "chat_room_menu_credit_history": {
       "extractionState": "manual",
       "localizations": {
@@ -712,6 +712,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "이프 내역"
+          }
+        }
+      }
+    },
+    "chat_room_menu_credit_history_button": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내역"
           }
         }
       }
@@ -734,6 +745,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "새로고침 중"
+          }
+        }
+      }
+    },
+    "chat_room_menu_credit_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 이프"
           }
         }
       }
