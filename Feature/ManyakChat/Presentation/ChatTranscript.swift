@@ -84,8 +84,10 @@ struct ChatTranscript: View {
             if pad.height > before { reanchor(anchored) }
         }
         .onChange(of: editorItemId) { _, item in
-            // 편집기를 열면 끝에 붙여 두던 것을 풀어 키보드가 올라올 때 편집기를 따라가게 합니다.
-            if item != nil { memory.isPinnedToEnd = false }
+            // 편집기를 열면 끝에 붙여 두던 것을 풀고 편집기를 보이는 곳에 둡니다. 키보드가 올라오면 다시 그 위로 맞춥니다.
+            guard let item else { return }
+            memory.isPinnedToEnd = false
+            position.scrollTo(id: item, anchor: .bottom)
         }
         .onChange(of: items.map(\.id)) { _, ids in
             // 사라진 항목의 높이를 지워 같은 ID로 다시 생기는 진행 블록이 지난 높이를 쓰지 않게 합니다.
@@ -204,7 +206,8 @@ struct ChatTranscript: View {
 
     private var scrollToBottomButton: some View {
         Group {
-            if showsScrollToBottom {
+            // 고치는 동안은 편집기가 키보드 바로 위에 서므로 버튼이 편집기 버튼 행을 가리지 않게 숨깁니다.
+            if showsScrollToBottom, editorItemId == nil {
                 Button {
                     // 사용자가 고른 위치라 키보드가 바뀌어도 앵커로 되돌리지 않습니다.
                     memory.followsAnchor = false

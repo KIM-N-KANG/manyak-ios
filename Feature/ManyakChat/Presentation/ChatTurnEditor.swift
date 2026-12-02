@@ -41,8 +41,6 @@ struct ChatTurnEditor: View {
         self.onFocusChange = onFocusChange
         self.onIntent = onIntent
         _text = State(initialValue: draft)
-        // 커서는 끝에 둡니다.
-        _selection = State(initialValue: TextSelection(insertionPoint: draft.endIndex))
     }
 
     var body: some View {
@@ -84,6 +82,8 @@ struct ChatTurnEditor: View {
             // 목록에 자리를 잡은 다음 차례에 초점을 줘야 키보드가 올라옵니다.
             await Task.yield()
             isFocused = true
+            // 커서는 끝에 둡니다. 입력칸이 가진 글자의 끝을 줘야 다른 문자열의 위치로 어긋나지 않습니다.
+            selection = TextSelection(insertionPoint: text.endIndex)
         }
     }
 
