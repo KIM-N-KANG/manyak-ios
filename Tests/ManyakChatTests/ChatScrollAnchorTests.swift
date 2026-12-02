@@ -40,7 +40,7 @@ struct ChatScrollAnchorTests {
     func releaseReclaimsOnlyOffscreen() {
         var pad = ChatAnchorPad()
         pad.anchor("generation", visibleHeight: 600, tailHeight: 200)
-        pad.release()
+        pad.release(keepsSpace: true)
         #expect(pad.anchoredItem == nil)
         #expect(pad.height == 400)
         // 다 보이면 그대로 둡니다.
@@ -53,6 +53,15 @@ struct ChatScrollAnchorTests {
         pad.reclaim(visiblePadHeight: 600)
         #expect(pad.height == 280)
         pad.reclaim(visiblePadHeight: 0)
+        #expect(pad.height == 0)
+    }
+
+    @Test("응답 없이 끝나면 깔아 둔 빈 공간을 바로 걷는다")
+    func releaseWithoutResponseCollapses() {
+        var pad = ChatAnchorPad()
+        pad.anchor("generation", visibleHeight: 600, tailHeight: 0)
+        pad.release(keepsSpace: false)
+        #expect(pad.anchoredItem == nil)
         #expect(pad.height == 0)
     }
 

@@ -20,14 +20,12 @@ struct ChatTranscript: View {
     var onSuggestion: (ChatSuggestionIntent) -> Void = { _ in }
 
     @State private var position = ScrollPosition(idType: String.self)
-    @State private var frame: ChatScrollFrame?
     @State private var pad = ChatAnchorPad()
+    @State private var memory = ScrollMemory()
+    /// 맨 아래로 이동 버튼을 보입니다.
+    @State private var showsScrollToBottom = false
     /// 그려진 항목의 높이입니다. 앵커 항목부터 끝까지의 높이를 셉니다.
     @State private var rowHeights: [String: CGFloat] = [:]
-    /// 진입 위치를 맞췄습니다. 그 뒤로는 사용자가 옮긴 위치를 끌어당기지 않습니다.
-    @State private var hasSettled = false
-    /// 턴이 있는 방에 들어와 끝에 붙여 둔 동안입니다. 사용자가 움직이거나 새 턴을 보내면 풀립니다.
-    @State private var isPinnedToEnd = false
 
     var body: some View {
         ScrollView {
@@ -46,10 +44,17 @@ struct ChatTranscript: View {
         .onScrollGeometryChange(for: ChatScrollFrame.self, of: ChatScrollFrame.init) { old, new in
             scrolled(from: old, to: new)
         }
+        .onScrollPhaseChange { _, phase in
+            // 사용자가 직접 끌어 고른 위치는 이번 생성이 끝날 때까지 앵커로 되돌리지 않습니다.
+            if phase == .interacting { memory.followsAnchor = false }
+        }
         .onChange(of: anchorItem, initial: true) { _, item in anchorChanged(to: item) }
         .onChange(of: pad.anchoredItem.map(tailHeight(from:))) { _, height in
-            guard let height else { return }
-            pad.fit(visibleHeight: frame?.visibleHeight ?? 0, tailHeight: height)
+            guard let height, let anchored = pad.anchoredItem else { return }
+            let before = pad.height
+            pad.fit(visibleHeight: memory.frame?.visibleHeight ?? 0, tailHeight: height)
+            // 앵커 항목이 줄어 빈 공간이 늘었으면 끝에 걸려 있던 앵커를 다시 맨 위로 올립니다.
+            if pad.height > before { reanchor(anchored) }
         }
         .onChange(of: items.map(\.id)) { _, ids in
             // 사라진 항목의 높이를 지워 같은 ID로 다시 생기는 진행 블록이 지난 높이를 쓰지 않게 합니다.
@@ -59,14 +64,18 @@ struct ChatTranscript: View {
         // 턴이 있으면 끝에서, 없으면 맨 위 프롤로그에서 엽니다. 진행 중 생성이 있으면 앵커가 위치를 다시 정합니다.
         .defaultScrollAnchor(hasTurns ? .bottom : .top, for: .initialOffset)
         .task {
-            guard !hasSettled else { return }
-            hasSettled = true
-            isPinnedToEnd = anchorItem == nil && hasTurns
+            guard !memory.hasSettled else { return }
+            memory.hasSettled = true
+            memory.isPinnedToEnd = anchorItem == nil && hasTurns
         }
     }
 
     private var hasTurns: Bool {
-        items.contains { if case .turn = $0 { true } else { false } }
+        turnCount > 0
+    }
+
+    private var turnCount: Int {
+        items.count { if case .turn = $0 { true } else { false } }
     }
 
     /// 대화 끝 빈 공간의 실제 높이입니다. 앵커가 없을 때도 기본 여백은 남깁니다.
@@ -82,28 +91,54 @@ struct ChatTranscript: View {
 
     private func anchorChanged(to item: String?) {
         guard let item else {
-            pad.release()
+            // 확정 턴이 늘지 않고 진행 블록만 사라졌으면(실패, 거절) 비워 둔 공간이 남을 이유가 없습니다.
+            let replaced = pad.anchoredItem.map { anchored in items.contains { $0.id == anchored } } ?? false
+            pad.release(keepsSpace: replaced || turnCount > memory.turnCountAtAnchor)
             return
         }
         guard item != pad.anchoredItem else { return }
-        hasSettled = true
-        isPinnedToEnd = false
-        pad.anchor(item, visibleHeight: frame?.visibleHeight ?? 0, tailHeight: tailHeight(from: item))
-        // 깐 빈 공간이 그려진 뒤에 올려야 끝에 걸리지 않고 맨 위까지 올라갑니다.
+        memory.hasSettled = true
+        memory.isPinnedToEnd = false
+        memory.followsAnchor = true
+        memory.turnCountAtAnchor = turnCount
+        // 재생성은 확정 턴과 같은 ID라 지난 응답 높이가 남아 있습니다. 새로 잴 때까지 한 화면을 깝니다.
+        if let start = items.firstIndex(where: { $0.id == item }) {
+            for tail in items[start...] { rowHeights[tail.id] = nil }
+        }
+        pad.anchor(item, visibleHeight: memory.frame?.visibleHeight ?? 0, tailHeight: 0)
+        reanchor(item)
+    }
+
+    /// 깐 빈 공간이 그려진 뒤에 올려야 끝에 걸리지 않고 맨 위까지 올라갑니다.
+    private func reanchor(_ item: String) {
+        guard memory.followsAnchor else { return }
         Task {
             await Task.yield()
+            guard pad.anchoredItem == item else { return }
             position.scrollTo(id: item, anchor: .top)
         }
     }
 
     private func scrolled(from old: ChatScrollFrame, to new: ChatScrollFrame) {
-        frame = new
-        guard hasSettled else { return }
-        if isPinnedToEnd {
+        let isFirst = memory.frame == nil
+        memory.frame = new
+        // 빈 공간은 응답이 자란 다음 화면에서야 줄어 조각마다 잠깐 아래가 생깁니다. 앵커를 따르는 동안은
+        // 응답이 한 화면을 넘을 때만 버튼을 보여 깜빡이지 않게 합니다.
+        let fitsOnScreen = pad.anchoredItem.map { tailHeight(from: $0) <= new.visibleHeight } ?? false
+        let showsButton = new.canScrollDown && !(memory.followsAnchor && fitsOnScreen)
+        if showsScrollToBottom != showsButton { showsScrollToBottom = showsButton }
+        if isFirst, let anchored = pad.anchoredItem {
+            // 보이는 높이를 알기 전에 앵커를 잡았으면 이제 맞춥니다.
+            pad.fit(visibleHeight: new.visibleHeight, tailHeight: tailHeight(from: anchored))
+            reanchor(anchored)
+            return
+        }
+        guard memory.hasSettled else { return }
+        if memory.isPinnedToEnd {
             // 지연 목록은 그려 보기 전 항목 높이를 짐작으로 잡아, 큰 글자에서는 실제 높이를 잴 때마다 끝이 멀어집니다.
             // 사용자가 처음 움직일 때까지 끝에 붙여 둡니다.
             if position.isPositionedByUser {
-                isPinnedToEnd = false
+                memory.isPinnedToEnd = false
             } else if new.canScrollDown {
                 position.scrollTo(edge: .bottom)
                 return
@@ -113,7 +148,7 @@ struct ChatTranscript: View {
             // 키보드, 입력 영역이나 헤더 높이가 바뀌었습니다.
             if let anchored = pad.anchoredItem {
                 pad.fit(visibleHeight: new.visibleHeight, tailHeight: tailHeight(from: anchored))
-                if !position.isPositionedByUser { position.scrollTo(id: anchored, anchor: .top) }
+                reanchor(anchored)
             } else {
                 position.scrollTo(y: new.scrollYKeepingBottom(after: old))
             }
@@ -123,11 +158,14 @@ struct ChatTranscript: View {
     }
 
     private var scrollToBottomButton: some View {
-        let isVisible = frame?.canScrollDown == true
-        return Group {
-            if isVisible {
+        Group {
+            if showsScrollToBottom {
                 Button {
-                    withAnimation(.easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000)) {
+                    // 사용자가 고른 위치라 키보드가 바뀌어도 앵커로 되돌리지 않습니다.
+                    memory.followsAnchor = false
+                    withAnimation(
+                        reduceMotion ? nil : .easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000)
+                    ) {
                         position.scrollTo(edge: .bottom)
                     }
                 } label: {
@@ -146,11 +184,23 @@ struct ChatTranscript: View {
             }
         }
         .animation(
-            isVisible
+            showsScrollToBottom
                 ? .easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000)
                 : .easeIn(duration: Double(theme.motion.elementExitMillis) / 1000),
-            value: isVisible
+            value: showsScrollToBottom
         )
+    }
+
+    /// 스크롤마다 바뀌는 기록입니다. 화면을 다시 그리지 않도록 관찰하지 않는 상자에 둡니다.
+    private final class ScrollMemory {
+        var frame: ChatScrollFrame?
+        /// 진입 위치를 맞췄습니다. 그 뒤로는 사용자가 옮긴 위치를 끌어당기지 않습니다.
+        var hasSettled = false
+        /// 턴이 있는 방에 들어와 끝에 붙여 둔 동안입니다. 사용자가 움직이거나 새 턴을 보내면 풀립니다.
+        var isPinnedToEnd = false
+        /// 보이는 높이가 바뀌면 앵커 항목을 다시 맨 위로 올립니다. 사용자가 움직이면 이번 앵커에서는 풀립니다.
+        var followsAnchor = false
+        var turnCountAtAnchor = 0
     }
 
     @ViewBuilder

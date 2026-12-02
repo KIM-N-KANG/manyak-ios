@@ -22,9 +22,11 @@ struct ChatAnchorPad: Equatable {
         height = max(0, visibleHeight - tailHeight)
     }
 
-    /// 생성이 끝났습니다. 깔아 둔 높이는 그대로 두고 화면 밖으로 나갈 때 걷습니다.
-    mutating func release() {
+    /// 생성이 끝났습니다. 응답이 남았으면 깔아 둔 높이는 그대로 두고 화면 밖으로 나갈 때 걷습니다.
+    /// 실패나 거절로 응답 없이 끝났으면 받칠 본문이 없어 바로 걷습니다.
+    mutating func release(keepsSpace: Bool) {
         anchoredItem = nil
+        if !keepsSpace { height = 0 }
     }
 
     /// 화면에 보이는 빈 공간 높이로 줄입니다. 앵커 중에는 줄이지 않고, 늘리지도 않습니다.
