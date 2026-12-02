@@ -40,8 +40,9 @@ public struct StorySearchScreen: View {
             .onChange(of: input) { _, value in
                 let clamped = Self.clamped(value)
                 if clamped != value { input = clamped }
-                // 시스템 지우기와 취소는 글자를 비우므로 검색 전 화면으로 돌아갑니다.
-                if clamped.isEmpty, store.state.query != nil { store.send(.clear) }
+                // 시스템 지우기와 취소는 글자를 비우므로 검색 전 화면으로 돌아갑니다. 제출이 아직 처리되기 전일 수 있어
+                // 검색어 유무를 보지 않고 보냅니다.
+                if clamped.isEmpty { store.send(.clear) }
             }
             .onAppear {
                 store.send(.appeared)
@@ -245,29 +246,34 @@ private struct SearchChipStyle: ViewModifier {
 /// 최근 검색어 칩입니다. 캡슐을 누르면 다시 검색하고 캡슐 안 오른쪽 x로 그 검색어만 지웁니다.
 private struct RecentSearchChip: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let term: String
     let onSubmit: () -> Void
     let onRemove: () -> Void
 
     var body: some View {
+        let iconSide = theme.typography.bodyMedium.scaled(theme.sizes.chipCloseIcon, for: dynamicTypeSize)
+        // x 버튼은 캡슐 오른쪽 끝부터 이 폭을 차지하고 아이콘을 가운데에 둡니다. 글자 큰 설정에서 아이콘과 함께 넓어집니다.
+        let removeWidth = max(theme.sizes.minimumTouchTarget, iconSide + theme.spacing.controlHorizontal * 2)
         Button(action: onSubmit) {
             SearchChipLabel(text: term, maxWidth: theme.sizes.recentSearchChipTextMaxWidth)
-                // 캡슐 안 오른쪽에 지우기 버튼 자리를 비웁니다.
-                .padding(.trailing, theme.sizes.chipCloseIcon + theme.spacing.compact)
+                // 시스템 캡슐은 글자 오른쪽에 약 12pt 안쪽 여백을 두므로 그만큼 빼고 x 버튼 자리를 비웁니다.
+                .padding(.trailing, removeWidth - theme.spacing.component)
         }
         .searchChipStyle()
         .overlay(alignment: .trailing) {
             Button(action: onRemove) {
                 Image(ManyakIcon.close)
                     .resizable()
-                    .manyakIconFrame(theme.sizes.chipCloseIcon, scaledLike: theme.typography.bodyMedium)
+                    .frame(width: iconSide, height: iconSide)
                     .foregroundStyle(theme.colors.textSubtle)
-                    .padding(.horizontal, theme.spacing.controlHorizontal)
+                    .frame(width: removeWidth)
                     .frame(maxHeight: .infinity)
                     .contentShape(.rect)
             }
             .buttonStyle(.borderless)
+            .manyakMinimumTouchTarget()
             .accessibilityLabel(HomeText.searchRecentRemove(term))
         }
     }
