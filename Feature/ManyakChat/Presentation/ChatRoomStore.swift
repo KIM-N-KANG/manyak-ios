@@ -9,6 +9,10 @@ public enum ChatRoomIntent: Sendable {
     case appeared
     /// 방 오류 상태의 다시 시도입니다.
     case retry
+    /// 헤더의 모델 버튼입니다. 모델 시트를 붙이기 전까지는 아무것도 하지 않습니다.
+    case modelTapped
+    /// 헤더의 더보기 버튼입니다. 채팅 메뉴를 붙이기 전까지는 아무것도 하지 않습니다.
+    case menuTapped
     /// 본문의 인물이나 장면 이미지입니다. 허용 주소를 통과하고 지금 상세에 있는 그림만 엽니다.
     case openImage(URL, isCharacter: Bool)
     case closeImageViewer
@@ -60,6 +64,7 @@ public enum ChatRoomEvent: Sendable {
     case loadStarted
     case loaded(ChatDetail)
     case loadFailed
+    case modelsLoaded([ChatModel])
     case imageViewerChanged(URL?)
     case composer(ChatComposerEvent)
     case generation(ChatGenerationEvent)
@@ -134,6 +139,10 @@ public struct ChatRoomState: Equatable, Sendable {
     var generationSerial = 0
     /// 마지막으로 끝난 생성이 응답을 확정했습니다. 실패, 거절과 크레딧 부족이면 거짓입니다.
     var lastGenerationConfirmed = false
+    /// 사용자가 보낸 입력의 수입니다. 보낼 때마다 햅틱을 한 번 줍니다.
+    var sentCount = 0
+    /// 고를 수 있는 모델입니다. 받지 못했으면 비어 있고 헤더에 모델 버튼을 두지 않습니다.
+    var models: [ChatModel] = []
 
     init(inputMode: ChatInputMode = .block, choicesEnabled: Bool = true, realtimeImageEnabled: Bool = false) {
         composer = ChatComposerDraft(mode: inputMode)
@@ -179,6 +188,12 @@ public struct ChatRoomState: Equatable, Sendable {
         return detail.storyTitle ?? ChatText.deletedStory
     }
 
+    /// 이 채팅에 적용한 모델입니다. 목록에 없는 코드면 고를 것이 없어 없습니다.
+    var selectedModel: ChatModel? {
+        guard let code = detail?.model else { return nil }
+        return models.first { $0.code == code }
+    }
+
     /// 대화 영역에 그릴 항목입니다. AI 생성 안내, 프롤로그, 턴 순서입니다.
     var transcript: [ChatTranscriptItem] {
         guard let detail else { return [] }
@@ -207,57 +222,6 @@ public struct ChatRoomState: Equatable, Sendable {
         }
         return items
     }
-}
-
-/// 진행 블록의 표시입니다. 받은 조각을 도착 순서대로 쌓습니다.
-public struct ChatGenerationView: Equatable, Sendable {
-    public enum Kind: Equatable, Sendable {
-        case `continue`
-        case regenerate(turnId: Int64)
-        case edit(turnId: Int64)
-    }
-
-    public let kind: Kind
-    /// 이어쓰기와 입력 수정에서 보일 사용자 입력입니다.
-    public let userInput: String?
-    /// 요청을 시작할 때 고정한 실시간 이미지 설정입니다. 대기 모양을 고릅니다.
-    public let realtimeImage: Bool
-    public internal(set) var pieces: [ChatStreamPiece] = []
-
-    public init(kind: Kind, userInput: String?, realtimeImage: Bool) {
-        self.kind = kind
-        self.userInput = userInput
-        self.realtimeImage = realtimeImage
-    }
-
-    /// 서버가 만들고 있는 생성의 표시입니다. 대상 턴이 없는 재생성과 입력 수정은 이어쓰기처럼 목록 끝에 그립니다.
-    /// 서버가 실시간 이미지 여부를 알려 주지 않아 지금 설정으로 대기 모양만 고릅니다.
-    init(resuming generating: GeneratingTurn, realtimeImage: Bool) {
-        let input = generating.userInput
-        switch (generating.kind, generating.targetTurnId) {
-        case (.regenerate, let target?):
-            self.init(kind: .regenerate(turnId: target), userInput: nil, realtimeImage: realtimeImage)
-        case (.edit, let target?):
-            self.init(kind: .edit(turnId: target), userInput: input, realtimeImage: realtimeImage)
-        default:
-            self.init(kind: .continue, userInput: input, realtimeImage: realtimeImage)
-        }
-    }
-
-    mutating func append(token: String) {
-        guard !token.isEmpty else { return }
-        if case .text(let text) = pieces.last {
-            pieces[pieces.count - 1] = .text(text + token)
-        } else {
-            pieces.append(.text(token))
-        }
-    }
-}
-
-/// 진행 응답의 조각입니다. 이미지 다음의 글자는 새 글자 조각으로 시작합니다.
-public enum ChatStreamPiece: Equatable, Sendable {
-    case text(String)
-    case image(name: String, url: String)
 }
 
 /// 추천 묶음입니다. 처음 추천은 원본 턴이 없습니다.
@@ -317,12 +281,14 @@ enum ChatTranscriptItem: Equatable, Identifiable {
 public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRoomState, ChatRoomEffect> {
     enum Work: Hashable {
         case load
+        case models
         case generation
         case choices
     }
 
     public let chatId: String
     let details: any ChatDetailSource
+    let models: any ChatModelSource
     let streams: any ChatGenerationStreaming
     let choices: any ChatChoicesGenerating
     let preferences: any ChatDevicePreferences
@@ -341,6 +307,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
     public init(
         chatId: String,
         details: any ChatDetailSource,
+        models: any ChatModelSource,
         streams: any ChatGenerationStreaming,
         choices: any ChatChoicesGenerating,
         preferences: any ChatDevicePreferences,
@@ -350,6 +317,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
     ) {
         self.chatId = chatId
         self.details = details
+        self.models = models
         self.streams = streams
         self.choices = choices
         self.preferences = preferences
@@ -378,6 +346,8 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             guard state.content == .failed, !isRunning(Work.load) else { return }
             analytics.track(.chatRetryButtonClicked(chatId: chatId))
             load()
+        case .modelTapped, .menuTapped:
+            break
         case .openImage(let url, let isCharacter):
             await awaitDispatchedEvents()
             guard ManyakImageURL.characterImage(url.absoluteString) != nil,
@@ -479,6 +449,8 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         let details = details
         let analytics = analytics
         let chatId = chatId
+        // 상세와 함께 받아 헤더의 모델 버튼이 방이 열린 뒤 늦게 끼어들지 않게 합니다.
+        loadModelsIfNeeded()
         let started = launch(Work.load) { [weak self] output throws(CancellationError) in
             switch try await details.chatDetail(id: chatId) {
             case .success(let detail):
@@ -490,6 +462,15 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             }
         }
         if started { dispatch(.loadStarted) }
+    }
+
+    /// 모델 이름은 헤더에만 쓰여 받지 못해도 방은 그대로 열고 다음 진입에서 다시 받습니다.
+    private func loadModelsIfNeeded() {
+        guard state.models.isEmpty else { return }
+        let models = models
+        launch(Work.models) { output throws(CancellationError) in
+            if case .success(let list) = try await models.chatModels() { await output.send(.modelsLoaded(list)) }
+        }
     }
 
     public override nonisolated static func reduce(_ state: ChatRoomState, _ event: ChatRoomEvent) -> ChatRoomState {
@@ -504,6 +485,8 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             if let url = state.imageViewerURL, !detail.contains(imageURL: url) { state.imageViewerURL = nil }
         case .loadFailed:
             state.loadFailed = true
+        case .modelsLoaded(let models):
+            state.models = models
         case .imageViewerChanged(let url):
             state.imageViewerURL = url
         case .composer(let event):
@@ -538,7 +521,10 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             state.pendingFill = nil
             state.pendingBlockRemoval = nil
             // 보낸 입력만 비웁니다. 이어받는 생성은 되살린 입력을 지우지 않습니다.
-            if clearsComposer { state.composer.clear() }
+            if clearsComposer {
+                state.composer.clear()
+                state.sentCount += 1
+            }
         case .restarted(let generationId):
             state.generation?.pieces = []
             if let generationId { state.generationProgress?.generationId = generationId }

@@ -170,14 +170,14 @@ struct RouteScreen: View {
                 store: ChatRoomStore(
                     chatId: chatId,
                     details: ChatRoomAPI(client: services.authorizedClient),
+                    models: ChatRoomAPI(client: services.authorizedClient),
                     streams: ChatStreamAPI(client: services.authorizedClient, clock: services.clock),
                     choices: ChatRoomAPI(client: services.authorizedClient),
                     preferences: services.chatPreferences,
                     trials: services.trials,
                     analytics: services.analytics,
                     clock: services.clock
-                ),
-                onBack: navigator.pop
+                )
             )
         case .createMethod:
             CreateMethodScreen(
@@ -229,15 +229,13 @@ private struct RoutePlaceholder: View {
 private struct ChatRoomRoute: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var store: ChatRoomStore
-    let onBack: () -> Void
 
-    init(store: ChatRoomStore, onBack: @escaping () -> Void) {
+    init(store: ChatRoomStore) {
         _store = State(wrappedValue: store)
-        self.onBack = onBack
     }
 
     var body: some View {
-        ChatRoomScreen(store: store, onBack: onBack)
+        ChatRoomScreen(store: store)
             .onChange(of: scenePhase) { old, new in
                 if new == .background {
                     store.send(.enteredBackground)

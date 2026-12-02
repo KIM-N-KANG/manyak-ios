@@ -17,6 +17,7 @@ struct ChatBackgroundStoreTests {
         let store = ChatRoomStore(
             chatId: "chat-1",
             details: details,
+            models: FakeChatModels(),
             streams: streams,
             choices: FakeChoices(),
             preferences: FakeChatPreferences(choicesEnabled: false),
@@ -163,6 +164,7 @@ struct ChatBackgroundStoreTests {
         let store = ChatRoomStore(
             chatId: "chat-1",
             details: details,
+            models: FakeChatModels(),
             streams: streams,
             choices: FakeChoices(),
             preferences: FakeChatPreferences(choicesEnabled: false),

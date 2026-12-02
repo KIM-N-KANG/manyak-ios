@@ -18,6 +18,7 @@ struct ChatGenerationStoreTests {
         ChatRoomStore(
             chatId: "chat-1",
             details: details,
+            models: FakeChatModels(),
             streams: streams,
             choices: choices,
             preferences: FakeChatPreferences(choicesEnabled: choicesEnabled, realtimeImageEnabled: realtimeImage),
@@ -61,6 +62,8 @@ struct ChatGenerationStoreTests {
             ]
         )
         #expect(!store.state.composer.hasInput)
+        // 보낸 순간 한 번 햅틱을 줍니다.
+        #expect(store.state.sentCount == 1)
         #expect(store.state.generation?.userInput == "문을 연다")
         await streams.emit(.started(generationId: "g"))
         await streams.emit(.token("검"))
