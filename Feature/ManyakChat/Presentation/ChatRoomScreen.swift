@@ -336,7 +336,8 @@ public struct ChatRoomScreen: View {
                     cost: ChatCostSummary(
                         cost: store.nextTurnCost,
                         modelName: state.selectedModel?.name,
-                        longResponse: state.settings.longResponse
+                        longResponse: state.settings.longResponse,
+                        isCovered: state.settings.sheet != nil
                     ),
                     // 큰 글자에서도 대화가 보이도록 입력 영역은 남은 높이의 일부까지만 자랍니다.
                     maxInputHeight: max(theme.sizes.input, visibleHeight * theme.sizes.chatComposerMaxHeightRatio),

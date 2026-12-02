@@ -54,7 +54,7 @@ struct ChatSettingsStoreTests {
         #expect(store.state.selectedModel?.code == "AURORA")
         #expect(models.changes == [.model(code: "AURORA")])
         _ = models.settingsCalls.resolve(.success(()))
-        #expect(await waitUntil { !store.isRunning(ChatRoomStore.Work.modelSave) })
+        #expect(await waitUntil { store.state.settings.savedModel == "AURORA" })
         #expect(store.state.selectedModel?.code == "AURORA")
     }
 
@@ -67,14 +67,18 @@ struct ChatSettingsStoreTests {
         #expect(await waitUntil { effects.received == [.modelChangeFailed] })
         #expect(store.state.selectedModel?.code == "LITE")
 
-        // 저장 중에 다시 고르면 앞 요청을 거두고 마지막 선택의 실패만 그 직전 선택으로 되돌립니다.
+        // 저장 중에 다시 고르면 앞 요청을 끊지 않고 둘 다 보냅니다. 앞 요청의 늦은 실패는 방금 고른 값을 되돌리지 않습니다.
         store.send(.settings(.selectModel(code: "AURORA")))
-        #expect(await waitUntil { models.settingsCalls.waitingCount == 1 })
         store.send(.settings(.selectModel(code: "LITE")))
-        #expect(await waitUntil { models.changes.count == 3 })
+        #expect(await waitUntil { models.settingsCalls.waitingCount == 2 })
+        #expect(models.changes == [.model(code: "AURORA"), .model(code: "AURORA"), .model(code: "LITE")])
+        _ = models.settingsCalls.resolve(.failure(.unknown))
+        #expect(await waitUntil { models.settingsCalls.waitingCount == 1 })
+        #expect(store.state.selectedModel?.code == "LITE")
+        // 마지막 선택이 실패하면 서버에 저장됐다고 아는 모델로 되돌립니다.
         _ = models.settingsCalls.resolve(.failure(.unknown))
         #expect(await waitUntil { effects.received == [.modelChangeFailed, .modelChangeFailed] })
-        #expect(store.state.selectedModel?.code == "AURORA")
+        #expect(store.state.selectedModel?.code == "LITE")
     }
 
     @Test("긴 응답은 시트를 연 채 저장하고 실패하면 되돌린다")
@@ -218,6 +222,22 @@ struct ChatSettingsStoreTests {
         streams.calls.resolve(.success(.completed))
         _ = await waitUntil { details.calls.waitingCount == 1 }
         details.calls.resolve(.success(chatDetail(turns: [turn(1), turn(2), turn(3)])))
+        #expect(await waitUntil { clock.pendingSleepCount == 1 })
+        clock.advance(by: .milliseconds(500))
+        #expect(await waitUntil { store.state.settings.isImageGuidePresented })
+    }
+
+    @Test("채팅 응답 시트가 열려 있으면 안내를 겹쳐 열지 않고 다음 생성 뒤로 미룬다")
+    func guideDeferredBehindResponseSheet() async {
+        let (store, _) = await opened(preferences: FakeChatPreferences(completedTurns: 1))
+        store.send(.settings(.openResponse))
+        await completeTurn(store, turns: 2)
+        #expect(await waitUntil { clock.pendingSleepCount == 1 })
+        clock.advance(by: .milliseconds(500))
+        #expect(await waitUntil { !store.isRunning(ChatRoomStore.Work.imageGuide) })
+        #expect(store.state.settings.sheet == .response && !store.state.settings.isImageGuidePresented)
+        store.send(.settings(.close))
+        await completeTurn(store, turns: 3)
         #expect(await waitUntil { clock.pendingSleepCount == 1 })
         clock.advance(by: .milliseconds(500))
         #expect(await waitUntil { store.state.settings.isImageGuidePresented })

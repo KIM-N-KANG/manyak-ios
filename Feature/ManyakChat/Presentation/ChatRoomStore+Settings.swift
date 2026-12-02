@@ -24,6 +24,9 @@ public enum ChatSettingsEvent: Sendable {
     case modelsLoaded([ChatModel])
     case modelChanged(String?)
     case longResponseChanged(Bool)
+    /// 서버가 저장을 확인했습니다. 다음 저장이 실패하면 이 값으로 되돌립니다.
+    case modelSaved(String)
+    case longResponseSaved(Bool)
     case sheetChanged(ChatSettingsSheet?)
     /// 안내를 엽니다. 설정 시트가 닫혀 있으면 함께 엽니다.
     case imageGuideChanged(Bool)
@@ -45,6 +48,9 @@ public struct ChatSettingsState: Equatable, Sendable {
     var model: String?
     /// 이 채팅의 긴 응답입니다. 값이 없으면 꺼짐입니다.
     public internal(set) var longResponse = false
+    /// 서버에 저장됐다고 아는 값입니다. 저장에 실패하면 화면을 이 값으로 되돌립니다.
+    var savedModel: String?
+    var savedLongResponse = false
     public internal(set) var sheet: ChatSettingsSheet?
     /// 실시간 이미지 안내입니다. 열린 동안 설정 시트를 끌어내리거나 바깥을 눌러 닫지 못합니다.
     public internal(set) var isImageGuidePresented = false
@@ -101,43 +107,50 @@ extension ChatRoomStore {
 
     // MARK: 응답 설정
 
-    /// 화면을 먼저 바꾸고 저장합니다. 저장에 실패했을 때 그사이 다른 모델을 고르지 않았으면 이전 모델로 되돌립니다.
+    /// 화면을 먼저 바꾸고 저장합니다. 저장 요청은 끊지 않아 서버에 닿았는지 모르는 값이 남지 않습니다.
+    /// 실패했을 때 그사이 다른 모델을 고르지 않았으면 서버에 저장됐다고 아는 모델로 되돌립니다.
     private func selectModel(_ code: String) {
-        let previous = state.settings.model
-        guard code != previous, state.models.contains(where: { $0.code == code }) else { return }
+        guard code != state.settings.model, state.models.contains(where: { $0.code == code }) else { return }
         dispatch(.settings(.modelChanged(code)))
-        let (models, chatId) = (models, chatId)
-        launch(Work.modelSave, policy: .restart) { [weak self] _ throws(CancellationError) in
-            guard case .failure = try await models.changeSettings(chatId: chatId, .model(code: code)) else { return }
-            await self?.restoreModel(code, to: previous)
-        }
-    }
-
-    private func restoreModel(_ failed: String, to previous: String?) async {
-        await awaitDispatchedEvents()
-        guard state.settings.model == failed else { return }
-        dispatch(.settings(.modelChanged(previous)))
-        emit(.modelChangeFailed)
+        saveSettings(.model(code: code))
     }
 
     /// 시트는 열린 채 둡니다. 실패하면 그사이 다시 바꾸지 않았을 때만 되돌립니다. 추가 비용은 없습니다.
     private func setLongResponse(_ enabled: Bool) {
         guard enabled != state.settings.longResponse else { return }
         dispatch(.settings(.longResponseChanged(enabled)))
+        saveSettings(.longResponse(enabled))
+    }
+
+    private func saveSettings(_ change: ChatSettingsChange) {
+        settingsSaveSerial += 1
         let (models, chatId) = (models, chatId)
-        launch(Work.longResponseSave, policy: .restart) { [weak self] _ throws(CancellationError) in
-            guard case .failure = try await models.changeSettings(chatId: chatId, .longResponse(enabled)) else {
-                return
-            }
-            await self?.restoreLongResponse(enabled)
+        launch(Work.settingsSave(settingsSaveSerial)) { [weak self] _ throws(CancellationError) in
+            let succeeded =
+                if case .success = try await models.changeSettings(chatId: chatId, change) { true } else { false }
+            await self?.settingsSaved(change, succeeded: succeeded)
         }
     }
 
-    private func restoreLongResponse(_ failed: Bool) async {
+    private func settingsSaved(_ change: ChatSettingsChange, succeeded: Bool) async {
         await awaitDispatchedEvents()
-        guard state.settings.longResponse == failed else { return }
-        dispatch(.settings(.longResponseChanged(!failed)))
-        emit(.longResponseChangeFailed)
+        let settings = state.settings
+        switch change {
+        case .model(let code):
+            if succeeded {
+                dispatch(.settings(.modelSaved(code)))
+            } else if settings.model == code {
+                dispatch(.settings(.modelChanged(settings.savedModel)))
+                emit(.modelChangeFailed)
+            }
+        case .longResponse(let enabled):
+            if succeeded {
+                dispatch(.settings(.longResponseSaved(enabled)))
+            } else if settings.longResponse == enabled {
+                dispatch(.settings(.longResponseChanged(settings.savedLongResponse)))
+                emit(.longResponseChangeFailed)
+            }
+        }
     }
 
     // MARK: 실시간 이미지 안내
@@ -163,8 +176,8 @@ extension ChatRoomStore {
     private func showImageGuide() async {
         await awaitDispatchedEvents()
         // 이미 연 설정 시트에는 그 위에 안내만 덮습니다.
-        guard imageGuidePending, !state.isGenerating, !isRunning(Work.generation), state.settings.sheet != .response,
-            !state.hasOtherPresentation
+        guard imageGuidePending, state.content == .room, !state.isGenerating, !isRunning(Work.generation),
+            state.settings.sheet != .response, !state.hasOtherPresentation
         else { return }
         imageGuidePending = false
         // 기다리는 사이 사용자가 직접 켰으면 안내할 것이 없습니다.
@@ -180,6 +193,10 @@ extension ChatRoomStore {
             state.settings.model = code
         case .longResponseChanged(let enabled):
             state.settings.longResponse = enabled
+        case .modelSaved(let code):
+            state.settings.savedModel = code
+        case .longResponseSaved(let enabled):
+            state.settings.savedLongResponse = enabled
         case .sheetChanged(let sheet):
             state.settings.sheet = sheet
             if sheet != .settings { state.settings.isImageGuidePresented = false }

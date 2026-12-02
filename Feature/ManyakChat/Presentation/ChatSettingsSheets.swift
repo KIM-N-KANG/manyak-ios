@@ -98,7 +98,12 @@ struct ChatSettingsSheetContent: View {
                 ) {
                     onIntent(.setRealtimeImage($0))
                 } accessory: {
-                    if showsImageNotice { ChatImageNoticeButton().accessibilityHidden(isImageGuidePresented) }
+                    if showsImageNotice {
+                        // 안내 중에는 강조한 스위치와 카드만 누를 수 있습니다.
+                        ChatImageNoticeButton()
+                            .disabled(isImageGuidePresented)
+                            .accessibilityHidden(isImageGuidePresented)
+                    }
                     if let imageCost {
                         ChatCostAmount(full: imageCost.full, applied: imageCost.applied, color: \.textSubtle)
                     }
@@ -130,7 +135,13 @@ struct ChatSettingsSheetContent: View {
                 }
             }
             .animation(
-                reduceMotion ? nil : .easeOut(duration: Double(theme.motion.nudgeDimEnterMillis) / 1000),
+                reduceMotion
+                    ? nil
+                    : .easeOut(
+                        duration: Double(
+                            isImageGuidePresented ? theme.motion.nudgeDimEnterMillis : theme.motion.nudgeExitMillis
+                        ) / 1000
+                    ),
                 value: isImageGuidePresented
             )
         }
@@ -162,8 +173,22 @@ struct ChatSettingsSheetContent: View {
             ChatImageGuideCard { onIntent(.closeImageGuide) }
                 .frame(width: highlight.width)
                 .offset(x: highlight.minX, y: highlight.maxY + theme.spacing.component)
+                // 카드는 덮개가 반쯤 나타났을 때 따로 나타납니다.
+                .transition(
+                    .asymmetric(
+                        insertion: .opacity.animation(
+                            reduceMotion
+                                ? nil
+                                : .easeOut(duration: Double(theme.motion.nudgeCardEnterMillis) / 1000)
+                                    .delay(Double(theme.motion.nudgeCardDelayMillis) / 1000)
+                        ),
+                        removal: .opacity
+                    )
+                )
         }
         .transition(.opacity)
+        // VoiceOver의 두 손가락 문지르기는 뒤로가기처럼 안내만 닫습니다.
+        .accessibilityAction(.escape) { onIntent(.closeImageGuide) }
     }
 }
 

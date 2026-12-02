@@ -9,6 +9,8 @@ struct ChatCostSummary: Equatable {
     /// AI 응답 항목 옆의 모델 이름입니다. 모델을 모르면 없습니다.
     let modelName: String?
     let longResponse: Bool
+    /// 방 위에 설정 시트가 열립니다. 팝오버가 떠 있으면 시트를 띄우지 못하므로 먼저 닫습니다.
+    var isCovered = false
 }
 
 /// 이프 금액입니다. 적용가가 정가보다 작으면 정가에 취소선을 긋고 그 옆에 적용가를 둡니다.
@@ -74,6 +76,9 @@ struct ChatCostButton: View {
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             ChatCostPanel(summary: summary)
                 .presentationCompactAdaptation(.popover)
+        }
+        .onChange(of: summary.isCovered) { _, covered in
+            if covered { isPresented = false }
         }
     }
 }

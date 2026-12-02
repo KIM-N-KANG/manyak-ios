@@ -252,8 +252,8 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         case share
         case delete
         case credit
-        case modelSave
-        case longResponseSave
+        /// 응답 설정 저장입니다. 앞 저장을 끊지 않도록 요청마다 따로 둡니다.
+        case settingsSave(Int)
         case imageGuide
     }
 
@@ -282,6 +282,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
     var filled: ChatFilledSuggestion?
     /// 실시간 이미지 안내를 기다립니다. 저장하지 않아 방을 떠나면 사라집니다.
     var imageGuidePending = false
+    var settingsSaveSerial = 0
 
     /// - Parameters:
     ///   - trials: 턴을 마친 뒤 체험 사용량을 다시 읽습니다. 비용 계산에도 씁니다.
@@ -500,6 +501,8 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             // 응답 설정은 진입 때 상세에서 한 번 받고 그 뒤로는 사용자가 고른 값이 기준입니다.
             state.settings.model = detail.model
             state.settings.longResponse = detail.longResponse
+            state.settings.savedModel = detail.model
+            state.settings.savedLongResponse = detail.longResponse
         case .loadFailed:
             state.loadFailed = true
         case .settings(let event):
@@ -568,6 +571,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
             if let detail { state.detail = detail }
             if let restoring, !state.composer.hasInput { state.composer.restore(restoring) }
         case .roomFailed:
+            state.lastGenerationConfirmed = false
             state.generation = nil
             state.generationProgress = nil
             state.detail = nil
