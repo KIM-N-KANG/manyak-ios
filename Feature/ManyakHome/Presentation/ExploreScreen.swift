@@ -5,8 +5,8 @@ import SwiftUI
 
 /// 탐색 탭 루트입니다. 공개 스토리 표지를 두 열로 붙여 서버가 섞은 순서로 끝까지 넘겨 봅니다.
 ///
-/// 앱이 정한 진입 번호가 바뀔 때만 새로 섞고 맨 위로 올라갑니다. 상세에서 돌아오거나 테마와 글자 크기를 바꿔도
-/// 보던 순서와 위치를 둡니다. 탭 루트 헤더는 앱이 붙입니다.
+/// 앱이 정한 진입 번호가 바뀔 때만 새로 섞고, 새 순서가 오면 맨 위로 올라갑니다. 받는 동안에는 보던 목록을 둡니다.
+/// 상세에서 돌아오거나 테마와 글자 크기를 바꿔도 보던 순서와 위치를 둡니다. 탭 루트 헤더는 앱이 붙입니다.
 public struct ExploreScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
@@ -31,10 +31,11 @@ public struct ExploreScreen: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(theme.colors.surface)
-            .onChange(of: entry, initial: true) { old, new in
-                if old != new { position.scrollTo(edge: .top) }
+            .onChange(of: entry, initial: true) { _, new in
                 store.send(.entered(new))
             }
+            // 새로 섞은 순서가 도착하면 맨 위부터 보입니다. 그 전까지는 보던 목록을 그대로 둡니다.
+            .onChange(of: store.state.order) { position.scrollTo(edge: .top) }
             .task {
                 for await effect in store.effects() {
                     switch effect {
@@ -68,6 +69,9 @@ public struct ExploreScreen: View {
                 )
             }
             .scrollPosition($position)
+            // 표지 그림이 막대 뒤로 지나가는 목록이라 위쪽은 막대 높이에서 끊기는 hard 모양입니다. 앱 기본 soft는
+            // 흐림이 막대 아래 카드까지 번져 화면 위가 뿌옇게 보입니다.
+            .scrollEdgeEffectStyle(.hard, for: .top)
             .manyakRefreshable { [store] in await pullToRefresh(store) }
         }
     }

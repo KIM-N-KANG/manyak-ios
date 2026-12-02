@@ -107,11 +107,12 @@ public final class ExploreStore: MviStore<ExploreIntent, ExploreEvent, ExploreSt
         case .entered(let entry):
             guard handledEntry != entry else { return }
             handledEntry = entry
-            loadFirstPage(isPullToRefresh: false)
+            // 받아 둔 목록이 있으면 새 순서가 올 때까지 그대로 보입니다. 골격으로 바꾸면 탭에 들어올 때마다 화면이 깜빡입니다.
+            loadFirstPage(keepsList: state.hasLoaded)
         case .pullToRefresh:
-            loadFirstPage(isPullToRefresh: true)
+            loadFirstPage(keepsList: true)
         case .retry:
-            loadFirstPage(isPullToRefresh: false)
+            loadFirstPage(keepsList: false)
         case .itemAppeared(let index):
             await awaitDispatchedEvents()
             guard index >= state.items.count - ExploreState.prefetchDistance else { return }
@@ -164,10 +165,11 @@ public final class ExploreStore: MviStore<ExploreIntent, ExploreEvent, ExploreSt
         return state
     }
 
-    private func loadFirstPage(isPullToRefresh: Bool) {
+    /// - Parameter keepsList: 받아 둔 목록을 새 순서가 올 때까지 두고, 실패하면 목록을 둔 채 실패를 알립니다.
+    private func loadFirstPage(keepsList: Bool) {
         let pages = pages
-        // 탭 진입은 Android처럼 보던 목록과 위치를 버리고 새 순서를 맨 위부터 보입니다.
-        dispatch(.firstPageStarted(resetsList: !isPullToRefresh))
+        // 탭 진입은 Android처럼 새 순서를 맨 위부터 보입니다. 맨 위로 올리는 것은 순서 번호를 보는 화면이 합니다.
+        dispatch(.firstPageStarted(resetsList: !keepsList))
         launch(Work.page, policy: .restart) { output throws(CancellationError) in
             let result = try await pages.explorePage(after: nil)
             switch result {
@@ -175,7 +177,7 @@ public final class ExploreStore: MviStore<ExploreIntent, ExploreEvent, ExploreSt
                 await output.send(.firstPageLoaded(page))
             case .failure:
                 await output.send(.firstPageFailed)
-                if isPullToRefresh { await output.emit(.refreshFailed) }
+                if keepsList { await output.emit(.refreshFailed) }
             }
         }
     }
