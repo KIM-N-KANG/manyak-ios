@@ -287,6 +287,50 @@
         }
       }
     },
+    "chat_room_regenerate": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 생성"
+          }
+        }
+      }
+    },
+    "chat_room_regenerate_confirm_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 생성하기"
+          }
+        }
+      }
+    },
+    "chat_room_regenerate_confirm_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "응답을 다시 생성할까요?"
+          }
+        }
+      }
+    },
+    "chat_room_response_replaced": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 응답은 새 응답으로 바뀌어요"
+          }
+        }
+      }
+    },
     "chat_room_scene_phrase_1": {
       "extractionState": "manual",
       "localizations": {

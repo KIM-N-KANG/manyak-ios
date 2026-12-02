@@ -175,6 +175,8 @@ struct RouteScreen: View {
                     choices: ChatRoomAPI(client: services.authorizedClient),
                     preferences: services.chatPreferences,
                     trials: services.trials,
+                    credits: services.memberProfiles,
+                    policies: services.creditPolicy,
                     analytics: services.analytics,
                     clock: services.clock
                 )

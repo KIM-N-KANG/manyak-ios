@@ -344,6 +344,26 @@ extension ChatRoomStore {
         }
     }
 
+    /// 추천 조작의 Event입니다. 생성 중에는 상세와 입력을 바꾸지 않습니다.
+    nonisolated static func reduceSuggestions(_ state: inout ChatRoomState, _ event: ChatRoomEvent) {
+        switch event {
+        case .choicesProgressChanged(let progress):
+            state.choicesProgress = progress
+        case .choicesLoaded(let detail):
+            guard !state.isGenerating else { return }
+            state.detail = detail
+            state.choicesProgress = nil
+        case .suggestionFilled(let text):
+            guard !state.isGenerating else { return }
+            state.composer.fill(with: text)
+            state.pendingFill = nil
+        case .fillConfirmationChanged(let position):
+            state.pendingFill = position
+        default:
+            break
+        }
+    }
+
     private func fill(at position: Int) {
         let suggestions = state.suggestions
         guard suggestions.items.indices.contains(position) else { return }

@@ -83,13 +83,19 @@ extension Optional where Wrapped == String {
     }
 }
 
-/// `GET chats/models`의 모델 하나입니다. 가격과 할인은 비용 표시 작업이 더합니다.
+/// `GET chats/models`의 모델 하나입니다. 할인은 회원에게 진행 중일 때만 옵니다.
 struct ChatModelDTO: Decodable, Sendable {
+    struct Promotion: Decodable, Sendable {
+        let turnCost: Int?
+    }
+
     let code: String?
     let name: String?
+    let turnCost: Int?
+    let promotion: Promotion?
 
     var entity: ChatModel? {
         guard let code = code.nonBlank, let name = name.nonBlank else { return nil }
-        return ChatModel(code: code, name: name)
+        return ChatModel(code: code, name: name, turnCost: turnCost, promotionTurnCost: promotion?.turnCost)
     }
 }
