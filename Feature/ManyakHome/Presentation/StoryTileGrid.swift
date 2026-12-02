@@ -29,7 +29,7 @@ struct StoryTileGrid: View {
                             furthestAppeared = max(furthestAppeared, index)
                             onItemAppeared(index)
                         }
-                        .modifier(ImpressionTracker(storyId: story.id) { onImpressed(story, index) })
+                        .manyakImpression(id: story.id) { onImpressed(story, index) }
                 }
                 ForEach(0..<trailingSkeletonCount, id: \.self) { index in
                     StoryTileSkeleton()
@@ -94,28 +94,4 @@ private struct LoadingAnnouncement: ViewModifier {
 private struct LoadMoreTrigger: Equatable {
     let count: Int
     let skeletons: Int
-}
-
-/// 칸이 절반 넘게 1초 동안 보이면 노출로 셉니다. 칸에 다른 스토리가 들어오면 다시 셉니다. 중복은 Store가 거릅니다.
-private struct ImpressionTracker: ViewModifier {
-    let storyId: String
-    let onImpressed: () -> Void
-
-    @State private var isVisible = false
-
-    func body(content: Content) -> some View {
-        content
-            .onScrollVisibilityChange(threshold: 0.5) { isVisible = $0 }
-            .task(id: VisibleStory(storyId: storyId, isVisible: isVisible)) {
-                guard isVisible else { return }
-                try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled else { return }
-                onImpressed()
-            }
-    }
-}
-
-private struct VisibleStory: Equatable {
-    let storyId: String
-    let isVisible: Bool
 }

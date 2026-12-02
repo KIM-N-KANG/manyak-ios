@@ -31,23 +31,3 @@ extension AnalyticsEvent {
         )
     }
 }
-
-/// 같은 카드의 노출을 30초 안에 다시 세지 않습니다. 화면 하나가 하나씩 가집니다.
-/// 키는 보통 스토리 ID이고, 한 화면에 같은 스토리가 여러 번 나오는 홈은 섹션 ID를 앞에 붙입니다.
-struct StoryImpressions {
-    static let window = Duration.seconds(30)
-
-    private let clock: any AppClock
-    private var lastRecorded: [String: ContinuousClock.Instant] = [:]
-
-    init(clock: any AppClock) {
-        self.clock = clock
-    }
-
-    mutating func shouldRecord(_ key: String) -> Bool {
-        let now = clock.continuousNow()
-        if let last = lastRecorded[key], now < last.advanced(by: Self.window) { return false }
-        lastRecorded[key] = now
-        return true
-    }
-}

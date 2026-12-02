@@ -56,13 +56,13 @@ public final class HomeStore: MviStore<HomeIntent, HomeEvent, HomeState, HomeEff
 
     private let sections: any HomeSectionsSource
     private let analytics: any AnalyticsTracking
-    private var impressions: StoryImpressions
+    private var impressions: AnalyticsImpressions
     private var hasAppeared = false
 
     public init(sections: any HomeSectionsSource, analytics: any AnalyticsTracking, clock: any AppClock) {
         self.sections = sections
         self.analytics = analytics
-        impressions = StoryImpressions(clock: clock)
+        impressions = AnalyticsImpressions(clock: clock)
         super.init(initialState: HomeState())
     }
 

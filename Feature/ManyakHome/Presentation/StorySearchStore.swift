@@ -88,7 +88,7 @@ public final class StorySearchStore: MviStore<StorySearchIntent, StorySearchEven
     private let genres: any FeaturedGenreList
     private let recents: any RecentStorySearchAccess
     private let analytics: any AnalyticsTracking
-    private var impressions: StoryImpressions
+    private var impressions: AnalyticsImpressions
     private var hasAppeared = false
 
     /// 서버와 Android처럼 UTF-16 단위로 셉니다. 서버는 앞뒤 공백을 뺀 2~100자를 받습니다.
@@ -110,7 +110,7 @@ public final class StorySearchStore: MviStore<StorySearchIntent, StorySearchEven
         self.genres = genres
         self.recents = recents
         self.analytics = analytics
-        impressions = StoryImpressions(clock: clock)
+        impressions = AnalyticsImpressions(clock: clock)
         var initial = StorySearchState()
         initial.recentTerms = recents.terms
         super.init(initialState: initial)

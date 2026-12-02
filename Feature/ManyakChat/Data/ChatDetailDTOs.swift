@@ -71,14 +71,14 @@ extension ChatDetailDTO.Generating {
 
 extension String {
     /// 앞뒤 공백을 지운 값입니다. 비면 없습니다.
-    fileprivate var nonBlank: String? {
+    var nonBlank: String? {
         let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
 }
 
 extension Optional where Wrapped == String {
-    fileprivate var nonBlank: String? {
+    var nonBlank: String? {
         self?.nonBlank
     }
 }

@@ -1,3 +1,4 @@
+import ManyakChat
 import ManyakCommon
 import ManyakDesignSystem
 import ManyakHome
@@ -36,8 +37,16 @@ struct TabRootScreen: View {
             .tabRootHeader(.home)
             .notificationBell(services: services, navigator: navigator)
         case .chat:
-            TabRootPlaceholder(tab: .chat) { EmptyView() }
-                .notificationBell(services: services, navigator: navigator)
+            ChatListScreen(
+                store: ChatListStore(
+                    source: ChatListAPI(client: services.authorizedClient),
+                    analytics: services.analytics,
+                    clock: services.clock
+                ),
+                onOpenChat: { navigator.push(.chatRoom(chatId: $0)) }
+            )
+            .tabRootHeader(.chat)
+            .notificationBell(services: services, navigator: navigator)
         case .studio:
             StudioScreen(
                 store: StudioStore(
@@ -91,28 +100,6 @@ struct TabRootScreen: View {
             )
             .tabRootHeader(.my)
         }
-    }
-}
-
-/// 기능 화면이 들어오기 전의 탭 루트입니다. 탭 루트 헤더만 두고 아래쪽에 임시 동작을 둡니다.
-private struct TabRootPlaceholder<Footer: View>: View {
-    @Environment(\.manyakTheme) private var theme
-
-    let tab: MainTab
-    @ViewBuilder let footer: Footer
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: theme.spacing.block) {
-                Spacer(minLength: 0)
-                footer
-            }
-            // 푸터는 자기 좌우 여백을 가집니다.
-            .frame(maxWidth: .infinity)
-        }
-        .defaultScrollAnchor(.bottom)
-        .background(theme.colors.surface)
-        .tabRootHeader(tab)
     }
 }
 
