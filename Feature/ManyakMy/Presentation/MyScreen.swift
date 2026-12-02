@@ -36,7 +36,7 @@ public struct MyScreen: View {
                 onNavigate(.creditCharge(initialTab: .freeCharge))
             },
             onLogout: { store.send(.logout) },
-            onCycleTheme: { store.send(.cycleTheme) },
+            onSelectTheme: { store.send(.selectTheme($0)) },
             onLink: { store.send(.requestLink($0)) }
         )
         .manyakConfirmationAlert(
@@ -92,6 +92,9 @@ public struct MyScreen: View {
 }
 
 /// 상태만으로 그리는 마이 본문입니다.
+///
+/// 시스템 목록(`List`)의 묶음 모양입니다. 프로필 머리와 사업자 정보 푸터는 목록 바탕 위에 그대로 두고,
+/// 이프 카드와 메뉴는 묶음 행입니다.
 struct MyContent: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -101,7 +104,8 @@ struct MyContent: View {
     let onRetryProfile: () -> Void
     let onCharge: () -> Void
     let onLogout: () -> Void
-    var onCycleTheme: () -> Void = {}
+    var onSelectTheme: (ThemeMode) -> Void = { _ in }
+    var onLink: (AuthProvider) -> Void = { _ in }
 
     private var themeIcon: ManyakIcon {
         switch state.themeMode {
@@ -110,77 +114,108 @@ struct MyContent: View {
         case .dark: .moon
         }
     }
-    var onLink: (AuthProvider) -> Void = { _ in }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+        List {
+            Section {
                 MyProfileHeader(
                     model: state.header,
                     onEdit: { onNavigate(.profileEdit) },
                     onRetry: onRetryProfile,
                     onLink: onLink
                 )
+                .myBareListRow(theme)
+            }
+            // 프로필 머리와 이프 묶음은 한 덩어리로 보이게 사이를 좁힙니다.
+            .listSectionSpacing(.compact)
+            Section {
                 MyCreditCard(balance: state.profile?.creditBalance, onCharge: onCharge)
-                    .padding(.horizontal, theme.spacing.gutter)
-                VStack(alignment: .leading, spacing: theme.spacing.block) {
-                    MySection(MyText.sectionPersona) {
-                        MyMenuRow(MyText.personaManage, icon: .personalCard) { onNavigate(.personaList) }
-                    }
-                    MySection(MyText.sectionEvent) {
-                        MyInviteMenuRow(inviteReward: state.inputs.inviteReward) { onNavigate(.invite) }
-                    }
-                    MySection(MyText.sectionDisplay) {
-                        MyMenuRow(
-                            MyText.theme,
-                            icon: themeIcon,
-                            trailingText: MyText.themeMode(state.themeMode),
-                            trailingChevron: false,
-                            action: onCycleTheme
-                        )
-                    }
-                    MySection(MyText.sectionNotification) {
-                        MyMenuRow(MyText.notificationSettings, icon: .bell) { onNavigate(.notificationSettings) }
-                        MyMenuRow(
-                            MyText.notices,
-                            icon: .megaphone,
-                            badge: hasNewNotice ? MyText.noticeNewBadge : nil
-                        ) { onNavigate(.noticeList) }
-                    }
-                    MySection(MyText.sectionEtc) {
-                        MyMenuRow(MyText.feedback, icon: .mailbox) { onNavigate(.feedback) }
-                        MyMenuRow(MyText.openSourceLicense, icon: .bookOpen) { onNavigate(.openSourceLicenses) }
-                        MyMenuRow(
-                            MyText.appVersion,
-                            icon: .programming,
-                            trailingText: state.appVersion ?? MyText.appVersionUnknown
-                        )
-                    }
-                    MySection(MyText.sectionAccount) {
-                        MyMenuRow(
-                            MyText.logout,
-                            icon: .logout,
-                            trailingChevron: false,
-                            isInProgress: state.isLoggingOut,
-                            action: onLogout
-                        )
-                        MyMenuRow(MyText.withdrawal, icon: .userX, tone: .danger) { onNavigate(.withdrawal) }
-                    }
-                }
-                .padding(.top, theme.spacing.block)
+                    .listRowBackground(theme.colors.surfaceRaised)
+            }
+            MySection(MyText.sectionPersona) {
+                MyMenuRow(MyText.personaManage, icon: .personalCard) { onNavigate(.personaList) }
+            }
+            MySection(MyText.sectionEvent) {
+                MyInviteMenuRow(inviteReward: state.inputs.inviteReward, layout: .listRow) { onNavigate(.invite) }
+            }
+            MySection(MyText.sectionDisplay) {
+                themeRow
+            }
+            MySection(MyText.sectionNotification) {
+                MyMenuRow(MyText.notificationSettings, icon: .bell) { onNavigate(.notificationSettings) }
+                MyMenuRow(
+                    MyText.notices,
+                    icon: .megaphone,
+                    badge: hasNewNotice ? MyText.noticeNewBadge : nil
+                ) { onNavigate(.noticeList) }
+            }
+            MySection(MyText.sectionEtc) {
+                MyMenuRow(MyText.feedback, icon: .mailbox) { onNavigate(.feedback) }
+                MyMenuRow(MyText.openSourceLicense, icon: .bookOpen) { onNavigate(.openSourceLicenses) }
+                MyMenuRow(
+                    MyText.appVersion,
+                    icon: .programming,
+                    trailingText: state.appVersion ?? MyText.appVersionUnknown
+                )
+            }
+            MySection(MyText.sectionAccount) {
+                MyMenuRow(
+                    MyText.logout,
+                    icon: .logout,
+                    trailing: .none,
+                    isInProgress: state.isLoggingOut,
+                    action: onLogout
+                )
+                MyMenuRow(MyText.withdrawal, icon: .userX, tone: .danger) { onNavigate(.withdrawal) }
+            }
+            // 푸터는 위쪽 구분선과 여백을 직접 가지므로 목록의 섹션 간격은 좁힙니다.
+            .listSectionSpacing(.compact)
+            Section {
                 ManyakBusinessInfoFooter(
                     onOpenTerms: { onNavigate(.legal(.terms)) },
                     onOpenPrivacy: { onNavigate(.legal(.privacy)) }
                 )
+                .myBareListRow(theme)
             }
-            // 로그아웃은 되돌리지 않으므로 정리가 끝나 루트가 바뀔 때까지 다른 이동도 받지 않습니다.
-            .disabled(state.isLoggingOut)
         }
+        .listStyle(.insetGrouped)
+        // 프로필 머리가 제목 바로 아래 오도록 첫 섹션 위의 기본 여백을 없앱니다. 머리는 자기 여백을 가집니다.
+        .contentMargins(.top, 0, for: .scrollContent)
+        .scrollContentBackground(.hidden)
         .background(theme.colors.surface)
+        // 로그아웃은 되돌리지 않으므로 정리가 끝나 루트가 바뀔 때까지 다른 이동도 받지 않습니다.
+        .disabled(state.isLoggingOut)
+    }
+
+    /// 행을 누르면 세 값이 담긴 시스템 메뉴가 열리고 지금 값에 체크가 붙습니다.
+    private var themeRow: some View {
+        Menu {
+            Picker(MyText.theme, selection: Binding(get: { state.themeMode }, set: onSelectTheme)) {
+                ForEach(ThemeMode.allCases, id: \.self) { mode in
+                    Text(MyText.themeMode(mode)).tag(mode)
+                }
+            }
+        } label: {
+            MyMenuRow(
+                MyText.theme,
+                icon: themeIcon,
+                trailingText: MyText.themeMode(state.themeMode),
+                trailing: .menu
+            )
+        }
     }
 }
 
-/// 섹션 제목과 메뉴 행 묶음입니다. 제목은 머리글로 읽습니다.
+extension View {
+    /// 묶음 바탕 없이 목록 바탕 위에 그대로 놓는 행입니다. 안쪽 여백은 내용이 직접 둡니다.
+    fileprivate func myBareListRow(_ theme: ManyakTheme) -> some View {
+        listRowInsets(EdgeInsets())
+            .listRowBackground(theme.colors.surface)
+            .listRowSeparator(.hidden)
+    }
+}
+
+/// 섹션 제목과 메뉴 행 묶음입니다. 제목은 시스템 목록의 섹션 머리글입니다.
 struct MySection<Rows: View>: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -193,25 +228,39 @@ struct MySection<Rows: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        Section {
+            rows
+                .listRowBackground(theme.colors.surfaceRaised)
+        } header: {
             Text(title)
                 .manyakTextStyle(theme.typography.labelLarge)
-                .foregroundStyle(theme.colors.text)
-                .padding(.horizontal, theme.spacing.gutter)
-                .padding(.bottom, theme.spacing.inline)
-                .accessibilityAddTraits(.isHeader)
-            rows
+                .foregroundStyle(theme.colors.textSubtle)
+                .textCase(nil)
         }
     }
 }
 
-/// 마이 메뉴 행입니다. 왼쪽 20pt 아이콘, 12pt 뒤 라벨, 오른쪽 16pt 꺾쇠이고 최소 높이 48pt입니다.
+/// 마이 메뉴 행입니다. 왼쪽 20pt 아이콘, 12pt 뒤 라벨, 오른쪽 16pt 꺾쇠입니다.
 ///
 /// `action`이 없으면 버전 정보처럼 값만 보이는 행입니다. 처리 중이면 꺾쇠 자리에 스피너를 두고 누를 수 없습니다.
+/// 목록 행(`listRow`)은 여백, 높이와 눌림을 시스템 목록이 주고, 목록 밖(`standalone`)에서는 행이 직접 둡니다.
 struct MyMenuRow: View {
     enum Tone {
         case standard
         case danger
+    }
+
+    enum Trailing {
+        /// 다른 화면으로 가는 꺾쇠입니다. 누를 수 있는 행에만 보입니다.
+        case chevron
+        /// 시스템 메뉴가 열리는 행의 위아래 꺾쇠입니다.
+        case menu
+        case none
+    }
+
+    enum Layout {
+        case standalone
+        case listRow
     }
 
     @Environment(\.manyakTheme) private var theme
@@ -221,9 +270,10 @@ struct MyMenuRow: View {
     private let subtitle: MyMenuSubtitle?
     private let badge: String?
     private let trailingText: String?
-    private let trailingChevron: Bool
+    private let trailing: Trailing
     private let tone: Tone
     private let isInProgress: Bool
+    private let layout: Layout
     private let action: (() -> Void)?
 
     init(
@@ -232,9 +282,10 @@ struct MyMenuRow: View {
         subtitle: MyMenuSubtitle? = nil,
         badge: String? = nil,
         trailingText: String? = nil,
-        trailingChevron: Bool = true,
+        trailing: Trailing = .chevron,
         tone: Tone = .standard,
         isInProgress: Bool = false,
+        layout: Layout = .listRow,
         action: (() -> Void)? = nil
     ) {
         self.label = label
@@ -242,28 +293,54 @@ struct MyMenuRow: View {
         self.subtitle = subtitle
         self.badge = badge
         self.trailingText = trailingText
-        self.trailingChevron = trailingChevron && action != nil
+        self.trailing = trailing == .chevron && action == nil ? .none : trailing
         self.tone = tone
         self.isInProgress = isInProgress
+        self.layout = layout
         self.action = action
     }
 
     var body: some View {
         if let action {
-            Button(action: action) {
-                content
-            }
-            .buttonStyle(.manyakPressable(Rectangle()))
-            .disabled(isInProgress)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(accessibilityName)
-            .accessibilityValue(trailingText ?? "")
-            .accessibilityAddTraits(.isButton)
-        } else {
-            content
+            button(action)
+                .disabled(isInProgress)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(accessibilityName)
                 .accessibilityValue(trailingText ?? "")
+                .accessibilityAddTraits(.isButton)
+        } else {
+            laidOut
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(accessibilityName)
+                .accessibilityValue(trailingText ?? "")
+        }
+    }
+
+    @ViewBuilder
+    private func button(_ action: @escaping () -> Void) -> some View {
+        switch layout {
+        case .standalone:
+            Button(action: action) { laidOut }
+                .buttonStyle(.manyakPressable(Rectangle()))
+        case .listRow:
+            // 기본 스타일이라 시스템 목록이 행 전체의 눌림을 줍니다.
+            Button(action: action) { laidOut }
+        }
+    }
+
+    @ViewBuilder
+    private var laidOut: some View {
+        switch layout {
+        case .standalone:
+            content
+                .padding(.horizontal, theme.spacing.gutter)
+                .padding(.vertical, theme.spacing.compact)
+                .frame(maxWidth: .infinity, minHeight: theme.sizes.control, alignment: .leading)
+                .contentShape(Rectangle())
+        case .listRow:
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
         }
     }
 
@@ -304,6 +381,8 @@ struct MyMenuRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // 구분선이 아이콘 아래가 아니라 라벨 시작에서 시작하게 합니다.
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             if let trailingText {
                 Text(trailingText)
                     .manyakTextStyle(theme.typography.bodyMedium)
@@ -311,18 +390,30 @@ struct MyMenuRow: View {
             }
             if isInProgress {
                 ManyakProgressView(controlSize: .small)
-            } else if trailingChevron {
-                Image(ManyakIcon.chevronRight)
-                    .resizable()
-                    .renderingMode(.template)
-                    .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
-                    .foregroundStyle(theme.colors.textSubtlest)
+            } else {
+                trailingIcon
             }
         }
-        .padding(.horizontal, theme.spacing.gutter)
-        .padding(.vertical, theme.spacing.compact)
-        .frame(maxWidth: .infinity, minHeight: theme.sizes.control, alignment: .leading)
-        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private var trailingIcon: some View {
+        switch trailing {
+        case .chevron:
+            Image(ManyakIcon.chevronRight)
+                .resizable()
+                .renderingMode(.template)
+                .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
+                .foregroundStyle(theme.colors.textSubtlest)
+        case .menu:
+            Image(systemName: "chevron.up.chevron.down")
+                .resizable()
+                .scaledToFit()
+                .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
+                .foregroundStyle(theme.colors.textSubtlest)
+        case .none:
+            EmptyView()
+        }
     }
 }
 
@@ -363,9 +454,18 @@ public struct MyInviteMenuRow: View {
     private let inviteReward: Int?
     private let action: () -> Void
 
+    private let layout: MyMenuRow.Layout
+
+    /// 목록 밖에 두는 행입니다. 여백과 눌림을 행이 직접 둡니다.
+    ///
     /// - Parameter inviteReward: 서버 정책의 초대 보상입니다. 받지 못했으면 `nil`이고 수치 자리에 자리표시를 둡니다.
     public init(inviteReward: Int?, action: @escaping () -> Void) {
+        self.init(inviteReward: inviteReward, layout: .standalone, action: action)
+    }
+
+    init(inviteReward: Int?, layout: MyMenuRow.Layout, action: @escaping () -> Void) {
         self.inviteReward = inviteReward
+        self.layout = layout
         self.action = action
     }
 
@@ -377,12 +477,13 @@ public struct MyInviteMenuRow: View {
                 text: MyText.inviteReward(inviteReward.map(CreditText.amount) ?? MyText.amountPlaceholder),
                 isPending: inviteReward == nil
             ),
+            layout: layout,
             action: action
         )
     }
 }
 
-/// 마이 이프 카드입니다. 왼쪽 위 "내 이프", 그 아래 잔액이고 오른쪽에 강조색 "충전"을 둡니다.
+/// 마이 이프 묶음 행입니다. 왼쪽 위 "내 이프", 그 아래 잔액이고 오른쪽에 강조색 "충전"을 둡니다.
 ///
 /// 잔액을 모르면 라벨만 남기고 0이나 임의 수치를 보이지 않습니다. 글자가 커져 한 줄에 들어가지 않으면
 /// 숫자가 중간에서 끊기지 않도록 "충전"을 잔액 아래로 내립니다.
@@ -405,8 +506,8 @@ struct MyCreditCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(theme.spacing.gutter)
-        .background(theme.colors.backgroundNeutral, in: theme.shapes.card)
+        // 목록 행 안쪽 여백보다 조금 더 두어 잔액과 버튼이 묶음 가장자리에 붙지 않게 합니다.
+        .padding(.vertical, theme.spacing.compact)
     }
 
     private var summary: some View {

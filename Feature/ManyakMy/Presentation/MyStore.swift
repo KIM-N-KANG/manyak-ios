@@ -16,8 +16,8 @@ public enum MyIntent: Sendable {
     /// 이프 카드의 충전입니다. 이동은 화면이 콜백으로 합니다.
     case chargeTapped
     case logout
-    /// 화면 섹션의 테마 변경입니다. 누를 때마다 시스템 설정, 라이트, 다크 순서로 돕니다.
-    case cycleTheme
+    /// 화면 섹션의 테마 변경 메뉴에서 고른 값입니다.
+    case selectTheme(ThemeMode)
     /// 연동 계정 줄의 점선 버튼입니다. 연동 확인창을 엽니다.
     case requestLink(AuthProvider)
     /// 확인창의 연동하기입니다. 확인창이 닫히며 보내는 취소와 순서가 바뀌어도 되도록 대상을 싣습니다.
@@ -190,9 +190,8 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
             analytics.track(.accountCreditChargeButtonClicked)
         case .logout:
             logout()
-        case .cycleTheme:
-            // 저장소의 지금 값에서 다음 값을 정합니다. 화면 반영을 기다리지 않아 연달아 눌러도 한 칸씩 돕니다.
-            themes.setThemeMode(themes.themeMode.next)
+        case .selectTheme(let mode):
+            themes.setThemeMode(mode)
         case .requestLink, .confirmLink, .dismissLink, .dismissLinkedToOtherUser:
             await handleLink(intent)
         }

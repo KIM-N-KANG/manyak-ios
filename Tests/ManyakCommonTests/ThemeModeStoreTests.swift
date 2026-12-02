@@ -28,13 +28,6 @@ struct ThemeModeStoreTests {
         #expect(store.themeMode == .system)
     }
 
-    @Test("시스템 설정, 라이트, 다크 순서로 돈다")
-    func cyclesInOrder() {
-        #expect(ThemeMode.system.next == .light)
-        #expect(ThemeMode.light.next == .dark)
-        #expect(ThemeMode.dark.next == .system)
-    }
-
     @Test("바꾼 선택은 새 저장소 인스턴스에서도 읽힌다")
     func persistsAcrossInstances() throws {
         let defaults = try makeDefaults()
