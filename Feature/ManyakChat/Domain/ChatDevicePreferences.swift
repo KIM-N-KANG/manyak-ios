@@ -11,4 +11,7 @@ public protocol ChatDevicePreferences: Sendable {
     /// 실시간 이미지입니다. 기본은 끔입니다. 요청마다 이 값을 명시해 보냅니다.
     var realtimeImageEnabled: Bool { get }
     func setRealtimeImageEnabled(_ enabled: Bool)
+    /// 정상으로 끝난 이어쓰기 하나를 더하고 더한 뒤의 누적 횟수를 돌려줍니다. 실시간 이미지 안내를 기기에서 한 번만 판정하는 데 씁니다.
+    /// 읽거나 저장하지 못하면 `nil`이고 안내를 열지 않습니다.
+    func recordCompletedTurn() -> Int?
 }

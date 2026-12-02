@@ -10,9 +10,21 @@ public protocol ChatChoicesGenerating: Sendable {
     func generateChoices(chatId: String, turnId: Int64) async throws(CancellationError) -> DomainResult<Void>
 }
 
-/// 채팅 모델 목록입니다. 헤더가 지금 모델의 이름을 보이는 데 씁니다.
+/// 채팅 모델 목록과 채팅별 응답 설정(모델, 긴 응답)입니다. 응답 설정은 기기가 아니라 서버에 채팅마다 둡니다.
 public protocol ChatModelSource: Sendable {
     func chatModels() async throws(CancellationError) -> DomainResult<[ChatModel]>
+    /// 바꾼 필드 하나만 저장합니다. 진행 중인 턴은 시작 때 값으로 끝나고 다음 요청부터 적용됩니다.
+    func changeSettings(
+        chatId: String,
+        _ change: ChatSettingsChange
+    ) async throws(CancellationError)
+        -> DomainResult<Void>
+}
+
+/// 채팅 응답 설정의 변경 하나입니다.
+public enum ChatSettingsChange: Equatable, Sendable {
+    case model(code: String)
+    case longResponse(Bool)
 }
 
 /// 채팅 메뉴의 서버 요청입니다.
