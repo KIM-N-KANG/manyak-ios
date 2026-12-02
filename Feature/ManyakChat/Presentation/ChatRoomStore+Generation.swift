@@ -175,6 +175,11 @@ extension ChatRoomStore {
 
     private func startContinue(userInput: String, source: ChatInputSource, inputMode: String) {
         guard let detail = state.detail else { return }
+        // 아는 잔액이 확실히 모자라면 입력을 건드리지 않고 이프 부족을 알립니다. 막힌 전송은 전송 이벤트로 세지 않습니다.
+        if isKnownCreditShort {
+            openCreditShortage()
+            return
+        }
         analytics.track(.chatMessageInputSubmitted(chatId: chatId, turnNumber: nextTurnNumber, inputMode: inputMode))
         let sentFilled = filled
         filled = nil
@@ -331,10 +336,7 @@ extension ChatRoomStore {
             sendSuggestion(at: position)
         case .fill(let position):
             guard state.suggestions.items.indices.contains(position) else { return }
-            analytics.track(
-                .chatChoiceFillButtonClicked(chatId: chatId, turnNumber: nextTurnNumber, position: position)
-            )
-            // 쓰던 입력이 있으면 바꿀지 먼저 묻습니다.
+            // 쓰던 입력이 있으면 바꿀지 먼저 묻습니다. 채우기 이벤트는 실제로 채울 때(`fill(at:)`) 한 번 보냅니다.
             if state.composer.hasInput {
                 dispatch(.fillConfirmationChanged(position: position))
             } else {

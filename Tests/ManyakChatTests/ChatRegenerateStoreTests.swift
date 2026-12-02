@@ -277,6 +277,25 @@ struct ChatRegenerateStoreTests {
             #expect(effects.received.isEmpty)
         }
     }
+
+    @Test("아는 잔액이 모자라면 보내지 않고 입력을 둔 채 이프 부족 시트를 열며 전송으로 세지 않는다")
+    func knownShortageOnSend() async {
+        let store = makeStore(
+            models: [ChatModel(code: "LITE", name: "라이트", turnCost: 10)],
+            credits: FakeMemberCredit(MemberCredit(balance: 9, attendedToday: true)),
+            policy: .chatSample,
+            trials: .exhausted
+        )
+        let (opened, effects) = await opened(store: store)
+        opened.send(.composer(.editBlock(id: opened.state.composer.blocks.last?.id ?? 0, text: "문을 연다")))
+        _ = await waitUntil { opened.state.composer.hasInput }
+        opened.send(.send)
+        #expect(await waitUntil { opened.state.shortage.isPresented })
+        #expect(effects.received.isEmpty)
+        #expect(opened.state.composer.userInput == "문을 연다")
+        #expect(!analytics.names.contains("client_chat_messageInput_submitted"))
+        #expect(streams.requests.isEmpty)
+    }
 }
 
 @MainActor
