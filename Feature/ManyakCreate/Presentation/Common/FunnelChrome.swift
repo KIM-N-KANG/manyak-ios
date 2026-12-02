@@ -75,16 +75,16 @@ extension View {
         isPresented: Bool,
         onResolve: @escaping (_ overwrite: Bool) -> Void
     ) -> some View {
-        alert(
+        manyakConfirmationAlert(
             CreateText.text("general_editor_draft_conflict_title"),
             // 두 버튼이 선택을 보내고 Store가 충돌을 지워 닫습니다.
-            isPresented: Binding(get: { isPresented }, set: { _ in })
-        ) {
-            Button(CreateText.text("general_editor_exit_close"), role: .cancel) { onResolve(false) }
-            Button(CreateText.text("general_editor_draft_conflict_save"), role: .destructive) { onResolve(true) }
-        } message: {
-            Text(CreateText.text("general_editor_draft_conflict_description"))
-        }
+            isPresented: Binding(get: { isPresented }, set: { _ in }),
+            message: CreateText.text("general_editor_draft_conflict_description"),
+            confirmLabel: CreateText.text("general_editor_draft_conflict_save"),
+            isDestructive: true,
+            onCancel: { onResolve(false) },
+            onConfirm: { onResolve(true) }
+        )
     }
 
     /// 앱이 백그라운드로 가면 알립니다. 다른 탭의 스택에 남아 보이지 않는 화면도 받습니다.
@@ -95,8 +95,7 @@ extension View {
     }
 }
 
-/// 임시 저장 버튼입니다. 저장하는 동안에는 같은 자리에 진행 표시를 둡니다.
-/// 요청 중에는 같은 폭에 진행 표시를 겹쳐, 버튼 폭에 따라 정렬이 바뀌는 시스템 제목이 흔들리지 않게 합니다.
+/// 임시 저장 버튼입니다. 요청 중에는 같은 폭에 진행 표시를 겹쳐, 버튼 폭에 따라 정렬이 바뀌는 시스템 제목이 흔들리지 않게 합니다.
 private struct FunnelDraftSaveButton: View {
     @Environment(\.manyakTheme) private var theme
     let draftSave: FunnelDraftSave
