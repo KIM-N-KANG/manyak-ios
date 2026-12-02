@@ -47,7 +47,13 @@ public struct ChatListScreen: View {
             for: $optionsTarget,
             kind: ChatListText.cardKind,
             title: { $0.storyTitle ?? ChatText.deletedStory },
-            options: { ChatListCardOption.options(for: $0, isSharing: store.state.isSharing) },
+            options: {
+                ChatListCardOption.options(
+                    for: $0,
+                    isSharing: store.state.isSharing,
+                    isDeleting: store.state.deletingChatId != nil
+                )
+            },
             onChoose: { chat, option in store.send(option.intent(for: chat)) }
         )
         .manyakConfirmationAlert(
@@ -77,6 +83,7 @@ public struct ChatListScreen: View {
         #if DEBUG
             // `-chatListOptions <sheet|delete|deleting|report>`는 목록을 받은 뒤 `-chatListOptionsCard <순번>`(기본 0)
             // 카드의 옵션 시트를 열거나 옵션 항목을 누른 뒤의 화면을 엽니다.
+            // `deleting`은 실제 삭제 요청을 보내므로 가짜 의존을 쓰는 `-debugPreview`에서만 받습니다.
             .onChange(of: store.state.load) { _, load in
                 guard load == .loaded, !Self.debugOptionsUsed,
                     let mode = UserDefaults.standard.string(forKey: "chatListOptions"),
@@ -84,11 +91,13 @@ public struct ChatListScreen: View {
                 else { return }
                 Self.debugOptionsUsed = true
                 let chats = store.state.chats
-                let chat = chats[min(UserDefaults.standard.integer(forKey: "chatListOptionsCard"), chats.count - 1)]
+                let index = UserDefaults.standard.integer(forKey: "chatListOptionsCard")
+                let chat = chats[min(max(index, 0), chats.count - 1)]
                 switch mode {
                 case "sheet": optionsTarget = chat
                 case "delete": store.send(.requestDelete(chat))
-                case "deleting": store.send(.confirmDelete(chat))
+                case "deleting" where UserDefaults.standard.string(forKey: "debugPreview") != nil:
+                    store.send(.confirmDelete(chat))
                 case "report": store.send(.openReport(chat))
                 default: break
                 }
@@ -143,16 +152,24 @@ enum ChatListCardOption: Hashable {
         chat.hasStory ? [.share, .report, .delete] : [.share, .delete]
     }
 
-    /// 공유를 발급하는 중에는 공유를 비활성으로 둡니다.
-    static func options(for chat: ChatSummary, isSharing: Bool) -> [ManyakOption<Self>] {
+    /// 공유를 발급하는 중에는 공유를, 어느 카드든 지우는 중에는 삭제를 비활성으로 둡니다.
+    static func options(for chat: ChatSummary, isSharing: Bool, isDeleting: Bool) -> [ManyakOption<Self>] {
         items(for: chat).map { item in
             ManyakOption(
                 item,
                 label: item.label,
                 icon: item.icon,
                 isDestructive: item == .delete,
-                isDisabled: item == .share && isSharing
+                isDisabled: item.isDisabled(isSharing: isSharing, isDeleting: isDeleting)
             )
+        }
+    }
+
+    func isDisabled(isSharing: Bool, isDeleting: Bool) -> Bool {
+        switch self {
+        case .share: isSharing
+        case .report: false
+        case .delete: isDeleting
         }
     }
 }
@@ -207,6 +224,7 @@ struct ChatListContentView: View {
         List {
             ForEach(Array(state.chats.enumerated()), id: \.element.id) { position, chat in
                 let isDeleting = state.deletingChatId == chat.id
+                let anyDeleting = state.deletingChatId != nil
                 ChatListCard(
                     chat: chat,
                     now: now,
@@ -215,8 +233,9 @@ struct ChatListContentView: View {
                     onOptions: { actions.options(chat) }
                 )
                 .manyakImpression(id: chat.id) { actions.shown(chat, position) }
+                // 지우는 중인 카드는 길게 눌러도 메뉴를 열지 않습니다.
                 .contextMenu {
-                    ForEach(ChatListCardOption.items(for: chat), id: \.self) { item in
+                    ForEach(isDeleting ? [] : ChatListCardOption.items(for: chat), id: \.self) { item in
                         let button = Button(role: item == .delete ? .destructive : nil) {
                             actions.choose(chat, item)
                         } label: {
@@ -226,25 +245,27 @@ struct ChatListContentView: View {
                                 Image(item.icon)
                             }
                         }
-                        .disabled(isDeleting || (item == .share && state.isSharing))
+                        .disabled(item.isDisabled(isSharing: state.isSharing, isDeleting: anyDeleting))
                         if item == .delete { Section { button } } else { button }
                     }
                 }
                 // 길게 누른 메뉴의 아이콘이 앱 강조색(초록)으로 칠해지지 않게 글자색을 줍니다.
                 .tint(theme.colors.text)
                 // 확인 알림창을 거치므로 끝까지 밀어 바로 지우지 않습니다. 파괴 역할을 주면 확인 전에 행이 사라져 보입니다.
+                // 한 번에 한 카드만 지우므로 지우는 동안에는 밀어도 반응하지 않습니다.
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    Button {
-                        actions.choose(chat, .delete)
-                    } label: {
-                        Label {
-                            Text(ChatText.delete)
-                        } icon: {
-                            Image(ManyakIcon.delete)
+                    if !anyDeleting {
+                        Button {
+                            actions.choose(chat, .delete)
+                        } label: {
+                            Label {
+                                Text(ChatText.delete)
+                            } icon: {
+                                Image(ManyakIcon.delete)
+                            }
                         }
+                        .tint(theme.colors.backgroundDangerBold)
                     }
-                    .tint(theme.colors.backgroundDangerBold)
-                    .disabled(isDeleting)
                 }
                 .manyakFeedRow()
             }
@@ -369,11 +390,13 @@ private struct ChatListMoreIcon: View {
 /// 원격 표지입니다. 없거나 불러오기 전에는 기본 심벌을 둡니다.
 private struct ChatListCover: View {
     let url: URL?
+    /// 불러온 표지 아래에는 기본 심벌을 남기지 않습니다. 삭제 중 카드의 흐림은 겹친 그림마다 따로 적용돼 아래 심벌이 비칩니다.
+    @State private var loadedURL: URL?
 
     var body: some View {
         ZStack {
-            ManyakStoryCoverPlaceholder()
-            if let url { ManyakRemoteImage(url: url) }
+            if url == nil || loadedURL != url { ManyakStoryCoverPlaceholder() }
+            if let url { ManyakRemoteImage(url: url, onLoad: { _ in loadedURL = url }) }
         }
     }
 }

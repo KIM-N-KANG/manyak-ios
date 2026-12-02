@@ -297,13 +297,32 @@ struct ChatListOptionsTests {
         #expect(await waitUntil { store.state.report.isPresented })
     }
 
-    @Test("참조 스토리가 없으면 옵션에서 신고를 빼고 공유 중에는 공유를 비활성으로 둔다")
+    @Test("참조 스토리가 없으면 옵션에서 신고를 빼고 공유 중에는 공유를, 지우는 중에는 삭제를 비활성으로 둔다")
     func optionItems() {
         #expect(ChatListCardOption.items(for: chatSummary("a")) == [.share, .report, .delete])
         #expect(ChatListCardOption.items(for: chatSummary("a", title: nil)) == [.share, .delete])
-        let sharing = ChatListCardOption.options(for: chatSummary("a"), isSharing: true)
-        #expect(sharing.first?.isDisabled == true)
+        let sharing = ChatListCardOption.options(for: chatSummary("a"), isSharing: true, isDeleting: false)
+        #expect(sharing.map(\.isDisabled) == [true, false, false])
         #expect(sharing.last?.isDestructive == true)
+        let deleting = ChatListCardOption.options(for: chatSummary("a"), isSharing: false, isDeleting: true)
+        #expect(deleting.map(\.isDisabled) == [false, false, true])
+    }
+
+    @Test("공유 발급 중에 목록을 떠나면 발급을 버리고 공유 시트를 띄우지 않는다")
+    func shareDroppedOnDisappear() async {
+        let chat = chatSummary("a")
+        let (store, effects) = await loaded([chat])
+        store.send(.share(chat))
+        #expect(await waitUntil { actions.shares.waitingCount == 1 })
+        store.send(.disappeared)
+        #expect(await waitUntil { !store.state.isSharing })
+        actions.shares.resolve(.success("s1"))
+        await store.awaitDispatchedEvents()
+        #expect(effects.received.isEmpty)
+        // 돌아와서 다시 누르면 새로 발급합니다.
+        store.send(.appeared)
+        store.send(.share(chat))
+        #expect(await waitUntil { actions.shares.callCount == 2 })
     }
 }
 

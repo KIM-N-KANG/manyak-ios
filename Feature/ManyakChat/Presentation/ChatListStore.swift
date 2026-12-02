@@ -148,6 +148,11 @@ public final class ChatListStore: MviStore<ChatListIntent, ChatListEvent, ChatLi
             }
         case .disappeared:
             isVisible = false
+            // 목록을 떠난 뒤 늦게 끝난 발급이 다른 화면 위에 공유 시트를 띄우지 않게 합니다.
+            if isRunning(Work.share) {
+                cancel(Work.share)
+                dispatch(.shareChanged(inProgress: false))
+            }
         case .leftBackground:
             if isVisible { load(.silent) }
         case .retry:
