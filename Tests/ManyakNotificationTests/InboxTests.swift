@@ -102,6 +102,30 @@ struct InboxStoreTests {
         #expect(await waitUntil { api.readIds == ["a"] })
     }
 
+    @Test("밀어서 읽음은 이동하지 않고 한 번만 읽음을 보내며 수를 줄인다")
+    func swipeMarksReadWithoutNavigating() async {
+        let api = FakeInboxRequests()
+        api.pages[.news] = .success(InboxPage(items: [item("a", noticeId: "n1")], nextCursor: nil))
+        api.unread = .success(UnreadCount(total: 1, news: 1, activity: 0))
+        let counter = NotificationUnreadCounter(requests: api)
+        let store = InboxStore(requests: api, counter: counter, analytics: NoAnalytics(), clock: ManualClock())
+        store.send(.appeared)
+        #expect(await waitUntil { store.state.page(.news).load == .loaded && counter.count.total == 1 })
+        var effects = store.effects().makeAsyncIterator()
+        let unreadItem = store.state.page(.news).items[0]
+
+        api.unread = .success(.zero)
+        store.send(.markRead(unreadItem))
+
+        #expect(await waitUntil { store.state.page(.news).items[0].isRead && counter.count.total == 0 })
+        #expect(await waitUntil { api.readIds == ["a"] })
+
+        // 밀기 전에 그린 행을 눌러도 다시 읽음을 보내지 않고, 첫 출력은 이 이동입니다.
+        store.send(.open(unreadItem))
+        #expect(await effects.next() == .navigate(.push([.noticeDetail(noticeId: "n1")])))
+        #expect(api.readIds == ["a"])
+    }
+
     @Test("모두 읽음이 실패하면 두 분류 목록과 수를 되돌리고 알린다")
     func readAllFailureRestores() async {
         let api = FakeInboxRequests()
