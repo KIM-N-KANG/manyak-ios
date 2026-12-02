@@ -133,6 +133,7 @@
 				4F6F5CC3FCCF73F75AE9CCF4 /* Frameworks */,
 				55B558C7EF820E6E00E5993B /* Resources */,
 				A7C1E0F2B3D4C5E6F7081920 /* 오픈소스 고지 목록 생성 */,
+				C4D5E6F708192A3B4C5D6E7F /* Crashlytics dSYM 업로드 */,
 			);
 			buildRules = (
 			);
@@ -264,6 +265,30 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "python3 \"${SRCROOT}/../scripts/generate-licenses.py\" \"${SRCROOT}/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved\" \"${SRCROOT}/../Core/ManyakDesignSystem/Resources/Licenses\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/OpenSourceLicenses.json\" \"${BUILD_DIR%/Build/*}/SourcePackages/checkouts\" \"${SRCROOT}/../build/SourcePackages/checkouts\"\n";
+		};
+		C4D5E6F708192A3B4C5D6E7F /* Crashlytics dSYM 업로드 */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}",
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${PRODUCT_NAME}",
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Crashlytics dSYM 업로드";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/../scripts/upload-crashlytics-symbols.sh\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

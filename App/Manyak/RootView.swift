@@ -66,6 +66,15 @@ struct RootView: View {
                     isServerConsentSatisfied = isSatisfied
                 }
             }
+            // 분석 사용자는 회원 세션, 필수 동의와 프로필이 모두 준비된 뒤에 연결합니다.
+            // 해제는 로그아웃 정리가 기기 ID를 바꾸기 전에 합니다.
+            .onChange(of: analyticsUserId, initial: true) { _, userId in
+                if let userId { services.analytics.identify(userId: userId) }
+            }
+    }
+
+    private var analyticsUserId: String? {
+        root == .member ? services.memberProfiles.profile?.id : nil
     }
 
     /// 저장 세션으로 시작한 첫 셸만 마지막 탭을 복원합니다. 로그인, 로그아웃과 세션 종료 뒤의 셸은 홈에서 시작합니다.

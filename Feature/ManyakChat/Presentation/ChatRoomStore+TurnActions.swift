@@ -232,7 +232,7 @@ extension ChatRoomStore {
 
     /// 아는 잔액이 이번 턴 비용에 못 미치는지입니다. 잔액, 정책, 체험이나 모델 가격 가운데 하나라도 모르면 막지 않습니다.
     /// 판단은 서버 몫이고 여기서 막는 것은 확실히 모자랄 때 왕복을 줄이는 것뿐입니다.
-    private var isKnownCreditShort: Bool {
+    var isKnownCreditShort: Bool {
         guard let balance = credits.memberCredit?.balance, let required = nextTurnCost.applied else { return false }
         return balance < required
     }
