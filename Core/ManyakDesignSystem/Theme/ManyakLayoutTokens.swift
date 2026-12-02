@@ -133,6 +133,8 @@ public struct ManyakSizes: Sendable {
     public let mascotAvatar: CGFloat
     /// 128pt. 제작 탭의 스토리, 초안, 검수 제출본 표지 폭
     public let studioCoverWidth: CGFloat
+    /// 56pt. 채팅 목록 카드의 표지 폭
+    public let chatListCoverWidth: CGFloat
     /// 제작 단계 표시 막대의 높이입니다.
     public let stepIndicatorHeight: CGFloat
     /// 제작 방식 카드의 높이 범위입니다. 667pt와 924pt 화면에서 두 카드가 나눠 갖는 높이입니다.
@@ -148,7 +150,7 @@ public struct ManyakSizes: Sendable {
     public let menuMaxHeight: CGFloat
     /// 284pt. 시트 안에서 펼치는 선택 목록의 최대 높이
     public let choiceListMaxHeight: CGFloat
-    /// 0.4. 채팅 입력 영역이 키보드 위에 남은 채팅방 높이에서 차지할 수 있는 최대 비율. 넘으면 입력 영역 안에서 스크롤
+    /// 0.3. 채팅 입력 영역의 칸 목록과 입력칸이 키보드 위에 남은 채팅방 높이에서 차지할 수 있는 최대 비율. 넘으면 입력 상자 안에서 스크롤
     public let chatComposerMaxHeightRatio: CGFloat
     /// 0.4. 채팅 입력 수정 중 고치는 턴의 응답, 뒤 턴과 추천 영역의 불투명도
     public let chatEditingDimmedOpacity: CGFloat
@@ -248,6 +250,7 @@ public struct ManyakSizes: Sendable {
         tourStepDot: 6,
         mascotAvatar: 48,
         studioCoverWidth: 128,
+        chatListCoverWidth: 56,
         stepIndicatorHeight: 3,
         createMethodCardMinHeight: 289.5,
         createMethodCardMaxHeight: 402,
@@ -256,7 +259,7 @@ public struct ManyakSizes: Sendable {
         unreadDotInline: 6,
         menuMaxHeight: 240,
         choiceListMaxHeight: 284,
-        chatComposerMaxHeightRatio: 0.4,
+        chatComposerMaxHeightRatio: 0.3,
         chatEditingDimmedOpacity: 0.4,
         borderWidth: 1,
         inputBorderWidth: 1,

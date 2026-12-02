@@ -51,6 +51,7 @@ struct ChatSettingsStoreTests {
         store.send(.settings(.selectModel(code: "LITE")))
         store.send(.settings(.selectModel(code: "AURORA")))
         #expect(await waitUntil { models.settingsCalls.waitingCount == 1 })
+        await store.awaitDispatchedEvents()
         #expect(store.state.selectedModel?.code == "AURORA")
         #expect(models.changes == [.model(code: "AURORA")])
         _ = models.settingsCalls.resolve(.success(()))
@@ -65,6 +66,7 @@ struct ChatSettingsStoreTests {
         #expect(await waitUntil { models.settingsCalls.waitingCount == 1 })
         _ = models.settingsCalls.resolve(.failure(.unknown))
         #expect(await waitUntil { effects.received == [.modelChangeFailed] })
+        await store.awaitDispatchedEvents()
         #expect(store.state.selectedModel?.code == "LITE")
 
         // 저장 중에 다시 고르면 앞 요청을 끊지 않고 둘 다 보냅니다. 앞 요청의 늦은 실패는 방금 고른 값을 되돌리지 않습니다.
@@ -74,10 +76,12 @@ struct ChatSettingsStoreTests {
         #expect(models.changes == [.model(code: "AURORA"), .model(code: "AURORA"), .model(code: "LITE")])
         _ = models.settingsCalls.resolve(.failure(.unknown))
         #expect(await waitUntil { models.settingsCalls.waitingCount == 1 })
+        await store.awaitDispatchedEvents()
         #expect(store.state.selectedModel?.code == "LITE")
         // 마지막 선택이 실패하면 서버에 저장됐다고 아는 모델로 되돌립니다.
         _ = models.settingsCalls.resolve(.failure(.unknown))
         #expect(await waitUntil { effects.received == [.modelChangeFailed, .modelChangeFailed] })
+        await store.awaitDispatchedEvents()
         #expect(store.state.selectedModel?.code == "LITE")
     }
 
@@ -88,9 +92,11 @@ struct ChatSettingsStoreTests {
         store.send(.settings(.setLongResponse(true)))
         #expect(await waitUntil { models.settingsCalls.waitingCount == 1 })
         #expect(models.changes == [.longResponse(true)])
+        await store.awaitDispatchedEvents()
         #expect(store.state.settings.longResponse && store.state.settings.sheet == .response)
         _ = models.settingsCalls.resolve(.failure(.unknown))
         #expect(await waitUntil { effects.received == [.longResponseChangeFailed] })
+        await store.awaitDispatchedEvents()
         #expect(!store.state.settings.longResponse)
         #expect(store.state.settings.sheet == .response)
     }
@@ -105,6 +111,7 @@ struct ChatSettingsStoreTests {
         store.send(.settings(.setRealtimeImage(true)))
         store.send(.settings(.setChoices(false)))
         #expect(await waitUntil { preferences.realtimeImageEnabled && !preferences.choicesEnabled })
+        await store.awaitDispatchedEvents()
         #expect(store.state.settings.sheet == .settings)
         #expect(analytics.names.contains("client_chat_choicesToggle_clicked"))
 
@@ -114,6 +121,7 @@ struct ChatSettingsStoreTests {
         #expect(await waitUntil { streams.calls.waitingCount == 1 })
         store.send(.settings(.setRealtimeImage(false)))
         #expect(await waitUntil { !preferences.realtimeImageEnabled })
+        await store.awaitDispatchedEvents()
         #expect(store.state.generation?.realtimeImage == true)
         guard case .continue(_, _, _, let realtimeImage) = streams.requests.first else {
             Issue.record("이어쓰기 요청이 없습니다")

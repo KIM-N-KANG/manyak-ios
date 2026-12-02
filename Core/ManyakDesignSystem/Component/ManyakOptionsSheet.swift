@@ -1,17 +1,21 @@
 import SwiftUI
 
 /// 옵션 시트의 항목 하나입니다. 아이콘과 글자는 본문 글자색이고 파괴 항목은 둘 다 textDanger입니다.
+/// 비활성 항목은 textDisabled로 그리고 누를 수 없습니다.
 public struct ManyakOption<ID: Hashable>: Identifiable {
     public let id: ID
     public let label: String
     public let icon: ManyakIcon
     public let isDestructive: Bool
+    public let isDisabled: Bool
 
-    public init(_ id: ID, label: String, icon: ManyakIcon, isDestructive: Bool = false) {
+    /// - Parameter isDisabled: 요청이 진행 중인 항목처럼 지금 누를 수 없으면 `true`입니다.
+    public init(_ id: ID, label: String, icon: ManyakIcon, isDestructive: Bool = false, isDisabled: Bool = false) {
         self.id = id
         self.label = label
         self.icon = icon
         self.isDestructive = isDestructive
+        self.isDisabled = isDisabled
     }
 }
 
@@ -56,6 +60,27 @@ extension View {
         options: [ManyakOption<ID>],
         onChoose: @escaping (ID) -> Void
     ) -> some View {
+        manyakOptionsSheet(
+            isPresented: isPresented,
+            kind: kind,
+            title: title,
+            options: options,
+            onChoose: onChoose,
+            header: { _ in EmptyView() }
+        )
+    }
+
+    /// 제목과 항목 사이에 머리 내용을 두는 옵션 시트입니다(예: 잔액과 충전 버튼).
+    ///
+    /// 머리 내용의 버튼은 받은 `choose`로 항목 ID를 고릅니다. 항목 행처럼 시트를 닫고 다 닫힌 뒤 `onChoose`로 옵니다.
+    public func manyakOptionsSheet<ID: Hashable, Header: View>(
+        isPresented: Binding<Bool>,
+        kind: String? = nil,
+        title: String,
+        options: [ManyakOption<ID>],
+        onChoose: @escaping (ID) -> Void,
+        @ViewBuilder header: @escaping (_ choose: @escaping (ID) -> Void) -> Header
+    ) -> some View {
         modifier(
             OptionsSheetPresenter(
                 target: Binding(
@@ -65,7 +90,8 @@ extension View {
                 kind: kind,
                 title: { _ in title },
                 options: { _ in options },
-                onChoose: { _, id in onChoose(id) }
+                onChoose: { _, id in onChoose(id) },
+                header: { _, choose in header(choose) }
             )
         )
     }
@@ -79,7 +105,16 @@ extension View {
         options: @escaping (Target) -> [ManyakOption<ID>],
         onChoose: @escaping (Target, ID) -> Void
     ) -> some View {
-        modifier(OptionsSheetPresenter(target: target, kind: kind, title: title, options: options, onChoose: onChoose))
+        modifier(
+            OptionsSheetPresenter(
+                target: target,
+                kind: kind,
+                title: title,
+                options: options,
+                onChoose: onChoose,
+                header: { _, _ in EmptyView() }
+            )
+        )
     }
 
     /// 값 하나를 고르는 시트입니다. 원래 행은 그대로 두고 시트에 선택지를 보이며 지금 값 끝에 체크를 둡니다.
@@ -115,7 +150,7 @@ private struct SheetToken: Identifiable {
     let id = 0
 }
 
-private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable>: ViewModifier {
+private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable, Header: View>: ViewModifier {
     @Environment(\.manyakTheme) private var theme
     @State private var chosen: Chosen?
 
@@ -124,6 +159,7 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable>: ViewMo
     let title: (Target) -> String
     let options: (Target) -> [ManyakOption<ID>]
     let onChoose: (Target, ID) -> Void
+    let header: (Target, @escaping (ID) -> Void) -> Header
 
     private struct Chosen {
         let target: Target
@@ -133,15 +169,17 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable>: ViewMo
     func body(content: Content) -> some View {
         content.sheet(item: $target, onDismiss: finish) { target in
             ManyakSheetBody(kind: kind, title: title(target)) {
+                header(target) { id in choose(id, for: target) }
+            } rows: {
                 ForEach(options(target)) { option in
                     ManyakSheetRow(
                         option.label,
                         icon: option.icon,
                         tone: option.isDestructive ? .danger : .standard
                     ) {
-                        chosen = Chosen(target: target, id: option.id)
-                        self.target = nil
+                        choose(option.id, for: target)
                     }
+                    .disabled(option.isDisabled)
                 }
             }
             .manyakSheetContent()
@@ -153,6 +191,11 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable>: ViewMo
             chosen = nil
             target = nil
         }
+    }
+
+    private func choose(_ id: ID, for target: Target) {
+        chosen = Chosen(target: target, id: id)
+        self.target = nil
     }
 
     private func finish() {
@@ -214,13 +257,26 @@ private struct ChoiceSheetPresenter<Value: Hashable>: ViewModifier {
     }
 }
 
-/// 옵션 시트와 고르기 시트의 내용입니다. 왼쪽 정렬 머리글 아래에 행을 둡니다. 닫기 버튼은 두지 않고 끌어 닫습니다.
-private struct ManyakSheetBody<Rows: View>: View {
+/// 옵션 시트와 고르기 시트의 내용입니다. 왼쪽 정렬 머리글, 머리 내용(있으면), 행 순입니다.
+/// 닫기 버튼은 두지 않고 끌어 닫습니다.
+private struct ManyakSheetBody<Header: View, Rows: View>: View {
     @Environment(\.manyakTheme) private var theme
 
     let kind: String?
     let title: String
-    @ViewBuilder let rows: Rows
+    let header: Header
+    let rows: Rows
+
+    init(kind: String?, title: String, @ViewBuilder header: () -> Header, @ViewBuilder rows: () -> Rows) {
+        self.kind = kind
+        self.title = title
+        self.header = header()
+        self.rows = rows()
+    }
+
+    init(kind: String?, title: String, @ViewBuilder rows: () -> Rows) where Header == EmptyView {
+        self.init(kind: kind, title: title, header: { EmptyView() }, rows: rows)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.gutter) {
@@ -237,6 +293,7 @@ private struct ManyakSheetBody<Rows: View>: View {
                     .accessibilityAddTraits(.isHeader)
             }
             .accessibilityElement(children: .combine)
+            header
             VStack(spacing: 0) {
                 rows
             }
@@ -253,6 +310,7 @@ private struct ManyakSheetRow: View {
     }
 
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
 
     private let label: String
     private let icon: ManyakIcon?
@@ -275,7 +333,8 @@ private struct ManyakSheetRow: View {
     }
 
     private var color: Color {
-        switch tone {
+        guard isEnabled else { return theme.colors.textDisabled }
+        return switch tone {
         case .standard: theme.colors.text
         case .danger: theme.colors.textDanger
         case .subtle: theme.colors.textSubtle

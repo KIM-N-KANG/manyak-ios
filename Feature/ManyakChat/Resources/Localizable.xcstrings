@@ -188,6 +188,61 @@
         }
       }
     },
+    "chat_list_empty_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 진행중인 채팅이 없어요"
+          }
+        }
+      }
+    },
+    "chat_list_loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅 불러오는 중"
+          }
+        }
+      }
+    },
+    "chat_list_preview_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅을 시작하고 이야기를 이어가 보세요"
+          }
+        }
+      }
+    },
+    "chat_list_turn_count_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "턴 %@회"
+          }
+        }
+      }
+    },
+    "chat_list_updated_at_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마지막 진행 %@"
+          }
+        }
+      }
+    },
     "chat_model_aurora_description": {
       "extractionState": "manual",
       "localizations": {
@@ -628,17 +683,6 @@
         }
       }
     },
-    "chat_room_menu_credit_balance": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "내 이프 %@"
-          }
-        }
-      }
-    },
     "chat_room_menu_credit_charge": {
       "extractionState": "manual",
       "localizations": {
@@ -650,6 +694,17 @@
         }
       }
     },
+    "chat_room_menu_credit_charge_button": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "충전"
+          }
+        }
+      }
+    },
     "chat_room_menu_credit_history": {
       "extractionState": "manual",
       "localizations": {
@@ -657,6 +712,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "이프 내역"
+          }
+        }
+      }
+    },
+    "chat_room_menu_credit_history_button": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내역"
           }
         }
       }
@@ -679,6 +745,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "새로고침 중"
+          }
+        }
+      }
+    },
+    "chat_room_menu_credit_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 이프"
           }
         }
       }

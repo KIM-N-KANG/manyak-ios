@@ -34,17 +34,6 @@
         }
       }
     },
-    "inbox_days_ago": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld일 전"
-          }
-        }
-      }
-    },
     "inbox_empty_activity": {
       "extractionState": "manual",
       "localizations": {
@@ -100,28 +89,6 @@
         }
       }
     },
-    "inbox_hours_ago": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld시간 전"
-          }
-        }
-      }
-    },
-    "inbox_just_now": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "방금 전"
-          }
-        }
-      }
-    },
     "inbox_load_failed": {
       "extractionState": "manual",
       "localizations": {
@@ -151,17 +118,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "읽음"
-          }
-        }
-      }
-    },
-    "inbox_minutes_ago": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld분 전"
           }
         }
       }
@@ -320,17 +276,6 @@
         }
       }
     },
-    "inbox_today": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "오늘"
-          }
-        }
-      }
-    },
     "inbox_unread": {
       "extractionState": "manual",
       "localizations": {
@@ -349,17 +294,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "안 읽은 알림 있음"
-          }
-        }
-      }
-    },
-    "inbox_yesterday": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "어제"
           }
         }
       }

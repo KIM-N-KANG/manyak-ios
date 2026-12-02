@@ -74,10 +74,10 @@ extension ChatRoomStore {
         await awaitDispatchedEvents()
         switch intent {
         case .openResponse:
-            guard state.settings.sheet == nil, state.selectedModel != nil else { return }
+            guard state.settings.sheet == nil, !state.menu.isPresented, state.selectedModel != nil else { return }
             dispatch(.settings(.sheetChanged(.response)))
         case .openSettings:
-            guard state.settings.sheet == nil else { return }
+            guard state.settings.sheet == nil, !state.menu.isPresented else { return }
             dispatch(.settings(.sheetChanged(.settings)))
         case .close:
             dispatch(.settings(.sheetChanged(nil)))
@@ -220,7 +220,7 @@ extension ChatRoomStore {
 extension ChatRoomState {
     /// 설정 시트 말고 방 위에 시트, 알림창이나 이미지 뷰어가 떠 있습니다. 다른 시트를 겹쳐 열지 않습니다.
     var hasOtherPresentation: Bool {
-        shortage.isPresented || report.isPresented || menu.history != nil
+        shortage.isPresented || report.isPresented || menu.isPresented || menu.history != nil
             || menu.isDeleteConfirmPresented || menu.isDeleting || pendingTurnConfirmation != nil
             || pendingFill != nil || pendingBlockRemoval != nil || imageViewerURL != nil
     }

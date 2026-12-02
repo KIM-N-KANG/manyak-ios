@@ -223,7 +223,7 @@ private struct InboxRow: View {
                     }
                     Spacer(minLength: theme.spacing.inline)
                     if let createdAt = item.createdAt {
-                        Text(InboxRelativeTime(at: createdAt, now: now).text)
+                        Text(ManyakRelativeTime(at: createdAt, now: now).text)
                             .manyakTextStyle(theme.typography.labelSmall)
                             .foregroundStyle(theme.colors.textSubtlest)
                     }
