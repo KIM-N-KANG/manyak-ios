@@ -57,6 +57,8 @@ public enum KeywordEvent: Sendable {
     case collapseToggled(Int)
     case generateAttempted
     case generationStarted
+    /// 스토리라인 단계가 내용 거절로 돌려보낸 선택 입력입니다.
+    case rejectedInputRestored(KeywordDraftSnapshot)
 }
 
 public enum KeywordEffect: Equatable, Sendable {
@@ -102,6 +104,9 @@ public final class KeywordStore: MviStore<KeywordIntent, KeywordEvent, KeywordSt
         self.clock = clock
         super.init(initialState: KeywordState())
         sessions.open(draftId: draftId)
+        if let rejected = sessions.takeRejectedKeywords(draftId: draftId) {
+            dispatch(.rejectedInputRestored(rejected))
+        }
     }
 
     public override func handle(_ intent: KeywordIntent) async {

@@ -1,0 +1,108 @@
+import Foundation
+
+/// 스토리라인 단계의 화면 상태입니다.
+public struct StorylineState: Equatable, Sendable {
+    public enum Phase: Equatable, Sendable {
+        /// 기기 기록을 읽는 중입니다. 단계 화면을 그리지 않습니다.
+        case restoring
+        case generating
+        /// 결과, 또는 결과 없는 실패입니다.
+        case loaded
+    }
+
+    /// 선택한 키워드 보기 시트입니다.
+    public enum KeywordsSheet: Equatable, Sendable {
+        case loading
+        case loaded([StorylineKeywordGroup])
+        case failed
+    }
+
+    static let expectedStorylineCount = 3
+
+    public var phase: Phase = .restoring
+    public var generation: StorylineGeneration?
+    public var activeIndex = 0
+    /// 생성이나 다시 만들기가 실패했습니다. 이전 결과가 있으면 그 결과를 그대로 보입니다.
+    public var hasGenerationError = false
+    public var ratings: [Int64: StorylineRating] = [:]
+    /// 지난 지연 힌트 수입니다. 15초에 하나, 30초에 둘입니다.
+    public var delayHints = 0
+    /// 결과를 만든 요청이 있어 선택한 키워드를 보일 수 있습니다.
+    public var hasKeywords = false
+    public var keywordsSheet: KeywordsSheet?
+    /// 키워드 단계로 돌아가는 중입니다. 떠나는 화면이 바뀌어 보이지 않게 상태를 더 바꾸지 않습니다.
+    var isLeaving = false
+
+    var storylines: [StorylineGeneration.Storyline] { generation?.storylines ?? [] }
+
+    public var activeStoryline: StorylineGeneration.Storyline? {
+        storylines.indices.contains(activeIndex) ? storylines[activeIndex] : nil
+    }
+
+    /// 순번 탭 수입니다. 결과가 없으면 기대 개수만큼 잠긴 탭을 둡니다.
+    public var tabCount: Int { storylines.isEmpty ? Self.expectedStorylineCount : storylines.count }
+
+    public var canSelect: Bool { phase == .loaded && activeStoryline != nil }
+}
+
+/// 선택한 키워드 보기 시트의 묶음 하나입니다. 이름을 모르는 키워드는 빠집니다.
+public struct StorylineKeywordGroup: Equatable, Sendable, Identifiable {
+    public enum Kind: Equatable, Sendable {
+        case genre
+        case protagonist
+        /// 주변 인물이 하나뿐이면 순번이 `nil`입니다.
+        case supporting(number: Int?)
+    }
+
+    public let kind: Kind
+    public let names: [String]
+
+    public var id: String {
+        switch kind {
+        case .genre: "genre"
+        case .protagonist: "protagonist"
+        case .supporting(let number): "supporting-\(number ?? 0)"
+        }
+    }
+}
+
+/// 스토리라인 단계의 Event를 상태에 반영합니다.
+enum StorylineReducer {
+    static func reduce(_ state: StorylineState, _ event: StorylineEvent) -> StorylineState {
+        var state = state
+        if state.isLeaving { return state }
+        switch event {
+        case .generationStarted(let hasKeywords):
+            state.phase = .generating
+            state.hasGenerationError = false
+            state.delayHints = 0
+            state.hasKeywords = hasKeywords
+        case .delayHintReached(let count):
+            if state.phase == .generating { state.delayHints = count }
+        case .generated(let generation, let activeIndex):
+            state.phase = .loaded
+            state.generation = generation
+            state.activeIndex = activeIndex
+            state.hasGenerationError = false
+            state.ratings = [:]
+            state.delayHints = 0
+            state.hasKeywords = true
+        case .generationFailed(let previous, let activeIndex):
+            state.phase = .loaded
+            state.generation = previous
+            state.activeIndex = activeIndex
+            state.hasGenerationError = true
+            state.delayHints = 0
+            state.hasKeywords = previous != nil
+        case .tabSelected(let index):
+            if state.storylines.indices.contains(index) { state.activeIndex = index }
+        case .ratingChanged(let id, let rating):
+            state.ratings[id] = rating
+        case .keywordsSheetChanged(let sheet):
+            state.keywordsSheet = sheet
+        case .leaving:
+            state.isLeaving = true
+        }
+        return state
+    }
+}

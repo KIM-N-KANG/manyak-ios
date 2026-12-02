@@ -186,6 +186,15 @@ enum KeywordReducer {
         case .generationStarted:
             state.isGenerating = true
             state.contentRejected = false
+        case .rejectedInputRestored(let snapshot):
+            state.genres = snapshot.selectedGenreTagIds
+            state.legacyCustomGenres = snapshot.customGenreTags
+            state.protagonist = snapshot.protagonist
+            state.supporting = snapshot.supportingCharacters.enumerated().map { index, character in
+                KeywordState.Supporting(id: index + 1, character: character)
+            }
+            state.nextSupportingId = snapshot.supportingCharacters.count + 1
+            state.contentRejected = true
         default:
             break
         }
