@@ -117,6 +117,8 @@ private struct StudioCardOverlays: ViewModifier {
 
     func body(content: Content) -> some View {
         let state = store.state
+        // 알림창이 처음 뜨는 갱신에서도 지금 카드의 문구를 쓰고, 닫히는 동안에는 마지막 문구를 둡니다.
+        let shown = state.pendingDelete.map(StudioDeleteConfirmation.init) ?? confirmation
         content
             // 고른 항목은 시트가 다 닫힌 뒤 처리하므로 삭제 확인 알림창이나 신고 시트와 겹치지 않습니다.
             .manyakOptionsSheet(
@@ -134,13 +136,13 @@ private struct StudioCardOverlays: ViewModifier {
                 if target == nil, store.state.optionsTarget != nil { store.send(.card(.closeOptions)) }
             }
             .manyakConfirmationAlert(
-                confirmation?.title ?? "",
+                shown?.title ?? "",
                 isPresented: Binding(
                     get: { store.state.pendingDelete != nil },
                     set: { if !$0 { store.send(.card(.cancelDelete)) } }
                 ),
-                message: confirmation?.message,
-                confirmLabel: confirmation?.confirmLabel ?? "",
+                message: shown?.message,
+                confirmLabel: shown?.confirmLabel ?? "",
                 isDestructive: true
             ) {
                 store.state.pendingDelete.map { store.send(.card(.confirmDelete($0))) }

@@ -168,13 +168,13 @@ struct StudioCompletionCard: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityValue(StudioText.completingState)
         case .completed(let storyId, _):
+            // 기본 스타일이라 시스템 목록이 행 전체의 눌림을 줍니다.
             Button {
                 onOpenStory(storyId)
             } label: {
                 row(title: StudioText.completedTitle, description: StudioText.completedDescription, completing: false)
                     .contentShape(Rectangle())
             }
-        // 기본 스타일이라 시스템 목록이 행 전체의 눌림을 줍니다.
         }
     }
 

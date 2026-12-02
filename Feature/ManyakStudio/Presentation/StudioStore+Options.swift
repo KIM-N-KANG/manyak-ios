@@ -79,10 +79,10 @@ extension StudioStore {
             switch try await deletion.deleteStory(id: storyId) {
             case .success:
                 analytics.track(.studioStoryDeleted(storyId: storyId))
+                // 삭제 전에 시작한 조회가 지운 카드를 되살리지 않게 카드를 빼기 전에 그 조회를 끊고 다시 읽습니다.
+                await self?.loadStories(.silent)
                 await output.send(.card(.deleteFinished(card, removed: true)))
                 await output.emit(.showMessage(.storyDeleted))
-                // 삭제 전에 시작한 조회가 지운 카드를 되살리지 않게 다시 읽습니다.
-                await self?.loadStories(.silent)
             case .failure:
                 await output.send(.card(.deleteFinished(card, removed: false)))
                 await output.emit(.showMessage(.deleteFailed))
@@ -97,12 +97,10 @@ extension StudioStore {
         let onServer = draft.onServer
         return launch(Work.delete) { [weak self] output throws(CancellationError) in
             let removed = await progress.discard(draftId: draftId, onServer: onServer)
+            // 삭제 전에 시작한 카드 읽기가 지운 카드를 되살리지 않게 카드를 빼기 전에 다시 읽습니다.
+            if removed { await self?.loadLocalProgress() }
             await output.send(.card(.deleteFinished(card, removed: removed)))
-            if removed {
-                await self?.loadLocalProgress()
-            } else {
-                await output.emit(.showMessage(.deleteFailed))
-            }
+            if !removed { await output.emit(.showMessage(.deleteFailed)) }
         }
     }
 
