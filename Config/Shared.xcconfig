@@ -28,7 +28,8 @@ LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks
 ENABLE_PREVIEWS = YES
 SWIFT_EMIT_LOC_STRINGS = YES
 
-// 포맷과 린트 검사 단계가 저장소 전체를 읽어야 해서 스크립트 샌드박스를 끕니다.
+// 포맷과 린트 검사 단계가 저장소 전체를 읽고, Crashlytics dSYM 업로드 단계가 받은 패키지의 스크립트를 실행해
+// 네트워크로 올려야 해서 스크립트 샌드박스를 끕니다.
 ENABLE_USER_SCRIPT_SANDBOXING = NO
 
 // 서명은 Xcode 자동 서명입니다. 팀은 커밋하지 않는 Local.xcconfig에서 정합니다.
