@@ -64,7 +64,7 @@ struct ChatListStoreTests {
         )
         store.send(.appeared)
         #expect(await waitUntil { source.calls.waitingCount == 1 })
-        // 조회 호출은 다시 시도가 앞서 보낸 골격 Event가 반영되기 전에 닿을 수 있습니다.
+        // 조회 호출은 처음 보임이 앞서 보낸 골격 Event가 반영되기 전에 닿을 수 있습니다.
         await store.awaitDispatchedEvents()
         #expect(store.state.content == .loading)
         let chats = [chatSummary("b"), chatSummary("a", title: nil, preview: nil, turns: 0)]

@@ -284,8 +284,6 @@ struct StoryDetailStoreTests {
         store.send(.chooseOption(.report))
         deletion.calls.resolve(.success(()))
         #expect(await waitUntil { effects.received == [.deleteFailed, .deleted] })
-        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
-        await store.awaitDispatchedEvents()
         #expect(!store.state.report.isPresented)
         #expect(analytics.names.last == "client_storyDetail_story_deleted")
     }

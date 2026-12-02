@@ -91,6 +91,8 @@ struct ChatReconnectStoreTests {
         #expect(await waitUntil { details.calls.waitingCount == 1 })
         details.calls.resolve(.success(chatDetail(turns: [turn(1)], generating: generating("g1"))))
         #expect(await waitUntil { effects.received == [.streamFailed] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(streams.requests.filter { $0 == .reconnect(generationId: "g1") }.count == 4)
         #expect(store.state.composer.userInput == "문을 연다")
     }

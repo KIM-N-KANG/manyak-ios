@@ -420,6 +420,8 @@ struct SimpleDraftSaveStoreTests {
         store.send(.resolveDraftConflict(overwrite: true))
         #expect(await waitUntil { effects.received == [.draftNotice(.saved)] })
         #expect(server.saved.map(\.body.baseVersion) == [nil, 8])
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.draftSave.conflictVersion == nil)
     }
 
@@ -499,6 +501,8 @@ struct SimpleDraftSaveStoreTests {
         #expect(await waitUntil { effects.received == [.draftNotice(.saved)] })
         #expect(server.saved.map(\.body.baseVersion) == [3, 4])
         #expect(sessions.serverDraftVersion == 5)
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(!store.state.hasUnsavedChanges)
         #expect(analytics.names.filter { $0 == "client_storyCreate_draftSaved" }.count == 2)
     }
