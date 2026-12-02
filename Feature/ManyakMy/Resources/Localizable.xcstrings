@@ -980,17 +980,6 @@
         }
       }
     },
-    "open_source_license_collapse": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "전문 접기"
-          }
-        }
-      }
-    },
     "open_source_license_expand": {
       "extractionState": "manual",
       "localizations": {
