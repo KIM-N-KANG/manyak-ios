@@ -3,6 +3,12 @@ import ManyakCommon
 
 public enum GeneralCreateEvent: Sendable {
     case opened(GeneralStoryForm, saved: Bool)
+    /// 제출본이나 수정 폼을 풀어 열었습니다. 검토 중이면 잠그고, 반려나 실패면 사유를 붙입니다.
+    case restored(GeneralRestoredForm, editBase: GeneralEditBase?, review: GeneralReview?)
+    /// 검수가 반려나 실패로 끝났습니다. 사유 경로는 보낸 입력(`submitted`) 기준입니다.
+    case reviewRejected(GeneralReview, submitted: GeneralRestoredForm, sequence: Int)
+    /// 수정 전에 표지를 지웠습니다.
+    case coverDeleted
     case loadFailed
     case reloading
     case catalogLoaded(GenreCatalog?)
@@ -51,6 +57,26 @@ enum GeneralCreateReducer {
             state.savedForm = saved ? form : nil
             state.selectedStartId = form.startSettings.first?.id ?? ""
             state.phase = .editing
+        case .restored(let restored, let editBase, let review):
+            state.form = restored.form
+            state.editBase = editBase
+            state.selectedStartId = restored.form.startSettings.first?.id ?? ""
+            state.phase = .editing
+            if let review {
+                if review.status == .pending {
+                    state.submission = .reviewing(submissionId: review.submissionId)
+                } else if review.canResubmit {
+                    applyRejection(&state, review, submitted: restored)
+                    showFirstReason(&state, sequence: 0)
+                }
+            }
+        case .reviewRejected(let review, let submitted, let sequence):
+            state.submission = .idle
+            state.editBase?.sendAll = true
+            applyRejection(&state, review, submitted: submitted)
+            showFirstReason(&state, sequence: sequence)
+        case .coverDeleted:
+            state.editBase?.coverDeleted()
         case .loadFailed:
             state.phase = .loadFailed
         case .reloading:
@@ -132,17 +158,49 @@ enum GeneralCreateReducer {
             state.draftSave.conflictVersion = nil
         case .validationFailed(let target, let sequence):
             state.validated = true
-            state.tab = target.tab
-            if let startId = target.startId { state.selectedStartId = startId }
-            if let itemId = target.itemId { state.collapsed.remove(itemId) }
-            state.scrollRequest = GeneralScrollRequest(target: target, sequence: sequence)
+            moveTo(&state, target, sequence: sequence)
         case .submitting:
             state.validated = true
             state.submission = .submitting
         case .submitFinished(let submission, _):
             state.submission = submission
+            if case .reviewing = submission {
+                state.reviewNotice = nil
+                state.reviewReasons = GeneralReviewReasons()
+                state.reviewForm = nil
+            }
         }
         return state.revalidated()
+    }
+
+    private static func moveTo(_ state: inout GeneralCreateState, _ target: GeneralFieldTarget, sequence: Int) {
+        state.tab = target.tab
+        state.genre.menuOpen = false
+        if let startId = target.startId { state.selectedStartId = startId }
+        if let itemId = target.itemId { state.collapsed.remove(itemId) }
+        state.scrollRequest = GeneralScrollRequest(target: target, sequence: sequence)
+    }
+
+    /// 사유가 있는 첫 탭과 칸을 엽니다. 칸에 붙인 사유가 없으면 탭만 아는 사유의 첫 탭을 엽니다.
+    private static func showFirstReason(_ state: inout GeneralCreateState, sequence: Int) {
+        if let target = state.reviewReasons.first {
+            moveTo(&state, target, sequence: sequence)
+        } else if let tab = state.reviewReasons.notes.compactMap(\.tab).min() {
+            state.tab = tab
+        }
+    }
+
+    private static func applyRejection(
+        _ state: inout GeneralCreateState,
+        _ review: GeneralReview,
+        submitted: GeneralRestoredForm
+    ) {
+        state.reviewNotice = GeneralReviewNotice(
+            kind: review.status == .failed ? .failed : .rejected,
+            hasImageErrors: !review.imageErrors.isEmpty
+        )
+        state.reviewReasons = GeneralReviewReasons(review, restored: submitted)
+        state.reviewForm = state.form
     }
 
     private static func reduceGenre(_ state: inout GeneralCreateState, _ event: GeneralCreateEvent) {
@@ -216,19 +274,31 @@ extension GeneralCreateState {
     /// 입력과 초점 기록으로 보이는 오류를 다시 셉니다. 첫 등록 시도 전에는 초점이 떠난 칸의 최소 길이와 이름 중복만 보입니다.
     func revalidated() -> GeneralCreateState {
         var state = self
-        let allowed = genre.catalog.map { Set($0.genres.map(\.name)) }
-        let all = GeneralStoryValidation.errors(form, allowedGenres: allowed)
         var visible: [GeneralFieldTarget: GeneralErrorReason] = [:]
-        for error in all where validated || (touched.contains(error.target) && error.reason.showsBeforeSubmit) {
+        for error in validationErrors()
+        where validated || (touched.contains(error.target) && error.reason.showsBeforeSubmit) {
             visible[error.target] = visible[error.target] ?? error.reason
+        }
+        if let reviewForm {
+            state.reviewReasons = reviewReasons.keeping(unchangedFrom: reviewForm, in: form)
+        }
+        for (target, text) in state.reviewReasons.fields where visible[target] == nil {
+            visible[target] = .review(text)
         }
         state.errors = visible
         return state
     }
 
-    /// 등록을 막는 첫 오류입니다. 탭 순서, 탭 안에서는 칸 순서입니다.
+    /// 등록을 막는 첫 오류입니다. 탭 순서, 탭 안에서는 칸 순서입니다. 검수 사유는 막지 않습니다.
     func firstError() -> GeneralFieldTarget? {
-        let allowed = genre.catalog.map { Set($0.genres.map(\.name)) }
-        return GeneralStoryValidation.errors(form, allowedGenres: allowed).min { $0.target.tab < $1.target.tab }?.target
+        validationErrors().min { $0.target.tab < $1.target.tab }?.target
+    }
+
+    /// 입력 검증 오류입니다. 수정은 보낼 필드의 오류만 보고 처음부터 있던 장르는 제공 장르가 아니어도 받습니다.
+    private func validationErrors() -> [GeneralFieldError] {
+        var allowed = genre.catalog.map { Set($0.genres.map(\.name)) }
+        if let editBase { allowed?.formUnion(editBase.originalForm.genres) }
+        let all = GeneralStoryValidation.errors(form, allowedGenres: allowed)
+        return editBase?.filter(all, form: form) ?? all
     }
 }

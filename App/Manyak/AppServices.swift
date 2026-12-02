@@ -109,6 +109,8 @@ final class AppServices {
     let creationProgress: CreationProgressRepository
     /// 간편 제작 세 단계가 같은 초안 ID로 함께 쓰는 세션입니다.
     let creationSessions = SimpleCreationSessions()
+    /// 일반 제작 폼이 검수 결과를 기다리는 제출본입니다. 앞에서 받은 같은 결과의 알림을 숨기는 데도 씁니다.
+    let generalReviewWatch: GeneralReviewWatch
     private(set) lazy var studioLists = StudioAPI(client: authorizedClient)
     /// 초대 공유 문구 끝의 웹 주소입니다. 없으면 주소 줄을 빼고 공유합니다.
     let webURL: URL?
@@ -122,8 +124,7 @@ final class AppServices {
             let links = LegalDocumentLinks(infoDictionary: info),
             let suites = UserDefaultsSuites()
         else { preconditionFailure("Info.plist의 서버 주소나 법적 문서 주소, 또는 UserDefaults suite 이름이 잘못됐습니다.") }
-        self.links = links
-        memberDefaults = suites.member
+        (self.links, memberDefaults) = (links, suites.member)
         webURL = (info["ManyakWebURL"] as? String).flatMap(URL.init(string:))
         appVersion = info["CFBundleShortVersionString"] as? String
         themeModes = ThemeModeStore(defaults: suites.device)
@@ -143,8 +144,7 @@ final class AppServices {
         self.clock = clock
         let client = Self.makeClient(http: http, providers: providers, deviceIds: deviceIds, analytics: analytics)
         httpClient = client
-        noticeReads = NoticeReadRecord(defaults: suites.device)
-        gate = SessionGate(clock: clock)
+        (noticeReads, gate) = (NoticeReadRecord(defaults: suites.device), SessionGate(clock: clock))
         let vault = SessionTokenVault()
         let tokens = SessionTokenProvider(gate: gate, vault: vault, client: client, clock: clock)
         let authorizedClient = AuthorizedHTTPClient(client: client, tokens: tokens)
@@ -169,10 +169,12 @@ final class AppServices {
         (self.memberProfiles, creationRecords, creationProgress) = (memberProfiles, creation.0, creation.1)
         personas = PersonaRepository(client: authorizedClient, gate: gate)
         reportSubmitter = Self.makeReportSubmitter(client: authorizedClient, analytics: analytics, toast: toast)
+        generalReviewWatch = GeneralReviewWatch(clock: clock)
         (notificationResponder, foregroundNotifications) = Self.makeNotificationResponder(
             profiles: memberProfiles,
             analytics: analytics,
-            entries: entries
+            entries: entries,
+            moderation: generalReviewWatch
         )
         let push = Self.makePush(tokens: pushTokens, client: authorizedClient, gate: gate, clock: clock, suites: suites)
         (pushRegistrar, pushCleanup) = (push.registrar, push.cleanup)
@@ -277,9 +279,12 @@ final class AppServices {
     private static func makeNotificationResponder(
         profiles: MemberProfileRepository,
         analytics: Analytics,
-        entries: ExternalEntryInbox
+        entries: ExternalEntryInbox,
+        moderation: any ModerationResultWatching
     ) -> (NotificationCenterDelegate, ForegroundNotificationContext) {
         let context = ForegroundNotificationContext()
+        // 일반 제작 폼이 결과를 기다리거나 막 보여 준 제출본의 검수 알림은 앞에서 숨깁니다.
+        context.moderation = moderation
         let responder = NotificationCenterDelegate(
             currentMemberId: { context.isMember ? profiles.profile?.id : nil },
             moderation: { context.moderation },
