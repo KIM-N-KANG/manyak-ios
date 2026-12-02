@@ -37,6 +37,25 @@ extension View {
     }
 }
 
+extension View {
+    /// 간편 제작 화면의 시스템 내비게이션 바입니다. 뒤로 버튼 없이 가운데 제목과 오른쪽 닫기를 둡니다.
+    /// 제목과 버튼의 글꼴, 바탕과 터치 영역은 시스템이 줍니다.
+    func funnelNavigationBar(title: String, onClose: @escaping () -> Void) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(true)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ManyakToolbarButton(
+                        .close,
+                        accessibilityName: CreateText.text("create_close_funnel"),
+                        action: onClose
+                    )
+                }
+            }
+    }
+}
+
 private struct FunnelHeader: ViewModifier {
     @Environment(\.manyakTheme) private var theme
     let title: String
