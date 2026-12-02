@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 간편 제작의 키워드 단계입니다. 장르, 주인공(나), 주변 인물 세 탭에서 키워드를 고르고 스토리라인 생성을 요청합니다.
 ///
-/// 헤더는 뒤로 버튼 없이 닫기를 둡니다. 키보드가 열린 동안 하단 버튼을 숨깁니다.
+/// 헤더는 뒤로 버튼 없이 왼쪽 제목과 임시 저장, 닫기를 둡니다. 하단 버튼은 시스템 하단 막대에 두고 키보드가 열린 동안 숨깁니다.
 public struct KeywordScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
@@ -39,10 +39,10 @@ public struct KeywordScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(theme.colors.surface)
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             if focusedField == nil, state.draftLoad == .ready { footer(state) }
         }
-        .funnelHeader(
+        .funnelNavigationBar(
             title: CreateText.text("create_title"),
             draftSave: FunnelDraftSave(status: state.draftSave.status, isEnabled: state.canSaveDraft) {
                 store.send(.saveDraft)
@@ -192,46 +192,69 @@ extension KeywordTarget: Identifiable {
     }
 }
 
-/// 장르, 주인공, 주변 인물 밑줄 탭입니다. 앞 탭을 마치지 않으면 잠기고 필수 탭에는 `*`를 붙입니다.
+/// 장르, 주인공, 주변 인물 탭입니다. 시스템 세그먼트 컨트롤이고 필수 탭은 이름 뒤에 `*`를 붙입니다.
+/// 앞 탭을 마치지 않은 칸은 시스템 비활성 모양으로 잠급니다.
 private struct KeywordCategoryTabs: View {
     @Environment(\.manyakTheme) private var theme
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let state: KeywordState
     let onSelect: (StoryTagCategory) -> Void
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(StoryTagCategory.allCases, id: \.self) { category in
-                let isSelected = category == state.activeCategory
-                let isUnlocked = state.isUnlocked(category)
-                Button {
-                    onSelect(category)
-                } label: {
-                    (Text(KeywordText.tabLabel(category))
-                        + Text(category.isRequired ? " *" : "")
-                        .foregroundStyle(isUnlocked ? theme.colors.textDanger : theme.colors.textDisabled))
-                        .manyakTextStyle(theme.typography.labelLarge)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(
-                            !isUnlocked
-                                ? theme.colors.textDisabled : isSelected ? theme.colors.text : theme.colors.textSubtle
-                        )
-                        .padding(.vertical, theme.spacing.compact)
-                        .frame(maxWidth: .infinity, minHeight: theme.sizes.minimumTouchTarget)
-                        .overlay(alignment: .bottom) {
-                            if isSelected {
-                                Rectangle().fill(theme.colors.text).frame(height: theme.sizes.underlineTabIndicator)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(!isUnlocked)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
+        let categories = StoryTagCategory.allCases
+        KeywordCategorySegments(
+            titles: categories.map { KeywordText.tabLabel($0) + ($0.isRequired ? " *" : "") },
+            enabled: categories.map(state.isUnlocked),
+            selectedIndex: categories.firstIndex(of: state.activeCategory) ?? 0
+        ) { onSelect(categories[$0]) }
+        .padding(.horizontal, theme.spacing.gutter)
+        .padding(.vertical, theme.spacing.compact)
         .background(theme.colors.surface)
+    }
+}
+
+/// 칸마다 잠글 수 있는 시스템 세그먼트 컨트롤입니다. SwiftUI `Picker(.segmented)`는 칸 하나만 비활성으로 그리지 못해
+/// UIKit 컨트롤을 그대로 씁니다.
+private struct KeywordCategorySegments: UIViewRepresentable {
+    let titles: [String]
+    let enabled: [Bool]
+    let selectedIndex: Int
+    let onSelect: (Int) -> Void
+
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let control = UISegmentedControl(items: titles)
+        control.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
+        return control
+    }
+
+    func updateUIView(_ control: UISegmentedControl, context: Context) {
+        context.coordinator.onSelect = onSelect
+        for (index, title) in titles.enumerated() {
+            if control.titleForSegment(at: index) != title { control.setTitle(title, forSegmentAt: index) }
+            control.setEnabled(enabled[index], forSegmentAt: index)
+        }
+        if control.selectedSegmentIndex != selectedIndex { control.selectedSegmentIndex = selectedIndex }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UISegmentedControl, context: Context) -> CGSize? {
+        let fitting = uiView.intrinsicContentSize
+        return CGSize(width: proposal.width ?? fitting.width, height: fitting.height)
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onSelect: onSelect)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var onSelect: (Int) -> Void
+
+        init(onSelect: @escaping (Int) -> Void) {
+            self.onSelect = onSelect
+        }
+
+        @objc func changed(_ control: UISegmentedControl) {
+            onSelect(control.selectedSegmentIndex)
+        }
     }
 }
 

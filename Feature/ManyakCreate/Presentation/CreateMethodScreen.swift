@@ -49,8 +49,7 @@ public struct CreateMethodScreen: View {
             }
         }
         .background(theme.colors.surface)
-        .navigationTitle(CreateText.text("general_method_title"))
-        .toolbarTitleDisplayMode(.inline)
+        .createLeadingTitle(CreateText.text("general_method_title"))
     }
 
     /// 두 카드가 화면을 나눠 갖되 작은 화면과 큰 화면에서 너무 작거나 커지지 않게 묶습니다.

@@ -12,6 +12,17 @@
         }
       }
     },
+    "studio_create_story": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 만들기"
+          }
+        }
+      }
+    },
     "studio_create_story_short": {
       "extractionState": "manual",
       "localizations": {
