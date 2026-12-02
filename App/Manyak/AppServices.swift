@@ -58,6 +58,8 @@ final class AppServices {
     let recentStorySearches: RecentStorySearches
     /// 채팅 입력 방식, 추천과 실시간 이미지 같은 기기 설정입니다. 로그아웃해도 남깁니다.
     let chatPreferences: ChatPreferencesStore
+    /// 채팅 요청이 성공하면 목록에 알리는 통로입니다. 요청 계층과 목록 Store가 이 인스턴스를 함께 받습니다.
+    let chatListChanges = ChatListChanges()
     /// 마이와 스토리 상세가 같은 목록과 생성 항목을 보도록 앱에 하나만 둡니다.
     let personas: PersonaRepository
     /// 가입한 인증 작업이 대기를 기록하고 셸이 홈에서 안내 시트를 띄웁니다.
