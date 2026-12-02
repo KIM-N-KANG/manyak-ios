@@ -19,11 +19,6 @@ public struct StoryDetailScreen: View {
     @State private var barHeight: CGFloat = 0
     /// 표지 그림을 받지 못한 주소입니다. 받지 못한 표지는 뷰어로 열지 않습니다.
     @State private var failedCoverURL: URL?
-
-    /// 메타 블록 위 끝의 화면 좌표입니다. 하단 바 바탕을 메타 색으로 바꾸는 데 씁니다.
-    @State private var metaTop: CGFloat = .infinity
-    /// 화면 아래 끝의 전역 좌표입니다. 메타 위 끝과 같은 좌표계로 잽니다.
-    @State private var viewportBottom: CGFloat = 0
     private let onEdit: (String) -> Void
     private let onDeleted: () -> Void
     private let onOpenChat: (String) -> Void
@@ -66,9 +61,10 @@ public struct StoryDetailScreen: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            // 시스템 하단 막대입니다. 본문이 막대 아래로 들어가면 시스템이 가장자리 효과를 그립니다.
+            .safeAreaBar(edge: .bottom, spacing: 0) {
                 if let detail = state.detail {
-                    StoryDetailFooter(metaProgress: metaProgress) {
+                    HStack(spacing: theme.spacing.gutter) {
                         if state.canLike {
                             StoryLikeButton(isLiked: detail.isLiked, isEnabled: !state.isTogglingLike) {
                                 store.send(.toggleLike)
@@ -79,9 +75,10 @@ public struct StoryDetailScreen: View {
                             // 채팅방으로 넘어가는 동안에는 시트를 다시 열지 않습니다.
                             .disabled(state.isStartingChat)
                     }
+                    .padding(.horizontal, theme.spacing.gutter)
+                    .padding(.bottom, theme.spacing.gutter)
                 }
             }
-            .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).maxY }, action: { viewportBottom = $0 })
             .onAppear { store.send(.appeared) }
             .onChange(of: state.detail != nil) { _, hasDetail in
                 #if DEBUG
@@ -156,16 +153,6 @@ public struct StoryDetailScreen: View {
             }
     }
 
-    /// 메타 블록이 아래에서 올라오는 정도입니다. 하단 바 바탕을 surface에서 메타 색으로 바꿉니다.
-    /// 메타 블록이 없으면 늘 0입니다.
-    private var metaProgress: Double {
-        guard metaTop.isFinite, viewportBottom > 0 else { return 0 }
-        let distance = viewportBottom - metaTop
-        let linear = min(1, max(0, distance / max(1, theme.sizes.control * 2)))
-        // 가장자리에서 천천히 바뀌는 smoothstep입니다. Android와 같은 곡선입니다.
-        return linear * linear * (3 - 2 * linear)
-    }
-
     @ViewBuilder
     private func content(_ state: StoryDetailState) -> some View {
         switch state.content {
@@ -190,12 +177,13 @@ public struct StoryDetailScreen: View {
                         onOpenThumbnail: { store.send(.openThumbnail) },
                         onOpenImage: { store.send(.openImage($0)) },
                         onSelectStartSetting: { store.send(.selectStartSetting(id: $0)) },
-                        onTitleBottom: { titleBottom = $0 },
-                        onMetaTop: { metaTop = $0 }
+                        onTitleBottom: { titleBottom = $0 }
                     )
                 }
                 // 표지는 상태 바와 막대 아래까지 채웁니다. 막대 위 가장자리 효과는 앱 루트가 지정한 soft 모양입니다.
                 .ignoresSafeArea(edges: .top)
+                // 막대 아래로 들어가는 본문은 위쪽 막대와 같은 soft 모양으로 흐립니다. 자동이면 경계선이 있는 hard가 됩니다.
+                .scrollEdgeEffectStyle(.soft, for: .bottom)
                 .defaultScrollAnchor(Self.debugInitialAnchor)
             }
         }
@@ -234,7 +222,6 @@ private struct StoryDetailBody: View {
     let onOpenImage: (URL) -> Void
     let onSelectStartSetting: (String) -> Void
     let onTitleBottom: (CGFloat) -> Void
-    let onMetaTop: (CGFloat) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -273,7 +260,6 @@ private struct StoryDetailBody: View {
             }
             if StoryDetailMeta.hasRows(detail) {
                 StoryDetailMeta(detail: detail)
-                    .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }, action: onMetaTop)
                     .padding(.top, theme.spacing.gutter)
             }
         }

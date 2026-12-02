@@ -4,8 +4,6 @@ import Foundation
 enum StoryDetailText {
     static var author: String { String(localized: "story_detail_author", bundle: .module) }
     static var characters: String { String(localized: "story_detail_characters", bundle: .module) }
-    static var characterNext: String { String(localized: "story_detail_character_next", bundle: .module) }
-    static var characterPrevious: String { String(localized: "story_detail_character_previous", bundle: .module) }
     static var createdAt: String { String(localized: "story_detail_created_at", bundle: .module) }
     static var description: String { String(localized: "story_detail_description", bundle: .module) }
     static var endingsInfo: String { String(localized: "story_detail_endings_info", bundle: .module) }
