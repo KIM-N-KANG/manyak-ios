@@ -129,7 +129,7 @@ private struct StoryReportReasonRow: View {
                     Image(ManyakIcon.check)
                         .resizable()
                         .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
-                        .foregroundStyle(isEnabled ? theme.colors.brand : theme.colors.textDisabled)
+                        .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
                         .accessibilityHidden(true)
                 }
             }

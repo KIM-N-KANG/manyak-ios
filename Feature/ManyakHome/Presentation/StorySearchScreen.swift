@@ -106,6 +106,9 @@ public struct StorySearchScreen: View {
             }
             .scrollPosition($position)
             .scrollDismissesKeyboard(.interactively)
+            // 표지 그림이 막대 뒤로 지나가는 목록이라 위쪽은 막대 높이에서 끊기는 hard 모양입니다. 앱 기본 soft는
+            // 흐림이 막대 아래 카드까지 번져 화면 위가 뿌옇게 보입니다.
+            .scrollEdgeEffectStyle(.hard, for: .top)
         }
     }
 

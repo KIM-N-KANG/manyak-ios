@@ -109,65 +109,73 @@ struct StoryInfoTooltipButton: View {
     }
 }
 
-/// 페르소나 고르기 칸입니다. 기본 주인공, 내 페르소나 순서이고 메뉴 끝에 "페르소나 생성하기"를 둡니다.
-/// 생성 자체로는 고른 주인공을 바꾸지 않습니다.
+/// 페르소나 고르기 칸입니다. 누르면 기본 주인공, 내 페르소나 순서의 고르기 시트가 열리고 끝에 "페르소나 생성하기"를
+/// 둡니다. 생성 자체로는 고른 주인공을 바꾸지 않습니다.
 private struct PersonaSelect: View {
+    @State private var isPresented = StartSettingSelectDebug.opens("persona")
+
     let personas: [Persona]
     let selected: Persona?
     let onSelect: (String?) -> Void
     let onCreate: () -> Void
 
     var body: some View {
-        Menu {
-            Picker(
-                StoryDetailText.personaSelect,
-                selection: Binding(get: { selected?.id }, set: onSelect)
-            ) {
-                Text(StoryDetailText.personaDefault).tag(String?.none)
-                ForEach(personas) { persona in
-                    Text(persona.name).tag(Optional(persona.id))
-                }
-            }
-            Section {
-                Button(action: onCreate) {
-                    Label {
-                        Text(StoryDetailText.personaCreate)
-                    } icon: {
-                        Image(ManyakIcon.add)
-                    }
-                }
-            }
+        Button {
+            isPresented = true
         } label: {
             SelectField(value: selected?.name ?? StoryDetailText.personaDefault)
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(StoryDetailText.personaSelect)
         .accessibilityValue(selected?.name ?? StoryDetailText.personaDefault)
+        .manyakChoiceSheet(
+            isPresented: $isPresented,
+            title: StoryDetailText.personaSelect,
+            choices: [ManyakChoice(String?.none, label: StoryDetailText.personaDefault)]
+                + personas.map { ManyakChoice(Optional($0.id), label: $0.name) },
+            selection: selected?.id,
+            onSelect: onSelect,
+            action: ManyakSheetAction(StoryDetailText.personaCreate, icon: .add, action: onCreate)
+        )
     }
 }
 
-/// 시작 상황 고르기 칸입니다. 시스템 메뉴로 항목을 보이고 고른 항목에 체크를 둡니다.
+/// 시작 상황 고르기 칸입니다. 누르면 고르기 시트가 열리고 고른 항목에 체크를 둡니다.
 private struct StartSettingSelect: View {
-    @Environment(\.manyakTheme) private var theme
+    @State private var isPresented = StartSettingSelectDebug.opens("startSetting")
 
     let settings: [StoryDetail.StartSetting]
     let selected: StoryDetail.StartSetting
     let onSelect: (String) -> Void
 
     var body: some View {
-        Menu {
-            Picker(
-                StoryDetailText.settingSelect,
-                selection: Binding(get: { selected.id }, set: onSelect)
-            ) {
-                ForEach(settings) { setting in
-                    Text(setting.name).tag(setting.id)
-                }
-            }
+        Button {
+            isPresented = true
         } label: {
             SelectField(value: selected.name)
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(StoryDetailText.settingSelect)
         .accessibilityValue(selected.name)
+        .manyakChoiceSheet(
+            isPresented: $isPresented,
+            title: StoryDetailText.settingSelect,
+            choices: settings.map { ManyakChoice($0.id, label: $0.name) },
+            selection: selected.id,
+            onSelect: onSelect
+        )
+    }
+}
+
+/// 화면 누르기 도구 없이 고르기 시트를 확인하도록 Debug 빌드에서만 `-storyDetailOpenChoice <persona|startSetting>`로
+/// 처음부터 엽니다.
+private enum StartSettingSelectDebug {
+    static func opens(_ name: String) -> Bool {
+        #if DEBUG
+            UserDefaults.standard.string(forKey: "storyDetailOpenChoice") == name
+        #else
+            false
+        #endif
     }
 }
 
@@ -197,7 +205,7 @@ struct StoryPassageView: View {
     }
 }
 
-/// 고르기 칸의 모양입니다. 고른 값과 오른쪽 꺾쇠를 둡니다.
+/// 고르기 칸의 모양입니다. 고른 값과 시트가 열린다는 오른쪽 아래 꺾쇠를 둡니다.
 private struct SelectField: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -210,7 +218,7 @@ private struct SelectField: View {
                 .foregroundStyle(theme.colors.text)
                 .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
-            Image(ManyakIcon.chevronExpandY)
+            Image(ManyakIcon.angleDown)
                 .resizable()
                 .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
                 .foregroundStyle(theme.colors.textSubtle)
