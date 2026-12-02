@@ -3,10 +3,12 @@ import SwiftUI
 
 /// 주변 인물 구획입니다. 한 번에 한 인물을 카드로 크게 보이고, 인물이 둘 이상이면 위 썸네일 줄에서 고릅니다.
 ///
-/// 카드를 좌우로 밀거나 이미지 좌우의 이전, 다음 버튼으로 옆 인물로 넘어갑니다. 고른 인물은 화면 상태입니다.
+/// 카드 줄은 가로로 밀면 손가락을 따라오고 손을 떼면 카드 하나에 맞춰 멈춥니다. 고른 인물은 화면 상태입니다.
 struct StoryCharacterSection: View {
     @Environment(\.manyakTheme) private var theme
     @State private var selected = 0
+    /// 카드 줄의 스크롤 위치입니다. 레이아웃을 다시 잡는 동안 nil이 될 수 있어 선택은 마지막 값을 따로 둡니다.
+    @State private var position: Int? = 0
 
     let characters: [StoryDetail.Character]
     let onOpenImage: (URL) -> Void
@@ -15,26 +17,34 @@ struct StoryCharacterSection: View {
         let index = min(selected, characters.count - 1)
         VStack(spacing: theme.spacing.dense) {
             if characters.count > 1 {
-                StoryCharacterPicker(characters: characters, selected: index) { selected = $0 }
+                StoryCharacterPicker(characters: characters, selected: index) { next in
+                    withAnimation(.easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000)) {
+                        position = next
+                        selected = next
+                    }
+                }
             }
-            StoryCharacterCard(
-                character: characters[index],
-                hasPrevious: index > 0,
-                hasNext: index < characters.count - 1,
-                onMove: { move(by: $0) },
-                onOpenImage: onOpenImage
-            )
-            .padding(.horizontal, theme.spacing.gutter)
-            .id(index)
-            .transition(.opacity)
+            ScrollView(.horizontal, showsIndicators: false) {
+                // 카드 높이를 가장 긴 카드에 맞춰 넘길 때 줄 높이가 튀지 않게 합니다.
+                HStack(alignment: .top, spacing: theme.spacing.compact) {
+                    ForEach(Array(characters.enumerated()), id: \.offset) { offset, character in
+                        StoryCharacterCard(character: character, onOpenImage: onOpenImage)
+                            .containerRelativeFrame(.horizontal)
+                            .id(offset)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .scrollTargetLayout()
+            }
+            .contentMargins(.horizontal, theme.spacing.gutter, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
+            .scrollPosition(id: $position)
+            .onChange(of: position) { _, value in
+                if let value { selected = value }
+            }
+            .scrollDisabled(characters.count < 2)
         }
         .onChange(of: characters.count) { _, count in selected = min(selected, max(0, count - 1)) }
-    }
-
-    private func move(by step: Int) {
-        let next = selected + step
-        guard characters.indices.contains(next) else { return }
-        withAnimation(.easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000)) { selected = next }
     }
 }
 
@@ -69,13 +79,15 @@ private struct StoryCharacterPicker: View {
                         .id(index)
                     }
                 }
-                .padding(.horizontal, theme.spacing.gutter - theme.sizes.selectionBorderWidth)
+                .scrollTargetLayout()
             }
+            .contentMargins(.horizontal, theme.spacing.gutter - border, for: .scrollContent)
+            // 손을 떼면 썸네일 하나의 앞 끝에 맞춰 멈춥니다.
+            .scrollTargetBehavior(.viewAligned)
             .onScrollGeometryChange(for: ScrollEdges.self) { geometry in
                 ScrollEdges(
-                    hasLeading: geometry.contentOffset.x > geometry.contentInsets.leading + 1,
-                    hasTrailing: geometry.contentOffset.x + geometry.containerSize.width < geometry.contentSize.width
-                        - 1
+                    hasLeading: geometry.visibleRect.minX > 1,
+                    hasTrailing: geometry.visibleRect.maxX < geometry.contentSize.width - 1
                 )
             } action: { _, value in
                 withAnimation(.easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000)) { edges = value }
@@ -144,16 +156,11 @@ private struct StoryCharacterCard: View {
     @State private var failedURL: URL?
 
     let character: StoryDetail.Character
-    let hasPrevious: Bool
-    let hasNext: Bool
-    let onMove: (Int) -> Void
     let onOpenImage: (URL) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             image
-                .overlay(alignment: .leading) { moveButton(step: -1, isShown: hasPrevious) }
-                .overlay(alignment: .trailing) { moveButton(step: 1, isShown: hasNext) }
             theme.colors.border.frame(height: theme.sizes.borderWidth)
             VStack(alignment: .leading, spacing: theme.spacing.inline) {
                 Text(character.name)
@@ -169,11 +176,10 @@ private struct StoryCharacterCard: View {
             .padding(.horizontal, theme.spacing.gutter)
             .padding(.vertical, theme.spacing.controlHorizontal)
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .background(theme.colors.surfaceRaised)
         .clipShape(theme.shapes.overlay)
         .overlay { theme.shapes.overlay.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth) }
-        // 바깥 세로 스크롤을 막지 않도록 함께 인식합니다. 가로로 충분히 밀었을 때만 인물을 넘깁니다.
-        .simultaneousGesture(swipe)
     }
 
     /// 인물마다 카드 높이가 달라져 튀지 않게 4:3 자리를 늘 지킵니다. 없거나 받지 못하면 기본 심벌을 둡니다.
@@ -191,6 +197,7 @@ private struct StoryCharacterCard: View {
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
+                    .manyakImageViewerSource()
                     .accessibilityLabel(ManyakCharacterImage.openLabel(name: character.name))
                 } else {
                     ManyakStoryCoverPlaceholder()
@@ -198,40 +205,5 @@ private struct StoryCharacterCard: View {
                 }
             }
             .background(theme.colors.backgroundNeutral)
-    }
-
-    /// 이미지 좌우 끝의 세로 띠 전체가 누르는 자리입니다. 원을 조금 빗나가도 확대 대신 인물을 넘깁니다.
-    @ViewBuilder
-    private func moveButton(step: Int, isShown: Bool) -> some View {
-        if isShown {
-            Button {
-                onMove(step)
-            } label: {
-                Image(ManyakIcon.chevronRight)
-                    .resizable()
-                    .frame(width: theme.sizes.icon, height: theme.sizes.icon)
-                    .rotationEffect(.degrees(step < 0 ? 180 : 0))
-                    .foregroundStyle(theme.colors.textOnImage)
-                    .frame(width: theme.sizes.controlSmall, height: theme.sizes.controlSmall)
-                    .background(theme.colors.backgroundOnImage, in: theme.shapes.pill)
-                    .background(.ultraThinMaterial, in: theme.shapes.pill)
-                    .frame(width: theme.sizes.control, alignment: .center)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(step < 0 ? StoryDetailText.characterPrevious : StoryDetailText.characterNext)
-        }
-    }
-
-    private var swipe: some Gesture {
-        DragGesture(minimumDistance: theme.spacing.passage)
-            .onEnded { value in
-                let horizontal = value.translation.width
-                guard abs(horizontal) > abs(value.translation.height), abs(horizontal) > theme.sizes.control else {
-                    return
-                }
-                onMove(horizontal < 0 ? 1 : -1)
-            }
     }
 }

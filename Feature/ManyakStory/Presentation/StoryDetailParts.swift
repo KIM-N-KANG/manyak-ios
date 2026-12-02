@@ -23,6 +23,7 @@ struct StoryDetailHero: View {
                                 .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
+                        .manyakImageViewerSource()
                         .accessibilityLabel(StoryDetailText.thumbnailOpen)
                     } else {
                         ManyakStoryCoverPlaceholder()

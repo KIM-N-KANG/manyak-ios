@@ -45,28 +45,6 @@
         }
       }
     },
-    "story_detail_character_next": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다음 인물"
-          }
-        }
-      }
-    },
-    "story_detail_character_previous": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이전 인물"
-          }
-        }
-      }
-    },
     "story_detail_characters": {
       "extractionState": "manual",
       "localizations": {
