@@ -96,17 +96,25 @@ extension View {
 }
 
 /// 임시 저장 버튼입니다. 저장하는 동안에는 같은 자리에 진행 표시를 둡니다.
+/// 요청 중에는 같은 폭에 진행 표시를 겹쳐, 버튼 폭에 따라 정렬이 바뀌는 시스템 제목이 흔들리지 않게 합니다.
 private struct FunnelDraftSaveButton: View {
+    @Environment(\.manyakTheme) private var theme
     let draftSave: FunnelDraftSave
 
     var body: some View {
-        if draftSave.status == .saving {
-            ProgressView()
-                .accessibilityLabel(CreateText.text("create_draft_save"))
-        } else {
-            ManyakToolbarTextButton(CreateText.text("create_draft_save"), action: draftSave.action)
-                .disabled(!draftSave.isEnabled)
+        let isSaving = draftSave.status == .saving
+        Button(action: draftSave.action) {
+            Text(CreateText.text("create_draft_save"))
+                .foregroundStyle(draftSave.isEnabled ? theme.colors.text : theme.colors.textDisabled)
+                .opacity(isSaving ? 0 : 1)
+                .overlay {
+                    if isSaving { ProgressView() }
+                }
         }
+        .font(nil)
+        .lineHeight(nil)
+        .tracking(0)
+        .disabled(!draftSave.isEnabled)
     }
 }
 
