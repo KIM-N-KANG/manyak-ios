@@ -1,9 +1,8 @@
 import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
-import UIKit
 
-/// 스토리 검색 화면입니다. 탐색 탭 스택에 쌓이고 내비게이션 바의 시스템 뒤로 버튼 오른쪽에 검색 입력을 둡니다.
+/// 스토리 검색 화면입니다. 탐색 탭 스택에 쌓이고 입력은 시스템 검색창입니다.
 ///
 /// 검색 전에는 최근 검색어와 대표 장르를, 검색 뒤에는 탐색과 같은 타일 그리드를 보입니다. 입력 중에는 찾지 않고 키보드의
 /// 검색 키나 칩으로 제출할 때만 찾습니다. 상세에서 돌아와도 입력, 제출한 검색어, 결과와 위치가 남습니다.
@@ -15,20 +14,8 @@ public struct StorySearchScreen: View {
     @State private var input = ""
     @State private var hasFocusedOnOpen = false
     @State private var position = ScrollPosition(edge: .top)
-    /// 화면 폭입니다. 막대 항목은 처음 그린 폭으로 자리를 잡아 화면을 잰 뒤에야 폭을 알면 입력이 사라지므로
-    /// 장면의 화면 폭으로 시작합니다.
-    @State private var screenWidth = Self.sceneWidth
     @FocusState private var isInputFocused: Bool
     private let onOpenStory: (String) -> Void
-
-    /// 가운데 입력이 양쪽에 비워 둘 폭입니다. 왼쪽의 시스템 뒤로 버튼(막대 여백, 버튼)과 같은 폭을 오른쪽에도 둡니다.
-    static func backButtonReservedWidth(_ theme: ManyakTheme) -> CGFloat {
-        (theme.spacing.gutter + theme.sizes.minimumTouchTarget) * 2
-    }
-
-    private static var sceneWidth: CGFloat {
-        UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.screen.bounds.width }.first ?? 0
-    }
 
     public init(store: StorySearchStore, onOpenStory: @escaping (String) -> Void) {
         _store = State(wrappedValue: store)
@@ -40,19 +27,35 @@ public struct StorySearchScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(theme.colors.surface)
             .navigationBarTitleDisplayMode(.inline)
-            .onGeometryChange(for: CGFloat.self, of: \.size.width) { if $0 > 0 { screenWidth = $0 } }
-            .toolbar {
-                // 가운데 자리는 내용 폭만 받고 넓으면 넘침 메뉴로 밀리므로 뒤로 버튼과 겹치지 않는 폭을 직접 줍니다.
-                ToolbarItem(placement: .principal) {
-                    searchField
-                        .frame(width: max(0, screenWidth - Self.backButtonReservedWidth(theme)))
-                }
+            // 하위 화면은 탭 바를 숨기므로 기본 위치(아래 막대)에서는 검색창이 사라집니다. 막대 아래 칸에 늘 둡니다.
+            .searchable(
+                text: $input,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: Text(HomeText.searchPlaceholder)
+            )
+            .searchFocused($isInputFocused)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .onSubmit(of: .search, submitInput)
+            .onChange(of: input) { _, value in
+                let clamped = Self.clamped(value)
+                if clamped != value { input = clamped }
+                // 시스템 지우기와 취소는 글자를 비우므로 검색 전 화면으로 돌아갑니다.
+                if clamped.isEmpty, store.state.query != nil { store.send(.clear) }
             }
             .onAppear {
                 store.send(.appeared)
                 // 처음 열 때만 입력에 초점을 둡니다. 상세에서 돌아오면 키보드를 다시 올리지 않습니다.
                 if !hasFocusedOnOpen {
                     hasFocusedOnOpen = true
+                    #if DEBUG
+                        // 누르기와 입력 도구 없이 결과 화면을 캡처하도록 `-debugSearchQuery "<검색어>"`로 한 번 제출합니다.
+                        if let query = UserDefaults.standard.string(forKey: "debugSearchQuery") {
+                            input = query
+                            submitInput()
+                            return
+                        }
+                    #endif
                     if store.state.query == nil { isInputFocused = true }
                 }
             }
@@ -105,48 +108,6 @@ public struct StorySearchScreen: View {
         }
     }
 
-    private var searchField: some View {
-        HStack(spacing: theme.spacing.compact) {
-            Image(ManyakIcon.search)
-                .resizable()
-                .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
-                .foregroundStyle(theme.colors.textSubtle)
-            TextField(text: $input, prompt: Text(HomeText.searchPlaceholder).foregroundStyle(theme.colors.textSubtlest))
-            {
-                Text(HomeText.searchLabel)
-            }
-            .manyakTextStyle(theme.typography.bodyMedium)
-            .foregroundStyle(theme.colors.text)
-            .focused($isInputFocused)
-            .submitLabel(.search)
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
-            .onSubmit(submitInput)
-            .onChange(of: input) { _, value in
-                input = Self.clamped(value)
-            }
-            if !input.isEmpty {
-                Button(action: clear) {
-                    Image(ManyakIcon.close)
-                        .resizable()
-                        .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
-                        .foregroundStyle(theme.colors.textSubtlest)
-                        .frame(minWidth: theme.sizes.minimumTouchTarget, minHeight: theme.sizes.input)
-                        .expandingHitArea(to: theme.sizes.minimumTouchTarget)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(HomeText.searchClear)
-            }
-        }
-        .padding(.leading, theme.spacing.controlHorizontal)
-        .padding(.trailing, input.isEmpty ? theme.spacing.controlHorizontal : 0)
-        .frame(maxWidth: .infinity, minHeight: theme.sizes.input)
-        .background(theme.colors.surfaceRaised, in: theme.shapes.control)
-        .overlay {
-            theme.shapes.control.strokeBorder(theme.colors.borderInput, lineWidth: theme.sizes.inputBorderWidth)
-        }
-    }
-
     /// 서버 상한(UTF-16 100자)을 넘으면 넘는 글자를 버립니다. 글자 하나를 반으로 자르지 않습니다.
     static func clamped(_ value: String) -> String {
         guard value.utf16.count > StorySearchStore.maximumQueryLength else { return value }
@@ -173,13 +134,6 @@ public struct StorySearchScreen: View {
         isInputFocused = false
         store.send(.submit(term))
     }
-
-    /// 검색 전 화면으로 돌아가고 입력에 초점을 둡니다.
-    private func clear() {
-        input = ""
-        store.send(.clear)
-        isInputFocused = true
-    }
 }
 
 /// 검색 전 화면입니다. 최근 검색어와 대표 장르 구역을 두고 비어 있는 구역은 숨깁니다.
@@ -203,11 +157,12 @@ private struct StorySearchHome: View {
                             Text(HomeText.searchRecentClear)
                                 .manyakTextStyle(theme.typography.labelSmall)
                                 .foregroundStyle(theme.colors.textSubtle)
-                                .expandingHitArea(to: theme.sizes.minimumTouchTarget)
+                                .manyakMinimumTouchTarget()
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.borderless)
                     }
-                    ManyakFlowLayout(horizontalSpacing: theme.spacing.compact, verticalSpacing: theme.spacing.compact) {
+                    ManyakFlowLayout(horizontalSpacing: theme.spacing.compact, verticalSpacing: theme.spacing.component)
+                    {
                         ForEach(recentTerms, id: \.self) { term in
                             RecentSearchChip(
                                 term: term,
@@ -221,21 +176,15 @@ private struct StorySearchHome: View {
             if !featuredGenres.isEmpty {
                 VStack(alignment: .leading, spacing: theme.spacing.compact) {
                     sectionTitle(HomeText.searchGenreTitle)
-                    ManyakFlowLayout(horizontalSpacing: theme.spacing.compact, verticalSpacing: theme.spacing.compact) {
+                    ManyakFlowLayout(horizontalSpacing: theme.spacing.compact, verticalSpacing: theme.spacing.component)
+                    {
                         ForEach(featuredGenres, id: \.self) { genre in
                             Button {
                                 onSubmit(genre)
                             } label: {
-                                Text(genre)
-                                    .manyakTextStyle(theme.typography.bodyMedium)
-                                    .foregroundStyle(theme.colors.text)
-                                    .lineLimit(1)
-                                    .padding(.horizontal, theme.spacing.controlHorizontal)
-                                    .frame(minHeight: theme.sizes.input)
-                                    .background(theme.colors.backgroundNeutral, in: theme.shapes.pill)
-                                    .expandingHitArea(to: theme.sizes.minimumTouchTarget)
+                                SearchChipLabel(text: genre)
                             }
-                            .buttonStyle(.manyakPressable(theme.shapes.pill))
+                            .searchChipStyle()
                         }
                     }
                 }
@@ -255,7 +204,45 @@ private struct StorySearchHome: View {
     }
 }
 
-/// 최근 검색어 칩입니다. 글자를 누르면 다시 검색하고 오른쪽 x로 그 검색어만 지웁니다.
+/// 칩 글자입니다. 캡슐 바탕, 높이와 눌림은 시스템 버튼 스타일이 줍니다.
+private struct SearchChipLabel: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let text: String
+    var maxWidth: CGFloat?
+
+    var body: some View {
+        Text(text)
+            .manyakTextStyle(theme.typography.bodyMedium)
+            .foregroundStyle(theme.colors.text)
+            .lineLimit(1)
+            .frame(maxWidth: maxWidth, alignment: .leading)
+            .fixedSize(horizontal: maxWidth == nil, vertical: false)
+    }
+}
+
+extension View {
+    /// 검색 칩의 시스템 캡슐 버튼 스타일입니다. 바탕은 글자색의 옅은 채움이고 터치 영역은 44pt까지 넓힙니다.
+    fileprivate func searchChipStyle() -> some View {
+        modifier(SearchChipStyle())
+    }
+}
+
+private struct SearchChipStyle: ViewModifier {
+    @Environment(\.manyakTheme) private var theme
+
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.regular)
+            // 시스템 `.bordered`는 바탕을 tint의 옅은 색으로 칠하므로 글자색을 주면 회색 바탕이 됩니다.
+            .tint(theme.colors.text)
+            .manyakMinimumTouchTarget()
+    }
+}
+
+/// 최근 검색어 칩입니다. 캡슐을 누르면 다시 검색하고 캡슐 안 오른쪽 x로 그 검색어만 지웁니다.
 private struct RecentSearchChip: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -264,51 +251,24 @@ private struct RecentSearchChip: View {
     let onRemove: () -> Void
 
     var body: some View {
-        HStack(spacing: 0) {
-            Button(action: onSubmit) {
-                Text(term)
-                    .manyakTextStyle(theme.typography.bodyMedium)
-                    .foregroundStyle(theme.colors.text)
-                    .lineLimit(1)
-                    .frame(maxWidth: theme.sizes.recentSearchChipTextMaxWidth, alignment: .leading)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.leading, theme.spacing.controlHorizontal)
-                    .frame(minHeight: theme.sizes.input)
-                    .expandingHitArea(to: theme.sizes.minimumTouchTarget)
-            }
-            .buttonStyle(.plain)
+        Button(action: onSubmit) {
+            SearchChipLabel(text: term, maxWidth: theme.sizes.recentSearchChipTextMaxWidth)
+                // 캡슐 안 오른쪽에 지우기 버튼 자리를 비웁니다.
+                .padding(.trailing, theme.sizes.chipCloseIcon + theme.spacing.compact)
+        }
+        .searchChipStyle()
+        .overlay(alignment: .trailing) {
             Button(action: onRemove) {
                 Image(ManyakIcon.close)
                     .resizable()
                     .manyakIconFrame(theme.sizes.chipCloseIcon, scaledLike: theme.typography.bodyMedium)
                     .foregroundStyle(theme.colors.textSubtle)
-                    .frame(minWidth: theme.sizes.minimumTouchTarget, minHeight: theme.sizes.input)
-                    .expandingHitArea(to: theme.sizes.minimumTouchTarget)
+                    .padding(.horizontal, theme.spacing.controlHorizontal)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.borderless)
             .accessibilityLabel(HomeText.searchRecentRemove(term))
         }
-        .background(theme.colors.backgroundNeutral, in: theme.shapes.pill)
-    }
-}
-
-extension View {
-    /// 보이는 높이는 그대로 두고 누르는 영역만 위아래로 `height`까지 넓힙니다. 칩 사이 간격(8pt)보다 적게 넓혀 이웃과 겹치지 않습니다.
-    fileprivate func expandingHitArea(to height: CGFloat) -> some View {
-        modifier(ExpandingHitArea(height: height))
-    }
-}
-
-private struct ExpandingHitArea: ViewModifier {
-    let height: CGFloat
-    @State private var visibleHeight: CGFloat = 0
-
-    func body(content: Content) -> some View {
-        let extra = max(0, (height - visibleHeight) / 2)
-        content
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { visibleHeight = $0 }
-            .padding(.vertical, extra)
-            .contentShape(.rect)
-            .padding(.vertical, -extra)
     }
 }
