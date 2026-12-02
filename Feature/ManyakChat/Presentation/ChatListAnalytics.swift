@@ -22,3 +22,15 @@ extension AnalyticsEvent {
     /// 골격을 깐 조회가 실패해 오류 화면을 냈습니다. 조용한 조회와 당겨 새로고침의 실패는 보내지 않습니다.
     static let chatListLoadErrorShown = AnalyticsEvent("client_chatList_loadError_shown")
 }
+
+extension AnalyticsEvent {
+    /// 더보기로 카드 옵션 시트를 열었습니다. 길게 누른 컨텍스트 메뉴는 열림을 알 수 없어 보내지 않습니다.
+    static func chatListOptionsOpened(chatId: String) -> AnalyticsEvent {
+        AnalyticsEvent("client_chatList_chatOptions_opened", ["chat_id": .string(chatId)])
+    }
+
+    /// 카드 삭제가 성공했습니다. 이미 없는 채팅(404)도 성공입니다.
+    static func chatListChatDeleted(chatId: String) -> AnalyticsEvent {
+        AnalyticsEvent("client_chatList_chat_deleted", ["chat_id": .string(chatId)])
+    }
+}

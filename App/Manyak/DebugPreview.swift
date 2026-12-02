@@ -42,6 +42,7 @@
         case inbox
         case studio
         case keyword
+        case general
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -80,6 +81,8 @@
             case .studio: StudioTabPreview()
             // 상태는 `-keywordScenario`로 고릅니다.
             case .keyword: KeywordPreview()
+            // 상태는 `-generalScenario`로 고릅니다.
+            case .general: GeneralCreatePreview()
             }
         }
     }

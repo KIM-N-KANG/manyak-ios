@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "ko",
   "strings": {
+    "common_retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 시도"
+          }
+        }
+      }
+    },
     "create_add_character": {
       "extractionState": "manual",
       "localizations": {

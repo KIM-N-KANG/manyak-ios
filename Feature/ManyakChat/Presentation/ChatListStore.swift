@@ -1,5 +1,7 @@
+import Foundation
 import ManyakAnalytics
 import ManyakCommon
+import ManyakReport
 import Observation
 
 public enum ChatListIntent: Sendable {
@@ -13,17 +15,37 @@ public enum ChatListIntent: Sendable {
     /// 카드가 유효 노출됐습니다. 같은 카드는 30초 안에 다시 세지 않습니다.
     case cardShown(chatId: String, position: Int)
     case open(chatId: String, position: Int)
+    /// 더보기로 카드 옵션 시트를 열었습니다.
+    case optionsOpened(chatId: String)
+    case share(ChatSummary)
+    /// 참조 스토리 신고 시트를 엽니다. 참조 스토리가 없으면 열지 않습니다.
+    case openReport(ChatSummary)
+    case report(StoryReportIntent)
+    /// 삭제 확인 알림창을 엽니다.
+    case requestDelete(ChatSummary)
+    /// 알림창을 연 카드를 넘깁니다. 알림창이 닫히며 보내는 취소보다 늦게 처리돼도 그 카드를 지웁니다.
+    case confirmDelete(ChatSummary)
+    case cancelDelete
 }
 
 public enum ChatListEvent: Sendable {
     case loadStarted
     case loaded([ChatSummary], ChatListLoadMode)
     case loadFailed(ChatListLoadMode)
+    case deleteConfirmationChanged(ChatSummary?)
+    case deleteStarted(chatId: String)
+    case deleteFinished(chatId: String, removed: Bool)
+    case shareChanged(inProgress: Bool)
+    case report(StoryReportEvent)
 }
 
 public enum ChatListEffect: Equatable, Sendable {
     case openChat(chatId: String)
     case refreshFailed
+    case share(ChatShareMessage)
+    case shareFailed
+    case deleted
+    case deleteFailed
 }
 
 /// 목록 조회의 종류입니다. 실패를 어떻게 알릴지가 다릅니다.
@@ -50,6 +72,12 @@ public struct ChatListState: Equatable, Sendable {
     public internal(set) var load: ChatListLoad = .idle
     /// 끝난 당겨 새로고침 수입니다. 새로고침 표시자는 이 값이 오를 때까지 둡니다.
     var finishedRefreshes = 0
+    /// 삭제 확인 알림창을 연 카드입니다.
+    public internal(set) var pendingDelete: ChatSummary?
+    /// 삭제 요청 중인 카드입니다. 그 카드에만 진행 표시와 조작 잠금을 둡니다.
+    public internal(set) var deletingChatId: String?
+    public internal(set) var isSharing = false
+    public internal(set) var report = StoryReportState()
 
     var content: ChatListContent {
         if !chats.isEmpty { return .list }
@@ -74,11 +102,15 @@ public final class ChatListStore: MviStore<ChatListIntent, ChatListEvent, ChatLi
     enum Work: Hashable {
         case load
         case changes
+        case share
+        case delete
     }
 
     private let source: any ChatListSource
     private let listChanges: any ChatListChangeObserving
-    private let analytics: any AnalyticsTracking
+    let options: ChatListOptionServices
+    let analytics: any AnalyticsTracking
+    let report: StoryReportController
     private var hasAppeared = false
     private var isVisible = false
     /// 진행 중인 조회의 종류입니다. 새 조회가 이를 이어받아 앞 요청의 실패 안내와 새로고침 표시를 잃지 않습니다.
@@ -88,11 +120,14 @@ public final class ChatListStore: MviStore<ChatListIntent, ChatListEvent, ChatLi
     public init(
         source: any ChatListSource,
         changes: any ChatListChangeObserving,
+        options: ChatListOptionServices,
         analytics: any AnalyticsTracking,
         clock: any AppClock
     ) {
         self.source = source
         listChanges = changes
+        self.options = options
+        report = StoryReportController(source: .chatList, submitter: options.reports, analytics: analytics)
         self.analytics = analytics
         impressions = AnalyticsImpressions(clock: clock)
         super.init(initialState: ChatListState())
@@ -113,6 +148,11 @@ public final class ChatListStore: MviStore<ChatListIntent, ChatListEvent, ChatLi
             }
         case .disappeared:
             isVisible = false
+            // 목록을 떠난 뒤 늦게 끝난 발급이 다른 화면 위에 공유 시트를 띄우지 않게 합니다.
+            if isRunning(Work.share) {
+                cancel(Work.share)
+                dispatch(.shareChanged(inProgress: false))
+            }
         case .leftBackground:
             if isVisible { load(.silent) }
         case .retry:
@@ -125,6 +165,8 @@ public final class ChatListStore: MviStore<ChatListIntent, ChatListEvent, ChatLi
         case .open(let chatId, let position):
             analytics.track(.chatListCardClicked(chatId: chatId, position: position))
             emit(.openChat(chatId: chatId))
+        case .optionsOpened, .share, .openReport, .report, .requestDelete, .confirmDelete, .cancelDelete:
+            await handleOptions(intent)
         }
     }
 
@@ -140,6 +182,17 @@ public final class ChatListStore: MviStore<ChatListIntent, ChatListEvent, ChatLi
         case .loadFailed(let mode):
             if mode == .blocking && state.chats.isEmpty { state.load = .failed }
             if mode == .refresh { state.finishedRefreshes += 1 }
+        case .deleteConfirmationChanged(let chat):
+            state.pendingDelete = chat
+        case .deleteStarted(let chatId):
+            state.deletingChatId = chatId
+        case .deleteFinished(let chatId, let removed):
+            state.deletingChatId = nil
+            if removed { state.chats.removeAll { $0.id == chatId } }
+        case .shareChanged(let inProgress):
+            state.isSharing = inProgress
+        case .report(let event):
+            state.report = state.report.reduced(event)
         }
         return state
     }

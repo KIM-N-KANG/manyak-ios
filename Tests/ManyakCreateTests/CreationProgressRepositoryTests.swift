@@ -63,6 +63,24 @@ struct CreationProgressRepositoryTests {
         #expect(drafts.last?.title == "일반")
     }
 
+    @Test("등록을 접수한 일반 제작 초안은 서버가 아직 지우지 않았어도 카드에서 빼고 접수를 알린다")
+    func acceptedGeneralDraftIsHidden() async throws {
+        server.cards = [
+            serverCard("g1", version: 1, createdAt: 2, general: true),
+            serverCard("g2", version: 1, createdAt: 1, general: true),
+        ]
+        let repository = repository()
+        #expect(await repository.refreshDrafts())
+        var changes = repository.changes().makeAsyncIterator()
+        #expect(await repository.recordGeneralAcceptance(draftId: "g1", submissionId: "s1", ownerId: "a"))
+        #expect(await changes.next() == .submissionChanged)
+        #expect(await repository.drafts().map(\.draftId) == ["g2"])
+        #expect(await repository.isGeneralDraftAccepted("g1") == true)
+        #expect(await repository.isGeneralDraftAccepted("g2") == false)
+        owner.value = "b"
+        #expect(await repository.isGeneralDraftAccepted("g1") == false)
+    }
+
     @Test("서버 목록을 다시 읽지 못하면 같은 회원의 마지막 목록을 쓰고 다른 회원이면 버린다")
     func serverCacheIsPerOwner() async throws {
         server.cards = [serverCard("s1", version: 1, createdAt: 1)]

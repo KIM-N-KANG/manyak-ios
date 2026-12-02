@@ -114,3 +114,28 @@ extension AnalyticsEvent {
         )
     }
 }
+
+// MARK: 일반 제작
+
+extension AnalyticsEvent {
+    static let generalCreateViewed = AnalyticsEvent("client_generalCreate_viewed")
+
+    /// 등록 요청이 접수(202)됐습니다. `image_count`는 표지와 주변 인물 이미지 수의 합입니다.
+    static func generalCreateCompleted(submissionId: String, form: GeneralStoryForm) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_generalCreate_completed",
+            [
+                "submission_id": .string(submissionId),
+                "start_setting_count": .int(form.startSettings.count),
+                "ending_count": .int(form.startSettings.reduce(0) { $0 + $1.endings.count }),
+                "main_event_count": .int(form.mainEvents.count),
+                "image_count": .int(form.imageCount),
+            ]
+        )
+    }
+
+    /// 등록 실패를 알렸습니다. 응답이 없으면 `status`는 0입니다.
+    static func generalCreateRegisterErrorShown(status: Int) -> AnalyticsEvent {
+        AnalyticsEvent("client_generalCreate_registerError_shown", ["status": .int(status)])
+    }
+}
