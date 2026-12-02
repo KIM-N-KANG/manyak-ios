@@ -19,20 +19,24 @@ public enum StorylineIntent: Sendable {
     case enteredBackground
     /// 저장 충돌 확인의 선택입니다. `true`면 지금 입력으로 덮어씁니다.
     case resolveDraftConflict(overwrite: Bool)
+    /// 헤더 닫기입니다. 잃거나 남는 내용이 있으면 확인을 띄웁니다.
     case close
+    case confirmClose
+    case dismissClose
 }
 
 public enum StorylineEvent: Sendable {
     case generationStarted(hasKeywords: Bool)
     case delayHintReached(Int)
     case generated(StorylineGeneration, activeIndex: Int)
-    case generationFailed(previous: StorylineGeneration?, activeIndex: Int)
+    case generationFailed(previous: StorylineGeneration?, activeIndex: Int, keepsRecord: Bool)
     case tabSelected(Int)
     case ratingChanged(Int64, StorylineRating?)
     case keywordsSheetChanged(StorylineState.KeywordsSheet?)
     case loadFailed
     case restoreRetried
     case draftSaveChanged(DraftSaveState)
+    case exitPromptChanged(CreateExitWarning?)
     case leaving
     case tutorialSkipped
 }
@@ -56,7 +60,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
     nonisolated static let ratingSyncDelay = Duration.milliseconds(300)
     nonisolated static let delayHintTimes = [Duration.seconds(15), Duration.seconds(30)]
 
-    private enum Work: Hashable {
+    enum Work: Hashable {
         case restore
         case generate
         case recovery
@@ -72,8 +76,8 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
     private let resume: SimpleDraftResume?
     private let requests: any StorylineRequests
     private let records: any SimpleDraftRecords
-    private let catalog: any KeywordCatalogSource
-    private let sessions: SimpleCreationSessions
+    let catalog: any KeywordCatalogSource
+    let sessions: SimpleCreationSessions
     private let analytics: any AnalyticsTracking
     private let clock: any AppClock
     public let tutorial: CreateTutorialController
@@ -83,7 +87,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
     private var saveCount = 0
 
     /// 마지막으로 보낸 요청입니다. 실패 뒤 다시 만들기는 이것을 그대로 다시 보냅니다.
-    private var lastCommand: StorylineGenerationCommand?
+    private(set) var lastCommand: StorylineGenerationCommand?
     /// 보여 주는 결과와 그 결과를 만든 요청, 진행입니다. 추가 정보 단계도 같은 진행을 바꾸므로 세션에 하나만 둡니다.
     private var result: StorylineSessionResult? {
         get { sessions.storylines(draftId: draftId) }
@@ -171,10 +175,32 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         case .retryLoad, .saveDraft, .enteredBackground, .resolveDraftConflict:
             await handleDraft(intent)
         case .close:
-            analytics.track(.createExitClicked(stepName: "storylineSelect", stepNumber: 2))
-            sessions.leave(draftId: draftId)
-            emit(.close)
+            await awaitDispatchedEvents()
+            if let warning = exitWarning {
+                dispatch(.exitPromptChanged(warning))
+            } else {
+                leave()
+            }
+        case .confirmClose:
+            dispatch(.exitPromptChanged(nil))
+            leave()
+        case .dismissClose:
+            dispatch(.exitPromptChanged(nil))
         }
+    }
+
+    /// 닫기가 띄울 확인입니다. 활성 탭만 바꾼 것은 잃을 내용으로 보지 않습니다. 결과나 생성 중 기록, 읽는 중인
+    /// 초안이 있으면 제작 탭에서 이어 갑니다.
+    public var exitWarning: CreateExitWarning? {
+        if sessions.hasUnsavedStorylineContent(draftId: draftId) { return .unsavedChanges }
+        if state.phase != .loaded || state.generation != nil || state.keepsGenerationRecord { return .savedDraft }
+        return nil
+    }
+
+    private func leave() {
+        analytics.track(.createExitClicked(stepName: "storylineSelect", stepNumber: 2))
+        sessions.leave(draftId: draftId)
+        emit(.close)
     }
 
     public override nonisolated static func reduce(_ state: StorylineState, _ event: StorylineEvent) -> StorylineState {
@@ -361,7 +387,11 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         recoveryTarget = nil
         cancel(Work.delayHints)
         output.send(
-            .generationFailed(previous: result?.generation, activeIndex: result?.progress.activeStorylineIndex ?? 0)
+            .generationFailed(
+                previous: result?.generation,
+                activeIndex: result?.progress.activeStorylineIndex ?? 0,
+                keepsRecord: keepsRecord
+            )
         )
         guard !keepsRecord else { return }
         await restoreRecord()
@@ -537,64 +567,5 @@ extension StorylineStore {
                 await output.send(.draftSaveChanged(DraftSaveState()))
             }
         }
-    }
-}
-
-// MARK: 선택한 키워드
-
-extension StorylineStore {
-    /// 마지막으로 보낸 요청의 키워드입니다. 첫 생성이 실패해 결과가 없어도 보입니다.
-    private func showKeywords() {
-        guard let command = lastCommand else { return }
-        let ids = command.genreTagIds + ([command.protagonist] + command.supportingCharacters).flatMap(\.featureTagIds)
-        if ids.allSatisfy({ sessions.tagNames[$0] != nil }) {
-            dispatch(.keywordsSheetChanged(.loaded(Self.keywordGroups(command, names: sessions.tagNames))))
-            return
-        }
-        dispatch(.keywordsSheetChanged(.loading))
-        let catalog = catalog
-        launch(Work.keywords, policy: .restart) { [weak self] output throws(CancellationError) in
-            let tagResult = try await catalog.keywordTags()
-            let genreResult = try await catalog.genres(query: "")
-            guard case .success(let tagList) = tagResult, case .success(let genreCatalog) = genreResult else {
-                await output.send(.keywordsSheetChanged(.failed))
-                return
-            }
-            var names: [Int64: String] = [:]
-            for tag in tagList { names[tag.id] = tag.name }
-            for genre in genreCatalog.genres + genreCatalog.featured { names[genre.id] = genre.name }
-            guard let merged = await self?.rememberTagNames(names) else { return }
-            await output.send(.keywordsSheetChanged(.loaded(Self.keywordGroups(command, names: merged))))
-        }
-    }
-
-    /// 마지막으로 보낸 요청의 장르 이름입니다. 첫 진입 안내 문구가 씁니다.
-    public var tutorialGenres: [String] { CreateTutorialText.genres(of: lastCommand, names: sessions.tagNames) }
-
-    private func rememberTagNames(_ names: [Int64: String]) -> [Int64: String] {
-        sessions.rememberTagNames(names)
-        return sessions.tagNames
-    }
-
-    /// 장르, 주인공, 주변 인물 순서의 묶음입니다. 인물 이름과 성별은 넣지 않고 비는 묶음은 뺍니다.
-    nonisolated static func keywordGroups(
-        _ command: StorylineGenerationCommand,
-        names: [Int64: String]
-    ) -> [StorylineKeywordGroup] {
-        func labels(_ ids: [Int64], _ custom: [String]) -> [String] {
-            ids.compactMap { names[$0] } + custom
-        }
-        var groups: [StorylineKeywordGroup] = []
-        let genres = labels(command.genreTagIds, command.customGenreTags)
-        if !genres.isEmpty { groups.append(.init(kind: .genre, names: genres)) }
-        let protagonist = labels(command.protagonist.featureTagIds, command.protagonist.customTags)
-        if !protagonist.isEmpty { groups.append(.init(kind: .protagonist, names: protagonist)) }
-        let numbered = command.supportingCharacters.count > 1
-        for (index, character) in command.supportingCharacters.enumerated() {
-            let features = labels(character.featureTagIds, character.customTags)
-            guard !features.isEmpty else { continue }
-            groups.append(.init(kind: .supporting(number: numbered ? index + 1 : nil), names: features))
-        }
-        return groups
     }
 }

@@ -39,6 +39,8 @@ public struct AdditionalInfoState: Equatable, Sendable {
     /// 화풍을 고르지 않고 완성을 눌렀습니다. 화풍을 고르면 내립니다.
     public var showsArtStyleRequired = false
     public var isReselectConfirmationPresented = false
+    /// 띄운 이탈 확인입니다.
+    public var exitPrompt: CreateExitWarning?
     public var draftSave = DraftSaveState()
     /// 완성 요청을 기기에 남기는 중입니다.
     public var isSubmitting = false
@@ -63,11 +65,12 @@ public struct AdditionalInfoState: Equatable, Sendable {
 
     static let privateVisibility = "PRIVATE"
 
-    /// 첫 진입 안내를 받을 수 있는 화면입니다. 복구를 마쳤고 완성 요청, 다시 고르기 확인, 이프 부족 시트, 저장 충돌 확인이
-    /// 없을 때입니다.
+    /// 첫 진입 안내를 받을 수 있는 화면입니다. 복구를 마쳤고 완성 요청, 다시 고르기 확인, 이프 부족 시트, 저장 충돌 확인,
+    /// 이탈 확인이 없을 때입니다.
     public var tutorialScreen: CreateTutorialStage? {
         let isBlocked =
             isSubmitting || isReselectConfirmationPresented || shortage.isPresented || draftSave.conflictVersion != nil
+            || exitPrompt != nil
         return phase == .loaded && !isBlocked ? .additionalInfo : nil
     }
 }
@@ -105,6 +108,7 @@ public enum AdditionalInfoEvent: Sendable {
     case visibilityChanged(isPublic: Bool)
     case artStyleRequired
     case reselectConfirmationChanged(Bool)
+    case exitPromptChanged(CreateExitWarning?)
     case draftSaveChanged(DraftSaveState)
     case submittingChanged(Bool)
     case shortage(CreditShortageEvent)
@@ -140,6 +144,8 @@ enum AdditionalInfoReducer {
             state.showsArtStyleRequired = true
         case .reselectConfirmationChanged(let isPresented):
             state.isReselectConfirmationPresented = isPresented
+        case .exitPromptChanged(let prompt):
+            state.exitPrompt = prompt
         case .draftSaveChanged(let draftSave):
             state.draftSave = draftSave
         case .submittingChanged(let isSubmitting):

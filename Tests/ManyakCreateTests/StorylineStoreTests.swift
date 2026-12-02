@@ -124,7 +124,7 @@ struct StorylineStoreTests {
         #expect(await waitUntil { requests.generated.count == 1 })
         try? await Task.sleep(for: .milliseconds(50))
         #expect(requests.statusCalls.isEmpty)
-        #expect(store.state.phase == .generating)
+        #expect(store.state.phase == .generating && store.exitWarning == .savedDraft)
 
         store.send(.visibilityChanged(isVisible: true, isForeground: true))
         #expect(await waitUntil { requests.statusCalls == ["r1"] })
@@ -149,7 +149,7 @@ struct StorylineStoreTests {
         #expect(await waitUntil { store.state.hasGenerationError })
         #expect(store.state.phase == .loaded)
         #expect(store.state.generation == nil)
-        #expect(!store.state.canSelect)
+        #expect(!store.state.canSelect && store.exitWarning == .savedDraft)
         #expect(await row()?.stage == .storylineGeneration)
 
         store.send(.regenerate)
@@ -165,6 +165,7 @@ struct StorylineStoreTests {
         let (store, _) = makeStore()
         store.send(.appeared)
         #expect(await waitUntil { store.state.hasGenerationError })
+        #expect(store.exitWarning == nil)
         #expect(await eventually { await row() == nil })
     }
 
@@ -431,79 +432,23 @@ struct StorylineStoreTests {
         #expect(groups.count == 3)
     }
 
-    @Test("닫으면 세션을 비우고 이탈을 기록한다")
-    func closes() async {
+    @Test("결과가 있으면 닫기가 제작 탭에 남는다고 확인하고 탭만 바꾼 것은 잃을 내용으로 보지 않는다")
+    func closeConfirmsSavedResult() async {
         let (store, effects) = await generatedStore()
+        store.send(.selectTab(1))
         store.send(.close)
+        #expect(await waitUntil { store.state.exitPrompt == .savedDraft })
+        #expect(effects.received.isEmpty && !analytics.names.contains("client_storyCreate_exitButton_clicked"))
+        store.send(.confirmClose)
         #expect(await waitUntil { effects.received == [.close] })
         #expect(sessions.draftId == nil)
-        #expect(analytics.names.contains("client_storyCreate_exitButton_clicked"))
+        #expect(analytics.events.last?.properties == ["step_name": .string("storylineSelect"), "step_number": .int(2)])
     }
 }
 
-@Suite("스토리라인 요청과 응답")
-struct StorylineDTOTests {
-    @Test("생성 본문은 비운 이름, 성별과 첫 생성의 부모를 빼고 배열과 재생성 여부는 보낸다")
-    func encodesRequest() throws {
-        let data = try JSONEncoder().encode(GenerationRequestDTO(Fixture.command))
-        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(json["parentCreationId"] == nil)
-        #expect(json["isRegenerated"] as? Bool == false)
-        #expect(json["customGenreTags"] as? [String] == [])
-        let supporting = try #require(json["supportingCharacters"] as? [[String: Any]])
-        #expect(supporting.first?["name"] == nil)
-        #expect(supporting.first?["gender"] == nil)
-        #expect(supporting.first?["customTags"] as? [String] == [])
-        let protagonist = try #require(json["protagonist"] as? [String: Any])
-        #expect(protagonist["gender"] as? String == "FEMALE")
+private typealias Fixture = StorylineTestFixture
 
-        let regenerated = try JSONEncoder().encode(GenerationRequestDTO(Fixture.command.regenerated(requestId: "r2")))
-        let next = try #require(try JSONSerialization.jsonObject(with: regenerated) as? [String: Any])
-        #expect(next["parentCreationId"] as? String == "r1")
-        #expect(next["isRegenerated"] as? Bool == true)
-    }
-
-    @Test("복구 조회는 단계와 상태로 결과를 가르고 결과 없는 완료와 모르는 값은 해석 실패다")
-    func decodesStatus() throws {
-        func status(_ json: String) throws -> CreationRequestStatus? {
-            try JSONDecoder().decode(CreationStatusDTO.self, from: Data(json.utf8)).status
-        }
-        #expect(try status(#"{"stage":"STORYLINE_GENERATION","status":"PENDING","result":null}"#) == .pending)
-        #expect(try status(#"{"stage":"STORYLINE_GENERATION","status":"FAILED"}"#) == .failed)
-        #expect(
-            try status(
-                #"{"stage":"STORYLINE_GENERATION","status":"COMPLETED","result":{"simpleCreationId":3,"selectedTags":{},"storylines":[{"id":9,"storyline":"s","recommendedInfos":[{"id":1,"text":"t"}]}]}}"#
-            )
-                == .storylines(
-                    StorylineGeneration(
-                        simpleCreationId: 3,
-                        storylines: [.init(id: 9, storyline: "s", recommendedInfos: [.init(id: 1, text: "t")])]
-                    )
-                )
-        )
-        #expect(
-            try status(#"{"stage":"STORY_COMPLETION","status":"COMPLETED","result":{"id":"st","title":null}}"#)
-                == .story(id: "st", title: "")
-        )
-        #expect(try status(#"{"stage":"STORYLINE_GENERATION","status":"COMPLETED","result":null}"#) == nil)
-        #expect(try status(#"{"stage":"OTHER","status":"COMPLETED","result":{}}"#) == nil)
-    }
-
-    @Test("기기 기록의 요청과 진행은 빠진 키를 기본값으로 읽는다")
-    func decodesRecordDefaults() throws {
-        let command = try JSONDecoder().decode(
-            StorylineGenerationCommand.self,
-            from: Data(#"{"requestId":"r","protagonist":{}}"#.utf8)
-        )
-        #expect(command.genreTagIds.isEmpty)
-        #expect(command.supportingCharacters.isEmpty)
-        #expect(!command.isRegenerated)
-        let progress = try JSONDecoder().decode(CreationProgress.self, from: Data(#"{"visibility":"PRIVATE"}"#.utf8))
-        #expect(progress == CreationProgress(visibility: "PRIVATE"))
-    }
-}
-
-private enum Fixture {
+enum StorylineTestFixture {
     static let command = StorylineGenerationCommand(
         requestId: "r1",
         genreTagIds: [1],

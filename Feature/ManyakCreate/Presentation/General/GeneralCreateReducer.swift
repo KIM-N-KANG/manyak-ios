@@ -38,6 +38,7 @@ public enum GeneralCreateEvent: Sendable {
     case uploadFinished(GeneralImageSlot, GeneralStoryImage?)
     case imageRemoved(GeneralImageSlot)
     case draftSaving
+    case exitPromptChanged(CreateExitWarning?)
     case draftSaved(DraftSaveResult, form: GeneralStoryForm, manual: Bool)
     case draftLockEnded
     case draftConflictDismissed
@@ -149,6 +150,8 @@ enum GeneralCreateReducer {
             reduceImage(&state, event)
         case .draftSaving:
             state.draftSave = DraftSaveState(status: .saving)
+        case .exitPromptChanged(let prompt):
+            state.exitPrompt = prompt
         case .draftSaved(let result, let form, let manual):
             if case .saved = result { state.savedForm = form }
             if manual {

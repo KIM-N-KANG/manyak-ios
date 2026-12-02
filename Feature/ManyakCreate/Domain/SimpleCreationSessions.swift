@@ -87,6 +87,14 @@ public final class SimpleCreationSessions: UserScopedStore {
         self.draftId == draftId && storylines != nil && storylines != savedStorylines
     }
 
+    /// 마지막으로 남긴 뒤 잃을 내용이 바뀌었습니다. 보던 스토리라인 탭은 저장하지만 잃을 내용으로 보지 않습니다.
+    func hasUnsavedStorylineContent(draftId: String) -> Bool {
+        guard self.draftId == draftId, var current = storylines else { return false }
+        guard let saved = savedStorylines else { return true }
+        current.progress.activeStorylineIndex = saved.progress.activeStorylineIndex
+        return current != saved
+    }
+
     /// 거절된 요청의 선택 입력을 남깁니다.
     func rejectKeywords(_ snapshot: KeywordDraftSnapshot, draftId: String) {
         guard self.draftId == draftId else { return }

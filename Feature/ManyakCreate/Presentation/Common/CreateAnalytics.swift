@@ -41,6 +41,7 @@ extension AnalyticsEvent {
         AnalyticsEvent("client_storyCreate_draftSaved", ["step": .string(step)])
     }
 
+    /// 이탈을 확정했습니다. 확인의 나가기, 잃을 것이 없어 확인 없이 닫은 경우입니다.
     static func createExitClicked(stepName: String, stepNumber: Int) -> AnalyticsEvent {
         AnalyticsEvent(
             "client_storyCreate_exitButton_clicked",
@@ -132,6 +133,24 @@ extension AnalyticsEvent {
                 "image_count": .int(form.imageCount),
             ]
         )
+    }
+
+    /// 접수 뒤 화면에서 검수 결과를 알렸습니다. 승인은 채팅을 만들기 전에 보냅니다.
+    /// `result`는 `approved`, `rejected`, `failed`, 화면의 기다림 상한을 넘긴 `timeout`입니다.
+    static func generalCreateReviewResultShown(submissionId: String, result: String) -> AnalyticsEvent {
+        AnalyticsEvent(
+            "client_generalCreate_reviewResult_shown",
+            ["submission_id": .string(submissionId), "result": .string(result)]
+        )
+    }
+
+    static func storyEditViewed(storyId: String) -> AnalyticsEvent {
+        AnalyticsEvent("client_storyEdit_viewed", ["story_id": .string(storyId)])
+    }
+
+    /// 수정이 바로 반영(200)됐거나 검수에 접수(202)됐습니다.
+    static func storyEditCompleted(storyId: String) -> AnalyticsEvent {
+        AnalyticsEvent("client_storyEdit_completed", ["story_id": .string(storyId)])
     }
 
     /// 등록 실패를 알렸습니다. 응답이 없으면 `status`는 0입니다.

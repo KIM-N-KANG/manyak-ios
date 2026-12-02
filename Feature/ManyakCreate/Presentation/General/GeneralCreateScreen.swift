@@ -65,6 +65,12 @@ public struct GeneralCreateScreen: View {
         .funnelDraftConflictAlert(isPresented: state.draftSave.conflictVersion != nil) {
             store.send(.resolveDraftConflict(overwrite: $0))
         }
+        .createExitConfirmation(
+            warning: state.exitWarning,
+            prompt: state.exitPrompt,
+            onDismiss: { store.send(.dismissClose) },
+            onLeave: { store.send(.confirmClose) }
+        )
         .manyakConfirmationAlert(
             CreateText.text("create_remove_input_title"),
             isPresented: Binding(

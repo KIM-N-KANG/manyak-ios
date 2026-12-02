@@ -90,6 +90,7 @@
                     default: break
                     }
                 }
+                await sendPreviewCloseIfRequested { store.send(.close) }
             }
         }
     }

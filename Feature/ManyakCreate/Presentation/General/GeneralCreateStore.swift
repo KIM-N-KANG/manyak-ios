@@ -41,7 +41,10 @@ public enum GeneralCreateIntent: Sendable {
     case retryAcceptance
     /// 화면이 보이는지와 앱이 앞에 있는지입니다. 둘 다일 때만 검수 결과를 조회합니다.
     case visibilityChanged(isVisible: Bool, isForeground: Bool)
+    /// 헤더 닫기입니다. 잃거나 남는 내용이 있으면 확인을 띄웁니다.
     case close
+    case confirmClose
+    case dismissClose
 }
 
 public enum GeneralCreateEffect: Sendable {
@@ -185,7 +188,11 @@ public final class GeneralCreateStore: MviStore<
         case .appeared:
             guard !hasAppeared else { return }
             hasAppeared = true
-            if entry.mode == .create { analytics.track(.generalCreateViewed) }
+            switch entry {
+            case .create: analytics.track(.generalCreateViewed)
+            case .resubmission: break
+            case .edit(let storyId): analytics.track(.storyEditViewed(storyId: storyId))
+            }
             load()
         case .visibilityChanged(let isVisible, let isForeground):
             self.isVisible = isVisible
@@ -247,9 +254,8 @@ public final class GeneralCreateStore: MviStore<
                     await self.beginReview(submissionId, acceptedAt: acceptedAt, ownerId: ownerId, form: form)
                 }
             }
-        case .close:
-            stopReviewPolling()
-            emit(.close)
+        case .close, .confirmClose, .dismissClose:
+            await handleClose(intent)
         }
     }
 

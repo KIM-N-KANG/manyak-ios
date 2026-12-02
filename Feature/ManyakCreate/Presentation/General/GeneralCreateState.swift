@@ -106,6 +106,8 @@ public struct GeneralCreateState: Equatable {
     var reviewForm: GeneralStoryForm?
     /// 신규 등록이 이 화면에서 반려되거나 실패한 제출본입니다. 다음 등록은 새로 만들지 않고 이 제출본을 다시 보냅니다.
     var resubmissionId: String?
+    /// 띄운 이탈 확인입니다.
+    public internal(set) var exitPrompt: CreateExitWarning?
     /// 첫 오류 칸으로 스크롤할 요청입니다. 같은 칸이어도 누를 때마다 바뀌도록 순번을 둡니다.
     public internal(set) var scrollRequest: GeneralScrollRequest?
 
@@ -129,6 +131,24 @@ public struct GeneralCreateState: Equatable {
         case .reviewing: mode == .edit && phase == .editing
         case .idle, .uncertain, .acceptanceFailed: phase == .editing
         }
+    }
+
+    /// 닫기가 띄울 확인입니다. 이미지 업로드나 쓰기 요청이 진행 중이면 입력이 없어도 확인합니다.
+    /// 수정은 접수돼 검토 중이면 바꾼 내용이 이미 서버에 있어 잃을 것이 없습니다. 접수를 모르면 확인합니다.
+    public var exitWarning: CreateExitWarning? {
+        let isWriting = !uploading.isEmpty || submission == .submitting || draftSave.status == .saving
+        if mode == .edit {
+            let isChanged = editBase.map { $0.originalForm != form } ?? false
+            let isAccepted = if case .reviewing = submission { true } else { false }
+            return isWriting || (isChanged && !isAccepted) ? .unsavedEdit : nil
+        }
+        let isSent = submission != .idle && submission != .submitting
+        let isSubmitted = isSent || reviewForm != nil
+        if let reviewForm, reviewForm != form { return .editedSubmission }
+        if isSubmitted { return .submitted }
+        if let savedForm { return savedForm == form ? .savedDraft : .unsavedChanges }
+        if form.hasInput { return .unsavedInput }
+        return isWriting ? .writing : nil
     }
 
     var selectedStart: GeneralStartSetting? { form.start(selectedStartId) ?? form.startSettings.first }

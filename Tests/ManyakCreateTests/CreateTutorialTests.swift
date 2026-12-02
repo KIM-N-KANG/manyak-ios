@@ -23,7 +23,7 @@ struct CreateTutorialTests {
         #expect(defaults.string(forKey: "create_tutorial_stage") == "additional-info")
     }
 
-    @Test("키워드 화면은 초안을 읽은 뒤 생성 요청, 삭제 확인, 저장 충돌이 없을 때만 안내를 받는다")
+    @Test("키워드 화면은 초안을 읽은 뒤 생성 요청, 삭제 확인, 저장 충돌, 이탈 확인이 없을 때만 안내를 받는다")
     func keywordScreen() {
         var state = KeywordState()
         #expect(state.tutorialScreen == .keyword)
@@ -36,6 +36,7 @@ struct CreateTutorialTests {
             { (state: inout KeywordState) in state.isGenerating = true },
             { $0.pendingRemoval = 1 },
             { $0.draftSave.conflictVersion = 3 },
+            { $0.exitPrompt = .unsavedInput },
         ] {
             var blocked = KeywordState()
             change(&blocked)
@@ -43,7 +44,7 @@ struct CreateTutorialTests {
         }
     }
 
-    @Test("스토리라인 화면은 결과가 보이고 실패, 키워드 시트, 저장 충돌, 거쳐 간 이어 만들기가 없을 때만 안내를 받는다")
+    @Test("스토리라인 화면은 결과가 보이고 실패, 키워드 시트, 저장 충돌, 이탈 확인, 거쳐 간 이어 만들기가 없을 때만 안내를 받는다")
     func storylineScreen() {
         var state = StorylineState()
         #expect(state.tutorialScreen == nil)
@@ -58,6 +59,7 @@ struct CreateTutorialTests {
             { (state: inout StorylineState) in state.hasGenerationError = true },
             { $0.keywordsSheet = .loading },
             { $0.draftSave.conflictVersion = 3 },
+            { $0.exitPrompt = .savedDraft },
             { $0.skipsTutorial = true },
         ] {
             var blocked = state
@@ -66,7 +68,7 @@ struct CreateTutorialTests {
         }
     }
 
-    @Test("추가 정보 화면은 복구 뒤 완성 요청, 다시 고르기 확인, 저장 충돌이 없을 때만 안내를 받는다")
+    @Test("추가 정보 화면은 복구 뒤 완성 요청, 다시 고르기 확인, 저장 충돌, 이탈 확인이 없을 때만 안내를 받는다")
     func additionalInfoScreen() {
         var state = AdditionalInfoState()
         #expect(state.tutorialScreen == nil)
@@ -77,6 +79,7 @@ struct CreateTutorialTests {
             { (state: inout AdditionalInfoState) in state.isSubmitting = true },
             { $0.isReselectConfirmationPresented = true },
             { $0.draftSave.conflictVersion = 3 },
+            { $0.exitPrompt = .unsavedChanges },
         ] {
             var blocked = state
             change(&blocked)

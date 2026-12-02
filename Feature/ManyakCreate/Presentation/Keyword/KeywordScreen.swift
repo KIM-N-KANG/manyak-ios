@@ -51,6 +51,12 @@ public struct KeywordScreen: View {
         .funnelDraftConflictAlert(isPresented: state.draftSave.conflictVersion != nil) {
             store.send(.resolveDraftConflict(overwrite: $0))
         }
+        .createExitConfirmation(
+            warning: state.exitWarning,
+            prompt: state.exitPrompt,
+            onDismiss: { store.send(.dismissClose) },
+            onLeave: { store.send(.confirmClose) }
+        )
         .onEnterBackground { store.send(.enteredBackground) }
         .sheet(item: $addKeywordTarget) { target in
             AddKeywordSheet(category: target == .protagonist ? .protagonist : .supportingCharacter) { name in

@@ -327,13 +327,40 @@ struct AdditionalInfoStoreTests {
         #expect(await waitUntil { outOfRangeEffects.received == [.returnToStoryline] })
     }
 
-    @Test("닫으면 세션을 비우고 나간다")
-    func closes() async {
+    @Test("닫으면 결과가 남는다고 확인하고, 저장 뒤 바꾼 입력이 있으면 사라진다고 확인한다")
+    func closeConfirms() async {
+        let (store, effects) = await openedStore()
+        sessions.markStorylinesSaved(draftId: "d1")
+        #expect(store.exitWarning == .savedDraft)
+        store.send(.close)
+        #expect(await waitUntil { store.state.exitPrompt == .savedDraft })
+        store.send(.dismissClose)
+        #expect(await waitUntil { store.state.exitPrompt == nil })
+
+        store.send(.editInput(id: 0, text: "서울이 배경"))
+        #expect(await waitUntil { store.exitWarning == .unsavedChanges })
+        store.send(.close)
+        #expect(await waitUntil { store.state.exitPrompt == .unsavedChanges })
+        #expect(effects.received.isEmpty)
+        #expect(sessions.draftId == "d1")
+        #expect(!analytics.names.contains("client_storyCreate_exitButton_clicked"))
+    }
+
+    @Test("확인에서 나가면 세션을 비우고 이탈을 단계와 함께 기록한다")
+    func confirmLeaves() async {
         let (store, effects) = await openedStore()
         store.send(.close)
+        #expect(await waitUntil { store.state.exitPrompt != nil })
+        store.send(.confirmClose)
         #expect(await waitUntil { effects.received == [.close] })
         #expect(sessions.draftId == nil)
-        #expect(analytics.names.last == "client_storyCreate_exitButton_clicked")
+        #expect(
+            analytics.events.last
+                == AnalyticsEvent(
+                    "client_storyCreate_exitButton_clicked",
+                    ["step_name": .string("additionalInfo"), "step_number": .int(3)]
+                )
+        )
     }
 
     @Test("완성 비용은 정가를 받은 뒤 보이고 체험이 남았으면 무료로 표시한다")
