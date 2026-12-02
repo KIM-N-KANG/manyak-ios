@@ -126,4 +126,39 @@ struct ImageViewerZoomTests {
         zoom.imageSize = nil
         #expect(zoom.offset == .zero)
     }
+
+    @Test("확대하지 않은 그림을 아래로 충분히 끌면 닫고 덜 끌면 제자리로 돌아온다")
+    func dragDownDismisses() {
+        var zoom = squareInTallViewport()
+        zoom.pan(by: CGSize(width: 0, height: 30))
+        #expect(zoom.offset == .zero)
+        #expect(zoom.dismissDrag == 30)
+        #expect(zoom.dismissProgress == 0.3)
+        // 화면 높이 200의 20%는 40입니다.
+        let dismissed1 = zoom.endDrag(predictedTranslation: 35)
+        #expect(!dismissed1)
+        #expect(zoom.dismissDrag == 0)
+
+        zoom.pan(by: CGSize(width: 0, height: 30))
+        let dismissed2 = zoom.endDrag(predictedTranslation: 90)
+        #expect(dismissed2)
+        // 닫는 동안 그림은 끈 자리에 둡니다.
+        #expect(zoom.dismissDrag == 30)
+    }
+
+    @Test("확대한 동안 끌기는 그림 이동이고 위로 던지거나 끌지 않고 떼면 닫지 않는다")
+    func dragWhileZoomedOrUpwardKeepsOpen() {
+        var zoom = squareInTallViewport()
+        zoom.setScale(3)
+        zoom.pan(by: CGSize(width: 0, height: 30))
+        #expect(zoom.dismissDrag == 0)
+        let dismissed3 = zoom.endDrag(predictedTranslation: 300)
+        #expect(!dismissed3)
+
+        zoom.setScale(1)
+        zoom.pan(by: CGSize(width: 0, height: -30))
+        let dismissed4 = zoom.endDrag(predictedTranslation: -300)
+        #expect(!dismissed4)
+        #expect(zoom.dismissDrag == 0)
+    }
 }

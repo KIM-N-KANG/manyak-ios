@@ -190,6 +190,7 @@ private struct StoryCharacterCard: View {
                         ManyakRemoteImage(url: url, contentMode: .fit, onFailure: { failedURL = url })
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .contentShape(.rect)
+                            .manyakImageViewerSource(url)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(ManyakCharacterImage.openLabel(name: character.name))

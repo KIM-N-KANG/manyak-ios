@@ -21,6 +21,7 @@ struct StoryDetailHero: View {
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .clipped()
                                 .contentShape(.rect)
+                                .manyakImageViewerSource(url)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(StoryDetailText.thumbnailOpen)

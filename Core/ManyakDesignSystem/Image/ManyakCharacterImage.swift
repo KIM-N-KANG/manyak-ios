@@ -37,6 +37,7 @@ public struct ManyakCharacterImage: View {
                         theme.shapes.overlay.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth)
                     }
                     .aspectRatio(Self.aspectRatio, contentMode: .fit)
+                    .manyakImageViewerSource(url)
             }
             .buttonStyle(.manyakPressable(theme.shapes.overlay))
             .accessibilityLabel(openName)

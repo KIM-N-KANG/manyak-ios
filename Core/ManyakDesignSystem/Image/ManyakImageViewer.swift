@@ -3,15 +3,54 @@ import SwiftUI
 extension View {
     /// `url`이 있으면 전체 화면 이미지 뷰어를 띄웁니다. 열린 URL과 닫기는 쓰는 화면이 소유합니다.
     ///
-    /// 열린 URL은 장면 복원에 저장하지 않으므로 프로세스가 끝나면 뷰어는 다시 열리지 않습니다.
+    /// 안쪽에서 `manyakImageViewerSource(_:)`를 붙인 그림을 누르면 뷰어가 그 자리에서 커지며 열리고 닫힐 때 그 자리로
+    /// 줄어듭니다. 열린 URL은 장면 복원에 저장하지 않으므로 프로세스가 끝나면 뷰어는 다시 열리지 않습니다.
     public func manyakImageViewer(url: URL?, onClose: @escaping () -> Void) -> some View {
-        fullScreenCover(
-            item: Binding(
-                get: { url.map(ViewerItem.init) },
-                set: { if $0 == nil { onClose() } }
-            )
-        ) { item in
-            ManyakImageViewer(url: item.url, onClose: onClose)
+        modifier(ImageViewerPresenter(url: url, onClose: onClose))
+    }
+
+    /// 누르면 이미지 뷰어를 여는 그림에 붙입니다. 같은 `url`의 뷰어가 이 자리에서 열립니다.
+    public func manyakImageViewerSource(_ url: URL) -> some View {
+        modifier(ImageViewerSource(url: url))
+    }
+}
+
+extension EnvironmentValues {
+    @Entry fileprivate var imageViewerNamespace: Namespace.ID?
+}
+
+private struct ImageViewerPresenter: ViewModifier {
+    @Namespace private var namespace
+
+    let url: URL?
+    let onClose: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.imageViewerNamespace, namespace)
+            .fullScreenCover(
+                item: Binding(
+                    get: { url.map(ViewerItem.init) },
+                    set: { if $0 == nil { onClose() } }
+                )
+            ) { item in
+                ManyakImageViewer(url: item.url, onClose: onClose)
+                    // 아래로 끌거나 닫으면 누른 자리로 줄어들며 닫힙니다. 출발 그림이 없으면 시스템 기본 확대로 엽니다.
+                    .navigationTransition(.zoom(sourceID: item.url, in: namespace))
+            }
+    }
+}
+
+private struct ImageViewerSource: ViewModifier {
+    @Environment(\.imageViewerNamespace) private var namespace
+
+    let url: URL
+
+    func body(content: Content) -> some View {
+        if let namespace {
+            content.matchedTransitionSource(id: url, in: namespace)
+        } else {
+            content
         }
     }
 }
@@ -23,8 +62,8 @@ private struct ViewerItem: Identifiable {
 
 /// 전체 화면 이미지 뷰어입니다. 원본 비율로 맞춰 그리고 확대와 이동은 뷰어가 소유합니다.
 ///
-/// 핀치로 1배에서 5배, 이동, 그림 위 두 번 탭으로 2.5배 전환입니다. 닫기 버튼과 그림 밖 배경 탭으로 닫고
-/// 그림 위 탭으로는 닫지 않습니다. 배경 탭은 떼는 즉시 닫고 두 번째 탭 대기는 그림 위 탭에만 둡니다.
+/// 핀치로 1배에서 5배, 이동, 그림 위 두 번 탭으로 2.5배 전환입니다. 닫기 버튼, 그림 밖 배경 탭, 확대하지 않은 그림을
+/// 아래로 끌기로 닫고 그림 위 탭으로는 닫지 않습니다. 배경 탭은 떼는 즉시 닫고 두 번째 탭 대기는 그림 위 탭에만 둡니다.
 struct ManyakImageViewer: View {
     @Environment(\.manyakTheme) private var theme
     @State private var zoom = ImageViewerZoom()
@@ -37,6 +76,7 @@ struct ManyakImageViewer: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             theme.colors.imageViewerScrim
+                .opacity(1 - zoom.dismissProgress)
                 .ignoresSafeArea()
             GeometryReader { geometry in
                 ManyakRemoteImage(url: url, contentMode: .fit) { size in
@@ -44,6 +84,7 @@ struct ManyakImageViewer: View {
                 }
                 .scaleEffect(zoom.scale)
                 .offset(zoom.offset)
+                .offset(y: zoom.dismissDrag)
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 // 판정은 변환하기 전 좌표에서 하므로 제스처는 변환하지 않은 자리에 둡니다.
                 .contentShape(Rectangle())
@@ -69,6 +110,7 @@ struct ManyakImageViewer: View {
                 action: onClose
             )
             .padding(theme.spacing.compact)
+            .opacity(1 - zoom.dismissProgress)
         }
         .accessibilityAction(.escape, onClose)
         // 상태 바 글자를 밝게 합니다. 뷰어의 색 토큰은 두 모양에서 같은 값입니다.
@@ -97,7 +139,15 @@ struct ManyakImageViewer: View {
                 )
                 lastDrag = value.translation
             }
-            .onEnded { _ in lastDrag = .zero }
+            .onEnded { value in
+                lastDrag = .zero
+                var ended = zoom
+                if ended.endDrag(predictedTranslation: value.predictedEndTranslation.height) {
+                    onClose()
+                } else {
+                    withAnimation(.spring) { zoom = ended }
+                }
+            }
     }
 }
 
@@ -113,6 +163,8 @@ struct ImageViewerZoom: Equatable {
     static let maximumScale: CGFloat = 5
     static let doubleTapScale: CGFloat = 2.5
     static let doubleTapInterval: Duration = .milliseconds(300)
+    /// 손을 뗀 뒤 멈출 자리가 화면 높이의 이 비율보다 아래면 닫습니다.
+    static let dismissDistanceRatio: CGFloat = 0.2
 
     var viewport: CGSize = .zero {
         didSet { offset = clamped(offset) }
@@ -123,6 +175,8 @@ struct ImageViewerZoom: Equatable {
     }
     private(set) var scale: CGFloat = minimumScale
     private(set) var offset: CGSize = .zero
+    /// 확대하지 않은 그림을 세로로 끈 거리입니다. 그만큼 그림을 옮기고 바탕을 옅게 합니다.
+    private(set) var dismissDrag: CGFloat = 0
     private var pendingImageTap: ContinuousClock.Instant?
 
     /// 탭 하나를 판정합니다. 그림 밖이면 바로 닫고, 그림 위 탭이 대기 시간 안에 두 번 오면 확대를 바꿉니다.
@@ -145,8 +199,29 @@ struct ImageViewerZoom: Equatable {
         offset = clamped(offset)
     }
 
+    /// 확대한 동안에는 그림을 옮기고, 확대하지 않았으면 닫으려고 끄는 것으로 봅니다.
     mutating func pan(by delta: CGSize) {
-        offset = clamped(CGSize(width: offset.width + delta.width, height: offset.height + delta.height))
+        if scale > Self.minimumScale {
+            offset = clamped(CGSize(width: offset.width + delta.width, height: offset.height + delta.height))
+        } else {
+            dismissDrag += delta.height
+        }
+    }
+
+    /// 끌기를 마칩니다. 손을 뗀 뒤 멈출 자리가 아래로 화면 높이의 일정 비율을 넘으면 닫으라고 `true`를 돌려주고,
+    /// 아니면 끈 거리를 되돌립니다.
+    mutating func endDrag(predictedTranslation: CGFloat) -> Bool {
+        if dismissDrag != 0, predictedTranslation > viewport.height * Self.dismissDistanceRatio {
+            return true
+        }
+        dismissDrag = 0
+        return false
+    }
+
+    /// 끈 거리에 따라 0에서 1로 바뀌는 닫힘 정도입니다. 화면 높이의 절반을 끌면 바탕이 다 사라집니다.
+    var dismissProgress: CGFloat {
+        guard viewport.height > 0 else { return 0 }
+        return min(1, abs(dismissDrag) / (viewport.height / 2))
     }
 
     /// 그린 변환을 되돌려 확대 전 좌표로 옮긴 뒤 맞춘 그림 영역과 비교합니다. 여백은 그림이 아닙니다.
