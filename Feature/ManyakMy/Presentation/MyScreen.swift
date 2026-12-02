@@ -97,6 +97,7 @@ public struct MyScreen: View {
 /// 이프 카드와 메뉴는 묶음 행입니다.
 struct MyContent: View {
     @Environment(\.manyakTheme) private var theme
+    @State private var isThemeSheetPresented = Self.debugOpensThemeSheet
 
     let state: MyState
     let hasNewNotice: Bool
@@ -125,13 +126,13 @@ struct MyContent: View {
                         onRetry: onRetryProfile,
                         onLink: onLink
                     )
-                    .myBareListRow(theme)
+                    .manyakGroupedBareRow()
                 }
                 // 프로필 머리와 이프 묶음은 한 덩어리로 보이게 사이를 좁힙니다.
                 .listSectionSpacing(.compact)
                 Section {
                     MyCreditCard(balance: state.profile?.creditBalance, onCharge: onCharge)
-                        .listRowBackground(theme.colors.surfaceRaised)
+                        .manyakGroupedRow()
                 }
                 MySection(MyText.sectionPersona) {
                     MyMenuRow(MyText.personaManage, icon: .personalCard) { onNavigate(.personaList) }
@@ -176,44 +177,42 @@ struct MyContent: View {
                         onOpenTerms: { onNavigate(.legal(.terms)) },
                         onOpenPrivacy: { onNavigate(.legal(.privacy)) }
                     )
-                    .myBareListRow(theme)
+                    .manyakGroupedBareRow()
                 }
             }
             // 로그아웃은 되돌리지 않으므로 정리가 끝나 루트가 바뀔 때까지 다른 이동도 받지 않습니다. 스크롤은 둡니다.
             .disabled(state.isLoggingOut)
         }
-        .listStyle(.insetGrouped)
+        .manyakGroupedList()
         // 프로필 머리가 제목 바로 아래 오도록 첫 섹션 위의 기본 여백을 없앱니다. 머리는 자기 여백을 가집니다.
         .contentMargins(.top, 0, for: .scrollContent)
-        .scrollContentBackground(.hidden)
-        .background(theme.colors.surface)
+        .manyakChoiceSheet(
+            isPresented: $isThemeSheetPresented,
+            title: MyText.theme,
+            choices: ThemeMode.allCases.map { ManyakChoice($0, label: MyText.themeMode($0)) },
+            selection: state.themeMode,
+            onSelect: onSelectTheme
+        )
     }
 
-    /// 행을 누르면 세 값이 담긴 시스템 메뉴가 열리고 지금 값에 체크가 붙습니다.
+    /// 화면 누르기 도구 없이 테마 시트를 확인하도록 Debug 빌드에서만 `-myOpenThemeSheet YES`로 처음부터 엽니다.
+    private static var debugOpensThemeSheet: Bool {
+        #if DEBUG
+            UserDefaults.standard.bool(forKey: "myOpenThemeSheet")
+        #else
+            false
+        #endif
+    }
+
+    /// 행을 누르면 세 값을 담은 시트가 열리고 지금 값에 체크가 붙습니다. 행은 시트 뒤에 그대로 남습니다.
     private var themeRow: some View {
-        Menu {
-            Picker(MyText.theme, selection: Binding(get: { state.themeMode }, set: onSelectTheme)) {
-                ForEach(ThemeMode.allCases, id: \.self) { mode in
-                    Text(MyText.themeMode(mode)).tag(mode)
-                }
-            }
-        } label: {
-            MyMenuRow(
-                MyText.theme,
-                icon: themeIcon,
-                trailingText: MyText.themeMode(state.themeMode),
-                trailing: .menu
-            )
+        MyMenuRow(
+            MyText.theme,
+            icon: themeIcon,
+            trailingText: MyText.themeMode(state.themeMode)
+        ) {
+            isThemeSheetPresented = true
         }
-    }
-}
-
-extension View {
-    /// 묶음 바탕 없이 목록 바탕 위에 그대로 놓는 행입니다. 안쪽 여백은 내용이 직접 둡니다.
-    fileprivate func myBareListRow(_ theme: ManyakTheme) -> some View {
-        listRowInsets(EdgeInsets())
-            .listRowBackground(theme.colors.surface)
-            .listRowSeparator(.hidden)
     }
 }
 
@@ -232,7 +231,7 @@ struct MySection<Rows: View>: View {
     var body: some View {
         Section {
             rows
-                .listRowBackground(theme.colors.surfaceRaised)
+                .manyakGroupedRow()
         } header: {
             Text(title)
                 .manyakTextStyle(theme.typography.labelLarge)
@@ -255,8 +254,6 @@ struct MyMenuRow: View {
     enum Trailing {
         /// 다른 화면으로 가는 꺾쇠입니다. 누를 수 있는 행에만 보입니다.
         case chevron
-        /// 시스템 메뉴가 열리는 행의 위아래 꺾쇠입니다.
-        case menu
         case none
     }
 
@@ -405,12 +402,6 @@ struct MyMenuRow: View {
             Image(ManyakIcon.chevronRight)
                 .resizable()
                 .renderingMode(.template)
-                .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
-                .foregroundStyle(theme.colors.textSubtlest)
-        case .menu:
-            Image(systemName: "chevron.up.chevron.down")
-                .resizable()
-                .scaledToFit()
                 .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
                 .foregroundStyle(theme.colors.textSubtlest)
         case .none:

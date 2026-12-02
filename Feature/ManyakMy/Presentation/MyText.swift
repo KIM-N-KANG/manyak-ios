@@ -102,6 +102,7 @@ enum MyText {
     static var personaListLoading: String { String(localized: "persona_list_loading", bundle: .module) }
     static var personaAdd: String { String(localized: "persona_add", bundle: .module) }
     static var personaEditAction: String { String(localized: "persona_edit_action", bundle: .module) }
+    static var personaOptionsKind: String { String(localized: "persona_options_kind", bundle: .module) }
     static var personaDeleteAction: String { String(localized: "persona_delete_action", bundle: .module) }
     static var personaDeleteTitle: String { String(localized: "persona_delete_title", bundle: .module) }
     static var personaDeleteDescription: String { String(localized: "persona_delete_description", bundle: .module) }

@@ -1409,6 +1409,17 @@
         }
       }
     },
+    "persona_options_kind": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페르소나"
+          }
+        }
+      }
+    },
     "persona_update_failed": {
       "extractionState": "manual",
       "localizations": {

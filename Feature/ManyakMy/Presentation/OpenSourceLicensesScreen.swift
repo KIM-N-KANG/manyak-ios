@@ -19,13 +19,13 @@ public struct OpenSourceLicensesScreen: View {
             Text(MyText.openSourceDescription)
                 .manyakTextStyle(theme.typography.bodyMedium)
                 .foregroundStyle(theme.colors.textSubtle)
-                .listRowBackground(theme.colors.surface)
+                .listRowBackground(theme.colors.surfaceGrouped)
                 .listRowSeparator(.hidden)
             ForEach(groups) { group in
                 Section {
                     ForEach(group.items, id: \.name) { item in
                         row(item)
-                            .listRowBackground(theme.colors.surfaceRaised)
+                            .manyakGroupedRow()
                     }
                 } header: {
                     Text(group.license.isEmpty ? MyText.openSourceOtherLicense : group.license)
@@ -35,9 +35,7 @@ public struct OpenSourceLicensesScreen: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(theme.colors.surface)
+        .manyakGroupedList()
         .navigationTitle(MyText.openSourceLicense)
         .navigationBarTitleDisplayMode(.inline)
     }
