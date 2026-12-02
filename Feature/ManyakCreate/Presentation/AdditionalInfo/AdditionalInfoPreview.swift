@@ -17,13 +17,19 @@
     /// - `restore`: 세션이 비어 기기 기록에서 채운 상태.
     /// - `submitting`, `submitFailed`: `filled`에서 완성을 눌러 요청을 남기는 중, 남기지 못해 안내가 보이는 상태.
     ///   요청은 남기거나 보내지 않습니다.
+    /// - `shortage`, `shortageAttended`: `filled`에 정가보다 적은 잔액으로 완성을 눌러 이프 부족 시트가 열린 상태.
+    ///   오늘 미출석과 출석 완료입니다. 비용은 늘 정가입니다.
     ///
     /// 보조: `-additionalInfoCost free|paid|unknown`(기본 free). `-draftSave saved|saving|conflict|failed`를 주면
-    /// 1초 뒤 임시 저장을 눌러 그 결과를 보입니다.
+    /// 1초 뒤 임시 저장을 눌러 그 결과를 보입니다. 이프 부족 시나리오에서는 대신 `-shortageAction charge|attendance`로
+    /// 1초 뒤 시트의 버튼을 누르고, 충전 이동의 저장 결과를 `-draftSave`로 고릅니다. 출석 요청은 끝나지 않습니다.
     public struct AdditionalInfoPreview: View {
         private enum Scenario: String {
             case empty, filled, full, required, reselect, artStylesLoading, artStylesFailed, restore
             case submitting, submitFailed
+            case shortage, shortageAttended
+
+            var isShortage: Bool { self == .shortage || self == .shortageAttended }
         }
 
         @State private var store: AdditionalInfoStore
@@ -53,7 +59,7 @@
             } else {
                 sessions.updateStorylines(result, draftId: PreviewData.draftId)
             }
-            let cost = defaults.string(forKey: "additionalInfoCost") ?? "free"
+            let cost = scenario.isShortage ? "paid" : defaults.string(forKey: "additionalInfoCost") ?? "free"
             _store = State(
                 wrappedValue: AdditionalInfoStore(
                     draftId: PreviewData.draftId,
@@ -65,6 +71,10 @@
                     sessions: sessions,
                     policy: PreviewPolicy(cost == "unknown" ? nil : PreviewData.policy),
                     trials: PreviewTrials(isFree: cost == "free"),
+                    members: PreviewMemberCredit(
+                        MemberCredit(balance: 300, attendedToday: scenario == .shortageAttended)
+                    ),
+                    attendance: PreviewAttendance(),
                     analytics: PreviewAnalytics(),
                     clock: SystemClock()
                 )
@@ -73,7 +83,7 @@
 
         private static func progress(for scenario: Scenario) -> CreationProgress {
             switch scenario {
-            case .filled, .submitting, .submitFailed:
+            case .filled, .submitting, .submitFailed, .shortage, .shortageAttended:
                 CreationProgress(
                     selectedStorylineIndex: 0,
                     additionalInfoInputs: ["배경은 비 오는 서울로 해줘", "", "마지막은 열린 결말로 마무리해줘"],
@@ -96,16 +106,31 @@
 
         public var body: some View {
             NavigationStack {
-                AdditionalInfoScreen(store: store, onReturnToStoryline: {}, onComplete: { _ in }, onClose: {})
+                AdditionalInfoScreen(
+                    store: store,
+                    onReturnToStoryline: {},
+                    onComplete: { _ in },
+                    onOpenCreditCharge: {},
+                    onClose: {}
+                )
             }
             .task {
                 try? await Task.sleep(for: .seconds(1))
                 switch scenario {
-                case .required, .submitting, .submitFailed: store.send(.complete)
+                case .required, .submitting, .submitFailed, .shortage, .shortageAttended: store.send(.complete)
                 case .reselect: store.send(.reselect)
                 default: break
                 }
-                if UserDefaults.standard.string(forKey: "draftSave") != nil { store.send(.saveDraft) }
+                if scenario.isShortage {
+                    try? await Task.sleep(for: .seconds(1))
+                    switch UserDefaults.standard.string(forKey: "shortageAction") {
+                    case "charge": store.send(.shortage(.charge))
+                    case "attendance": store.send(.shortage(.claimAttendance))
+                    default: break
+                    }
+                } else if UserDefaults.standard.string(forKey: "draftSave") != nil {
+                    store.send(.saveDraft)
+                }
             }
         }
     }
@@ -200,6 +225,28 @@
         }
 
         func refresh() async throws(CancellationError) {}
+    }
+
+    @MainActor
+    @Observable
+    private final class PreviewMemberCredit: MemberCreditAccess {
+        let memberCredit: MemberCredit?
+
+        init(_ memberCredit: MemberCredit) {
+            self.memberCredit = memberCredit
+        }
+
+        func refreshMemberCredit() async throws(CancellationError) -> DomainResult<MemberCredit> {
+            memberCredit.map { .success($0) } ?? .failure(.network)
+        }
+    }
+
+    /// 출석 요청 중 상태를 캡처할 수 있게 끝나지 않습니다. 실제 출석을 보내지 않습니다.
+    private struct PreviewAttendance: AttendanceClaimer {
+        func claimAttendance() async throws(CancellationError) -> DomainResult<AttendanceResult> {
+            do { try await Task.sleep(for: .seconds(3600)) } catch { throw CancellationError() }
+            return .failure(.network)
+        }
     }
 
     private struct PreviewAnalytics: AnalyticsTracking {

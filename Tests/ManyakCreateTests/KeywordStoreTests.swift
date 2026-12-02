@@ -278,6 +278,7 @@ final class FakeKeywordCatalog: KeywordCatalogSource {
 final class CreateAnalyticsLog: AnalyticsTracking {
     private let tracked = Mutex<[AnalyticsEvent]>([])
     var names: [String] { tracked.withLock { $0.map(\.name) } }
+    var events: [AnalyticsEvent] { tracked.withLock { $0 } }
 
     func track(_ event: AnalyticsEvent) {
         tracked.withLock { $0.append(event) }
