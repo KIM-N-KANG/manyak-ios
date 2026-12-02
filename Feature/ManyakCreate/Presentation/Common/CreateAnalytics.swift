@@ -63,6 +63,17 @@ extension AnalyticsEvent {
         AnalyticsEvent("client_storyCreate_selectedTagsButton_clicked", ["creation_id": .string(String(creationId))])
     }
 
+    // 추가 정보 단계입니다.
+
+    static let additionalInfoAddClicked = AnalyticsEvent("client_storyCreate_additionalInfoAddButton_clicked")
+    static let additionalInfoRemoveClicked = AnalyticsEvent("client_storyCreate_additionalInfoRemoveButton_clicked")
+    static let backToStorylineClicked = AnalyticsEvent("client_storyCreate_backToStorylineButton_clicked")
+
+    /// `selected`는 누른 뒤의 상태입니다.
+    static func recommendedInfoClicked(selected: Bool) -> AnalyticsEvent {
+        AnalyticsEvent("client_storyCreate_recommendedInfo_clicked", ["selected": .bool(selected)])
+    }
+
     static func storylineOptionSelected(creationId: Int64, position: Int) -> AnalyticsEvent {
         AnalyticsEvent(
             "client_storyCreate_storylineOption_selected",
