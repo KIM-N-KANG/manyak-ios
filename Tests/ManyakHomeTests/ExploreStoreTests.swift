@@ -52,7 +52,7 @@ struct ExploreStoreTests {
         #expect(pages.cursors == [nil, nil])
     }
 
-    @Test("새 진입의 새 순서를 받지 못하면 보던 목록을 두고 실패를 알린다")
+    @Test("새 진입의 새 순서를 받지 못하면 알리지 않고 보던 목록을 둔다")
     func newEntryFailureKeepsList() async {
         let pages = FakeExplorePages()
         let (store, effects) = makeStore(pages)
@@ -64,10 +64,11 @@ struct ExploreStoreTests {
         store.send(.entered(1))
         #expect(await waitUntil { pages.calls.waitingCount == 1 })
         pages.calls.resolve(.failure(.network))
-        #expect(await waitUntil { effects.received == [.refreshFailed] })
+        #expect(await waitUntil { store.state.firstPage == .failed })
         #expect(store.state.content == .grid)
         #expect(store.state.items.count == 2)
         #expect(store.state.order == 1)
+        #expect(effects.received.isEmpty)
     }
 
     @Test("끝 두 줄 앞에 닿으면 받은 커서로 다음 페이지를 잇고 먼저 받은 같은 스토리는 다시 넣지 않는다")

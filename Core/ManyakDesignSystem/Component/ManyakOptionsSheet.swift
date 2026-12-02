@@ -45,7 +45,8 @@ extension View {
     /// 더보기를 누르면 여는 옵션 시트입니다. 시스템 시트 안에 종류와 제목 머리글, 아이콘 행을 둡니다.
     ///
     /// 항목을 누르면 시트를 닫고, 시트가 다 닫힌 뒤 `onChoose`를 부릅니다. 그래서 고른 항목이 확인 알림창이나
-    /// 다른 시트를 띄워도 겹치지 않고, 쓰는 쪽은 열림 상태 하나만 가지면 됩니다. 파괴 항목은 맨 아래에 둡니다.
+    /// 다른 시트를 띄워도 겹치지 않고, 쓰는 쪽은 열림 상태 하나만 가지면 됩니다. 항목은 `options` 순서대로 그리므로
+    /// 파괴 항목은 쓰는 쪽이 맨 아래에 둡니다. 외부 진입이 오면 고른 항목을 버리고 닫습니다.
     ///
     /// - Parameter kind: 제목 위의 종류 문구입니다(예: "내가 만든 스토리"). 대상이 화면 자체이면 `nil`입니다.
     public func manyakOptionsSheet<ID: Hashable>(
@@ -70,6 +71,7 @@ extension View {
     }
 
     /// 목록 행처럼 대상마다 여는 옵션 시트입니다. `target`이 있으면 열리고 닫히는 동안에도 그 대상의 제목을 그립니다.
+    /// `onChoose`는 위 시트처럼 시트가 다 닫힌 뒤 연 대상과 고른 항목으로 부릅니다.
     public func manyakOptionsSheet<Target: Identifiable, ID: Hashable>(
         for target: Binding<Target?>,
         kind: String? = nil,
@@ -83,6 +85,11 @@ extension View {
     /// 값 하나를 고르는 시트입니다. 원래 행은 그대로 두고 시트에 선택지를 보이며 지금 값 끝에 체크를 둡니다.
     ///
     /// 선택지를 누르면 바로 `onSelect`를 부르고 시트를 닫습니다. `action` 행은 시트가 다 닫힌 뒤 부릅니다.
+    ///
+    /// - Parameters:
+    ///   - selection: 지금 고른 값입니다. 같은 값의 선택지 끝에 체크를 둡니다.
+    ///   - action: 선택지 아래 구분선 뒤에 두는 동작 행입니다. 고른 값을 바꾸지 않고, 다른 화면이나 시트를 열어도
+    ///     겹치지 않게 시트가 다 닫힌 뒤 부릅니다.
     public func manyakChoiceSheet<Value: Hashable>(
         isPresented: Binding<Bool>,
         title: String,
@@ -141,6 +148,11 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable>: ViewMo
             // 유리 시트 뒤로 아래 화면의 채움 버튼 색이 번져 행이 눌린 것처럼 보이지 않게 불투명한 시트 바탕을 깝니다.
             .presentationBackground(theme.colors.surfaceRaised)
         }
+        // 외부 진입으로 다른 화면이 쌓이면 고른 항목을 버리고 닫습니다. 보이지 않는 대상에 동작하지 않게 합니다.
+        .manyakOnExternalEntry {
+            chosen = nil
+            target = nil
+        }
     }
 
     private func finish() {
@@ -187,6 +199,11 @@ private struct ChoiceSheetPresenter<Value: Hashable>: ViewModifier {
             .manyakSheetContent()
             // 유리 시트 뒤로 아래 화면의 채움 버튼 색이 번져 행이 눌린 것처럼 보이지 않게 불투명한 시트 바탕을 깝니다.
             .presentationBackground(theme.colors.surfaceRaised)
+        }
+        // 외부 진입으로 다른 화면이 쌓이면 동작 행 선택을 버리고 닫습니다.
+        .manyakOnExternalEntry {
+            actionChosen = false
+            isPresented = false
         }
     }
 

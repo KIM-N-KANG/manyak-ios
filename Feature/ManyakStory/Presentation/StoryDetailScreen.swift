@@ -95,11 +95,10 @@ public struct StoryDetailScreen: View {
             .onChange(of: state.detail != nil) { _, hasDetail in
                 #if DEBUG
                     // 화면 누르기 도구 없이 시작 시트를 확인하도록 `-storyDetailOpenStartSheet <persona|startSetting|closed>`로 엽니다.
-                    // `-storyDetailOpenOptions YES`는 더보기 옵션 시트를 엽니다.
+                    // `-storyDetailOpenOptions YES`는 더보기 옵션 시트를 엽니다. 시트는 하나만 뜨므로 옵션 시트가 먼저입니다.
                     if hasDetail, UserDefaults.standard.bool(forKey: "storyDetailOpenOptions") {
                         isOptionsPresented = true
-                    }
-                    if hasDetail, let row = UserDefaults.standard.string(forKey: "storyDetailOpenStartSheet") {
+                    } else if hasDetail, let row = UserDefaults.standard.string(forKey: "storyDetailOpenStartSheet") {
                         store.send(.openStartSheet)
                         if row == "persona" { store.send(.toggleSheetRow(.persona)) }
                         if row == "startSetting" { store.send(.toggleSheetRow(.startSetting)) }

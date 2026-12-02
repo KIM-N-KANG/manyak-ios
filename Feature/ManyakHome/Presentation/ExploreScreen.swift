@@ -34,7 +34,8 @@ public struct ExploreScreen: View {
             .onChange(of: entry, initial: true) { _, new in
                 store.send(.entered(new))
             }
-            // 새로 섞은 순서가 도착하면 맨 위부터 보입니다. 그 전까지는 보던 목록을 그대로 둡니다.
+            // 새로 섞은 순서가 도착하면 맨 위부터 보입니다. 그 전까지는 보던 목록을 그대로 둡니다. 기다리는 동안 내려 본
+            // 위치는 새 순서가 오면 버립니다. 골격으로 바꿔 깜빡이는 것보다 낫다고 봤습니다.
             .onChange(of: store.state.order) { position.scrollTo(edge: .top) }
             .task {
                 for await effect in store.effects() {
