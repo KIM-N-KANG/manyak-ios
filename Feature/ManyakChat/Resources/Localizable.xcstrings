@@ -177,6 +177,28 @@
         }
       }
     },
+    "chat_list_card_kind": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅"
+          }
+        }
+      }
+    },
+    "chat_list_card_options": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅 옵션"
+          }
+        }
+      }
+    },
     "chat_list_deleted_story": {
       "extractionState": "manual",
       "localizations": {
