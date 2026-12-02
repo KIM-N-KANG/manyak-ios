@@ -50,6 +50,15 @@ public struct ChatRoomAPI: ChatDetailSource, ChatChoicesGenerating, ChatModelSou
     public func createShare(chatId: String) async throws(CancellationError) -> DomainResult<String> {
         try await client.send(HTTPRequest(.post, "chats/\(chatId)/shares"), decoding: ChatShareDTO.self).map(\.shareId)
     }
+
+    public func forkChat(chatId: String, turnId: Int64) async throws(CancellationError) -> DomainResult<String> {
+        let request = HTTPRequest(.post, "chats/\(chatId)/fork", body: ChatForkRequestDTO(turnId: turnId))
+        return try await client.send(request, decoding: CreatedChatDTO.self).map(\.id)
+    }
+}
+
+struct ChatForkRequestDTO: Encodable, Sendable {
+    let turnId: Int64
 }
 
 /// 바꾼 필드만 싣습니다. 서버는 `null`을 거절하는데 합성된 인코딩이 `nil` 필드를 키째 뺍니다.

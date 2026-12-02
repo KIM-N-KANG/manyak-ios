@@ -11,8 +11,12 @@ import Synchronization
 final class AnalyticsLog: AnalyticsTracking {
     private let tracked = Mutex<[AnalyticsEvent]>([])
 
+    var events: [AnalyticsEvent] {
+        tracked.withLock { $0 }
+    }
+
     var names: [String] {
-        tracked.withLock { $0.map(\.name) }
+        events.map(\.name)
     }
 
     func track(_ event: AnalyticsEvent) {
@@ -186,7 +190,9 @@ final class FakeChatMenuActions: ChatMenuActions, ChatStarter {
     let deletes = PendingCalls<Void>()
     let shares = PendingCalls<String>()
     let starts = PendingCalls<String>()
+    let forks = PendingCalls<String>()
     private let started = Mutex<[String]>([])
+    private let forked = Mutex<[Int64]>([])
 
     /// 새 채팅을 만든 스토리입니다.
     var startedStoryIds: [String] {
@@ -199,6 +205,16 @@ final class FakeChatMenuActions: ChatMenuActions, ChatStarter {
 
     func createShare(chatId: String) async throws(CancellationError) -> DomainResult<String> {
         try await shares.call()
+    }
+
+    /// 포크를 요청한 턴입니다.
+    var forkedTurnIds: [Int64] {
+        forked.withLock { $0 }
+    }
+
+    func forkChat(chatId: String, turnId: Int64) async throws(CancellationError) -> DomainResult<String> {
+        forked.withLock { $0.append(turnId) }
+        return try await forks.call()
     }
 
     func startChat(
