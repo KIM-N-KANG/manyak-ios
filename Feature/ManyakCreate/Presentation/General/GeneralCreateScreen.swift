@@ -9,6 +9,7 @@ import SwiftUI
 public struct GeneralCreateScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var store: GeneralCreateStore
     @FocusState private var focus: AnyHashable?
     private let onClose: () -> Void
@@ -125,7 +126,17 @@ public struct GeneralCreateScreen: View {
     private func footer(_ state: GeneralCreateState) -> some View {
         let previous = GeneralTab(rawValue: state.tab.rawValue - 1)
         let isLast = state.tab == .publish
-        return HStack(spacing: theme.spacing.compact) {
+        let isSending =
+            switch state.submission {
+            case .submitting, .reviewing: true
+            case .idle, .uncertain, .acceptanceFailed: false
+            }
+        // 접근성 글자 크기에서는 두 버튼 문구가 꺾이지 않게 세로로 쌓습니다.
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: theme.spacing.compact))
+            : AnyLayout(HStackLayout(spacing: theme.spacing.compact))
+        return layout {
             if previous != nil {
                 ManyakButton(CreateText.text("general_previous"), role: .neutral, fillsWidth: true) {
                     store.send(.previous)
@@ -135,12 +146,12 @@ public struct GeneralCreateScreen: View {
             if isLast {
                 ManyakButton(
                     CreateText.text("general_register"),
-                    isInProgress: state.submission == .submitting,
+                    isInProgress: isSending,
                     fillsWidth: true
                 ) {
                     store.send(.submit)
                 }
-                .disabled(!state.canRegister && state.submission != .submitting)
+                .disabled(!state.canRegister && !isSending)
             } else {
                 ManyakButton(CreateText.text("general_next"), fillsWidth: true) { store.send(.next) }
                     .disabled(!state.canChangeTab)
@@ -172,7 +183,7 @@ private struct ItemList: Equatable {
     func isSameList(as other: Self) -> Bool { tab == other.tab && startId == other.startId }
 }
 
-/// 등록 진행 안내입니다. 검토 중은 회색, 결과를 모르거나 기기에 남기지 못한 상태는 위험색으로 알립니다.
+/// 결과를 모르거나 접수를 기기에 남기지 못한 등록을 알립니다. 검토 중은 등록하기 버튼의 진행 표시로 보입니다.
 private struct GeneralSubmissionBanner: View {
     @Environment(\.manyakTheme) private var theme
     let submission: GeneralCreateState.Submission
@@ -180,39 +191,36 @@ private struct GeneralSubmissionBanner: View {
 
     var body: some View {
         if let text {
-            let isPending = if case .reviewing = submission { true } else { false }
             HStack(alignment: .top, spacing: theme.spacing.compact) {
                 Image(ManyakIcon.alertCircle)
                     .resizable()
                     .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMediumStrong)
-                    .foregroundStyle(isPending ? theme.colors.textSubtle : theme.colors.textDanger)
+                    .foregroundStyle(theme.colors.textDanger)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: theme.spacing.inline) {
                     Text(text)
                         .manyakTextStyle(theme.typography.bodyMediumStrong)
-                        .foregroundStyle(isPending ? theme.colors.text : theme.colors.textDanger)
+                        .foregroundStyle(theme.colors.textDanger)
                     if case .acceptanceFailed = submission {
+                        // 누르는 영역은 그대로 두고 글자만 문구 왼쪽 끝에 맞춥니다.
                         ManyakTextButton(CreateText.text("common_retry"), action: onRetry)
+                            .padding(.leading, -theme.spacing.component)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, theme.spacing.gutter)
             .padding(.vertical, theme.spacing.component)
-            .background(
-                isPending ? theme.colors.backgroundNeutral : theme.colors.backgroundDangerSubtle,
-                in: theme.shapes.card
-            )
+            .background(theme.colors.backgroundDangerSubtle, in: theme.shapes.card)
             .accessibilityElement(children: .combine)
         }
     }
 
     private var text: String? {
         switch submission {
-        case .reviewing: CreateText.text("general_editor_reviewing")
         case .uncertain: CreateText.text("general_editor_submit_unknown")
         case .acceptanceFailed: CreateText.text("general_editor_acceptance_failed")
-        case .idle, .submitting: nil
+        case .idle, .submitting, .reviewing: nil
         }
     }
 }

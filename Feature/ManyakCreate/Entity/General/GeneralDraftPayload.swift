@@ -122,20 +122,23 @@ struct GeneralDraftPayload: Equatable, Sendable {
         form.protagonist.name = protagonist?["name"]?.string ?? ""
         form.protagonist.gender = gender(protagonist?["gender"])
         form.protagonist.feature = protagonist?["feature"]?.string ?? ""
-        let supporting: [GeneralCharacter] = (json["supporting"]?.array ?? []).map { item in
-            var character = GeneralCharacter()
-            if let id = item["id"]?.string, !id.isEmpty { character.id = id }
-            character.name = item["name"]?.string ?? ""
-            character.gender = gender(item["gender"])
-            character.feature = item["feature"]?.string ?? ""
-            character.description = item["description"]?.string ?? ""
-            character.image = image(item["image"])
-            return character
-        }
+        // 다른 클라이언트가 상한보다 많이 남겼으면 앞에서부터 상한만큼만 엽니다.
+        let supporting: [GeneralCharacter] = (json["supporting"]?.array ?? []).prefix(GeneralStoryForm.supportingMax)
+            .map { item in
+                var character = GeneralCharacter()
+                if let id = item["id"]?.string, !id.isEmpty { character.id = id }
+                character.name = item["name"]?.string ?? ""
+                character.gender = gender(item["gender"])
+                character.feature = item["feature"]?.string ?? ""
+                character.description = item["description"]?.string ?? ""
+                character.image = image(item["image"])
+                return character
+            }
         if !supporting.isEmpty { form.supporting = supporting }
-        let starts: [GeneralStartSetting] = (json["startSettings"]?.array ?? []).map(Self.start)
+        let starts: [GeneralStartSetting] = (json["startSettings"]?.array ?? []).prefix(GeneralStoryForm.startMax)
+            .map(Self.start)
         if !starts.isEmpty { form.startSettings = starts }
-        form.mainEvents = (json["mainEvents"]?.array ?? []).map { item in
+        form.mainEvents = (json["mainEvents"]?.array ?? []).prefix(GeneralStoryForm.eventMax).map { item in
             var event = GeneralMainEvent()
             if let id = item["id"]?.string, !id.isEmpty { event.id = id }
             event.name = item["name"]?.string ?? ""

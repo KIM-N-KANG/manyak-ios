@@ -52,18 +52,6 @@ struct GeneralDraftSaveBody: Encodable, Equatable, Sendable {
         oneLineIntro = form.oneLineIntro.trimmed.nonEmpty
         thumbnailObjectKey = form.cover?.objectKey.nonEmpty
     }
-
-    private init(payload: LenientJSON, title: String?, oneLineIntro: String?, thumbnailObjectKey: String?) {
-        self.payload = payload
-        baseVersion = nil
-        self.title = title
-        self.oneLineIntro = oneLineIntro
-        self.thumbnailObjectKey = thumbnailObjectKey
-    }
-
-    func withoutBaseVersion() -> Self {
-        Self(payload: payload, title: title, oneLineIntro: oneLineIntro, thumbnailObjectKey: thumbnailObjectKey)
-    }
 }
 
 struct GeneralStoryAPI: GeneralStoryRequests {
@@ -71,15 +59,10 @@ struct GeneralStoryAPI: GeneralStoryRequests {
     static let registerTimeout = Duration.seconds(90)
     static let uploadTimeout: TimeInterval = 90
 
-    private let client: AuthorizedHTTPClient
-    private let uploadSession: URLSession
-
-    init(client: AuthorizedHTTPClient, uploadSession: URLSession = Self.makeUploadSession()) {
-        self.client = client
-        self.uploadSession = uploadSession
-    }
+    let client: AuthorizedHTTPClient
 
     /// 서명 주소의 호스트로 앱의 헤더와 쿠키가 가지 않게 공용 클라이언트와 다른 세션을 씁니다.
+    /// 업로드는 드물어 올릴 때마다 만들고 끝나면 닫습니다.
     static func makeUploadSession() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = uploadTimeout
@@ -107,8 +90,10 @@ struct GeneralStoryAPI: GeneralStoryRequests {
         request.httpMethod = "PUT"
         request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
         request.setValue(String(data.count), forHTTPHeaderField: "Content-Length")
+        let session = Self.makeUploadSession()
+        defer { session.finishTasksAndInvalidate() }
         do {
-            let (_, response) = try await uploadSession.upload(for: request, from: data)
+            let (_, response) = try await session.upload(for: request, from: data)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             return (200..<300).contains(status)
                 ? .success(()) : .failure(.server(status: status, code: nil, requestId: nil))

@@ -367,6 +367,7 @@ private struct GeneralStartChips: View {
                     Image(ManyakIcon.close)
                         .resizable()
                         .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
+                        .foregroundStyle(theme.colors.textSubtle)
                         .frame(minHeight: theme.sizes.input)
                         .contentShape(Rectangle())
                 }

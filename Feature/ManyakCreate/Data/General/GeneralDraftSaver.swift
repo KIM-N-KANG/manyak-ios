@@ -10,6 +10,8 @@ final class GeneralDraftSaver {
     private(set) var version: Int64?
     private var lastSaved: GeneralStoryForm?
     private var tail: Task<Void, Never>?
+    /// 등록을 보낸 뒤로는 저장을 보내지 않습니다. 접수되면 서버가 초안을 지우므로 늦은 저장이 초안을 다시 만듭니다.
+    private var isSuspended = false
 
     init(draftId: String, requests: any GeneralDraftRequests) {
         self.draftId = draftId
@@ -23,20 +25,31 @@ final class GeneralDraftSaver {
     }
 
     /// 앞 저장이 끝난 뒤 보냅니다. `overwriting`은 충돌 확인에서 덮어쓰기로 고른 서버 version입니다.
-    func save(_ form: GeneralStoryForm, overwriting: Int64? = nil) async -> DraftSaveResult {
+    /// `isAllowed`는 보내기 직전에 확인합니다. 차례가 온 뒤에 확인해야 그 사이 시작한 등록과 엇갈리지 않습니다.
+    func save(
+        _ form: GeneralStoryForm,
+        overwriting: Int64? = nil,
+        isAllowed: @escaping @MainActor () async -> Bool = { true }
+    ) async -> DraftSaveResult {
         let previous = tail
         let task = Task { [weak self] () -> DraftSaveResult in
             await previous?.value
-            guard let self else { return .failed(.general) }
+            guard let self, !self.isSuspended, await isAllowed(), !self.isSuspended else { return .failed(.general) }
             return await self.put(form, overwriting: overwriting)
         }
         tail = Task { _ = await task.value }
         return await task.value
     }
 
-    /// 진행 중인 저장이 끝나기를 기다립니다. 등록은 이것을 기다린 뒤 보냅니다.
-    func settle() async {
+    /// 새 저장을 막고 이미 보낸 저장이 끝나기를 기다립니다. 등록은 이것을 기다린 뒤 보냅니다.
+    func suspend() async {
+        isSuspended = true
         await tail?.value
+    }
+
+    /// 등록이 접수되지 않아 다시 고칠 수 있게 되면 저장을 다시 받습니다.
+    func resume() {
+        isSuspended = false
     }
 
     private func put(_ form: GeneralStoryForm, overwriting: Int64?) async -> DraftSaveResult {

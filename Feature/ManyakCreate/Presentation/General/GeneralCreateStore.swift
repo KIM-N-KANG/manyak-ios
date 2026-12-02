@@ -187,11 +187,13 @@ public final class GeneralCreateStore: MviStore<
             await submit()
         case .retryAcceptance:
             await awaitDispatchedEvents()
-            guard case .acceptanceFailed(let submissionId) = state.submission else { return }
+            guard case .acceptanceFailed(let submissionId) = state.submission, let ownerId = records.memberId,
+                !isRunning(Work.submit)
+            else { return }
             let form = state.form
             launch(Work.submit) { [weak self] output throws(CancellationError) in
                 guard let self else { return }
-                let submission = await self.recordAcceptance(submissionId)
+                let submission = await self.recordAcceptance(submissionId, ownerId: ownerId)
                 await output.send(.submitFinished(submission, form: form))
             }
         case .close:
@@ -254,7 +256,7 @@ public final class GeneralCreateStore: MviStore<
     }
 
     private func removeItem(_ item: GeneralItemRef) {
-        if case .supporting(let id) = item {
+        if case .supporting(let id) = item, state.isEditable, state.form.supporting.count > 1 {
             // 지운 인물의 업로드는 결과를 버리고 파일도 지웁니다.
             cancel(Work.image(.character(id)))
             files.release(.character(id))
@@ -358,6 +360,11 @@ public final class GeneralCreateStore: MviStore<
         }
     }
 
+    /// 이미지 자리가 아직 폼에 있는지입니다. 지운 인물의 자리는 없습니다.
+    private func hasSlot(_ slot: GeneralImageSlot) -> Bool {
+        if case .character(let id) = slot { state.form.supporting(id) != nil } else { true }
+    }
+
     private nonisolated static func prepare(_ data: Data?, kind: GeneralImageKind) async -> GeneralImageSource? {
         data.flatMap { GeneralImageProcessing.prepare($0, kind: kind) }
     }
@@ -393,8 +400,11 @@ public final class GeneralCreateStore: MviStore<
                 await self?.files.discard(file)
                 throw CancellationError()
             }
-            if image != nil {
+            if image != nil, await self?.hasSlot(slot) == true {
                 await self?.files.adopt(file, for: slot)
+            } else if image != nil {
+                // 올리는 사이 인물을 지웠으면 쓸 곳이 없으니 파일을 바로 지웁니다.
+                await self?.files.discard(file)
             } else {
                 await self?.files.discard(file)
                 await output.emit(.toast(CreateText.text("general_editor_upload_failed")))
@@ -412,8 +422,9 @@ public final class GeneralCreateStore: MviStore<
             guard state.canSaveDraft else { return }
             save(state.form, manual: true)
         case .enteredBackground:
-            // 백그라운드 저장은 알리지 않고 잠금도 두지 않습니다.
-            guard state.isEditable, state.uploading.isEmpty, state.form.hasInput, state.form != state.savedForm
+            // 백그라운드 저장은 알리지 않고 잠금도 두지 않습니다. 진행 중인 저장은 결과 알림과 충돌 확인을 잃지 않게 그대로 둡니다.
+            guard state.isEditable, state.uploading.isEmpty, state.form.hasInput, state.form != state.savedForm,
+                !isRunning(Work.save)
             else { return }
             save(state.form, manual: false)
         case .resolveDraftConflict(let overwrite):
@@ -427,14 +438,18 @@ public final class GeneralCreateStore: MviStore<
 
     private func save(_ form: GeneralStoryForm, manual: Bool, overwriting: Int64? = nil) {
         if manual { dispatch(.draftSaving) }
-        launch(Work.save, policy: .restart) { [weak self, clock] output throws(CancellationError) in
+        launch(Work.save, policy: .restart) { [weak self, clock, records, draftId] output throws(CancellationError) in
             guard let self else { return }
-            let ownerId = await self.records.memberId
-            let accepted = await self.records.isGeneralDraftAccepted(self.draftId)
+            let ownerId = await records.memberId
             // 접수한 초안 ID에는 늦게 저장하지 않습니다.
-            let result: DraftSaveResult =
-                accepted == false ? await self.saver.save(form, overwriting: overwriting) : .failed(.general)
-            guard await self.records.memberId == ownerId else { return }
+            let result = await self.saver.save(form, overwriting: overwriting) {
+                await records.isGeneralDraftAccepted(draftId) == false
+            }
+            guard await records.memberId == ownerId else {
+                // 기다리는 사이 다른 회원이 되었으면 결과는 알리지 않고 저장 중 표시만 풉니다.
+                await output.send(.draftSaved(.failed(.general), form: form, manual: manual))
+                return
+            }
             await output.send(.draftSaved(result, form: form, manual: manual))
             guard manual else { return }
             if let notice = DraftSaveState.after(result).notice {
@@ -465,9 +480,10 @@ extension GeneralCreateStore {
             dispatch(.validationFailed(first, sequence: validationCount))
             return
         }
-        guard state.genre.catalog != nil else {
-            // 제공 장르를 확인하지 못하면 보내지 않고 카탈로그를 다시 받습니다.
-            await handleGenre(.retryGenres)
+        // 제공 장르를 확인하지 못했거나 회원을 모르면 보내지 않습니다. 카탈로그는 다시 받습니다.
+        guard state.genre.catalog != nil, let ownerId = records.memberId else {
+            if state.genre.catalog == nil { await handleGenre(.retryGenres) }
+            analytics.track(.generalCreateRegisterErrorShown(status: 0))
             emit(.toast(CreateText.text("general_editor_register_failed")))
             return
         }
@@ -475,28 +491,31 @@ extension GeneralCreateStore {
         dispatch(.submitting)
         launch(Work.submit) { [weak self, stories, analytics, draftId] output throws(CancellationError) in
             guard let self else { return }
-            let ownerId = await self.records.memberId
-            await self.saver.settle()
+            await self.saver.suspend()
             let result = try await stories.register(GeneralStoryRequest(form: form, draftId: draftId))
-            // 기다리는 동안 다른 회원이 되었으면 이전 회원의 결과를 보이지 않습니다.
-            guard let ownerId, await self.records.memberId == ownerId else { return }
+            guard await self.records.memberId == ownerId else {
+                // 기다리는 동안 다른 회원이 되었으면 이전 회원의 결과를 보이지 않고, 같은 입력을 다시 보내지 않게 잠가 둡니다.
+                await output.send(.submitFinished(.uncertain, form: form))
+                return
+            }
             let submission: GeneralCreateState.Submission
             switch result {
             case .success(let submissionId):
                 analytics.track(.generalCreateCompleted(submissionId: submissionId, form: form))
-                submission = await self.recordAcceptance(submissionId)
+                submission = await self.recordAcceptance(submissionId, ownerId: ownerId)
             case .failure(let error):
                 analytics.track(.generalCreateRegisterErrorShown(status: error.httpStatus))
-                await output.emit(.toast(Self.failureText(error)))
+                // 결과를 모르면 폼 위 안내가 남으므로 토스트를 겹쳐 띄우지 않습니다.
                 submission = Self.isUncertain(error) ? .uncertain : .idle
+                if submission == .idle { await output.emit(.toast(Self.failureText(error))) }
             }
+            if submission == .idle { await self.saver.resume() }
             await output.send(.submitFinished(submission, form: form))
         }
     }
 
     /// 접수를 기기에 남깁니다. 실패하면 잠시 뒤 다시 시도하고 끝내 남기지 못하면 다시 시도할 수 있게 둡니다.
-    private func recordAcceptance(_ submissionId: String) async -> GeneralCreateState.Submission {
-        guard let ownerId = records.memberId else { return .acceptanceFailed(submissionId: submissionId) }
+    private func recordAcceptance(_ submissionId: String, ownerId: String) async -> GeneralCreateState.Submission {
         for attempt in 1...Self.acceptanceAttempts {
             if await records.recordGeneralAcceptance(draftId: draftId, submissionId: submissionId, ownerId: ownerId) {
                 emit(.toast(CreateText.text("general_editor_reviewing")))
@@ -504,7 +523,6 @@ extension GeneralCreateStore {
             }
             if attempt < Self.acceptanceAttempts { try? await clock.sleep(for: Self.acceptanceRetryDelay) }
         }
-        emit(.toast(CreateText.text("general_editor_draft_failed")))
         return .acceptanceFailed(submissionId: submissionId)
     }
 
@@ -513,7 +531,6 @@ extension GeneralCreateStore {
         case .server(_, "IMAGES_TOO_LARGE", _): CreateText.text("general_editor_images_too_large")
         case .server(_, "UPLOAD_NOT_FOUND", _): CreateText.text("general_editor_upload_not_found")
         case .server(409, _, _): CreateText.text("general_editor_pending")
-        case _ where isUncertain(error): CreateText.text("general_editor_submit_unknown")
         default: CreateText.text("general_editor_register_failed")
         }
     }

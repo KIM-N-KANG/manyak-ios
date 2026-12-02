@@ -7,6 +7,7 @@ import UIKit
 struct GeneralTabBar: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let selected: GeneralTab
     let errorTabs: Set<GeneralTab>
     let isEnabled: Bool
@@ -15,7 +16,8 @@ struct GeneralTabBar: View {
     var body: some View {
         let tabs = GeneralTab.allCases
         let titles = tabs.map { GeneralText.tab($0) + ($0.hasRequiredField ? " *" : "") }
-        let widths = titles.map(GeneralTabSegments.width)
+        let font = GeneralTabSegments.font(for: dynamicTypeSize)
+        let widths = titles.map { GeneralTabSegments.width($0, font: font, padding: theme.spacing.controlHorizontal) }
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 GeneralTabSegments(
@@ -23,6 +25,8 @@ struct GeneralTabBar: View {
                     widths: widths,
                     errors: tabs.map(errorTabs.contains),
                     errorColor: errorColor,
+                    font: font,
+                    verticalPadding: theme.spacing.compact,
                     isEnabled: isEnabled,
                     selectedIndex: selected.rawValue
                 ) { onSelect(tabs[$0]) }
@@ -56,26 +60,33 @@ struct GeneralTabBar: View {
 /// 칸마다 폭을 정한 시스템 세그먼트 컨트롤입니다. 오류 칸은 위험색 글자 그림으로 바꿉니다.
 /// SwiftUI `Picker(.segmented)`는 칸 하나의 글자색을 바꾸지 못해 UIKit 컨트롤을 그대로 씁니다.
 private struct GeneralTabSegments: UIViewRepresentable {
-    /// 칸 글자입니다. 그림으로 그린 오류 칸과 폭을 맞추려고 시스템 기본 대신 같은 글꼴을 정해 둡니다.
-    static let font = UIFont.systemFont(ofSize: 13, weight: .semibold)
-    static let segmentPadding: CGFloat = 14
-
     let titles: [String]
     let widths: [CGFloat]
     let errors: [Bool]
     let errorColor: UIColor
+    let font: UIFont
+    let verticalPadding: CGFloat
     let isEnabled: Bool
     let selectedIndex: Int
     let onSelect: (Int) -> Void
 
-    static func width(_ title: String) -> CGFloat {
-        ceil((title as NSString).size(withAttributes: [.font: font]).width) + segmentPadding * 2
+    /// 칸 글자입니다. 시스템 세그먼트와 같은 크기의 시스템 글꼴이고, 그림으로 그린 오류 칸과 폭을 맞추려고 직접 정합니다.
+    /// 칸이 가로로 스크롤되므로 글자 크기 설정을 따라 키웁니다.
+    /// 접근성 크기에서는 한 줄 막대가 화면을 다 차지하지 않게 가장 큰 일반 크기에서 멈춥니다.
+    static func font(for dynamicTypeSize: DynamicTypeSize) -> UIFont {
+        let size = min(dynamicTypeSize, .xxxLarge)
+        return UIFontMetrics(forTextStyle: .footnote).scaledFont(
+            for: .systemFont(ofSize: 13, weight: .semibold),
+            compatibleWith: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+        )
+    }
+
+    static func width(_ title: String, font: UIFont, padding: CGFloat) -> CGFloat {
+        ceil((title as NSString).size(withAttributes: [.font: font]).width) + padding * 2
     }
 
     func makeUIView(context: Context) -> UISegmentedControl {
         let control = UISegmentedControl(items: titles)
-        control.setTitleTextAttributes([.font: Self.font], for: .normal)
-        control.setTitleTextAttributes([.font: Self.font], for: .selected)
         control.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
         return control
     }
@@ -83,11 +94,13 @@ private struct GeneralTabSegments: UIViewRepresentable {
     func updateUIView(_ control: UISegmentedControl, context: Context) {
         context.coordinator.onSelect = onSelect
         let rendered = context.coordinator.rendered
-        let current = GeneralTabRendering(errors: errors, color: errorColor)
+        let current = GeneralTabRendering(errors: errors, color: errorColor, font: font)
         if rendered != current {
+            control.setTitleTextAttributes([.font: font], for: .normal)
+            control.setTitleTextAttributes([.font: font], for: .selected)
             for (index, title) in titles.enumerated() {
                 if errors[index] {
-                    control.setImage(Self.image(title, color: errorColor), forSegmentAt: index)
+                    control.setImage(Self.image(title, color: errorColor, font: font), forSegmentAt: index)
                 } else {
                     control.setTitle(title, forSegmentAt: index)
                 }
@@ -102,7 +115,9 @@ private struct GeneralTabSegments: UIViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UISegmentedControl, context: Context) -> CGSize? {
-        CGSize(width: widths.reduce(0, +), height: uiView.intrinsicContentSize.height)
+        // 시스템 컨트롤 높이는 글자 크기를 따르지 않아 키운 글자가 잘리지 않게 글자 높이로 늘립니다.
+        let fitting = ceil(font.lineHeight) + verticalPadding * 2
+        return CGSize(width: widths.reduce(0, +), height: max(uiView.intrinsicContentSize.height, fitting))
     }
 
     func makeCoordinator() -> Coordinator {
@@ -110,7 +125,7 @@ private struct GeneralTabSegments: UIViewRepresentable {
     }
 
     /// 글자를 그린 그림입니다. 칸 그림은 시스템이 색을 입히지 않도록 원래 색으로 둡니다.
-    private static func image(_ title: String, color: UIColor) -> UIImage {
+    private static func image(_ title: String, color: UIColor, font: UIFont) -> UIImage {
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
         let text = title as NSString
         let image = UIGraphicsImageRenderer(size: text.size(withAttributes: attributes)).image { _ in
@@ -140,4 +155,5 @@ private struct GeneralTabSegments: UIViewRepresentable {
 private struct GeneralTabRendering: Equatable {
     let errors: [Bool]
     let color: UIColor
+    let font: UIFont
 }

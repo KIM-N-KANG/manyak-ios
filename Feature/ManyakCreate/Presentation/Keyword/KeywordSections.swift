@@ -430,6 +430,8 @@ struct SupportingHeaderButton: View {
             HStack(spacing: theme.spacing.hairline) {
                 Text(label)
                     .manyakTextStyle(theme.typography.labelSmall)
+                    .lineLimit(1)
+                    .fixedSize()
                 if let icon {
                     Image(icon)
                         .resizable()

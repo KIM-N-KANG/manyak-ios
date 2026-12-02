@@ -94,7 +94,7 @@ struct GeneralCreateStoreTests {
         let (store, effects) = await openedStore()
         store.send(.submit)
         #expect(await waitUntil { store.state.submission == .uncertain })
-        #expect(effects.toasts == [CreateText.text("general_editor_submit_unknown")])
+        #expect(effects.toasts.isEmpty)
         #expect(!store.state.canRegister)
         #expect(store.state.canChangeTab)
         store.send(.submit)
@@ -113,6 +113,63 @@ struct GeneralCreateStoreTests {
         #expect(await waitUntil { store.state.submission == .idle })
         #expect(effects.toasts == [CreateText.text("general_editor_upload_not_found")])
         #expect(store.state.isEditable)
+        store.send(.edit(GeneralFieldTarget(.title), "고친 제목"))
+        store.send(.saveDraft)
+        #expect(await waitUntil { drafts.savedBodies.last?.title == "고친 제목" })
+    }
+
+    @Test("등록은 진행 중인 임시 저장이 끝난 뒤 보내고 그 사이 시작한 저장은 보내지 않는다")
+    func submitWaitsForSave() async {
+        let (store, _) = await openedStore()
+        store.send(.edit(GeneralFieldTarget(.title), "다른 제목"))
+        drafts.gate.hold()
+        store.send(.saveDraft)
+        #expect(await waitUntil { drafts.savedBodies.count == 1 })
+        store.send(.submit)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(stories.registered.isEmpty)
+        drafts.gate.release()
+        #expect(await waitUntil { store.state.submission == .reviewing(submissionId: "s1") })
+        #expect(stories.registered.first?.title == "다른 제목")
+        #expect(drafts.savedBodies.count == 1)
+    }
+
+    @Test("등록을 기다리는 사이 회원이 바뀌면 결과를 남기지 않고 다시 보내지 않게 잠근다")
+    func submitMemberChanged() async {
+        let (store, effects) = await openedStore()
+        stories.gate.hold()
+        store.send(.submit)
+        #expect(await waitUntil { stories.registered.count == 1 })
+        records.memberId = "b"
+        stories.gate.release()
+        #expect(await waitUntil { store.state.submission == .uncertain })
+        #expect(records.accepted.isEmpty)
+        #expect(effects.toasts.isEmpty)
+    }
+
+    @Test("회원을 모르면 등록을 보내지 않고 알린다")
+    func submitWithoutMember() async {
+        let (store, effects) = await openedStore()
+        records.memberId = nil
+        store.send(.submit)
+        #expect(await waitUntil { effects.toasts == [CreateText.text("general_editor_register_failed")] })
+        #expect(stories.registered.isEmpty)
+        #expect(store.state.submission == .idle)
+        #expect(analytics.names.last == "client_generalCreate_registerError_shown")
+    }
+
+    @Test("수동 저장 중에 백그라운드로 가도 수동 저장의 결과 알림을 지킨다")
+    func backgroundKeepsManualSave() async {
+        let (store, effects) = await openedStore()
+        store.send(.edit(GeneralFieldTarget(.title), "다른 제목"))
+        drafts.gate.hold()
+        store.send(.saveDraft)
+        #expect(await waitUntil { drafts.savedBodies.count == 1 })
+        store.send(.enteredBackground)
+        drafts.gate.release()
+        #expect(await waitUntil { store.state.draftSave.status == .saved })
+        #expect(effects.toasts == [DraftSaveNotice.saved.text])
+        #expect(drafts.savedBodies.count == 1)
     }
 
     @Test("접수를 남기지 못하면 두 번 더 시도한 뒤 남기기만 다시 시도할 수 있다")
@@ -126,7 +183,7 @@ struct GeneralCreateStoreTests {
         }
         #expect(await waitUntil { store.state.submission == .acceptanceFailed(submissionId: "s1") })
         #expect(records.recordCalls == 3)
-        #expect(effects.toasts == [CreateText.text("general_editor_draft_failed")])
+        #expect(effects.toasts.isEmpty)
         store.send(.retryAcceptance)
         #expect(await waitUntil { store.state.submission == .reviewing(submissionId: "s1") })
         #expect(records.recordCalls == 4)
@@ -255,6 +312,28 @@ struct GeneralCreateStoreTests {
         #expect(store.state.pendingRemoval == nil)
     }
 
+    @Test("열어 둔 초안이 다른 곳에서 지워졌으면 같은 ID로 새로 쓰고, 멈춘 뒤에는 보내지 않는다")
+    func saverRecreatesAndSuspends() async {
+        let saver = GeneralDraftSaver(draftId: "d1", requests: drafts)
+        saver.opened(Self.validForm, version: 3)
+        var form = Self.validForm
+        form.title = "다른 제목"
+        drafts.saveResults = [.failure(.server(status: 400, code: "INVALID_REQUEST", requestId: nil))]
+        drafts.detail = .failure(.server(status: 404, code: "DRAFT_NOT_FOUND", requestId: nil))
+        #expect(await saver.save(form) == .saved(serverDraftVersion: 12))
+        #expect(drafts.savedBodies.map(\.baseVersion) == [3, nil])
+        #expect(await saver.save(form) == .saved(serverDraftVersion: 12))
+        #expect(drafts.savedBodies.count == 2)
+        await saver.suspend()
+        form.title = "또 다른 제목"
+        #expect(await saver.save(form) == .failed(.general))
+        #expect(await saver.save(form) { false } == .failed(.general))
+        #expect(drafts.savedBodies.count == 2)
+        saver.resume()
+        #expect(await saver.save(form) { false } == .failed(.general))
+        #expect(await saver.save(form) == .saved(serverDraftVersion: 13))
+    }
+
     static let validForm: GeneralStoryForm = {
         var form = GeneralStoryForm()
         form.title = "노선도에 없는 역"
@@ -294,6 +373,8 @@ final class FakeGeneralDrafts: GeneralDraftRequests {
     }
 
     private let state = Mutex(State())
+    /// 저장 응답을 붙잡아 둡니다.
+    let gate = FakeGate()
     var detail: DomainResult<GeneralDraftDetail> {
         get { state.withLock { $0.detail } }
         set { state.withLock { $0.detail = newValue } }
@@ -314,10 +395,10 @@ final class FakeGeneralDrafts: GeneralDraftRequests {
 
     func saveGeneralDraft(id: String, body: GeneralDraftSaveBody) async throws(CancellationError) -> DomainResult<Int64>
     {
-        state.withLock { state in
-            state.savedBodies.append(body)
-            return state.saveResults.isEmpty
-                ? .success(Int64(state.savedBodies.count) + 10) : state.saveResults.removeFirst()
+        state.withLock { $0.savedBodies.append(body) }
+        await gate.pass()
+        return state.withLock { state in
+            state.saveResults.isEmpty ? .success(Int64(state.savedBodies.count) + 10) : state.saveResults.removeFirst()
         }
     }
 }
@@ -333,6 +414,8 @@ final class FakeGeneralStories: GeneralStoryRequests {
     }
 
     private let state = Mutex(State())
+    /// 등록 응답을 붙잡아 둡니다.
+    let gate = FakeGate()
     var presignResult: DomainResult<ImagePresign> {
         get { state.withLock { $0.presignResult } }
         set { state.withLock { $0.presignResult = newValue } }
@@ -357,10 +440,72 @@ final class FakeGeneralStories: GeneralStoryRequests {
     }
 
     func register(_ request: GeneralStoryRequest) async throws(CancellationError) -> DomainResult<String> {
-        state.withLock { state in
-            state.registered.append(request)
-            return state.registerResult
+        state.withLock { $0.registered.append(request) }
+        await gate.pass()
+        return registerResult
+    }
+}
+
+/// 붙잡은 동안 지나가려는 호출을 세워 두는 문입니다.
+final class FakeGate: Sendable {
+    private struct State {
+        var isHeld = false
+        var waiters: [CheckedContinuation<Void, Never>] = []
+    }
+
+    private let state = Mutex(State())
+
+    func hold() {
+        state.withLock { $0.isHeld = true }
+    }
+
+    func release() {
+        let waiters = state.withLock { state in
+            state.isHeld = false
+            defer { state.waiters = [] }
+            return state.waiters
         }
+        for waiter in waiters { waiter.resume() }
+    }
+
+    func pass() async {
+        await withCheckedContinuation { continuation in
+            let waits = state.withLock { state in
+                if state.isHeld { state.waiters.append(continuation) }
+                return state.isHeld
+            }
+            if !waits { continuation.resume() }
+        }
+    }
+}
+
+@MainActor
+@Suite("일반 제작 임시 파일")
+struct GeneralImageFilesTests {
+    @Test("올린 파일은 자리의 파일이 되고 교체, 지우기, 해제 때 지운다")
+    func lifecycle() throws {
+        var files: GeneralImageFiles? = GeneralImageFiles()
+        let first = try #require(files?.write(Data([1])))
+        let second = try #require(files?.write(Data([2])))
+        let failed = try #require(files?.write(Data([3])))
+        let kept = try #require(files?.write(Data([4])))
+        files?.adopt(first, for: .cover)
+        files?.adopt(second, for: .cover)
+        files?.discard(failed)
+        #expect(!exists(first))
+        #expect(exists(second))
+        #expect(!exists(failed))
+        files?.adopt(kept, for: .character("c1"))
+        files?.release(.character("c1"))
+        #expect(!exists(kept))
+        let pending = try #require(files?.write(Data([5])))
+        files = nil
+        #expect(!exists(second))
+        #expect(!exists(pending))
+    }
+
+    private func exists(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path)
     }
 }
 
