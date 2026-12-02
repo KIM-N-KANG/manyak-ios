@@ -64,6 +64,8 @@ struct ChatAnchorItemTests {
         #expect(await waitUntil { store.state.anchorItemId == "generation" })
         #expect(store.state.transcript.last?.id == "generation")
 
+        // 진행 블록은 요청보다 먼저 생기므로 요청이 나간 뒤에 끝냅니다.
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
         streams.calls.resolve(.success(.completed))
         #expect(await waitUntil { details.calls.waitingCount == 1 })
         details.calls.resolve(.success(chatDetail(turns: [turn(1), turn(2)])))
