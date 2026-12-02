@@ -74,11 +74,11 @@ struct PersonaFormContent: View {
     }
 
     private var form: some View {
-        MyFormScrollView {
+        ManyakFormScrollView {
             VStack(alignment: .leading, spacing: theme.spacing.block) {
                 headline
                 basicInfo
-                MyTextField(
+                ManyakFormTextField(
                     label: MyText.personaFeature,
                     text: state.feature,
                     placeholder: MyText.personaFeaturePlaceholder,
@@ -86,7 +86,7 @@ struct PersonaFormContent: View {
                     message: state.errors.feature
                         ? .error(MyText.personaErrorFeature) : .hint(MyText.personaFeatureHint),
                     isEnabled: !state.isSubmitting,
-                    options: MyTextField.Options(isSingleLine: false),
+                    options: ManyakFormTextField.Options(isSingleLine: false),
                     limited: PersonaFormStore.limitedFeature,
                     onChange: onFeature,
                     minimumLines: 5
@@ -163,7 +163,7 @@ struct PersonaFormContent: View {
     }
 
     private var nameField: some View {
-        MyTextField(
+        ManyakFormTextField(
             label: MyText.personaName,
             text: state.name,
             placeholder: MyText.personaNamePlaceholder,

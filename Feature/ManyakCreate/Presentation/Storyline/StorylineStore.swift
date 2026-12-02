@@ -69,8 +69,11 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
 
     /// 마지막으로 보낸 요청입니다. 실패 뒤 다시 만들기는 이것을 그대로 다시 보냅니다.
     private var lastCommand: StorylineGenerationCommand?
-    /// 보여 주는 결과와 그 결과를 만든 요청, 진행입니다.
-    private var result: StorylineSessionResult?
+    /// 보여 주는 결과와 그 결과를 만든 요청, 진행입니다. 추가 정보 단계도 같은 진행을 바꾸므로 세션에 하나만 둡니다.
+    private var result: StorylineSessionResult? {
+        get { sessions.storylines(draftId: draftId) }
+        set { sessions.updateStorylines(newValue, draftId: draftId) }
+    }
     /// 결과를 기다리는 요청입니다. 있으면 화면이 보이는 동안 복구 조회합니다.
     private var recoveryTarget: StorylineGenerationCommand?
     private var isGenerating = false
@@ -166,9 +169,8 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
             start(command)
             return
         }
-        if !resume, let kept = sessions.storylines {
-            // 화면을 다시 만들었어도 세션의 결과가 있으면 그것을 씁니다.
-            result = kept
+        if let kept = result {
+            // 화면을 다시 만들었거나 위의 추가 정보 단계가 먼저 기록을 읽었으면 세션의 결과를 씁니다.
             lastCommand = kept.command
             dispatch(.generated(kept.generation, activeIndex: kept.progress.activeStorylineIndex))
             return
@@ -190,11 +192,13 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         case .result(let generation, let command, let progress, let version):
             sessions.serverDraftVersion = version
             lastCommand = command
-            let index = min(max(progress.activeStorylineIndex, 0), max(generation.storylines.count - 1, 0))
-            var progress = progress
-            progress.activeStorylineIndex = index
-            setResult(StorylineSessionResult(generation: generation, command: command, progress: progress))
-            output.send(.generated(generation, activeIndex: index))
+            let progress = progress.clampingActiveIndex(to: generation)
+            // 기록을 읽는 사이 위의 추가 정보 단계가 같은 기록으로 세션을 채우고 바꿨으면 그 진행을 지킵니다.
+            if result == nil {
+                result = StorylineSessionResult(generation: generation, command: command, progress: progress)
+            }
+            guard let shown = result else { return }
+            output.send(.generated(shown.generation, activeIndex: shown.progress.activeStorylineIndex))
         case nil:
             output.emit(.restartAtKeyword(draftId: draftId, notFound: resume))
         }
@@ -283,7 +287,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         desiredRatings = [:]
         syncedRatings = [:]
         let progress = (result?.progress ?? CreationProgress()).forNewStorylines()
-        setResult(StorylineSessionResult(generation: generation, command: command, progress: progress))
+        result = StorylineSessionResult(generation: generation, command: command, progress: progress)
         output.send(.generated(generation, activeIndex: 0))
         _ = await records.saveResult(
             draftId: draftId,
@@ -367,7 +371,6 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         guard let generation = result?.generation, generation.storylines.indices.contains(index) else { return }
         analytics.track(.storylineTabSelected(creationId: generation.simpleCreationId, position: index))
         result?.progress.activeStorylineIndex = index
-        syncSession()
         dispatch(.tabSelected(index))
     }
 
@@ -377,17 +380,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         let index = state.activeIndex
         analytics.track(.storylineOptionSelected(creationId: generation.simpleCreationId, position: index))
         result?.progress.selectedStorylineIndex = index
-        syncSession()
         emit(.openAdditionalInfo(draftId: draftId, storylineIndex: index))
-    }
-
-    private func setResult(_ value: StorylineSessionResult) {
-        result = value
-        syncSession()
-    }
-
-    private func syncSession() {
-        sessions.updateStorylines(result, draftId: draftId)
     }
 
     // MARK: 평가

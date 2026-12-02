@@ -3,7 +3,7 @@ import ManyakCommon
 import ManyakNetwork
 
 /// 간편 제작의 카탈로그 요청입니다. 장르, 키워드와 화풍은 토큰 없이 보냅니다.
-public struct SimpleCreationAPI: KeywordCatalogSource {
+public struct SimpleCreationAPI: KeywordCatalogSource, ArtStyleCatalogSource {
     private let client: HTTPClient
 
     public init(client: HTTPClient) {
@@ -19,6 +19,22 @@ public struct SimpleCreationAPI: KeywordCatalogSource {
         let items = query.isEmpty ? [] : [URLQueryItem(name: "query", value: query)]
         return try await client.send(HTTPRequest(.get, "stories/genres", query: items), decoding: GenreCatalogDTO.self)
             .map(\.entity)
+    }
+
+    public func artStyles() async throws(CancellationError) -> DomainResult<[ArtStyle]> {
+        try await client.send(HTTPRequest(.get, "stories/art-styles"), decoding: [ArtStyleDTO].self)
+            .map { $0.map(\.entity) }
+    }
+}
+
+/// 화풍 목록의 항목입니다. 설명은 화면에 쓰지 않습니다.
+struct ArtStyleDTO: Decodable, Sendable {
+    let code: String
+    let name: String
+    let previewImageUrl: String?
+
+    var entity: ArtStyle {
+        ArtStyle(code: code, name: name, previewImageURL: previewImageUrl.flatMap(URL.init(string:)))
     }
 }
 
