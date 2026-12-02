@@ -14,7 +14,7 @@ description: iOS 환경 분리, 검증, 서명, 버전, TestFlight와 App Store 
 - 환경은 Debug와 Release 두 구성으로 나뉩니다. 서버 주소, 평문 통신 예외, Crashlytics 수집의 구성별 값은 하네스 5-1을 따릅니다.
 - 제공자와 분석 키는 커밋하지 않는 `Config/Secrets.xcconfig`에서만 주입하고 저장소에는 예시 파일만 둡니다. 로컬 덮어쓰기는 `Config/Local.xcconfig`에 둡니다.
 - 비밀값이 비어도 빌드는 성공하고 해당 기능만 실행 시 실패합니다. 그래서 Archive 전에 Release 값 네 개가 채워졌는지 사람이 확인해야 합니다.
-- `GoogleService-Info.plist`는 커밋하는 파일입니다. Debug와 시뮬레이터 빌드는 없어도 되지만 Release 기기 빌드(Archive)는 앱 타깃의 "Crashlytics dSYM 업로드" 단계(`scripts/upload-crashlytics-symbols.sh`)가 없으면 실패시킵니다. 이 단계를 경고로 낮추거나 빼지 않습니다.
+- Release 기기 빌드의 Firebase 설정 파일 요구와 dSYM 업로드 단계(`scripts/upload-crashlytics-symbols.sh`)는 하네스 I-188을 따릅니다. 하네스 결정 없이 이 단계를 경고로 낮추거나 빼지 않습니다.
 - 키 값, 서명 자료(`*.p8`, `*.p12`, `*.mobileprovision`, `*.cer`)와 심사 계정의 자격 증명을 저장소, 문서, PR에 넣지 않습니다.
 
 ## 검증
@@ -29,7 +29,7 @@ description: iOS 환경 분리, 검증, 서명, 버전, TestFlight와 App Store 
 - 마케팅 버전은 버그 수정이면 patch, 기능 추가면 minor를 올립니다. 빌드 번호는 App Store Connect에 올릴 때마다 1 올리고 재사용하지 않습니다. 심사 반려 뒤 같은 내용을 다시 올릴 때도 올립니다.
 - 서명은 Xcode 자동 서명입니다. 인증서와 프로파일을 따로 보관하거나 저장소에 두지 않습니다.
 - 번들 ID `app.manyak`과 URL 스킴은 바꾸지 않습니다.
-- 수출 규정은 `Config/Info.plist`의 `ITSAppUsesNonExemptEncryption = false`로 신고합니다. 운영체제 밖의 암호화(CryptoKit, CommonCrypto, 직접 구현)를 쓰는 SDK나 코드를 더하면 이 값을 다시 판단합니다.
+- 수출 규정 키 `ITSAppUsesNonExemptEncryption`의 값과 다시 판단할 계기는 하네스 I-189를 따릅니다. 암호화를 쓰는 코드나 SDK를 더하는 변경에서는 그 계기에 해당하는지 확인합니다.
 
 ## 호환성과 대응
 
