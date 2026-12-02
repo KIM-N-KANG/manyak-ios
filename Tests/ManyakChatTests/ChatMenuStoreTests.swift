@@ -68,6 +68,7 @@ struct ChatMenuStoreTests {
         #expect(await waitUntil { store.state.shortage.sheet?.showsAttendance == true })
         store.send(.shortage(.claimAttendance))
         #expect(await waitUntil { menu.attendance.calls.waitingCount == 1 })
+        await store.awaitDispatchedEvents()
         #expect(store.state.shortage.sheet?.phase == .claimingAttendance)
         menu.attendance.calls.resolve(.success(.rewarded(amount: 100)))
         #expect(await waitUntil { effects.received == [.attendance(.rewarded(amount: 100))] })
@@ -82,12 +83,15 @@ struct ChatMenuStoreTests {
         let (store, _) = await opened(menu: menu)
         store.send(.menu(.openHistory))
         #expect(await waitUntil { menu.transactions.calls.waitingCount == 1 })
+        // 조회 호출은 앞서 보낸 Event가 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.menu.history?.content == .loading)
         menu.transactions.calls.resolve(.success(CreditTransactionPage(items: [], nextCursor: nil)))
         #expect(await waitUntil { if case .loaded = store.state.menu.history?.content { true } else { false } })
 
         store.send(.menu(.history(.refresh)))
         #expect(await waitUntil { menu.transactions.calls.waitingCount == 1 })
+        await store.awaitDispatchedEvents()
         #expect(store.state.menu.historyRefreshCount == 1)
 
         store.send(.menu(.closeHistory))
@@ -96,6 +100,7 @@ struct ChatMenuStoreTests {
 
         store.send(.menu(.openHistory))
         #expect(await waitUntil { menu.transactions.calls.waitingCount == 1 })
+        await store.awaitDispatchedEvents()
         #expect(menu.transactions.cursors == [nil, nil, nil])
         #expect(store.state.menu.history?.content == .loading)
     }

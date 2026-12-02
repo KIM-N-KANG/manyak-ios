@@ -105,8 +105,9 @@ struct ChatAnchorItemTests {
         }
         _ = await waitUntil { store.state.composer.hasInput }
         store.send(.send)
-        // 진행 블록은 요청보다 먼저 생기므로 요청이 나간 뒤에 끝내도록 기다립니다.
         _ = await waitUntil { streams.calls.waitingCount == 1 }
+        // 진행 블록을 여는 Event는 요청이 나간 뒤에 반영될 수 있습니다.
+        await store.awaitDispatchedEvents()
         return store
     }
 }

@@ -16,6 +16,9 @@
     /// 모델은 라이트 20(할인 `-chatPreviewPromotion <가격>`), 오로라 50이고 이미지 비용은 10입니다. 체험은 턴 3회 가운데
     /// `-chatPreviewTrialsUsed <횟수>`(기본 3, 다 씀)를 썼고 이미지 체험은 다 썼습니다. `-chatPreviewSettingsFails YES`면 응답 설정 저장이
     /// 1초 뒤 실패합니다. 기기 누적 이어쓰기는 1회에서 시작해 `-debugChatSend`로 한 번 보내면 실시간 이미지 안내가 열립니다.
+    /// `-chatPreviewImages YES`면 프롤로그에 장면 이미지, 마지막 턴에 인물 이미지를 두고 응답 조각 세 번째 뒤에 인물 이미지가
+    /// 도착합니다. `-debugChatImageViewer <scene|character|streamed>`는 그 그림의 뷰어를 누르기 없이 엽니다(`streamed`는
+    /// 진행 조각의 이미지가 도착한 뒤). 누른 자리가 없어 시스템 기본 확대로 열립니다.
     public struct ChatRoomPreview: View {
         @State private var store: ChatRoomStore
 
@@ -28,7 +31,8 @@
             let room = PreviewRoom(
                 turns: turns,
                 generating: defaults.string(forKey: "chatPreviewGenerating"),
-                endingTurn: defaults.integer(forKey: "chatPreviewEndingTurn")
+                endingTurn: defaults.integer(forKey: "chatPreviewEndingTurn"),
+                images: defaults.bool(forKey: "chatPreviewImages")
             )
             _store = State(
                 wrappedValue: ChatRoomStore(
@@ -38,7 +42,8 @@
                     streams: PreviewStreams(
                         room: room,
                         tokens: tokens,
-                        fails: defaults.bool(forKey: "chatPreviewFails")
+                        fails: defaults.bool(forKey: "chatPreviewFails"),
+                        images: defaults.bool(forKey: "chatPreviewImages")
                     ),
                     choices: room,
                     preferences: PreviewPreferences(),
@@ -74,20 +79,50 @@
             NavigationStack {
                 ChatRoomScreen(store: store) { _ in }
             }
+            .task { await openViewerIfRequested() }
+        }
+
+        private func openViewerIfRequested() async {
+            guard let target = UserDefaults.standard.string(forKey: "debugChatImageViewer") else { return }
+            let marker: (String, Bool)? =
+                switch target {
+                case "scene": (PreviewRoom.sceneImage, false)
+                case "character": (PreviewRoom.characterImage, true)
+                case "streamed": (PreviewRoom.streamedImage, true)
+                default: nil
+                }
+            guard let (string, isCharacter) = marker, let url = URL(string: string) else { return }
+            while !store.state.showsImage(url) {
+                do {
+                    try await Task.sleep(for: .milliseconds(100))
+                } catch {
+                    return
+                }
+            }
+            store.send(.openImage(url, isCharacter: isCharacter))
         }
     }
 
     /// 방의 확정 상세입니다. 응답을 확정하면 턴을 하나 더합니다.
     private final class PreviewRoom: ChatDetailSource, ChatChoicesGenerating, ChatModelSource {
         static let chatId = "preview"
+        private static let storyImages =
+            "https://dev-cdn.manyak.app/characters/originals/cca6358a-0ef3-4709-88d1-100b9faeeca8/"
+        static let sceneImage =
+            "https://dev-cdn.manyak.app/scenes/originals/cca6358a-0ef3-4709-88d1-100b9faeeca8/"
+            + "01-프롤로그1-막차의빈자리_378b6ed5.webp"
+        static let characterImage = storyImages + "서지안_3ec18b5c.webp"
+        static let streamedImage = storyImages + "차민재_22758acf.webp"
         private static let reply =
             "검사장은 한순간 숨소리조차 사라진 듯 *조용해졌다.* 서린은 천천히 고개를 들어 문 쪽을 바라보았다. "
             + "**\"누가 왔어?\"** 낮게 깔린 목소리가 복도 끝까지 번졌다. "
 
         private let turns: Mutex<[ChatTurn]>
         private let generating: Mutex<GeneratingTurn?>
+        private let images: Bool
 
-        init(turns count: Int, generating kind: String?, endingTurn: Int) {
+        init(turns count: Int, generating kind: String?, endingTurn: Int, images: Bool) {
+            self.images = images
             let last = count > 0 ? Int64(count) : nil
             let resumed: GeneratingTurn? =
                 switch kind {
@@ -103,7 +138,9 @@
                     ChatTurn(
                         id: Int64(index + 1),
                         userInput: "\(index + 1)번째 입력. 조심스럽게 주변을 둘러본다",
-                        aiOutput: String(repeating: Self.reply, count: 3),
+                        aiOutput: (images && index + 1 == count
+                            ? "[[\(Self.characterImage)]]\n\n서지안: \"왔어?\"\n\n" : "")
+                            + String(repeating: Self.reply, count: 3),
                         choices: ["문을 연다", "숨을 죽인다", "서린을 부른다"],
                         reachedEnding: index + 1 == endingTurn ? "다시 열린 0호선" : nil
                     )
@@ -117,7 +154,7 @@
                     id: Self.chatId,
                     storyId: "preview-story",
                     storyTitle: "0호선",
-                    prologue: String(repeating: Self.reply, count: 2),
+                    prologue: (images ? "[[\(Self.sceneImage)]]\n\n" : "") + String(repeating: Self.reply, count: 2),
                     turns: turns.withLock { $0 },
                     suggestedInputs: ["문을 연다", "숨을 죽인다"],
                     generatingTurn: generating.withLock { $0 },
@@ -207,6 +244,7 @@
         let room: PreviewRoom
         let tokens: Int
         let fails: Bool
+        let images: Bool
 
         func stream(
             chatId: String,
@@ -225,21 +263,32 @@
             let pieces = (0..<max(1, tokens)).map { index in
                 (index == 0 ? "" : index.isMultiple(of: 5) ? "\n\n" : " ") + "어둠 속에서 무언가 움직였다."
             }
-            for piece in pieces {
+            // 이미지는 세 번째 조각 뒤에 도착하고, 확정 본문에는 같은 자리에 저장 마커로 남습니다.
+            let imageAfter = images && pieces.count > 3 ? 3 : nil
+            for (index, piece) in pieces.enumerated() {
                 do {
                     try await Task.sleep(for: .milliseconds(150))
                 } catch {
                     throw CancellationError()
                 }
                 await onEvent(.token(piece))
+                if index + 1 == imageAfter {
+                    await onEvent(.characterImage(name: "차민재", url: PreviewRoom.streamedImage))
+                }
             }
             if fails { return .failed }
+            var output = pieces.joined()
+            if let imageAfter {
+                let head = pieces.prefix(imageAfter).joined()
+                let tail = pieces.dropFirst(imageAfter).joined().trimmingCharacters(in: .whitespacesAndNewlines)
+                output = head + "\n\n[[\(PreviewRoom.streamedImage)]]\n\n차민재: " + tail
+            }
             if let regenerating {
-                room.replace(turnId: regenerating, aiOutput: pieces.joined())
+                room.replace(turnId: regenerating, aiOutput: output)
             } else if let userInput {
-                room.confirm(userInput: userInput, aiOutput: pieces.joined())
+                room.confirm(userInput: userInput, aiOutput: output)
             } else {
-                room.confirmResumed(aiOutput: pieces.joined())
+                room.confirmResumed(aiOutput: output)
             }
             return .completed
         }
