@@ -10,6 +10,8 @@ public struct ChatPreferencesStore: ChatDevicePreferences, @unchecked Sendable {
     static let choicesKey = "chat_choices_enabled"
     static let realtimeImageKey = "chat_realtime_image_enabled"
     static let completedTurnCountKey = "chat_completed_turn_count"
+    static let tourSeenKey = "chat_tour_seen"
+    static let choicesHintSeenKey = "chat_choices_hint_seen"
     /// 안내 판정은 2회 순간 한 번이라 그 너머는 세지 않습니다.
     static let completedTurnCountCap = 3
 
@@ -49,5 +51,21 @@ public struct ChatPreferencesStore: ChatDevicePreferences, @unchecked Sendable {
         let next = min(defaults.integer(forKey: Self.completedTurnCountKey) + 1, Self.completedTurnCountCap)
         defaults.set(next, forKey: Self.completedTurnCountKey)
         return next
+    }
+
+    public var tourSeen: Bool {
+        defaults.bool(forKey: Self.tourSeenKey)
+    }
+
+    public func markTourSeen() {
+        defaults.set(true, forKey: Self.tourSeenKey)
+    }
+
+    public var choicesHintSeen: Bool {
+        defaults.bool(forKey: Self.choicesHintSeenKey)
+    }
+
+    public func markChoicesHintSeen() {
+        defaults.set(true, forKey: Self.choicesHintSeenKey)
     }
 }

@@ -30,4 +30,17 @@ struct ChatSettingsDataTests {
         #expect((1...4).map { _ in store.recordCompletedTurn() } == [1, 2, 3, 3])
         #expect(defaults.integer(forKey: "chat_completed_turn_count") == 3)
     }
+
+    @Test("투어와 추천 안내 기록은 Android와 같은 키로 기기 suite에 남고 없으면 아직 보지 않은 기기다")
+    func guideRecordsUseAndroidKeys() throws {
+        let suite = "chat-settings-tests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = ChatPreferencesStore(defaults: defaults)
+        #expect(!store.tourSeen && !store.choicesHintSeen)
+        store.markTourSeen()
+        store.markChoicesHintSeen()
+        #expect(store.tourSeen && store.choicesHintSeen)
+        #expect(defaults.bool(forKey: "chat_tour_seen") && defaults.bool(forKey: "chat_choices_hint_seen"))
+    }
 }

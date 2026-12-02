@@ -210,6 +210,7 @@ struct ChatEditStoreTests {
         let (store, _) = await opened(chatDetail(turns: [turn(1), turn(2), turn(3)], generating: generating))
         #expect(await waitUntil { streams.calls.waitingCount == 1 })
         #expect(streams.requests == [.reconnect(generationId: "g9")])
+        await store.awaitDispatchedEvents()
         #expect(store.state.generation?.kind == .edit(turnId: 2))
         #expect(turnIds(store.state.transcript) == ["turn-1", "generation"])
     }

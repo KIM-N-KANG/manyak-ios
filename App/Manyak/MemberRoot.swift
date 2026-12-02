@@ -84,7 +84,7 @@ private struct StoryOnboardingRoot: View {
         _store = State(
             initialValue: StoryOnboardingStore(
                 stories: services.storyLists,
-                chats: ChatStartAPI(client: services.authorizedClient),
+                chats: ChatStartAPI(client: services.authorizedClient, listChanges: services.chatListChanges),
                 analytics: services.analytics,
                 clock: services.clock
             )

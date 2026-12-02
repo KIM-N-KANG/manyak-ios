@@ -218,11 +218,11 @@ extension ChatRoomStore {
 }
 
 extension ChatRoomState {
-    /// 설정 시트 말고 방 위에 시트, 알림창이나 이미지 뷰어가 떠 있습니다. 다른 시트를 겹쳐 열지 않습니다.
+    /// 설정 시트 말고 방 위에 시트, 알림창, 이미지 뷰어나 투어가 떠 있습니다. 다른 시트를 겹쳐 열지 않습니다.
     var hasOtherPresentation: Bool {
         shortage.isPresented || report.isPresented || menu.isPresented || menu.history != nil
             || menu.isDeleteConfirmPresented || menu.isDeleting || pendingTurnConfirmation != nil
-            || pendingFill != nil || pendingBlockRemoval != nil || imageViewerURL != nil
+            || pendingFill != nil || pendingBlockRemoval != nil || imageViewerURL != nil || tour != nil
     }
 }
 

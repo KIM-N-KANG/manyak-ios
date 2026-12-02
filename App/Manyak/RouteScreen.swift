@@ -143,7 +143,7 @@ struct RouteScreen: View {
                     deletion: StoryDeletionAPI(client: services.authorizedClient),
                     reports: services.reportSubmitter,
                     personas: services.personas,
-                    chats: ChatStartAPI(client: services.authorizedClient),
+                    chats: ChatStartAPI(client: services.authorizedClient, listChanges: services.chatListChanges),
                     analytics: services.analytics,
                     clock: services.clock
                 ),
@@ -176,17 +176,21 @@ struct RouteScreen: View {
             ChatRoomRoute(
                 store: ChatRoomStore(
                     chatId: chatId,
-                    details: ChatRoomAPI(client: services.authorizedClient),
-                    models: ChatRoomAPI(client: services.authorizedClient),
-                    streams: ChatStreamAPI(client: services.authorizedClient, clock: services.clock),
-                    choices: ChatRoomAPI(client: services.authorizedClient),
+                    details: ChatRoomAPI(client: services.authorizedClient, listChanges: services.chatListChanges),
+                    models: ChatRoomAPI(client: services.authorizedClient, listChanges: services.chatListChanges),
+                    streams: ChatStreamAPI(
+                        client: services.authorizedClient,
+                        clock: services.clock,
+                        listChanges: services.chatListChanges
+                    ),
+                    choices: ChatRoomAPI(client: services.authorizedClient, listChanges: services.chatListChanges),
                     preferences: services.chatPreferences,
                     trials: services.trials,
                     credits: services.memberProfiles,
                     policies: services.creditPolicy,
                     menu: ChatRoomMenuServices(
-                        actions: ChatRoomAPI(client: services.authorizedClient),
-                        starter: ChatStartAPI(client: services.authorizedClient),
+                        actions: ChatRoomAPI(client: services.authorizedClient, listChanges: services.chatListChanges),
+                        starter: ChatStartAPI(client: services.authorizedClient, listChanges: services.chatListChanges),
                         attendance: CreditAPI(client: services.authorizedClient),
                         transactions: CreditAPI(client: services.authorizedClient),
                         reports: services.reportSubmitter,

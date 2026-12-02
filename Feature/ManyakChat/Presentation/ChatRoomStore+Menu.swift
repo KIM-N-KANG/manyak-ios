@@ -127,6 +127,8 @@ extension ChatRoomStore {
             report.handle(intent, state: state.report, store: self) { .report($0) }
         case .dismissForExternalEntry:
             await dismissForExternalEntry()
+        case .tour(let intent):
+            await handleTour(intent)
         default:
             break
         }
@@ -299,5 +301,6 @@ extension ChatRoomStore {
         }
         if state.menu.isDeleteConfirmPresented { dispatch(.menu(.deleteConfirmationChanged(false))) }
         if state.settings.sheet != nil { dispatch(.settings(.sheetChanged(nil))) }
+        dismissTourForExternalEntry()
     }
 }
