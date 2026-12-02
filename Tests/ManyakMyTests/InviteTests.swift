@@ -172,6 +172,8 @@ struct InviteStoreTests {
         requests.redemptions.finish(.success(InviteRedemption(amount: 2_000)))
 
         #expect(await waitUntil { effects.received == [.redeemed(amount: 2_000)] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.redeem.code.isEmpty)
         #expect(await waitUntil { profiles.refreshCount == 1 })
         #expect(

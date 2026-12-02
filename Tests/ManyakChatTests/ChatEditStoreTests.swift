@@ -99,6 +99,8 @@ struct ChatEditStoreTests {
         // Intent는 차례로 처리하므로 뒤에 보낸 안내가 오면 앞의 보내기 처리도 끝났습니다.
         store.send(.composer(.lockedInputTapped))
         #expect(await waitUntil { effects.received == [.inputLocked] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.pendingTurnConfirmation == nil)
         #expect(store.state.editing?.draft == " 입력 1\n")
     }
@@ -162,6 +164,8 @@ struct ChatEditStoreTests {
         #expect(await waitUntil { details.calls.waitingCount == 1 })
         details.calls.resolve(.success(Self.threeTurns))
         #expect(await waitUntil { effects.received == [.streamFailed] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(!store.state.isGenerating)
         #expect(store.state.editing == ChatTurnEditing(turnId: 1, draft: "  고친 입력 "))
         #expect(turnIds(store.state.transcript) == ["turn-1", "response-1", "turn-2", "turn-3"])
@@ -200,6 +204,8 @@ struct ChatEditStoreTests {
         #expect(await waitUntil { details.calls.waitingCount == 1 })
         details.calls.resolve(.success(Self.threeTurns))
         #expect(await waitUntil { effects.received == [.streamFailed] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.editing?.turnId == 1)
         #expect(store.state.transcript.contains(.editor(turn(1))))
     }
@@ -236,6 +242,8 @@ struct ChatEditStoreTests {
         store.send(.turn(.editDraft(turnId: 1, text: "늦게 온 입력")))
         store.send(.composer(.lockedInputTapped))
         #expect(await waitUntil { effects.received == [.inputLocked] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.editing == ChatTurnEditing(turnId: 2, draft: "입력 2"))
     }
 

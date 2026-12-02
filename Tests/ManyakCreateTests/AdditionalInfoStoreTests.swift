@@ -191,6 +191,8 @@ struct AdditionalInfoStoreTests {
         store.send(.complete)
 
         #expect(await waitUntil { effects.received == [.completionFailed] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(!store.state.isSubmitting)
         #expect(completions.sentCommands.isEmpty)
         #expect(analytics.names.contains("client_storyCreate_completeError_shown"))
@@ -243,6 +245,8 @@ struct AdditionalInfoStoreTests {
         store.send(.reselect)
 
         #expect(await waitUntil { effects.received == [.returnToStoryline] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(!store.state.isReselectConfirmationPresented)
         #expect(progress == CreationProgress(artStyle: "ANIME", visibility: "PRIVATE"))
         #expect(analytics.names.last == "client_storyCreate_backToStorylineButton_clicked")
@@ -310,6 +314,8 @@ struct AdditionalInfoStoreTests {
         let (store, effects) = makeStore()
         store.send(.appeared)
         #expect(await waitUntil { effects.received == [.returnToStoryline] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.phase == .restoring)
 
         sessions.updateStorylines(

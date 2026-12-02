@@ -115,6 +115,8 @@ struct StoryDetailStoreTests {
         #expect(store.state.isStartSheetPresented)
         chats.calls.resolve(.success("chat-1"))
         #expect(await waitUntil { effects.received == [.openChat(chatId: "chat-1")] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(!store.state.isStartSheetPresented)
         #expect(chats.requests == [.init(storyId: "story-1", startSettingId: "set-2", personaId: "p2")])
         #expect(analytics.names.contains("client_storyDetail_chatStartButton_clicked"))
@@ -162,6 +164,8 @@ struct StoryDetailStoreTests {
         #expect(await waitUntil { chats.calls.waitingCount == 1 })
         chats.calls.resolve(.failure(.network))
         #expect(await waitUntil { effects.received == [.chatStartFailed] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.isStartSheetPresented)
         #expect(!store.state.isStartingChat)
         #expect(chats.requests.first?.personaId == nil)
@@ -267,6 +271,8 @@ struct StoryDetailStoreTests {
         #expect(await waitUntil { deletion.calls.waitingCount == 1 && store.state.isDeleting })
         deletion.calls.resolve(.failure(.network))
         #expect(await waitUntil { effects.received == [.deleteFailed] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(!store.state.isDeleteConfirmPresented)
         #expect(!store.state.isDeleting)
 
@@ -278,6 +284,8 @@ struct StoryDetailStoreTests {
         store.send(.chooseOption(.report))
         deletion.calls.resolve(.success(()))
         #expect(await waitUntil { effects.received == [.deleteFailed, .deleted] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(!store.state.report.isPresented)
         #expect(analytics.names.last == "client_storyDetail_story_deleted")
     }

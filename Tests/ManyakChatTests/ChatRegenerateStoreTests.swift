@@ -112,6 +112,8 @@ struct ChatRegenerateStoreTests {
         store.send(.turn(.regenerate(turnId: 2)))
         store.send(.composer(.lockedInputTapped))
         #expect(await waitUntil { effects.received == [.inputLocked] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.pendingTurnConfirmation == nil)
         #expect(streams.requests.count == 1)
     }
@@ -174,6 +176,8 @@ struct ChatRegenerateStoreTests {
         #expect(await waitUntil { details.calls.waitingCount == 1 })
         details.calls.resolve(.success(chatDetail(turns: [turn(1), turn(2)])))
         #expect(await waitUntil { effects.received == [.streamFailed] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(!store.state.isGenerating)
         #expect(store.state.detail?.turns.last == turn(2))
         #expect(store.state.transcript.contains(.turn(turn(2))))

@@ -105,6 +105,8 @@ struct StoryOnboardingStoreTests {
 
         chats.calls.resolve(.success("c1"))
         #expect(await waitUntil { effects.received == [.chatStarted(storyId: "s2", chatId: "c1")] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.isStartingChat)
         store.send(.startChat)
         #expect(await waitUntil { !store.hasRunningTasks || store.runningTaskCount == 1 })
