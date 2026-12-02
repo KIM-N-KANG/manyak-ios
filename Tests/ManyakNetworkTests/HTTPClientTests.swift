@@ -73,6 +73,19 @@ struct HTTPClientHeaderTests {
         #expect(sent == Item(id: "x", createdAt: createdAt))
     }
 
+    @Test("요청별 한도가 있으면 그 시간까지 응답을 기다리고 없으면 세션 기본값을 쓴다")
+    func appliesRequestTimeout() async throws {
+        let stub = HTTPStub { _ in .init(status: 204) }
+        let client = makeClient(stub)
+
+        _ = try await client.send(HTTPRequest(.post, "stories/simple/storylines", timeout: .seconds(120)))
+        _ = try await client.send(HTTPRequest(.get, "auth/me"))
+
+        let timeouts = stub.requests.map(\.timeoutInterval)
+        #expect(timeouts.first == 120)
+        #expect(timeouts.last != 120)
+    }
+
     @Test("Info.plist에서 기준 주소와 마케팅 버전을 읽는다")
     func readsConfigurationFromInfoDictionary() throws {
         let configuration = try #require(

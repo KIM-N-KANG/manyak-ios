@@ -95,6 +95,9 @@ public struct HTTPClient: Sendable {
 
         var urlRequest = URLRequest(url: url)
         urlRequest.httpMethod = request.method.rawValue
+        if let timeout = request.timeout {
+            urlRequest.timeoutInterval = timeout / .seconds(1)
+        }
         for (name, value) in request.headers {
             urlRequest.setValue(value, forHTTPHeaderField: name)
         }

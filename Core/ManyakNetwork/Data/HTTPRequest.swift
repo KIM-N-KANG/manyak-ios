@@ -20,6 +20,8 @@ public struct HTTPRequest: Sendable {
     public var headers: [String: String]
     /// JSON으로 보낼 본문입니다.
     public var body: (any Encodable & Sendable)?
+    /// 응답을 기다리는 한도입니다. 없으면 세션 구성의 기본값입니다. 서버가 오래 처리하는 요청만 늘립니다.
+    public var timeout: Duration?
     /// 오류 상태의 변환입니다. 기본 변환과 다르게 해석해야 하는 요청만 바꿉니다.
     public var mapError: @Sendable (HTTPErrorResponse) -> DomainError
 
@@ -29,6 +31,7 @@ public struct HTTPRequest: Sendable {
         query: [URLQueryItem] = [],
         headers: [String: String] = [:],
         body: (any Encodable & Sendable)? = nil,
+        timeout: Duration? = nil,
         mapError: @escaping @Sendable (HTTPErrorResponse) -> DomainError = \.defaultError
     ) {
         self.method = method
@@ -36,6 +39,7 @@ public struct HTTPRequest: Sendable {
         self.query = query
         self.headers = headers
         self.body = body
+        self.timeout = timeout
         self.mapError = mapError
     }
 }

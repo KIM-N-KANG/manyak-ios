@@ -203,6 +203,22 @@ struct RouteScreen: View {
                 onOpenStoryline: { navigator.replaceTop(.createStoryline(draftId: $0, resume: false)) },
                 onClose: { navigator.returnToRoot(.studio, .createMethod) }
             )
+        case .createStoryline(let draftId, let resume):
+            StorylineScreen(
+                store: StorylineStore(
+                    draftId: draftId,
+                    resume: resume,
+                    requests: StorylineAPI(client: services.authorizedClient),
+                    progress: services.creationProgress,
+                    catalog: SimpleCreationAPI(client: services.httpClient),
+                    sessions: services.creationSessions,
+                    analytics: services.analytics,
+                    clock: services.clock
+                ),
+                onOpenAdditionalInfo: { navigator.push(.createAdditionalInfo(draftId: $0, storylineIndex: $1)) },
+                onRestartAtKeyword: { navigator.replaceTop(.createKeyword(draftId: $0, resume: false)) },
+                onClose: { navigator.returnToRoot(.studio, .createMethod) }
+            )
         default:
             RoutePlaceholder()
         }
