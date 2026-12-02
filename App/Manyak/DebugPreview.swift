@@ -1,4 +1,5 @@
 #if DEBUG
+    import ManyakChat
     import ManyakDesignSystem
     import ManyakMy
     import ManyakNotification
@@ -22,6 +23,7 @@
         case toast
         case storyReport
         case sheets
+        case chatRoom
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -42,6 +44,7 @@
             case .toast: ToastPreview()
             case .storyReport: StoryReportSheetPreview()
             case .sheets: SheetsPreview()
+            case .chatRoom: ChatRoomPreview()
             }
         }
     }
