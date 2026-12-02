@@ -137,6 +137,15 @@ public struct ChatRoomScreen: View {
                         }
                         store.send(.send)
                     }
+                    // `-debugChatRegenerate <ask|confirm>`은 마지막 턴의 다시 생성을 눌러 확인 창을 열고, confirm이면 확정까지 합니다.
+                    if hasDetail, !Self.debugChatSendUsed,
+                        let mode = UserDefaults.standard.string(forKey: "debugChatRegenerate"),
+                        let turnId = store.state.regenerableTurnId
+                    {
+                        Self.debugChatSendUsed = true
+                        store.send(.turn(.regenerate(turnId: turnId)))
+                        if mode == "confirm" { store.send(.turn(.confirm(.regenerate(turnId: turnId)))) }
+                    }
                 #endif
             }
     }
