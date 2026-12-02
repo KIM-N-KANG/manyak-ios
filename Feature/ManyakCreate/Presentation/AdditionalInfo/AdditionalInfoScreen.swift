@@ -9,6 +9,7 @@ import SwiftUI
 public struct AdditionalInfoScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.manyakToast) private var toast
     @State private var store: AdditionalInfoStore
     @State private var isStorylineExpanded = false
     @FocusState private var focusedInput: AnyHashable?
@@ -49,7 +50,16 @@ public struct AdditionalInfoScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(theme.colors.surface)
-        .funnelNavigationBar(title: CreateText.text("create_title")) { store.send(.close) }
+        .funnelNavigationBar(
+            title: CreateText.text("create_title"),
+            draftSave: FunnelDraftSave(status: state.draftSave.status, isEnabled: store.canSaveDraft) {
+                store.send(.saveDraft)
+            }
+        ) { store.send(.close) }
+        .funnelDraftConflictAlert(isPresented: state.draftSave.conflictVersion != nil) {
+            store.send(.resolveDraftConflict(overwrite: $0))
+        }
+        .onEnterBackground { store.send(.enteredBackground) }
         .manyakConfirmationAlert(
             CreateText.text("create_reselect_warning_title"),
             isPresented: Binding(
@@ -68,6 +78,7 @@ public struct AdditionalInfoScreen: View {
                 switch effect {
                 case .returnToStoryline: onReturnToStoryline()
                 case .complete(let draftId): onComplete(draftId)
+                case .draftNotice(let notice): toast?.show(notice.text)
                 case .close: onClose()
                 }
             }

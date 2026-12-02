@@ -15,12 +15,16 @@ public final class SimpleCreationSessions: UserScopedStore {
     /// 생성 요청에 쓴 키워드 이름입니다. 스토리라인 단계의 선택 키워드 보기와 안내 문구가 씁니다.
     @ObservationIgnored private(set) var tagNames: [Int64: String] = [:]
     /// 보여 주는 생성 결과와 그 결과를 만든 요청, 결과 위의 진행입니다. 추가 정보 단계가 읽습니다.
-    @ObservationIgnored private(set) var storylines: StorylineSessionResult?
+    private(set) var storylines: StorylineSessionResult?
+    /// 마지막으로 기기 기록이나 서버 초안에 남은 결과와 진행입니다. 지금 값과 다르면 임시 저장할 변경이 있습니다.
+    private var savedStorylines: StorylineSessionResult?
     /// 기기 기록에 함께 쓰는 서버 초안 기준 version입니다. 새 제작은 서버에 아직 없는 서버 세션이라 0이고
     /// 기기 기록에서 이어 가면 그 행의 값입니다.
     @ObservationIgnored var serverDraftVersion: Int64? = 0
-    /// 내용 거절로 키워드 단계에 돌아갈 때 채울 입력입니다. 키워드 단계가 한 번 꺼냅니다.
-    @ObservationIgnored private var rejectedKeywords: KeywordDraftSnapshot?
+    /// 키워드 단계에 돌아갈 때 채울 입력입니다. 내용 거절이거나 이어 연 초안의 키워드입니다. 키워드 단계가 한 번 꺼냅니다.
+    @ObservationIgnored private var returningKeywords: (snapshot: KeywordDraftSnapshot, rejected: Bool)?
+    /// 앞 임시 저장입니다. 다음 저장은 이것이 끝난 뒤 그때의 입력과 version으로 보냅니다.
+    @ObservationIgnored private var lastSave: Task<Void, Never>?
 
     public init() {}
 
@@ -46,8 +50,9 @@ public final class SimpleCreationSessions: UserScopedStore {
         pendingGeneration = nil
         tagNames = [:]
         storylines = nil
+        savedStorylines = nil
         serverDraftVersion = 0
-        rejectedKeywords = nil
+        returningKeywords = nil
     }
 
     /// 퍼널을 닫았습니다. 다음에 같은 초안을 이어 가면 기기 기록에서 다시 읽습니다.
@@ -71,16 +76,96 @@ public final class SimpleCreationSessions: UserScopedStore {
         storylines = result
     }
 
+    /// 지금 결과와 진행을 이미 남은 것으로 봅니다. 기기 기록을 쓰거나 읽은 뒤 부릅니다.
+    func markStorylinesSaved(draftId: String) {
+        guard self.draftId == draftId else { return }
+        savedStorylines = storylines
+    }
+
+    /// 마지막으로 남긴 뒤 바뀐 결과나 진행이 있습니다.
+    func hasUnsavedStorylines(draftId: String) -> Bool {
+        self.draftId == draftId && storylines != nil && storylines != savedStorylines
+    }
+
     /// 거절된 요청의 선택 입력을 남깁니다.
     func rejectKeywords(_ snapshot: KeywordDraftSnapshot, draftId: String) {
         guard self.draftId == draftId else { return }
-        rejectedKeywords = snapshot
+        returningKeywords = (snapshot, true)
     }
 
-    func takeRejectedKeywords(draftId: String) -> KeywordDraftSnapshot? {
+    /// 이어 연 초안이 키워드 단계였습니다. 키워드 단계가 이 입력으로 시작합니다.
+    func restoreKeywords(_ snapshot: KeywordDraftSnapshot, draftId: String) {
+        guard self.draftId == draftId else { return }
+        returningKeywords = (snapshot, false)
+    }
+
+    func takeReturningKeywords(draftId: String) -> (snapshot: KeywordDraftSnapshot, rejected: Bool)? {
         guard self.draftId == draftId else { return nil }
-        defer { rejectedKeywords = nil }
-        return rejectedKeywords
+        defer { returningKeywords = nil }
+        return returningKeywords
+    }
+
+    // MARK: 임시 저장
+
+    /// 결과와 진행을 저장합니다. 바뀐 것이 없으면 쓰지 않고 성공으로 봅니다. `overwriting`은 충돌을 덮어쓸 서버 version입니다.
+    /// 세션이 그 사이 다른 초안으로 바뀌었으면 `nil`입니다.
+    func saveStorylines(
+        draftId: String,
+        storage: any SimpleDraftStorage,
+        overwriting: Int64? = nil
+    ) async -> DraftSaveResult? {
+        await serialized { [weak self] in
+            guard let self, self.draftId == draftId, let current = self.storylines else { return nil }
+            if let overwriting {
+                self.serverDraftVersion = overwriting
+            } else if current == self.savedStorylines {
+                return .saved(serverDraftVersion: self.serverDraftVersion)
+            }
+            let result = await storage.saveStorylines(
+                current,
+                draftId: draftId,
+                serverDraftVersion: self.serverDraftVersion
+            )
+            guard self.draftId == draftId else { return result }
+            if case .saved(let version) = result {
+                self.serverDraftVersion = version
+                self.savedStorylines = current
+            }
+            return result
+        }
+    }
+
+    /// 키워드 입력을 저장합니다. 바뀌었는지는 키워드 단계가 판단합니다.
+    func saveKeywords(
+        _ snapshot: KeywordDraftSnapshot,
+        draftId: String,
+        storage: any SimpleDraftStorage,
+        overwriting: Int64? = nil
+    ) async -> DraftSaveResult? {
+        await serialized { [weak self] in
+            guard let self, self.draftId == draftId else { return nil }
+            if let overwriting { self.serverDraftVersion = overwriting }
+            let result = await storage.saveKeywords(
+                snapshot,
+                draftId: draftId,
+                serverDraftVersion: self.serverDraftVersion
+            )
+            if self.draftId == draftId, case .saved(let version) = result { self.serverDraftVersion = version }
+            return result
+        }
+    }
+
+    /// 저장을 한 번에 하나씩 처리합니다. 화면이 사라져 부른 작업이 취소돼도 보낸 저장은 끝까지 기다립니다.
+    private func serialized(
+        _ work: @escaping @MainActor () async -> DraftSaveResult?
+    ) async -> DraftSaveResult? {
+        let previous = lastSave
+        let task = Task { @MainActor in
+            await previous?.value
+            return await work()
+        }
+        lastSave = Task { _ = await task.value }
+        return await task.value
     }
 
     /// 키워드 단계가 생성을 요청했습니다. 스토리라인 단계가 받아 보냅니다.

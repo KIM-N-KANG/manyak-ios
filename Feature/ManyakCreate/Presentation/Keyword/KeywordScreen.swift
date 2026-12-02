@@ -7,6 +7,7 @@ import SwiftUI
 /// 헤더는 뒤로 버튼 없이 닫기를 둡니다. 키보드가 열린 동안 하단 버튼을 숨깁니다.
 public struct KeywordScreen: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.manyakToast) private var toast
     @State private var store: KeywordStore
     @State private var addKeywordTarget: KeywordTarget?
     @FocusState private var focusedField: KeywordField?
@@ -22,32 +23,35 @@ public struct KeywordScreen: View {
     public var body: some View {
         let state = store.state
         VStack(spacing: 0) {
-            FunnelStepIndicator(current: 0, stepName: CreateText.text("create_step_keyword"))
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                        title
-                        Section {
-                            categoryContent(state)
-                                .padding(.bottom, theme.spacing.gutter)
-                        } header: {
-                            KeywordCategoryTabs(state: state) { store.send(.selectCategory($0)) }
-                        }
-                    }
+            switch state.draftLoad {
+            case .loading:
+                ManyakProgressView()
+                    .manyakAppearsAfterDelay()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .failed:
+                ManyakLoadFailedView(message: CreateText.text("create_draft_load_failed")) {
+                    store.send(.retryLoad)
                 }
-                .scrollDismissesKeyboard(.interactively)
-                .onChange(of: state.supporting.count) { old, new in
-                    if new > old, let last = state.supporting.last {
-                        withAnimation { proxy.scrollTo(last.id, anchor: .center) }
-                    }
-                }
+            case .ready:
+                FunnelStepIndicator(current: 0, stepName: CreateText.text("create_step_keyword"))
+                content(state)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(theme.colors.surface)
         .safeAreaInset(edge: .bottom) {
-            if focusedField == nil { footer(state) }
+            if focusedField == nil, state.draftLoad == .ready { footer(state) }
         }
-        .funnelHeader(title: CreateText.text("create_title")) { store.send(.close) }
+        .funnelHeader(
+            title: CreateText.text("create_title"),
+            draftSave: FunnelDraftSave(status: state.draftSave.status, isEnabled: state.canSaveDraft) {
+                store.send(.saveDraft)
+            }
+        ) { store.send(.close) }
+        .funnelDraftConflictAlert(isPresented: state.draftSave.conflictVersion != nil) {
+            store.send(.resolveDraftConflict(overwrite: $0))
+        }
+        .onEnterBackground { store.send(.enteredBackground) }
         .sheet(item: $addKeywordTarget) { target in
             AddKeywordSheet(category: target == .protagonist ? .protagonist : .supportingCharacter) { name in
                 store.send(.addCustom(target, name: name))
@@ -78,7 +82,31 @@ public struct KeywordScreen: View {
             for await effect in store.effects() {
                 switch effect {
                 case .openStoryline(let draftId): onOpenStoryline(draftId)
+                case .draftNotice(let notice): toast?.show(notice.text)
+                case .draftNotFound: toast?.show(CreateText.text("general_editor_draft_not_found"))
                 case .close: onClose()
+                }
+            }
+        }
+    }
+
+    private func content(_ state: KeywordState) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    title
+                    Section {
+                        categoryContent(state)
+                            .padding(.bottom, theme.spacing.gutter)
+                    } header: {
+                        KeywordCategoryTabs(state: state) { store.send(.selectCategory($0)) }
+                    }
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: state.supporting.count) { old, new in
+                if new > old, let last = state.supporting.last {
+                    withAnimation { proxy.scrollTo(last.id, anchor: .center) }
                 }
             }
         }

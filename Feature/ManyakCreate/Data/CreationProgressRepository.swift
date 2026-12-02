@@ -11,7 +11,7 @@ public final class CreationProgressRepository: CreationProgressAccess, UserScope
     public nonisolated let storeName = "creation-progress"
 
     let records: CreationRecordStore
-    private let serverDrafts: any ServerDraftList
+    let serverDrafts: any ServerDraftList
     let currentOwnerId: @MainActor () -> String?
     private var serverCache: (ownerId: String, cards: [ServerDraftCard])?
     private var subscribers: [UUID: AsyncStream<CreationProgressChange>.Continuation] = [:]

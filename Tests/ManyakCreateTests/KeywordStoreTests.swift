@@ -14,11 +14,22 @@ struct KeywordStoreTests {
     private let catalog = FakeKeywordCatalog()
     private let sessions = SimpleCreationSessions()
     private let clock = ManualClock()
+    private let server = FakeServerDrafts()
+    private let database: CreationRecordStore
+    private let repository: CreationProgressRepository
 
-    private func makeStore() -> (KeywordStore, CreateCollectedEffects<KeywordEffect>) {
+    init() throws {
+        let opened = try CreationDatabase.inMemory()
+        database = CreationRecordStore(open: { opened })
+        repository = CreationProgressRepository(records: database, serverDrafts: server, currentOwnerId: { "a" })
+    }
+
+    private func makeStore(resume: SimpleDraftResume? = nil) -> (KeywordStore, CreateCollectedEffects<KeywordEffect>) {
         let store = KeywordStore(
             draftId: "d1",
+            resume: resume,
             catalog: catalog,
+            drafts: repository,
             sessions: sessions,
             analytics: analytics,
             clock: clock

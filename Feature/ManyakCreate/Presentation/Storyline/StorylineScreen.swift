@@ -32,7 +32,7 @@ public struct StorylineScreen: View {
     public var body: some View {
         let state = store.state
         VStack(spacing: 0) {
-            if state.phase != .restoring {
+            if state.phase != .restoring, state.phase != .loadFailed {
                 FunnelStepIndicator(current: 1, stepName: CreateText.text("create_step_storyline"))
             }
             switch state.phase {
@@ -40,6 +40,10 @@ public struct StorylineScreen: View {
                 ManyakProgressView()
                     .manyakAppearsAfterDelay()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .loadFailed:
+                ManyakLoadFailedView(message: CreateText.text("create_draft_load_failed")) {
+                    store.send(.retryLoad)
+                }
             case .generating:
                 StorylineGeneratingView(delayHints: state.delayHints)
             case .loaded:
@@ -53,7 +57,16 @@ public struct StorylineScreen: View {
         .safeAreaBar(edge: .bottom, spacing: 0) {
             if state.phase == .loaded { footer(state) }
         }
-        .funnelNavigationBar(title: CreateText.text("create_title")) { store.send(.close) }
+        .funnelNavigationBar(
+            title: CreateText.text("create_title"),
+            draftSave: FunnelDraftSave(status: state.draftSave.status, isEnabled: store.canSaveDraft) {
+                store.send(.saveDraft)
+            }
+        ) { store.send(.close) }
+        .funnelDraftConflictAlert(isPresented: state.draftSave.conflictVersion != nil) {
+            store.send(.resolveDraftConflict(overwrite: $0))
+        }
+        .onEnterBackground { store.send(.enteredBackground) }
         .sheet(
             isPresented: Binding(
                 get: { store.state.keywordsSheet != nil },
@@ -80,6 +93,7 @@ public struct StorylineScreen: View {
                     if notFound { toast?.show(CreateText.text("general_editor_draft_not_found")) }
                     onRestartAtKeyword(draftId)
                 case .ratingSyncFailed: toast?.show(CreateText.text("create_storyline_rating_sync_failed"))
+                case .draftNotice(let notice): toast?.show(notice.text)
                 case .close: onClose()
                 }
             }

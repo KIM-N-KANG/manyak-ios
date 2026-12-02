@@ -200,29 +200,31 @@ struct RouteScreen: View {
             CreateMethodScreen(
                 analytics: services.analytics,
                 onSelectSimple: {
-                    navigator.push(.createKeyword(draftId: UUID().uuidString.lowercased(), resume: false))
+                    navigator.push(.createKeyword(draftId: UUID().uuidString.lowercased(), resume: nil))
                 },
                 onSelectGeneral: {
                     navigator.push(.generalCreate(draftId: UUID().uuidString.lowercased(), resume: false))
                 }
             )
-        case .createKeyword(let draftId, false):
+        case .createKeyword(let draftId, let resume):
             KeywordScreen(
                 store: KeywordStore(
                     draftId: draftId,
+                    resume: resume?.simpleDraftResume,
                     catalog: SimpleCreationAPI(client: services.httpClient),
+                    progress: services.creationProgress,
                     sessions: services.creationSessions,
                     analytics: services.analytics,
                     clock: services.clock
                 ),
-                onOpenStoryline: { navigator.replaceTop(.createStoryline(draftId: $0, resume: false)) },
+                onOpenStoryline: { navigator.replaceTop(.createStoryline(draftId: $0, resume: nil)) },
                 onClose: { navigator.returnToRoot(.studio, .createMethod) }
             )
         case .createStoryline(let draftId, let resume):
             StorylineScreen(
                 store: StorylineStore(
                     draftId: draftId,
-                    resume: resume,
+                    resume: resume?.simpleDraftResume,
                     requests: StorylineAPI(client: services.authorizedClient),
                     progress: services.creationProgress,
                     catalog: SimpleCreationAPI(client: services.httpClient),
@@ -231,7 +233,7 @@ struct RouteScreen: View {
                     clock: services.clock
                 ),
                 onOpenAdditionalInfo: { navigator.push(.createAdditionalInfo(draftId: $0, storylineIndex: $1)) },
-                onRestartAtKeyword: { navigator.replaceTop(.createKeyword(draftId: $0, resume: false)) },
+                onRestartAtKeyword: { navigator.replaceTop(.createKeyword(draftId: $0, resume: nil)) },
                 onClose: { navigator.returnToRoot(.studio, .createMethod) }
             )
         case .createAdditionalInfo(let draftId, let storylineIndex):
@@ -244,7 +246,8 @@ struct RouteScreen: View {
                     sessions: services.creationSessions,
                     policy: services.creditPolicy,
                     trials: services.trials,
-                    analytics: services.analytics
+                    analytics: services.analytics,
+                    clock: services.clock
                 ),
                 onReturnToStoryline: navigator.pop,
                 // 완성 요청의 기록과 전송은 아직 연결하지 않았습니다. 입력은 간편 제작 세션에 남아 있습니다.
@@ -261,6 +264,15 @@ struct RouteScreen: View {
             store: PersonaFormStore(mode: mode, personas: services.personas, analytics: services.analytics),
             onClose: navigator.pop
         )
+    }
+}
+
+extension DraftResume {
+    fileprivate var simpleDraftResume: SimpleDraftResume {
+        switch self {
+        case .device: .device
+        case .server: .server
+        }
     }
 }
 

@@ -187,17 +187,35 @@ enum KeywordReducer {
             state.isGenerating = true
             state.contentRejected = false
         case .rejectedInputRestored(let snapshot):
-            state.genres = snapshot.selectedGenreTagIds
-            state.legacyCustomGenres = snapshot.customGenreTags
-            state.protagonist = snapshot.protagonist
-            state.supporting = snapshot.supportingCharacters.enumerated().map { index, character in
-                KeywordState.Supporting(id: index + 1, character: character)
-            }
-            state.nextSupportingId = snapshot.supportingCharacters.count + 1
+            fill(&state, snapshot)
             state.contentRejected = true
+        case .draftRestored(let snapshot):
+            fill(&state, snapshot)
+            state.addedGenres = snapshot.addedGenreTagIds
+            state.draftLoad = .ready
+            state.savedSnapshot = state.snapshot
+        case .draftLoadChanged(let load):
+            state.draftLoad = load
+        case .draftSaved(let snapshot):
+            state.savedSnapshot = snapshot
+        case .draftSaveChanged(let draftSave):
+            state.draftSave = draftSave
         default:
             break
         }
+    }
+
+    private static func fill(_ state: inout KeywordState, _ snapshot: KeywordDraftSnapshot) {
+        state.genres = snapshot.selectedGenreTagIds
+        if let catalog = state.catalog { state.genres = state.genres.filter(catalog.contains) }
+        state.legacyCustomGenres = snapshot.customGenreTags
+        state.protagonist = snapshot.protagonist
+        state.supporting = snapshot.supportingCharacters.enumerated().map { index, character in
+            KeywordState.Supporting(id: index + 1, character: character)
+        }
+        state.nextSupportingId = snapshot.supportingCharacters.count + 1
+        state.collapsed = []
+        state.activeCategory = .genre
     }
 
     /// 칩과 검색 결과가 같은 선택을 씁니다. 대표 밖 장르는 처음 고른 순서로 칩 뒤에 남습니다.

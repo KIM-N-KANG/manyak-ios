@@ -11,9 +11,10 @@
     /// - `generating`: 생성 중. 지연 힌트는 15초와 30초 뒤에 나옵니다(`-storylineFastHints YES`면 1.5초와 3초).
     /// - `failed`: 첫 생성 실패. `regenerateFailed`: 결과 뒤 다시 만들기 실패. `empty`: 결과가 비어 있음.
     /// - `keywords`: 결과 위에 선택한 키워드 보기 시트. `keywordsFailed`: 키워드 이름을 받지 못한 시트.
+    /// - `loadFailed`: 서버 초안 카드로 열었는데 초안을 읽지 못함.
     public struct StorylinePreview: View {
         private enum Scenario: String {
-            case result, generating, failed, regenerateFailed, empty, keywords, keywordsFailed
+            case result, generating, failed, regenerateFailed, empty, keywords, keywordsFailed, loadFailed
         }
 
         @State private var store: StorylineStore
@@ -24,13 +25,15 @@
             let scenario = defaults.string(forKey: "storylineScenario").flatMap(Scenario.init(rawValue:)) ?? .result
             self.scenario = scenario
             let sessions = SimpleCreationSessions()
-            let records = PreviewRecords()
+            let records = PreviewDraftRecords()
             let requests = PreviewRequests(failsGenerate: scenario == .failed || scenario == .regenerateFailed)
             switch scenario {
             case .generating:
                 records.record = .generating(PreviewData.command, serverDraftVersion: 0)
             case .failed:
                 sessions.requestGeneration(PreviewData.command, draftId: PreviewData.draftId, tagNames: [:])
+            case .loadFailed:
+                records.opening = .failed
             case .empty:
                 records.record = .result(
                     StorylineGeneration(simpleCreationId: 1, storylines: []),
@@ -51,7 +54,7 @@
             _store = State(
                 wrappedValue: StorylineStore(
                     draftId: PreviewData.draftId,
-                    resume: scenario != .failed,
+                    resume: scenario == .failed ? nil : scenario == .loadFailed ? .server : .device,
                     requests: requests,
                     records: records,
                     catalog: PreviewCatalog(fails: scenario == .keywordsFailed),
@@ -120,28 +123,6 @@
                 ),
             ]
         )
-    }
-
-    @MainActor
-    private final class PreviewRecords: StorylineRecords {
-        var record: StorylineRecord?
-
-        func storylineRecord(draftId: String) async -> StorylineRecord? { record }
-        func saveGenerating(
-            draftId: String,
-            command: StorylineGenerationCommand,
-            serverDraftVersion: Int64?
-        ) async
-            -> Bool
-        { true }
-        func saveResult(
-            draftId: String,
-            generation: StorylineGeneration,
-            command: StorylineGenerationCommand,
-            progress: CreationProgress,
-            serverDraftVersion: Int64?
-        ) async -> Bool { true }
-        func removeDraftRecord(draftId: String) async -> Bool { true }
     }
 
     private struct PreviewRequests: StorylineRequests {

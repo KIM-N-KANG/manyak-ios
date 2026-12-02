@@ -28,7 +28,9 @@ struct StorylineStoreTests {
         )
     }
 
-    private func makeStore(resume: Bool = false) -> (StorylineStore, CreateCollectedEffects<StorylineEffect>) {
+    private func makeStore(
+        resume: SimpleDraftResume? = nil
+    ) -> (StorylineStore, CreateCollectedEffects<StorylineEffect>) {
         let store = StorylineStore(
             draftId: "d1",
             resume: resume,
@@ -198,15 +200,20 @@ struct StorylineStoreTests {
         #expect(await waitUntil { effects.received == [.restartAtKeyword(draftId: "d1", notFound: false)] })
         #expect(await row() == nil)
         // 만들기만 하고 아직 보이지 않은 키워드 단계는 거절된 선택을 꺼내지 않습니다.
-        _ = KeywordStore(draftId: "d1", catalog: catalog, sessions: sessions, analytics: analytics, clock: clock)
+        let makeKeyword = {
+            KeywordStore(
+                draftId: "d1",
+                resume: nil,
+                catalog: catalog,
+                drafts: repository,
+                sessions: sessions,
+                analytics: analytics,
+                clock: clock
+            )
+        }
+        _ = makeKeyword()
 
-        let keyword = KeywordStore(
-            draftId: "d1",
-            catalog: catalog,
-            sessions: sessions,
-            analytics: analytics,
-            clock: clock
-        )
+        let keyword = makeKeyword()
         keyword.send(.appeared)
         #expect(await waitUntil { keyword.state.contentRejected })
         #expect(keyword.state.genres == [1])
@@ -215,7 +222,7 @@ struct StorylineStoreTests {
         #expect(keyword.state.protagonist.customTags == [CustomKeyword(name: "기억을 잃은", selected: true)])
         #expect(keyword.state.supporting.map(\.character.selectedTagIds) == [[201]])
         #expect(keyword.state.footerError == .contentRejected)
-        #expect(sessions.takeRejectedKeywords(draftId: "d1") == nil)
+        #expect(sessions.takeReturningKeywords(draftId: "d1") == nil)
     }
 
     @Test("기기 기록을 쓰지 못하면 보내지 않고 실패로 보이며 키워드는 볼 수 있다")
@@ -228,7 +235,7 @@ struct StorylineStoreTests {
         sessions.requestGeneration(Fixture.command, draftId: "d1", tagNames: [1: "로맨스", 101: "다정한", 201: "수상한"])
         let store = StorylineStore(
             draftId: "d1",
-            resume: false,
+            resume: nil,
             requests: requests,
             records: ownerless,
             catalog: catalog,
@@ -264,7 +271,7 @@ struct StorylineStoreTests {
         store.send(.regenerate)
         #expect(await waitUntil { effects.received == [.restartAtKeyword(draftId: "d1", notFound: false)] })
         #expect(sessions.storylines == nil)
-        #expect(sessions.takeRejectedKeywords(draftId: "d1")?.selectedGenreTagIds == [1])
+        #expect(sessions.takeReturningKeywords(draftId: "d1")?.snapshot.selectedGenreTagIds == [1])
         let previous = StorylineRecord.result(
             Fixture.generation,
             command: Fixture.command,
@@ -284,7 +291,7 @@ struct StorylineStoreTests {
     func recoveryUnexpected(_ status: DomainResult<CreationRequestStatus>) async {
         _ = await repository.saveGenerating(draftId: "d1", command: Fixture.command, serverDraftVersion: nil)
         requests.statusResults = [status]
-        let (store, _) = makeStore(resume: true)
+        let (store, _) = makeStore(resume: .device)
         store.send(.appeared)
         store.send(.visibilityChanged(isVisible: true, isForeground: true))
         #expect(await waitUntil { store.state.hasGenerationError })
@@ -296,7 +303,7 @@ struct StorylineStoreTests {
     func resumeGenerating() async throws {
         _ = await repository.saveGenerating(draftId: "d1", command: Fixture.command, serverDraftVersion: nil)
         requests.statusResults = [.success(.failed)]
-        let (store, _) = makeStore(resume: true)
+        let (store, _) = makeStore(resume: .device)
         store.send(.appeared)
         store.send(.visibilityChanged(isVisible: true, isForeground: true))
         #expect(await waitUntil { store.state.hasGenerationError })
@@ -314,7 +321,7 @@ struct StorylineStoreTests {
             progress: CreationProgress(activeStorylineIndex: 1, artStyle: "WEBTOON"),
             serverDraftVersion: 7
         )
-        let (store, _) = makeStore(resume: true)
+        let (store, _) = makeStore(resume: .device)
         store.send(.appeared)
         #expect(await waitUntil { store.state.phase == .loaded })
         #expect(store.state.activeIndex == 1)
@@ -333,7 +340,7 @@ struct StorylineStoreTests {
 
     @Test("이어 갈 기록이 없으면 같은 초안의 키워드 단계로 다시 시작하고 카드로 열었으면 찾지 못했다고 알린다")
     func restartsWithoutRecord() async {
-        let (resumed, resumedEffects) = makeStore(resume: true)
+        let (resumed, resumedEffects) = makeStore(resume: .device)
         resumed.send(.appeared)
         #expect(await waitUntil { resumedEffects.received == [.restartAtKeyword(draftId: "d1", notFound: true)] })
         let (fresh, freshEffects) = makeStore()

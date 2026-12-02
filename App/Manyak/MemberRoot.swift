@@ -65,7 +65,7 @@ struct MemberRoot: View {
             let chat = Route.chatRoom(chatId: chatId)
             return (.home, fromDetail ? [.storyDetail(storyId: storyId), chat] : [chat])
         case .create:
-            return (.studio, [.createKeyword(draftId: UUID().uuidString.lowercased(), resume: false)])
+            return (.studio, [.createKeyword(draftId: UUID().uuidString.lowercased(), resume: nil)])
         }
     }
 }

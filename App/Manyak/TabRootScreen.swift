@@ -130,16 +130,18 @@ extension View {
 }
 
 extension CreationDraftSummary {
-    /// 이어서 만들 화면입니다. 추가 정보 초안은 스토리라인 위에 추가 정보를 쌓아 엽니다.
+    /// 이어서 만들 화면입니다. 기기 추가 정보 초안은 스토리라인 위에 추가 정보를 쌓아 엽니다. 서버 초안 카드는
+    /// 단계를 읽은 스토리라인 단계가 추가 정보로 넘어갑니다.
     fileprivate var resumeRoutes: [Route] {
+        let source: DraftResume = onServer ? .server : .device
         switch resumePoint {
         case .keyword:
-            [.createKeyword(draftId: draftId, resume: true)]
+            [.createKeyword(draftId: draftId, resume: source)]
         case .storyline:
-            [.createStoryline(draftId: draftId, resume: true)]
+            [.createStoryline(draftId: draftId, resume: source)]
         case .additionalInfo(let index):
             [
-                .createStoryline(draftId: draftId, resume: true),
+                .createStoryline(draftId: draftId, resume: source),
                 .createAdditionalInfo(draftId: draftId, storylineIndex: index),
             ]
         case .general:

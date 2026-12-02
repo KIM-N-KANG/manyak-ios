@@ -75,7 +75,7 @@
                 "openCreditCharge": .creditCharge(initialTab: .freeCharge),
                 "openCreditHistory": .creditCharge(initialTab: .history),
                 "openCreateMethod": .createMethod,
-                "openCreateKeyword": .createKeyword(draftId: "debug-draft", resume: false),
+                "openCreateKeyword": .createKeyword(draftId: "debug-draft", resume: nil),
             ]
             return routes[step].map { .stack([$0]) }
         }

@@ -13,6 +13,12 @@ public enum StorylineIntent: Sendable {
     case showKeywords
     case retryKeywords
     case dismissKeywords
+    case retryLoad
+    case saveDraft
+    /// 앱이 백그라운드로 갔습니다. 바뀐 입력이 있으면 알리지 않고 저장합니다.
+    case enteredBackground
+    /// 저장 충돌 확인의 선택입니다. `true`면 지금 입력으로 덮어씁니다.
+    case resolveDraftConflict(overwrite: Bool)
     case close
 }
 
@@ -24,6 +30,9 @@ public enum StorylineEvent: Sendable {
     case tabSelected(Int)
     case ratingChanged(Int64, StorylineRating?)
     case keywordsSheetChanged(StorylineState.KeywordsSheet?)
+    case loadFailed
+    case restoreRetried
+    case draftSaveChanged(DraftSaveState)
     case leaving
 }
 
@@ -32,6 +41,7 @@ public enum StorylineEffect: Equatable, Sendable {
     /// 같은 초안의 키워드 단계로 바꿉니다. `notFound`면 이어 갈 기록을 찾지 못했다고 알립니다.
     case restartAtKeyword(draftId: String, notFound: Bool)
     case ratingSyncFailed
+    case draftNotice(DraftSaveNotice)
     case close
 }
 
@@ -53,12 +63,14 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         case keywords
         case ratingDelay(Int64)
         case ratingSync(Int64)
+        case draftSave(Int)
+        case draftSaveLock
     }
 
     private let draftId: String
-    private let resume: Bool
+    private let resume: SimpleDraftResume?
     private let requests: any StorylineRequests
-    private let records: any StorylineRecords
+    private let records: any SimpleDraftRecords
     private let catalog: any KeywordCatalogSource
     private let sessions: SimpleCreationSessions
     private let analytics: any AnalyticsTracking
@@ -66,6 +78,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
     private var hasAppeared = false
     private var isVisible = false
     private var isForeground = true
+    private var saveCount = 0
 
     /// 마지막으로 보낸 요청입니다. 실패 뒤 다시 만들기는 이것을 그대로 다시 보냅니다.
     private var lastCommand: StorylineGenerationCommand?
@@ -80,9 +93,10 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
     private var desiredRatings: [Int64: StorylineRating] = [:]
     private var syncedRatings: [Int64: StorylineRating] = [:]
 
-    public init(
+    /// `resume`은 제작 탭 카드로 이어서 연 경우의 출처이고, 새 제작이나 앞 단계에서 넘어왔으면 `nil`입니다.
+    public convenience init(
         draftId: String,
-        resume: Bool,
+        resume: SimpleDraftResume?,
         requests: any StorylineRequests,
         progress: CreationProgressRepository,
         catalog: any KeywordCatalogSource,
@@ -90,23 +104,23 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         analytics: any AnalyticsTracking,
         clock: any AppClock
     ) {
-        self.draftId = draftId
-        self.resume = resume
-        self.requests = requests
-        self.records = progress
-        self.catalog = catalog
-        self.sessions = sessions
-        self.analytics = analytics
-        self.clock = clock
-        super.init(initialState: StorylineState())
-        sessions.open(draftId: draftId)
+        self.init(
+            draftId: draftId,
+            resume: resume,
+            requests: requests,
+            records: progress,
+            catalog: catalog,
+            sessions: sessions,
+            analytics: analytics,
+            clock: clock
+        )
     }
 
     init(
         draftId: String,
-        resume: Bool,
+        resume: SimpleDraftResume?,
         requests: any StorylineRequests,
-        records: any StorylineRecords,
+        records: any SimpleDraftRecords,
         catalog: any KeywordCatalogSource,
         sessions: SimpleCreationSessions,
         analytics: any AnalyticsTracking,
@@ -148,6 +162,8 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         case .dismissKeywords:
             cancel(Work.keywords)
             dispatch(.keywordsSheetChanged(nil))
+        case .retryLoad, .saveDraft, .enteredBackground, .resolveDraftConflict:
+            await handleDraft(intent)
         case .close:
             analytics.track(.createExitClicked(stepName: "storylineSelect", stepNumber: 2))
             sessions.leave(draftId: draftId)
@@ -165,7 +181,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         guard !hasAppeared else { return }
         hasAppeared = true
         analytics.track(.createStepViewed(name: "storylineSelect", number: 2))
-        if !resume, let command = sessions.takePendingGeneration(draftId: draftId) {
+        if resume == nil, let command = sessions.takePendingGeneration(draftId: draftId) {
             start(command)
             return
         }
@@ -181,8 +197,30 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
     }
 
     /// 기기 기록이 정본입니다. 생성 중이면 복구 조회로, 결과면 그 결과로 엽니다. 없으면 키워드 단계로 다시 시작합니다.
+    /// 카드로 열었으면 기기 기록이 없을 때 서버 초안을 읽고, 서버 카드면 서버 초안만 읽습니다.
     private func restore(output: MviOutput<StorylineEvent, StorylineEffect>) async {
-        switch await records.storylineRecord(draftId: draftId) {
+        let record: StorylineRecord?
+        if let resume {
+            switch await records.openDraft(draftId: draftId, from: resume) {
+            case .storyline(let opened):
+                record = opened
+            case .keyword(let snapshot, let version):
+                sessions.serverDraftVersion = version
+                sessions.restoreKeywords(snapshot, draftId: draftId)
+                output.emit(.restartAtKeyword(draftId: draftId, notFound: false))
+                return
+            case .notFound(let version):
+                sessions.serverDraftVersion = version ?? 0
+                output.emit(.restartAtKeyword(draftId: draftId, notFound: true))
+                return
+            case .failed:
+                output.send(.loadFailed)
+                return
+            }
+        } else {
+            record = await records.storylineRecord(draftId: draftId)
+        }
+        switch record {
         case .generating(let command, let version):
             sessions.serverDraftVersion = version
             lastCommand = command
@@ -196,11 +234,16 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
             // 기록을 읽는 사이 위의 추가 정보 단계가 같은 기록으로 세션을 채우고 바꿨으면 그 진행을 지킵니다.
             if result == nil {
                 result = StorylineSessionResult(generation: generation, command: command, progress: progress)
+                sessions.markStorylinesSaved(draftId: draftId)
             }
             guard let shown = result else { return }
             output.send(.generated(shown.generation, activeIndex: shown.progress.activeStorylineIndex))
+            // 서버 카드는 추가 정보 단계를 쌓지 않고 열리므로 고른 스토리라인이 있으면 여기서 넘어갑니다.
+            if resume == .server, let index = shown.progress.selectedStorylineIndex {
+                output.emit(.openAdditionalInfo(draftId: draftId, storylineIndex: index))
+            }
         case nil:
-            output.emit(.restartAtKeyword(draftId: draftId, notFound: resume))
+            output.emit(.restartAtKeyword(draftId: draftId, notFound: resume != nil))
         }
     }
 
@@ -289,13 +332,16 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         let progress = (result?.progress ?? CreationProgress()).forNewStorylines()
         result = StorylineSessionResult(generation: generation, command: command, progress: progress)
         output.send(.generated(generation, activeIndex: 0))
-        _ = await records.saveResult(
+        // 결과는 기기에 남긴 것으로 봅니다. 서버 초안은 다음 사용자 저장이나 편집 뒤 백그라운드 저장에서 씁니다.
+        if await records.saveResult(
             draftId: draftId,
             generation: generation,
             command: command,
             progress: progress,
             serverDraftVersion: sessions.serverDraftVersion
-        )
+        ) {
+            sessions.markStorylinesSaved(draftId: draftId)
+        }
     }
 
     /// 실패를 보입니다. 기록을 남기지 않으면 이전 결과가 있을 때 그 결과로 되돌리고 없으면 지웁니다.
@@ -434,9 +480,65 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
             output.emit(.ratingSyncFailed)
         }
     }
+}
 
-    // MARK: 선택한 키워드
+// MARK: 임시 저장
 
+extension StorylineStore {
+    private func handleDraft(_ intent: StorylineIntent) async {
+        switch intent {
+        case .retryLoad:
+            guard state.phase == .loadFailed else { return }
+            dispatch(.restoreRetried)
+            launch(Work.restore) { [weak self] output throws(CancellationError) in
+                await self?.restore(output: output)
+            }
+        case .saveDraft:
+            await awaitDispatchedEvents()
+            guard canSaveDraft else { return }
+            saveDraft(notify: true)
+        case .enteredBackground:
+            saveDraft(notify: false)
+        case .resolveDraftConflict(let overwrite):
+            await awaitDispatchedEvents()
+            guard let version = state.draftSave.conflictVersion else { return }
+            dispatch(.draftSaveChanged(DraftSaveState()))
+            if overwrite { saveDraft(notify: true, overwriting: version) }
+        default:
+            break
+        }
+    }
+
+    /// 결과를 보이는 동안 마지막으로 남긴 뒤 바뀐 진행이 있고 잠겨 있지 않으면 누를 수 있습니다.
+    public var canSaveDraft: Bool {
+        state.phase == .loaded && state.draftSave.status == .idle && state.draftSave.conflictVersion == nil
+            && sessions.hasUnsavedStorylines(draftId: draftId)
+    }
+
+    /// 사용자가 누른 저장만 버튼을 잠그고 결과를 알립니다. 백그라운드 저장은 실패와 충돌도 알리지 않습니다.
+    private func saveDraft(notify: Bool, overwriting: Int64? = nil) {
+        guard !isGenerating else { return }
+        if notify { dispatch(.draftSaveChanged(DraftSaveState(status: .saving))) }
+        saveCount += 1
+        let (sessions, records, draftId, clock) = (sessions, records, draftId, clock)
+        launch(Work.draftSave(saveCount)) { [weak self] output throws(CancellationError) in
+            let result = await sessions.saveStorylines(draftId: draftId, storage: records, overwriting: overwriting)
+            guard notify else { return }
+            let (next, notice) = DraftSaveState.after(result)
+            await output.send(.draftSaveChanged(next))
+            if let notice { await output.emit(.draftNotice(notice)) }
+            guard next.status == .saved else { return }
+            _ = await self?.launch(Work.draftSaveLock, policy: .restart) { output throws(CancellationError) in
+                try await clock.sleep(for: DraftSaveState.lockDuration)
+                await output.send(.draftSaveChanged(DraftSaveState()))
+            }
+        }
+    }
+}
+
+// MARK: 선택한 키워드
+
+extension StorylineStore {
     /// 마지막으로 보낸 요청의 키워드입니다. 첫 생성이 실패해 결과가 없어도 보입니다.
     private func showKeywords() {
         guard let command = lastCommand else { return }
