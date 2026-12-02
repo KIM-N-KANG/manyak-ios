@@ -99,6 +99,17 @@ public struct ChatRoomScreen: View {
             ) {
                 if let position = store.state.pendingFill { store.send(.suggestion(.confirmFill(position: position))) }
             }
+            .manyakConfirmationAlert(
+                ChatText.regenerateConfirmTitle,
+                isPresented: Binding(
+                    get: { store.state.pendingTurnConfirmation != nil },
+                    set: { if !$0 { store.send(.turn(.cancelConfirmation)) } }
+                ),
+                message: ChatText.responseReplaced,
+                confirmLabel: ChatText.regenerateConfirm
+            ) {
+                if let confirmation = store.state.pendingTurnConfirmation { store.send(.turn(.confirm(confirmation))) }
+            }
             .manyakImageViewer(url: state.imageViewerURL) { store.send(.closeImageViewer) }
             .onChange(of: state.detail != nil) { _, hasDetail in
                 #if DEBUG
@@ -146,6 +157,8 @@ public struct ChatRoomScreen: View {
                 anchor: state.transcriptAnchor,
                 keepsSpaceAfterGeneration: state.lastGenerationConfirmed,
                 isLocked: state.isGenerating,
+                regenerableTurnId: state.regenerableTurnId,
+                onRegenerate: { store.send(.turn(.regenerate(turnId: $0))) },
                 onOpenImage: { url, isCharacter in store.send(.openImage(url, isCharacter: isCharacter)) },
                 onSuggestion: { store.send(.suggestion($0)) },
                 onEmptyTap: {

@@ -60,4 +60,12 @@ enum ChatText {
     }
     static var fillConfirm: String { String(localized: "chat_room_fill_confirm_confirm", bundle: .module) }
     static var retry: String { String(localized: "common_retry", bundle: .module) }
+    static var regenerate: String { String(localized: "chat_room_regenerate", bundle: .module) }
+    static var regenerateConfirmTitle: String {
+        String(localized: "chat_room_regenerate_confirm_title", bundle: .module)
+    }
+    static var responseReplaced: String { String(localized: "chat_room_response_replaced", bundle: .module) }
+    static var regenerateConfirm: String {
+        String(localized: "chat_room_regenerate_confirm_confirm", bundle: .module)
+    }
 }
