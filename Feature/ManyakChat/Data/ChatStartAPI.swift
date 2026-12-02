@@ -5,9 +5,11 @@ import ManyakNetwork
 /// 새 채팅 생성 요청(`POST chats`)입니다. 고르지 않은 시작 상황과 페르소나는 키 자체를 보내지 않습니다.
 public struct ChatStartAPI: ChatStarter {
     private let client: AuthorizedHTTPClient
+    private let listChanges: ChatListChanges
 
-    public init(client: AuthorizedHTTPClient) {
+    public init(client: AuthorizedHTTPClient, listChanges: ChatListChanges) {
         self.client = client
+        self.listChanges = listChanges
     }
 
     public func startChat(
@@ -16,7 +18,10 @@ public struct ChatStartAPI: ChatStarter {
         personaId: String?
     ) async throws(CancellationError) -> DomainResult<String> {
         let body = ChatStartBody(storyId: storyId, startSettingId: startSettingId, personaId: personaId)
-        return try await client.send(HTTPRequest(.post, "chats", body: body), decoding: CreatedChatDTO.self).map(\.id)
+        let result = try await client.send(HTTPRequest(.post, "chats", body: body), decoding: CreatedChatDTO.self)
+            .map(\.id)
+        if case .success = result { listChanges.notify() }
+        return result
     }
 }
 

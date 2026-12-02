@@ -12,10 +12,12 @@ public struct ChatStreamAPI: ChatGenerationStreaming {
 
     private let client: AuthorizedHTTPClient
     private let clock: any AppClock
+    private let listChanges: ChatListChanges
 
-    public init(client: AuthorizedHTTPClient, clock: any AppClock) {
+    public init(client: AuthorizedHTTPClient, clock: any AppClock, listChanges: ChatListChanges) {
         self.client = client
         self.clock = clock
+        self.listChanges = listChanges
     }
 
     public func stream(
@@ -46,7 +48,10 @@ public struct ChatStreamAPI: ChatGenerationStreaming {
             watchdog.cancel()
             task.cancel()
         }
-        return try await read(bytes, idle: idle, onEvent: onEvent)
+        let end = try await read(bytes, idle: idle, onEvent: onEvent)
+        // 이어쓰기, 재생성, 입력 수정, 끊긴 생성 이어받기 모두 완료되면 방의 활동 시각과 턴 수가 바뀝니다.
+        if end == .completed { listChanges.notify() }
+        return end
     }
 
     private func read(

@@ -25,6 +25,7 @@ public struct ChatListScreen: View {
             onRefresh: { [store] in await pullToRefresh(store) }
         )
         .onAppear { store.send(.appeared) }
+        .onDisappear { store.send(.disappeared) }
         .task {
             for await effect in store.effects() {
                 switch effect {

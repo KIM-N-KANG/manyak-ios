@@ -2,6 +2,7 @@ import Foundation
 import ManyakCommon
 import ManyakNetwork
 import ManyakTesting
+import Synchronization
 import Testing
 
 @testable import ManyakChat
@@ -33,9 +34,10 @@ struct ChatListStoreTests {
     private let analytics = AnalyticsLog()
     private let source = FakeChatList()
     private let clock = ManualClock()
+    private let listChanges = ChatListChanges()
 
     private func loaded(_ chats: [ChatSummary]) async -> (ChatListStore, CollectedEffects<ChatListEffect>) {
-        let store = ChatListStore(source: source, analytics: analytics, clock: clock)
+        let store = ChatListStore(source: source, changes: listChanges, analytics: analytics, clock: clock)
         let effects = CollectedEffects(store.effects())
         store.send(.appeared)
         _ = await waitUntil { source.calls.waitingCount == 1 }
@@ -44,9 +46,9 @@ struct ChatListStoreTests {
         return (store, effects)
     }
 
-    @Test("처음 보이면 골격 뒤 서버 순서 그대로 카드를 두고 다시 보여도 다시 읽지 않는다")
+    @Test("처음 보이면 골격 뒤 서버 순서 그대로 카드를 두고 사라지지 않은 채 다시 보이면 읽지 않는다")
     func firstAppearLoadsOnce() async {
-        let store = ChatListStore(source: source, analytics: analytics, clock: clock)
+        let store = ChatListStore(source: source, changes: listChanges, analytics: analytics, clock: clock)
         store.send(.appeared)
         #expect(await waitUntil { source.calls.waitingCount == 1 })
         #expect(store.state.content == .loading)
@@ -63,7 +65,7 @@ struct ChatListStoreTests {
 
     @Test("첫 조회가 실패하면 오류 화면이고 다시 시도로 골격을 깐 뒤 빈 목록을 보인다")
     func blockingFailureAndRetry() async {
-        let store = ChatListStore(source: source, analytics: analytics, clock: clock)
+        let store = ChatListStore(source: source, changes: listChanges, analytics: analytics, clock: clock)
         store.send(.appeared)
         _ = await waitUntil { source.calls.waitingCount == 1 }
         source.calls.resolve(.failure(.network))
@@ -145,6 +147,164 @@ struct ChatListStoreTests {
         #expect(store.state.content == .list)
         #expect(!analytics.names.contains("client_chatList_loadError_shown"))
     }
+}
+
+@MainActor
+@Suite("채팅 목록 갱신")
+struct ChatListRefreshTests {
+    private let analytics = AnalyticsLog()
+    private let source = FakeChatList()
+    private let listChanges = ChatListChanges()
+
+    private func loaded(_ chats: [ChatSummary]) async -> (ChatListStore, CollectedEffects<ChatListEffect>) {
+        let store = ChatListStore(source: source, changes: listChanges, analytics: analytics, clock: ManualClock())
+        let effects = CollectedEffects(store.effects())
+        store.send(.appeared)
+        _ = await waitUntil { source.calls.waitingCount == 1 }
+        source.calls.resolve(.success(chats))
+        _ = await waitUntil { store.state.load == .loaded }
+        return (store, effects)
+    }
+
+    @Test("가려진 동안 변경 신호를 받으면 조용히 다시 읽어 새 활동순으로 바꾼다")
+    func signalWhileHidden() async {
+        let (store, effects) = await loaded([chatSummary("a"), chatSummary("b")])
+        store.send(.disappeared)
+        await store.awaitDispatchedEvents()
+        listChanges.notify()
+        #expect(await waitUntil { source.calls.waitingCount == 1 })
+        #expect(store.state.content == .list)
+        source.calls.resolve(.success([chatSummary("b"), chatSummary("a")]))
+        #expect(await waitUntil { store.state.chats.map(\.id) == ["b", "a"] })
+        #expect(effects.received.isEmpty)
+    }
+
+    @Test("조용한 조회가 실패하면 안내 없이 기존 목록을 둔다")
+    func silentFailureKeepsList() async {
+        let chats = [chatSummary("a")]
+        let (store, effects) = await loaded(chats)
+        listChanges.notify()
+        _ = await waitUntil { source.calls.waitingCount == 1 }
+        source.calls.resolve(.failure(.network))
+        _ = await waitUntil { !store.isRunning(ChatListStore.Work.load) }
+        #expect(store.state.chats == chats)
+        #expect(store.state.content == .list)
+        #expect(effects.received.isEmpty)
+        #expect(!analytics.names.contains("client_chatList_loadError_shown"))
+    }
+
+    @Test("다른 화면에서 돌아오면 조용히 다시 읽고 화면 기록은 처음 한 번만 보낸다")
+    func reappearReloadsSilently() async {
+        let (store, _) = await loaded([chatSummary("a")])
+        store.send(.appeared)
+        await store.awaitDispatchedEvents()
+        #expect(source.calls.callCount == 1)
+        store.send(.disappeared)
+        store.send(.appeared)
+        #expect(await waitUntil { source.calls.callCount == 2 })
+        #expect(store.state.load == .loaded)
+        #expect(analytics.names == ["client_chatList_viewed"])
+    }
+
+    @Test("보이는 동안 백그라운드에서 돌아오면 조용히 다시 읽고 가려져 있으면 읽지 않는다")
+    func foregroundReturn() async {
+        let (store, _) = await loaded([chatSummary("a")])
+        store.send(.leftBackground)
+        #expect(await waitUntil { source.calls.callCount == 2 })
+        source.calls.resolve(.success([chatSummary("a")]))
+        _ = await waitUntil { !store.isRunning(ChatListStore.Work.load) }
+
+        store.send(.disappeared)
+        store.send(.leftBackground)
+        await store.awaitDispatchedEvents()
+        #expect(source.calls.callCount == 2)
+    }
+}
+
+@Suite("채팅 목록 변경 신호")
+struct ChatListChangesTests {
+    private let listChanges = ChatListChanges()
+
+    /// 신호를 하나 받으면 `true`입니다. 받지 못하면 잠시 기다린 뒤 `false`입니다.
+    private func signalled(_ changes: AsyncStream<Void>) async -> Bool {
+        let received = Task {
+            var iterator = changes.makeAsyncIterator()
+            return await iterator.next() != nil
+        }
+        let timeout = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            received.cancel()
+        }
+        defer { timeout.cancel() }
+        return await received.value
+    }
+
+    /// 같은 요청 계층으로 응답만 바꿔 가며 부릅니다. 대역이 먼저 해제되면 세션이 닫혀 요청이 실패합니다.
+    private let response = ResponseBox()
+    private let stub: HTTPStub
+
+    init() {
+        let response = response
+        stub = HTTPStub { _ in response.value.withLock { $0 } }
+    }
+
+    private func api(_ status: Int, body: String = "{}") -> ChatRoomAPI {
+        response.value.withLock { $0 = .json(body, status: status) }
+        return ChatRoomAPI(client: makeAuthorizedClient(stub), listChanges: listChanges)
+    }
+
+    @Test("삭제는 204와 이미 없는 404에서 알리고 다른 실패에서는 알리지 않는다")
+    func deletion() async throws {
+        let changes = listChanges.changes()
+        _ = try await api(204, body: "").deleteChat(id: "c1")
+        #expect(await signalled(changes))
+        let afterMissing = listChanges.changes()
+        _ = try await api(404).deleteChat(id: "c1")
+        #expect(await signalled(afterMissing))
+        let afterFailure = listChanges.changes()
+        _ = try await api(500).deleteChat(id: "c1")
+        #expect(await !signalled(afterFailure))
+    }
+
+    @Test("포크와 새 채팅은 만든 방을 받았을 때만 알린다")
+    func creation() async throws {
+        let forked = listChanges.changes()
+        _ = try await api(201, body: #"{"id":"c2"}"#).forkChat(chatId: "c1", turnId: 3)
+        #expect(await signalled(forked))
+        let failedFork = listChanges.changes()
+        _ = try await api(404).forkChat(chatId: "c1", turnId: 3)
+        #expect(await !signalled(failedFork))
+
+        let started = listChanges.changes()
+        response.value.withLock { $0 = .json(#"{"id":"c3"}"#, status: 201) }
+        _ = try await ChatStartAPI(client: makeAuthorizedClient(stub), listChanges: listChanges)
+            .startChat(storyId: "s1", startSettingId: nil, personaId: nil)
+        #expect(await signalled(started))
+    }
+
+    @Test("생성 스트림은 completed로 끝났을 때만 알린다")
+    func streamCompletion() async throws {
+        func stream(_ text: String) async throws -> ChatStreamEnd {
+            let stub = HTTPStub { _ in
+                HTTPStub.Response(headers: ["Content-Type": "text/event-stream"], body: Data(text.utf8))
+            }
+            let api = ChatStreamAPI(client: makeAuthorizedClient(stub), clock: ManualClock(), listChanges: listChanges)
+            let end = try await api.stream(chatId: "c1", .reconnect(generationId: "g")) { _ in }
+            withExtendedLifetime(stub) {}
+            return end
+        }
+        let completed = listChanges.changes()
+        #expect(try await stream("event: completed\ndata: {}\n\n") == .completed)
+        #expect(await signalled(completed))
+        let failed = listChanges.changes()
+        #expect(try await stream("event: error\ndata: {}\n\n") == .failed)
+        #expect(await !signalled(failed))
+    }
+}
+
+/// 대역이 돌려줄 응답입니다.
+private final class ResponseBox: Sendable {
+    let value = Mutex(HTTPStub.Response.json("{}"))
 }
 
 @Suite("채팅 목록 응답")

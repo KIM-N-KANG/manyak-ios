@@ -3,8 +3,11 @@ import ManyakCommon
 import Observation
 
 public enum ChatListIntent: Sendable {
-    /// 화면이 보였습니다. 처음에만 골격을 깔고 읽습니다.
+    /// 화면이 보였습니다. 처음에는 골격을 깔고 읽고, 다른 화면에서 돌아오면 조용히 다시 읽습니다.
     case appeared
+    case disappeared
+    /// 앱이 백그라운드에서 돌아왔습니다. 보이는 동안이면 조용히 다시 읽습니다.
+    case leftBackground
     case retry
     case pullToRefresh
     /// 카드가 유효 노출됐습니다. 같은 카드는 30초 안에 다시 세지 않습니다.
@@ -70,17 +73,26 @@ enum ChatListContent: Equatable {
 public final class ChatListStore: MviStore<ChatListIntent, ChatListEvent, ChatListState, ChatListEffect> {
     enum Work: Hashable {
         case load
+        case changes
     }
 
     private let source: any ChatListSource
+    private let listChanges: any ChatListChangeObserving
     private let analytics: any AnalyticsTracking
     private var hasAppeared = false
+    private var isVisible = false
     /// 진행 중인 조회의 종류입니다. 새 조회가 이를 이어받아 앞 요청의 실패 안내와 새로고침 표시를 잃지 않습니다.
     private var inFlightMode: ChatListLoadMode = .silent
     private var impressions: AnalyticsImpressions
 
-    public init(source: any ChatListSource, analytics: any AnalyticsTracking, clock: any AppClock) {
+    public init(
+        source: any ChatListSource,
+        changes: any ChatListChangeObserving,
+        analytics: any AnalyticsTracking,
+        clock: any AppClock
+    ) {
         self.source = source
+        listChanges = changes
         self.analytics = analytics
         impressions = AnalyticsImpressions(clock: clock)
         super.init(initialState: ChatListState())
@@ -89,10 +101,20 @@ public final class ChatListStore: MviStore<ChatListIntent, ChatListEvent, ChatLi
     public override func handle(_ intent: ChatListIntent) async {
         switch intent {
         case .appeared:
-            guard !hasAppeared else { return }
-            hasAppeared = true
-            analytics.track(.chatListViewed)
-            load(.blocking)
+            guard !isVisible else { return }
+            isVisible = true
+            if hasAppeared {
+                load(.silent)
+            } else {
+                hasAppeared = true
+                analytics.track(.chatListViewed)
+                observeChanges()
+                load(.blocking)
+            }
+        case .disappeared:
+            isVisible = false
+        case .leftBackground:
+            if isVisible { load(.silent) }
         case .retry:
             load(.blocking)
         case .pullToRefresh:
@@ -120,6 +142,16 @@ public final class ChatListStore: MviStore<ChatListIntent, ChatListEvent, ChatLi
             if mode == .refresh { state.finishedRefreshes += 1 }
         }
         return state
+    }
+
+    /// 가려진 동안에도 변경 신호를 받아 돌아왔을 때 새 순서가 보이게 합니다.
+    private func observeChanges() {
+        let changes = listChanges.changes()
+        launch(Work.changes) { [weak self] _ throws(CancellationError) in
+            for await _ in changes {
+                await self?.load(.silent)
+            }
+        }
     }
 
     /// 조회는 늘 하나만 둡니다. 새 요청이 앞 요청을 끊고 둘 중 더 알려야 하는 종류로 다시 읽습니다.
