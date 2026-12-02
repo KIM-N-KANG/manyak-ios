@@ -124,6 +124,8 @@ struct StudioStoreTests {
         lists.stories = .failure(.network)
         store.send(.pullToRefresh)
         #expect(await waitUntil { effects.received.contains(.showMessage(.refreshFailed)) })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.stories.count == 1)
         #expect(store.state.content == .list)
     }

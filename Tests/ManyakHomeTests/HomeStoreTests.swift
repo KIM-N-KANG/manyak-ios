@@ -71,6 +71,8 @@ struct HomeStoreTests {
         #expect(await waitUntil { sections.calls.waitingCount == 1 })
         sections.calls.resolve(.failure(.network))
         #expect(await waitUntil { effects.received == [.refreshFailed] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.loadCompletions == 2)
         #expect(store.state.sections.count == 1)
         #expect(!analytics.names.contains("client_storyList_loadError_shown"))
