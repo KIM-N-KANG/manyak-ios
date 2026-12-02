@@ -196,7 +196,7 @@ struct AdditionalInfoStoreTests {
         #expect(progress == CreationProgress(artStyle: "ANIME"))
     }
 
-    @Test("세션이 비었으면 기기 기록에서 채우고 어느 스토리라인에도 없는 추천 선택은 버린다")
+    @Test("세션이 비었으면 기기 기록에서 채우고 없는 추천 선택은 버리며 탭 순번은 범위 안으로 맞춘다")
     func restoresFromRecord() async {
         _ = await repository.saveResult(
             draftId: "d1",
@@ -204,7 +204,7 @@ struct AdditionalInfoStoreTests {
             command: Fixture.command,
             progress: CreationProgress(
                 selectedStorylineIndex: 1,
-                activeStorylineIndex: 1,
+                activeStorylineIndex: 9,
                 additionalInfoInputs: ["저장된 입력"],
                 selectedRecommendations: ["첫 추천", "사라진 추천"],
                 artStyle: "WEBTOON",
@@ -222,6 +222,7 @@ struct AdditionalInfoStoreTests {
         #expect(!store.state.isPublic)
         #expect(sessions.serverDraftVersion == 7)
         #expect(progress?.selectedRecommendations == ["첫 추천"])
+        #expect(progress?.activeStorylineIndex == 2)
         #expect(sessions.storylines(draftId: "d1")?.command == Fixture.command)
     }
 

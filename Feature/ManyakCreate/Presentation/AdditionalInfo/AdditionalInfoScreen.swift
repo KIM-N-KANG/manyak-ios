@@ -12,6 +12,8 @@ public struct AdditionalInfoScreen: View {
     @State private var store: AdditionalInfoStore
     @State private var isStorylineExpanded = false
     @FocusState private var focusedInput: AnyHashable?
+    /// 사라지는 중인 행입니다. 퇴장하는 동안 입력과 삭제를 막습니다.
+    @State private var removingInputs: Set<Int> = []
     private let onReturnToStoryline: () -> Void
     private let onComplete: (String) -> Void
     private let onClose: () -> Void
@@ -160,7 +162,7 @@ public struct AdditionalInfoScreen: View {
                     input.text.count,
                     AdditionalInfoState.maxInputLength
                 ),
-                isEnabled: true,
+                isEnabled: !removingInputs.contains(input.id),
                 options: ManyakFormTextField.Options(isSingleLine: false),
                 limited: { String($0.prefix(AdditionalInfoState.maxInputLength)) },
                 onChange: { store.send(.editInput(id: input.id, text: $0)) },
@@ -178,6 +180,7 @@ public struct AdditionalInfoScreen: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(removingInputs.contains(input.id))
             .accessibilityLabel(CreateText.format("create_additional_delete_description", number))
         }
     }
@@ -190,6 +193,7 @@ public struct AdditionalInfoScreen: View {
                 ? state.inputs[index + 1] : state.inputs.indices.contains(index - 1) ? state.inputs[index - 1] : nil
             focusedInput = neighbor.map { AnyHashable($0.id) }
         }
+        removingInputs.insert(id)
         store.send(.removeInput(id: id))
     }
 
@@ -369,7 +373,7 @@ private struct ArtStyleCell: View {
                     .opacity(isSelected ? 1 : 0)
                 }
                 .animation(
-                    reduceMotion ? nil : .easeOut(duration: Self.selectionMillis / 1000),
+                    reduceMotion ? nil : .easeOut(duration: Double(theme.motion.elementExitMillis) / 1000),
                     value: isSelected
                 )
                 .contentShape(theme.shapes.card)
@@ -379,8 +383,6 @@ private struct ArtStyleCell: View {
         .accessibilityLabel(style.name)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
-
-    private static let selectionMillis = 150.0
 }
 
 /// 하단 막대 맨 위의 스토리 완성 비용입니다. 체험이 남았으면 정가에 취소선을 긋고 0 이프를 보입니다.

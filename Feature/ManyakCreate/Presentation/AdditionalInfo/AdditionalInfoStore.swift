@@ -172,7 +172,11 @@ public final class AdditionalInfoStore: MviStore<
             draftId: draftId
         ), result == nil {
             sessions.serverDraftVersion = version
-            result = StorylineSessionResult(generation: generation, command: command, progress: progress)
+            result = StorylineSessionResult(
+                generation: generation,
+                command: command,
+                progress: progress.clampingActiveIndex(to: generation)
+            )
         }
         guard let kept = result else {
             output.emit(.returnToStoryline)

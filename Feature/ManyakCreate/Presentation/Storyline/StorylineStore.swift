@@ -192,9 +192,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         case .result(let generation, let command, let progress, let version):
             sessions.serverDraftVersion = version
             lastCommand = command
-            let index = min(max(progress.activeStorylineIndex, 0), max(generation.storylines.count - 1, 0))
-            var progress = progress
-            progress.activeStorylineIndex = index
+            let progress = progress.clampingActiveIndex(to: generation)
             // 기록을 읽는 사이 위의 추가 정보 단계가 같은 기록으로 세션을 채우고 바꿨으면 그 진행을 지킵니다.
             if result == nil {
                 result = StorylineSessionResult(generation: generation, command: command, progress: progress)
