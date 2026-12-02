@@ -17,7 +17,7 @@ struct InviteContent: View {
     let onSubmit: () -> Void
 
     var body: some View {
-        MyFormScrollView {
+        ManyakFormScrollView {
             VStack(alignment: .leading, spacing: theme.spacing.block) {
                 headline
                 myCode
@@ -112,13 +112,13 @@ struct InviteContent: View {
                 .manyakTextStyle(theme.typography.titleMedium)
                 .foregroundStyle(theme.colors.text)
                 .accessibilityAddTraits(.isHeader)
-            MyTextField(
+            ManyakFormTextField(
                 label: MyText.inviteCodeLabel,
                 text: state.redeem.code,
                 placeholder: MyText.inviteCodePlaceholder,
                 message: state.redeem.failure.map { .error(MyText.inviteRedeemFailure($0)) },
                 isEnabled: !state.redeem.isSubmitting,
-                options: MyTextField.Options(autocapitalization: .characters, disablesAutocorrection: true),
+                options: ManyakFormTextField.Options(autocapitalization: .characters, disablesAutocorrection: true),
                 limited: InviteCode.sanitized,
                 onChange: onCodeChange,
                 onSubmit: onSubmit,

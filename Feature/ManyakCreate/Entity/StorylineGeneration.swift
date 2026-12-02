@@ -102,6 +102,13 @@ struct CreationProgress: Equatable, Codable, Sendable {
         visibility = try? container.decodeIfPresent(String.self, forKey: .visibility)
     }
 
+    /// 보고 있는 순번 탭을 결과의 범위 안으로 맞춥니다. 기록에서 읽은 값이 범위를 벗어날 수 있습니다.
+    func clampingActiveIndex(to generation: StorylineGeneration) -> CreationProgress {
+        var progress = self
+        progress.activeStorylineIndex = min(max(activeStorylineIndex, 0), max(generation.storylines.count - 1, 0))
+        return progress
+    }
+
     /// 새 결과를 받으면 선택과 추가 정보를 비우고 화풍과 공개 범위만 남깁니다.
     func forNewStorylines() -> CreationProgress {
         CreationProgress(artStyle: artStyle, visibility: visibility)

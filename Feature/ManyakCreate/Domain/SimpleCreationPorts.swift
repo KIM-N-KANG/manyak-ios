@@ -8,6 +8,11 @@ public protocol KeywordCatalogSource: Sendable {
     func genres(query: String) async throws(CancellationError) -> DomainResult<GenreCatalog>
 }
 
+/// 간편 제작 추가 정보 단계가 읽는 화풍 목록입니다. 토큰 없이 보냅니다.
+public protocol ArtStyleCatalogSource: Sendable {
+    func artStyles() async throws(CancellationError) -> DomainResult<[ArtStyle]>
+}
+
 /// 스토리라인 생성, 복구 조회와 평가 요청입니다.
 public protocol StorylineRequests: Sendable {
     func generate(

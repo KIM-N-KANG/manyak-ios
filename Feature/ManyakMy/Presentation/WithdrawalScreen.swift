@@ -15,7 +15,7 @@ public struct WithdrawalScreen: View {
 
     public var body: some View {
         let state = store.state
-        MyFormScrollView {
+        ManyakFormScrollView {
             VStack(alignment: .leading, spacing: theme.spacing.block) {
                 VStack(alignment: .leading, spacing: theme.spacing.inline) {
                     Text(MyText.withdrawalTitle)

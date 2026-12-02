@@ -60,7 +60,12 @@ public final class SimpleCreationSessions: UserScopedStore {
         tagNames.merge(names) { _, new in new }
     }
 
-    /// 스토리라인 단계가 결과나 진행을 바꿨습니다. `nil`은 결과가 없어졌다는 뜻입니다.
+    /// 그 초안의 결과입니다. 다른 초안의 세션이면 `nil`입니다.
+    func storylines(draftId: String) -> StorylineSessionResult? {
+        self.draftId == draftId ? storylines : nil
+    }
+
+    /// 스토리라인이나 추가 정보 단계가 결과나 진행을 바꿨습니다. `nil`은 결과가 없어졌다는 뜻입니다.
     func updateStorylines(_ result: StorylineSessionResult?, draftId: String) {
         guard self.draftId == draftId else { return }
         storylines = result

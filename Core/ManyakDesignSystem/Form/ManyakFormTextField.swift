@@ -1,31 +1,55 @@
-import ManyakDesignSystem
 import SwiftUI
 import UIKit
 
-/// 마이 입력 화면들의 입력창입니다. 이름표, 입력 상자와 글자 수, 상자 아래 안내 또는 오류를 둡니다.
+/// 폼 화면의 입력창입니다. 이름표, 입력 상자와 글자 수, 상자 아래 안내 또는 오류를 둡니다.
 ///
 /// 한 줄 입력은 캡슐, 여러 줄 입력은 큰 둥근 사각형입니다. 상한 자르기의 정본은 Store의 `reduce`지만 상태는
 /// Store를 거쳐 늦게 돌아오므로 입력창이 글자를 갖고 Store에는 바뀐 값만 보냅니다. 늦게 돌아온 자기 값으로 글자를
 /// 되돌리면 조합 중인 한글이 끊겨 자모가 따로 들어가기 때문입니다.
-struct MyTextField: View {
-    enum Message: Equatable {
+public struct ManyakFormTextField: View {
+    public enum Message: Equatable {
         case hint(String)
         case error(String)
     }
 
-    struct Options {
-        var isSingleLine = true
-        var keyboardType: UIKeyboardType = .default
-        var autocapitalization: TextInputAutocapitalization = .sentences
-        var disablesAutocorrection = false
-        var textContentType: UITextContentType?
+    public struct Options {
+        public var isSingleLine = true
+        public var keyboardType: UIKeyboardType = .default
+        public var autocapitalization: TextInputAutocapitalization = .sentences
+        public var disablesAutocorrection = false
+        public var textContentType: UITextContentType?
+
+        public init(
+            isSingleLine: Bool = true,
+            keyboardType: UIKeyboardType = .default,
+            autocapitalization: TextInputAutocapitalization = .sentences,
+            disablesAutocorrection: Bool = false,
+            textContentType: UITextContentType? = nil
+        ) {
+            self.isSingleLine = isSingleLine
+            self.keyboardType = keyboardType
+            self.autocapitalization = autocapitalization
+            self.disablesAutocorrection = disablesAutocorrection
+            self.textContentType = textContentType
+        }
+    }
+
+    /// 화면이 입력창 사이로 초점을 옮겨야 할 때 넘기는 초점 상태와 이 입력창의 값입니다.
+    public struct Focus {
+        let binding: FocusState<AnyHashable?>.Binding
+        let id: AnyHashable
+
+        public init(_ binding: FocusState<AnyHashable?>.Binding, id: AnyHashable) {
+            self.binding = binding
+            self.id = id
+        }
     }
 
     @Environment(\.manyakTheme) private var theme
-    @Environment(\.myFormScroller) private var scroller
+    @Environment(\.manyakFormScroller) private var scroller
     @FocusState private var isFocused: Bool
     @State private var draft: String
-    @State private var sync = MyTextSync()
+    @State private var sync = ManyakTextSync()
     @State private var scrollID = UUID()
 
     let label: String
@@ -48,8 +72,10 @@ struct MyTextField: View {
     let minimumLines: Int
     /// 입력 상자 오른쪽에 붙는 조작입니다. 입력 상자와 높이를 맞추므로 높이를 채우는 버튼을 둡니다.
     let accessory: AnyView?
+    /// 없으면 입력창이 자기 초점을 가집니다.
+    let focus: Focus?
 
-    init(
+    public init(
         label: String,
         text: String,
         placeholder: String? = nil,
@@ -63,7 +89,8 @@ struct MyTextField: View {
         hidesLabel: Bool = false,
         hasError: Bool = false,
         minimumLines: Int = 1,
-        accessory: AnyView? = nil
+        accessory: AnyView? = nil,
+        focus: Focus? = nil
     ) {
         self.label = label
         self.text = text
@@ -79,10 +106,11 @@ struct MyTextField: View {
         self.hasError = hasError
         self.minimumLines = minimumLines
         self.accessory = accessory
+        self.focus = focus
         _draft = State(initialValue: text)
     }
 
-    var body: some View {
+    public var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.compact) {
             if !hidesLabel {
                 Text(label)
@@ -121,9 +149,9 @@ struct MyTextField: View {
         .onChange(of: text) { _, value in
             if let shown = sync.receive(value, displayed: draft) { draft = shown }
         }
-        .onChange(of: isFocused) { _, focused in scroller?.focusChanged(scrollID, focused) }
+        .onChange(of: hasFocus) { _, focused in scroller?.focusChanged(scrollID, focused) }
         .onChange(of: isEnabled) { _, enabled in
-            if !enabled { isFocused = false }
+            if !enabled { setFocus(false) }
         }
         .onChange(of: message) { _, message in
             // 큰 글자에서 키보드가 떠 있으면 새 오류 문구가 가려지므로 칸 끝까지 보이게 합니다.
@@ -193,7 +221,7 @@ struct MyTextField: View {
         .textContentType(options.textContentType)
         .submitLabel(options.isSingleLine ? .done : .return)
         .onSubmit { onSubmit?() }
-        .focused($isFocused)
+        .modifier(FocusBinding(focus: focus, isFocused: $isFocused))
         .disabled(!isEnabled)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -219,7 +247,7 @@ struct MyTextField: View {
             .contentShape(shape)
             // 입력창 바깥 여백을 눌러도 입력을 시작합니다.
             .onTapGesture {
-                if isEnabled { isFocused = true }
+                if isEnabled { setFocus(true) }
             }
     }
 
@@ -228,6 +256,22 @@ struct MyTextField: View {
         if hasError { return theme.colors.borderDanger }
         if case .error = message { return theme.colors.borderDanger }
         return theme.colors.borderInputSubtle
+    }
+
+    private var hasFocus: Bool {
+        focus.map { $0.binding.wrappedValue == $0.id } ?? isFocused
+    }
+
+    private func setFocus(_ value: Bool) {
+        guard let focus else {
+            isFocused = value
+            return
+        }
+        if value {
+            focus.binding.wrappedValue = focus.id
+        } else if focus.binding.wrappedValue == focus.id {
+            focus.binding.wrappedValue = nil
+        }
     }
 
     private func edited(_ new: String) {
@@ -241,23 +285,39 @@ struct MyTextField: View {
     }
 }
 
+/// 입력 글자의 초점을 입력창 자신이나 화면이 넘긴 초점 상태에 묶습니다.
+private struct FocusBinding: ViewModifier {
+    let focus: ManyakFormTextField.Focus?
+    let isFocused: FocusState<Bool>.Binding
+
+    func body(content: Content) -> some View {
+        if let focus {
+            content.focused(focus.binding, equals: focus.id)
+        } else {
+            content.focused(isFocused)
+        }
+    }
+}
+
 /// 입력창이 가진 글자와 상태 값을 맞춥니다.
 ///
 /// 입력창이 보낸 값은 Store를 거쳐 늦게 돌아오므로, 돌아온 값이 보낸 값이면 입력창을 그대로 둡니다.
 /// 보낸 적 없는 값(불러온 값, 등록 뒤 비우기처럼 입력창 밖에서 바뀐 값)만 입력창에 씁니다.
-struct MyTextSync: Equatable {
+public struct ManyakTextSync: Equatable {
     /// 보냈지만 상태에 아직 반영되지 않은 값입니다. 보낸 순서대로 둡니다.
     private var pending: [String] = []
 
+    public init() {}
+
     /// 입력창의 값을 보낼지 정합니다. 상태나 마지막으로 보낸 값과 같으면 보내지 않습니다.
-    mutating func shouldSend(_ value: String, current: String) -> Bool {
+    public mutating func shouldSend(_ value: String, current: String) -> Bool {
         guard value != (pending.last ?? current) else { return false }
         pending.append(value)
         return true
     }
 
     /// 상태의 새 값을 받습니다. 입력창에 새로 써야 하면 그 값을 돌려줍니다.
-    mutating func receive(_ value: String, displayed: String) -> String? {
+    public mutating func receive(_ value: String, displayed: String) -> String? {
         if let index = pending.firstIndex(of: value) {
             pending.removeFirst(index + 1)
             return nil

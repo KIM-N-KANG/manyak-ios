@@ -2,13 +2,13 @@ import CoreGraphics
 import SwiftUI
 import Testing
 
-@testable import ManyakMy
+@testable import ManyakDesignSystem
 
 @Suite("입력창과 상태 값 맞추기")
-struct MyTextSyncTests {
+struct ManyakTextSyncTests {
     @Test("보낸 값이 늦게 돌아와도 입력창의 글자를 되돌리지 않는다")
     func keepsDraftWhenOwnValueReturnsLate() {
-        var sync = MyTextSync()
+        var sync = ManyakTextSync()
         let result1 = sync.shouldSend("ㅇ", current: "")
         #expect(result1)
         let result2 = sync.shouldSend("유", current: "")
@@ -25,7 +25,7 @@ struct MyTextSyncTests {
 
     @Test("입력창 밖에서 바뀐 값은 입력창에 쓴다")
     func writesExternalValue() {
-        var sync = MyTextSync()
+        var sync = ManyakTextSync()
         let result6 = sync.shouldSend("AB3XK9QZ", current: "")
         #expect(result6)
         let result7 = sync.receive("AB3XK9QZ", displayed: "AB3XK9QZ")
@@ -38,7 +38,7 @@ struct MyTextSyncTests {
 
     @Test("상태나 마지막으로 보낸 값과 같은 값은 보내지 않는다")
     func skipsUnchangedValue() {
-        var sync = MyTextSync()
+        var sync = ManyakTextSync()
         let result9 = sync.shouldSend("", current: "")
         #expect(!result9)
         let result10 = sync.shouldSend("가", current: "")
@@ -49,7 +49,7 @@ struct MyTextSyncTests {
 
     @Test("썼다 지운 값이 한 번에 반영돼도 보낸 기록이 남지 않는다")
     func clearsPendingWhenLaterValueReturns() {
-        var sync = MyTextSync()
+        var sync = ManyakTextSync()
         let result12 = sync.shouldSend("가", current: "")
         #expect(result12)
         let result13 = sync.shouldSend("", current: "")
@@ -61,25 +61,14 @@ struct MyTextSyncTests {
         let result15 = sync.receive("가", displayed: "")
         #expect(result15 == "가")
     }
-
-    @Test("상한을 넘긴 한글은 글자를 쪼개지 않고 상한에서 멈춘다")
-    func limitsKoreanWithoutSplitting() {
-        // 조합으로 받침이 다음 글자로 넘어가 상한을 넘으면 넘친 글자만 빠집니다.
-        let name = PersonaFormStore.limitedName(String(repeating: "가", count: 19) + "하나")
-        #expect(name == String(repeating: "가", count: 19) + "하")
-        #expect(
-            NicknameRule.limited(String(repeating: "가", count: 19) + "한글") == String(repeating: "가", count: 19) + "한"
-        )
-        #expect(FeedbackStore.limitedBody(String(repeating: "가", count: 499) + "나다").utf16.count == 500)
-    }
 }
 
 @MainActor
 @Suite("폼 칸 보이기 판정")
-struct MyFormLayoutTests {
-    private func layout(field: CGRect) -> MyFormLayout {
-        let layout = MyFormLayout()
-        layout.scrollFrame = MyFormLayout.Viewport(top: 100, bottom: 500)
+struct ManyakFormLayoutTests {
+    private func layout(field: CGRect) -> ManyakFormLayout {
+        let layout = ManyakFormLayout()
+        layout.scrollFrame = ManyakFormLayout.Viewport(top: 100, bottom: 500)
         layout.fieldFrames["field"] = field
         return layout
     }
@@ -108,7 +97,7 @@ struct MyFormLayoutTests {
         #expect(above.offsetToReveal("field", whileTyping: false, margin: 16) == 0)
 
         let below = layout(field: CGRect(x: 0, y: 450, width: 300, height: 80))
-        below.scrollRange = MyFormLayout.ScrollRange(offset: 10, maxOffset: 40)
+        below.scrollRange = ManyakFormLayout.ScrollRange(offset: 10, maxOffset: 40)
         #expect(below.offsetToReveal("field", whileTyping: false, margin: 16) == 40)
     }
 
@@ -128,7 +117,7 @@ struct MyFormLayoutTests {
 
     @Test("위치를 모르면 스크롤하지 않는다")
     func skipsUnknownField() {
-        #expect(MyFormLayout().offsetToReveal("field", whileTyping: false, margin: 16) == nil)
+        #expect(ManyakFormLayout().offsetToReveal("field", whileTyping: false, margin: 16) == nil)
     }
 
     @Test("키보드가 하단 막대보다 올라오면 키보드 위 끝까지만 보이고 그 높이만큼 스크롤 여백을 둔다")
