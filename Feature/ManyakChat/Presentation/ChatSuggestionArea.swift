@@ -11,6 +11,7 @@ struct ChatSuggestionArea: View {
     static let itemWidthRatio: CGFloat = 0.8
 
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let suggestions: ChatSuggestions
     let progress: ChatChoicesProgress?
@@ -20,6 +21,7 @@ struct ChatSuggestionArea: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: theme.spacing.compact) {
             if suggestions.hasCandidate {
+                if suggestions.showsHint { hint }
                 ForEach(Array(suggestions.items.enumerated()), id: \.offset) { position, text in
                     if !text.isBlank {
                         row(text, position: position)
@@ -70,6 +72,31 @@ struct ChatSuggestionArea: View {
             .buttonStyle(.manyakPressable(theme.shapes.control))
             .containerRelativeFrame(.horizontal) { width, _ in width * Self.itemWidthRatio }
         }
+    }
+
+    /// 처음 추천 위의 사용 안내입니다. 둘째 줄의 아이콘은 채우기 버튼과 같은 연필입니다.
+    private var hint: some View {
+        let parts = ChatText.suggestionHintAction.components(separatedBy: "%@")
+        let side = theme.typography.labelSmall.scaled(theme.sizes.iconTiny, for: dynamicTypeSize)
+        let color = theme.colors.textSubtle
+        let pen = Image(size: CGSize(width: side, height: side), label: Text(ChatText.suggestionFill)) { context in
+            // 아이콘 모양 안만 글자 색으로 칠합니다.
+            let rect = CGRect(x: 0, y: 0, width: side, height: side)
+            context.draw(Image(ManyakIcon.penCircle).resizable(), in: rect)
+            context.blendMode = .sourceIn
+            context.fill(Path(rect), with: .color(color))
+        }
+        let action =
+            parts.count == 2
+            ? Text("\(Text(parts[0]))\(pen)\(Text(parts[1]))") : Text(ChatText.suggestionHintAction)
+        return VStack(alignment: .trailing, spacing: theme.spacing.hairline) {
+            Text(ChatText.suggestionHintTitle)
+            action
+        }
+        .manyakTextStyle(theme.typography.labelSmall)
+        .foregroundStyle(color)
+        .multilineTextAlignment(.trailing)
+        .accessibilityElement(children: .combine)
     }
 
     private var failed: some View {

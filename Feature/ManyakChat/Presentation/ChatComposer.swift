@@ -321,11 +321,14 @@ struct ChatComposer: View {
             }
         }
         .disabled(isLocked || (draft.mode == .block && !draft.canAddBlock))
+        .chatTourTarget(.situation)
         if draft.mode == .block {
             ChatComposerChip(ChatText.addDialogue) { onIntent(.addBlock(.dialogue)) }
                 .disabled(isLocked || !draft.canAddBlock)
+                .chatTourTarget(.dialogue)
         }
         ChatSettingsButton(action: onSettings)
+            .chatTourTarget(.settings)
     }
 
     private var sendButton: some View {
@@ -334,6 +337,7 @@ struct ChatComposer: View {
             isEnabled: !isLocked && (draft.hasInput || randomSendAvailability == true),
             action: onSend
         )
+        .chatTourTarget(.send)
     }
 
     private var sendKind: ChatSendButton.Kind {
