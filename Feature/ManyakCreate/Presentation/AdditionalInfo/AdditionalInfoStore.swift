@@ -74,6 +74,8 @@ public final class AdditionalInfoStore: MviStore<
     private let shortageController: CreditShortageController<AdditionalInfoEvent, AdditionalInfoEffect>
     private let analytics: any AnalyticsTracking
     private let clock: any AppClock
+    /// 첫 진입 안내입니다. 추가 정보 단계를 이 화면에서 엽니다.
+    public let tutorial: CreateTutorialController
     private var hasAppeared = false
     private var saveCount = 0
     /// 스토리라인 단계로 돌아가거나 닫는 중입니다. 떠나며 비운 진행을 다시 쓰지 않습니다.
@@ -89,6 +91,7 @@ public final class AdditionalInfoStore: MviStore<
         trials: any TrialsAccess,
         members: any MemberCreditAccess,
         attendance: any AttendanceClaimer,
+        tutorial: any CreateTutorialProgress,
         analytics: any AnalyticsTracking,
         clock: any AppClock
     ) {
@@ -103,7 +106,8 @@ public final class AdditionalInfoStore: MviStore<
             members: members,
             attendance: attendance,
             analytics: analytics,
-            clock: clock
+            clock: clock,
+            tutorial: tutorial
         )
     }
 
@@ -118,8 +122,10 @@ public final class AdditionalInfoStore: MviStore<
         members: any MemberCreditAccess,
         attendance: any AttendanceClaimer,
         analytics: any AnalyticsTracking,
-        clock: any AppClock
+        clock: any AppClock,
+        tutorial: (any CreateTutorialProgress)? = nil
     ) {
+        self.tutorial = CreateTutorialController(progress: tutorial, clock: clock, analytics: analytics)
         self.draftId = draftId
         self.storylineIndex = storylineIndex
         self.records = records

@@ -71,6 +71,13 @@ public struct KeywordState: Equatable, Sendable {
 
     var hasUnsavedChanges: Bool { snapshot != savedSnapshot }
 
+    /// 첫 진입 안내를 받을 수 있는 화면입니다. 초안을 읽는 중이거나 실패, 충돌 확인, 생성 요청 중, 입력 삭제 확인이 떠 있으면
+    /// 열지 않습니다.
+    public var tutorialScreen: CreateTutorialStage? {
+        let isBusy = draftLoad != .ready || draftSave.conflictVersion != nil || isGenerating || pendingRemoval != nil
+        return isBusy ? nil : .keyword
+    }
+
     public var canSaveDraft: Bool {
         draftLoad == .ready && !isGenerating && draftSave.status == .idle && draftSave.conflictVersion == nil
             && hasUnsavedChanges

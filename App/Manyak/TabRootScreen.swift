@@ -59,13 +59,15 @@ struct TabRootScreen: View {
                     lists: services.studioLists,
                     progress: services.creationProgress,
                     analytics: services.analytics,
-                    clock: services.clock
+                    clock: services.clock,
+                    tutorial: services.createTutorial
                 ),
                 refreshToken: rootReturn,
                 onCreate: { navigator.push(.createMethod) },
                 onResume: { navigator.pushRoutes($0.resumeRoutes) },
                 onOpenStory: { navigator.push(.storyDetail(storyId: $0)) },
-                onOpenSubmission: { navigator.push(.generalResubmission(submissionId: $0)) }
+                onOpenSubmission: { navigator.push(.generalResubmission(submissionId: $0)) },
+                onOpenHome: { navigator.switchTab(.home) }
             )
             .tabRootHeader(.studio)
             .notificationBell(services: services, navigator: navigator)

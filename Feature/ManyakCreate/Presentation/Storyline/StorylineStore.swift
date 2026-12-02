@@ -34,6 +34,7 @@ public enum StorylineEvent: Sendable {
     case restoreRetried
     case draftSaveChanged(DraftSaveState)
     case leaving
+    case tutorialSkipped
 }
 
 public enum StorylineEffect: Equatable, Sendable {
@@ -75,6 +76,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
     private let sessions: SimpleCreationSessions
     private let analytics: any AnalyticsTracking
     private let clock: any AppClock
+    public let tutorial: CreateTutorialController
     private var hasAppeared = false
     private var isVisible = false
     private var isForeground = true
@@ -100,6 +102,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         requests: any StorylineRequests,
         progress: CreationProgressRepository,
         catalog: any KeywordCatalogSource,
+        tutorial: any CreateTutorialProgress,
         sessions: SimpleCreationSessions,
         analytics: any AnalyticsTracking,
         clock: any AppClock
@@ -112,7 +115,8 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
             catalog: catalog,
             sessions: sessions,
             analytics: analytics,
-            clock: clock
+            clock: clock,
+            tutorial: tutorial
         )
     }
 
@@ -124,8 +128,10 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
         catalog: any KeywordCatalogSource,
         sessions: SimpleCreationSessions,
         analytics: any AnalyticsTracking,
-        clock: any AppClock
+        clock: any AppClock,
+        tutorial: (any CreateTutorialProgress)? = nil
     ) {
+        self.tutorial = CreateTutorialController(progress: tutorial, clock: clock, analytics: analytics)
         self.draftId = draftId
         self.resume = resume
         self.requests = requests
@@ -242,6 +248,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
                 sessions.markStorylinesSaved(draftId: draftId)
             }
             guard let shown = result else { return }
+            if resume != nil, shown.progress.selectedStorylineIndex != nil { output.send(.tutorialSkipped) }
             output.send(.generated(shown.generation, activeIndex: shown.progress.activeStorylineIndex))
             // 서버 카드는 추가 정보 단계를 쌓지 않고 열리므로 고른 스토리라인이 있으면 여기서 넘어갑니다.
             if resume == .server, let index = shown.progress.selectedStorylineIndex {
@@ -560,6 +567,9 @@ extension StorylineStore {
             await output.send(.keywordsSheetChanged(.loaded(Self.keywordGroups(command, names: merged))))
         }
     }
+
+    /// 마지막으로 보낸 요청의 장르 이름입니다. 첫 진입 안내 문구가 씁니다.
+    public var tutorialGenres: [String] { CreateTutorialText.genres(of: lastCommand, names: sessions.tagNames) }
 
     private func rememberTagNames(_ names: [Int64: String]) -> [Int64: String] {
         sessions.rememberTagNames(names)

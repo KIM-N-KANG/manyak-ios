@@ -6,10 +6,12 @@
     /// 제작 탭 확인용 Store입니다. 서버와 기기 기록 없이 탭의 상태를 열어 캡처합니다. 출시 빌드에는 들어가지 않습니다.
     ///
     /// `-studioScenario`로 고릅니다. `loading`(기본)은 목록을 끝내 받지 않아 골격에 머물고, `list`는 표지 없는
-    /// 내 스토리 여섯 개, `empty`는 빈 목록입니다.
+    /// 내 스토리 여섯 개, `empty`는 빈 목록, `completing`은 내 스토리 앞에 완성 중 카드 하나를 둡니다.
+    /// `-createTutorialStage additional-info`를 함께 주면 완성 중 카드 위에 첫 진입 안내의 마지막 단계를 엽니다.
+    /// 안내 기록은 기기에 읽거나 쓰지 않습니다.
     public enum StudioPreview {
         private enum Scenario: String {
-            case loading, list, empty
+            case loading, list, empty, completing
         }
 
         @MainActor
@@ -18,10 +20,18 @@
                 UserDefaults.standard.string(forKey: "studioScenario").flatMap(Scenario.init(rawValue:)) ?? .loading
             return StudioStore(
                 lists: PreviewStudioLists(scenario: scenario),
-                progress: PreviewCreationProgress(),
+                progress: PreviewCreationProgress(completing: scenario == .completing),
                 analytics: PreviewStudioAnalytics(),
-                clock: PreviewStudioClock()
+                clock: PreviewStudioClock(),
+                tutorial: UserDefaults.standard.string(forKey: "createTutorialStage").map {
+                    PreviewTutorialProgress(finished: $0 == "none" ? nil : $0)
+                }
             )
+        }
+
+        private struct PreviewTutorialProgress: CreateTutorialProgress {
+            let finished: String?
+            func recordFinished(_ value: String) {}
         }
 
         private struct PreviewStudioLists: StudioLists {
@@ -34,7 +44,7 @@
                     return .success([])
                 case .empty:
                     return .success([])
-                case .list:
+                case .list, .completing:
                     return .success(
                         (1...6).map { index in
                             StudioStory(
@@ -60,9 +70,26 @@
 
         @MainActor
         private final class PreviewCreationProgress: CreationProgressAccess {
+            let completing: Bool
+
+            init(completing: Bool) {
+                self.completing = completing
+            }
+
             func drafts() async -> [CreationDraftSummary] { [] }
             func refreshDrafts() async -> Bool { true }
-            func completionRequests() async -> [CompletionRequestSummary] { [] }
+            func completionRequests() async -> [CompletionRequestSummary] {
+                guard completing else { return [] }
+                let submitted = Date(timeIntervalSince1970: 1_796_000_000)
+                return [
+                    CompletionRequestSummary(
+                        requestId: "preview-request",
+                        status: .completing,
+                        submittedAt: submitted,
+                        createdAt: submitted
+                    )
+                ]
+            }
             func refreshCompletionRequests() async {}
             func discard(draftId: String, onServer: Bool) async -> Bool { false }
             func deleteCompletionRequest(requestId: String) async -> Bool { false }
