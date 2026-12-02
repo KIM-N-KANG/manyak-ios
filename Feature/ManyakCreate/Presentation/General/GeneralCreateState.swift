@@ -134,14 +134,15 @@ public struct GeneralCreateState: Equatable {
     }
 
     /// 닫기가 띄울 확인입니다. 이미지 업로드나 쓰기 요청이 진행 중이면 입력이 없어도 확인합니다.
-    /// 수정은 보낸 뒤 검토 중이면 바꾼 내용이 이미 접수돼 잃을 것이 없습니다.
+    /// 수정은 접수돼 검토 중이면 바꾼 내용이 이미 서버에 있어 잃을 것이 없습니다. 접수를 모르면 확인합니다.
     public var exitWarning: CreateExitWarning? {
         let isWriting = !uploading.isEmpty || submission == .submitting || draftSave.status == .saving
-        let isSent = submission != .idle && submission != .submitting
         if mode == .edit {
             let isChanged = editBase.map { $0.originalForm != form } ?? false
-            return isWriting || (isChanged && !isSent) ? .unsavedEdit : nil
+            let isAccepted = if case .reviewing = submission { true } else { false }
+            return isWriting || (isChanged && !isAccepted) ? .unsavedEdit : nil
         }
+        let isSent = submission != .idle && submission != .submitting
         let isSubmitted = isSent || reviewForm != nil
         if let reviewForm, reviewForm != form { return .editedSubmission }
         if isSubmitted { return .submitted }

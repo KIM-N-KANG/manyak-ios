@@ -407,6 +407,9 @@ struct GeneralReviewStoreTests {
         store.send(.edit(GeneralFieldTarget(.title), "새 제목"))
         store.send(.close)
         #expect(await waitUntil { store.state.exitPrompt == .unsavedEdit })
+        var uncertain = store.state
+        uncertain.submission = .uncertain
+        #expect(uncertain.exitWarning == .unsavedEdit)
         store.send(.dismissClose)
         store.send(.submit)
         #expect(await waitUntil { effects.closes == 1 })

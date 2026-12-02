@@ -124,7 +124,7 @@ struct StorylineStoreTests {
         #expect(await waitUntil { requests.generated.count == 1 })
         try? await Task.sleep(for: .milliseconds(50))
         #expect(requests.statusCalls.isEmpty)
-        #expect(store.state.phase == .generating)
+        #expect(store.state.phase == .generating && store.exitWarning == .savedDraft)
 
         store.send(.visibilityChanged(isVisible: true, isForeground: true))
         #expect(await waitUntil { requests.statusCalls == ["r1"] })
@@ -149,7 +149,7 @@ struct StorylineStoreTests {
         #expect(await waitUntil { store.state.hasGenerationError })
         #expect(store.state.phase == .loaded)
         #expect(store.state.generation == nil)
-        #expect(!store.state.canSelect)
+        #expect(!store.state.canSelect && store.exitWarning == .savedDraft)
         #expect(await row()?.stage == .storylineGeneration)
 
         store.send(.regenerate)
@@ -165,6 +165,7 @@ struct StorylineStoreTests {
         let (store, _) = makeStore()
         store.send(.appeared)
         #expect(await waitUntil { store.state.hasGenerationError })
+        #expect(store.exitWarning == nil)
         #expect(await eventually { await row() == nil })
     }
 

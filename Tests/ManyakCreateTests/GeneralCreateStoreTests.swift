@@ -392,3 +392,24 @@ struct GeneralImageFilesTests {
         FileManager.default.fileExists(atPath: url.path)
     }
 }
+
+@Suite("일반 제작 닫기 확인")
+struct GeneralCreateExitTests {
+    @Test("신규 제작은 저장본과 바뀐 내용, 입력, 진행 중인 업로드 순으로 확인을 고른다")
+    func createWarnings() {
+        var state = GeneralCreateState()
+        #expect(state.exitWarning == nil)
+        state.uploading = [.cover]
+        #expect(state.exitWarning == .writing)
+        state.uploading = []
+        state.form.title = "제목"
+        #expect(state.exitWarning == .unsavedInput)
+        state.savedForm = state.form
+        state.uploading = [.cover]
+        #expect(state.exitWarning == .savedDraft)
+        state.form.title = "바꾼 제목"
+        #expect(state.exitWarning == .unsavedChanges)
+        state.submission = .uncertain
+        #expect(state.exitWarning == .submitted)
+    }
+}
