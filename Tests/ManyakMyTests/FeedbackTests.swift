@@ -78,6 +78,8 @@ struct FeedbackStoreTests {
         api.results.finish(.failure(.network))
 
         #expect(await waitUntil { effects.received == [.failed] && !store.state.isSubmitting })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.body == "내용")
     }
 

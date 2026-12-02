@@ -152,6 +152,8 @@ struct KeywordStoreTests {
         #expect(sessions.tagNames[101] == "다정한")
         #expect(sessions.tagNames[2] == "판타지")
         #expect(analytics.names.contains("client_storyCreate_storyGeneration_requested"))
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.isGenerating)
     }
 

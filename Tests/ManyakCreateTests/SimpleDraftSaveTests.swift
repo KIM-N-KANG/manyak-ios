@@ -375,6 +375,8 @@ struct SimpleDraftSaveStoreTests {
         store.send(.selectTab(2))
         store.send(.saveDraft)
         #expect(await waitUntil { effects.received == [.draftNotice(.saved)] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.draftSave.status == .saved)
         #expect(server.saved.count == 1)
         #expect(sessions.serverDraftVersion == 1)
@@ -418,6 +420,8 @@ struct SimpleDraftSaveStoreTests {
         store.send(.resolveDraftConflict(overwrite: true))
         #expect(await waitUntil { effects.received == [.draftNotice(.saved)] })
         #expect(server.saved.map(\.body.baseVersion) == [nil, 8])
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.draftSave.conflictVersion == nil)
     }
 
@@ -451,6 +455,8 @@ struct SimpleDraftSaveStoreTests {
         let (store, effects) = storylineStore(resume: .server)
         store.send(.appeared)
         #expect(await waitUntil { effects.received == [.openAdditionalInfo(draftId: "d1", storylineIndex: 1)] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.activeIndex == 1)
         #expect(sessions.serverDraftVersion == 4)
         #expect(!store.canSaveDraft)
@@ -495,6 +501,8 @@ struct SimpleDraftSaveStoreTests {
         #expect(await waitUntil { effects.received == [.draftNotice(.saved)] })
         #expect(server.saved.map(\.body.baseVersion) == [3, 4])
         #expect(sessions.serverDraftVersion == 5)
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(!store.state.hasUnsavedChanges)
         #expect(analytics.names.filter { $0 == "client_storyCreate_draftSaved" }.count == 2)
     }
@@ -504,6 +512,8 @@ struct SimpleDraftSaveStoreTests {
         let (store, effects) = keywordStore(resume: .server)
         store.send(.appeared)
         #expect(await waitUntil { effects.received == [.draftNotFound] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.draftLoad == .ready)
         #expect(sessions.serverDraftVersion == 0)
     }

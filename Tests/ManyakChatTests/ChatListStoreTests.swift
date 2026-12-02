@@ -64,6 +64,8 @@ struct ChatListStoreTests {
         )
         store.send(.appeared)
         #expect(await waitUntil { source.calls.waitingCount == 1 })
+        // 조회 호출은 처음 보임이 앞서 보낸 골격 Event가 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.content == .loading)
         let chats = [chatSummary("b"), chatSummary("a", title: nil, preview: nil, turns: 0)]
         source.calls.resolve(.success(chats))
@@ -93,6 +95,8 @@ struct ChatListStoreTests {
 
         store.send(.retry)
         #expect(await waitUntil { source.calls.waitingCount == 1 })
+        // 조회 호출은 다시 시도가 앞서 보낸 골격 Event가 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.content == .loading)
         source.calls.resolve(.success([]))
         #expect(await waitUntil { store.state.content == .empty })
@@ -249,6 +253,8 @@ struct ChatListOptionsTests {
         _ = await waitUntil { actions.deletes.waitingCount == 1 }
         actions.deletes.resolve(.failure(.network))
         #expect(await waitUntil { effects.received == [.deleteFailed] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.chats == chats)
         #expect(store.state.deletingChatId == nil)
         #expect(!analytics.names.contains("client_chatList_chat_deleted"))
@@ -273,6 +279,8 @@ struct ChatListOptionsTests {
             text: ChatText.shareMessage(storyTitle: title, turnCount: 0, link: link)
         )
         #expect(await waitUntil { effects.received == [.share(expected)] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(!store.state.isSharing)
         #expect(analytics.names.last == "client_chat_shareButton_clicked")
     }

@@ -92,6 +92,8 @@ struct ChatBackgroundStoreTests {
         #expect(await waitUntil { details.calls.waitingCount == 1 })
         details.calls.resolve(.success(chatDetail(turns: [turn(1)])))
         #expect(await waitUntil { effects.received == [.streamFailed] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(!store.state.isGenerating)
         #expect(store.state.composer.userInput == "문을 연다")
         #expect(streams.requests.count == 1)

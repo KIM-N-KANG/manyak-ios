@@ -87,6 +87,8 @@ struct PersonaListStoreTests {
         pending.resolve(.success(()))
 
         #expect(await waitUntil { effects.received == [.deleted] && !store.state.isDeleting })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.deleteTarget == nil)
         #expect(personas.deleted == ["p1"])
     }
@@ -101,6 +103,8 @@ struct PersonaListStoreTests {
         store.send(.confirmDelete(persona(1)))
 
         #expect(await waitUntil { effects.received == [.deleteFailed] && store.state.deleteTarget == nil })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
         #expect(store.state.content == .list([persona(1)]))
     }
 

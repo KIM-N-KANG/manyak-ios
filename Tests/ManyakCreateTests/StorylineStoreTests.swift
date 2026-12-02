@@ -50,7 +50,8 @@ struct StorylineStoreTests {
         requests.generateResults = [.success(Fixture.generation)]
         let (store, effects) = makeStore()
         store.send(.appeared)
-        _ = await waitUntil { store.state.phase == .loaded }
+        // 결과를 보인 뒤에도 생성 작업은 결과를 기기에 기록할 때까지 남아 있어 그 사이 다시 만들기는 무시됩니다.
+        #expect(await waitUntil { store.state.phase == .loaded && !store.hasRunningTasks })
         return (store, effects)
     }
 
