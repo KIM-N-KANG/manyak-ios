@@ -9,7 +9,7 @@
     /// `-chatPreviewTurns <개수>`로 턴 수(기본 6, 0이면 프롤로그만)를 고릅니다. 방의 `-debugChatSend "<입력>"`으로 보내면
     /// 응답 조각을 `-chatPreviewTokens <개수>`개(기본 60) 0.15초 간격으로 흘린 뒤 확정합니다.
     /// `-chatPreviewGenerating <continue|regenerate>`는 서버가 응답을 만들고 있는 방에 들어와 이어받는 경우입니다.
-    /// 재생성은 마지막 턴의 응답을 새로 만듭니다.
+    /// 재생성은 마지막 턴의 응답을 새로 만듭니다. `-chatPreviewFails YES`면 조각을 다 흘린 뒤 확정하지 않고 실패합니다.
     public struct ChatRoomPreview: View {
         @State private var store: ChatRoomStore
 
@@ -24,7 +24,11 @@
                 wrappedValue: ChatRoomStore(
                     chatId: PreviewRoom.chatId,
                     details: room,
-                    streams: PreviewStreams(room: room, tokens: tokens),
+                    streams: PreviewStreams(
+                        room: room,
+                        tokens: tokens,
+                        fails: defaults.bool(forKey: "chatPreviewFails")
+                    ),
                     choices: room,
                     preferences: PreviewPreferences(),
                     trials: nil,
@@ -139,6 +143,7 @@
     private struct PreviewStreams: ChatGenerationStreaming {
         let room: PreviewRoom
         let tokens: Int
+        let fails: Bool
 
         func stream(
             chatId: String,
@@ -163,6 +168,7 @@
                 }
                 await onEvent(.token(piece))
             }
+            if fails { return .failed }
             if let userInput {
                 room.confirm(userInput: userInput, aiOutput: pieces.joined())
             } else {
