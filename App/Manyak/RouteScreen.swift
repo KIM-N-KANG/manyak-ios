@@ -25,6 +25,13 @@ struct RouteScreen: View {
     var onStoryChatStarted: ((_ storyId: String, _ chatId: String) -> Void)?
 
     var body: some View {
+        screen
+            // 하위 화면 제목은 가운데가 아니라 시스템 뒤로 버튼 바로 오른쪽에 둡니다. 뒤로 버튼에는 앞 화면 제목을 붙이지 않습니다.
+            .toolbarRole(.editor)
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         switch route {
         case .legal(let document):
             LegalDocumentScreen(document: document, links: services.links, analytics: services.analytics)

@@ -33,7 +33,7 @@ struct ExploreStoreTests {
         #expect(pages.cursors == [nil])
     }
 
-    @Test("새 진입 번호는 보던 목록을 버리고 골격부터 새 순서를 받아 순서 번호를 올린다")
+    @Test("새 진입 번호는 보던 목록을 골격으로 바꾸지 않고 새 순서가 오면 바꿔 순서 번호를 올린다")
     func newEntryReshuffles() async {
         let pages = FakeExplorePages()
         let (store, _) = makeStore(pages)
@@ -43,12 +43,32 @@ struct ExploreStoreTests {
         #expect(await waitUntil { store.state.order == 1 })
 
         store.send(.entered(1))
-        #expect(await waitUntil { pages.calls.waitingCount == 1 && store.state.content == .loading })
-        #expect(store.state.items.isEmpty)
+        #expect(await waitUntil { pages.calls.waitingCount == 1 })
+        #expect(store.state.content == .grid)
+        #expect(store.state.items.map(\.id) == ["s1", "s2", "s3", "s4"])
         pages.calls.resolve(.success(page(5...6, next: nil)))
         #expect(await waitUntil { store.state.order == 2 })
         #expect(store.state.items.map(\.id) == ["s5", "s6"])
         #expect(pages.cursors == [nil, nil])
+    }
+
+    @Test("새 진입의 새 순서를 받지 못하면 알리지 않고 보던 목록을 둔다")
+    func newEntryFailureKeepsList() async {
+        let pages = FakeExplorePages()
+        let (store, effects) = makeStore(pages)
+        store.send(.entered(0))
+        #expect(await waitUntil { pages.calls.waitingCount == 1 })
+        pages.calls.resolve(.success(page(1...2, next: nil)))
+        #expect(await waitUntil { store.state.order == 1 })
+
+        store.send(.entered(1))
+        #expect(await waitUntil { pages.calls.waitingCount == 1 })
+        pages.calls.resolve(.failure(.network))
+        #expect(await waitUntil { store.state.firstPage == .failed })
+        #expect(store.state.content == .grid)
+        #expect(store.state.items.count == 2)
+        #expect(store.state.order == 1)
+        #expect(effects.received.isEmpty)
     }
 
     @Test("끝 두 줄 앞에 닿으면 받은 커서로 다음 페이지를 잇고 먼저 받은 같은 스토리는 다시 넣지 않는다")

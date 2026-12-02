@@ -41,6 +41,8 @@ struct LoginGraph: View {
             .navigationDestination(for: Route.self) { route in
                 if case .legal(let document) = route {
                     LegalDocumentScreen(document: document, links: services.links, analytics: services.analytics)
+                        // 메인 셸의 하위 화면(`RouteScreen`)처럼 제목을 뒤로 버튼 바로 오른쪽에 둡니다.
+                        .toolbarRole(.editor)
                 }
             }
         }

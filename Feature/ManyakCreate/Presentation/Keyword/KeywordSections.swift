@@ -76,14 +76,7 @@ struct GenreSection: View {
             )
         }
         .padding(.leading, theme.spacing.controlHorizontal)
-        .frame(minHeight: theme.sizes.input)
-        .background(theme.colors.surfaceRaised, in: theme.shapes.control)
-        .overlay {
-            theme.shapes.control.strokeBorder(
-                focusedField.wrappedValue == .genreSearch ? theme.colors.borderFocused : theme.colors.borderInput,
-                lineWidth: theme.sizes.inputBorderWidth
-            )
-        }
+        .keywordInputSurface()
     }
 
     private var menu: some View {
@@ -185,6 +178,7 @@ private struct GenreMenuMessage: View {
 /// 인물 하나의 입력입니다. 기본 정보(이름, 성별)와 특징 키워드를 받습니다.
 struct KeywordCharacterForm: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let target: KeywordTarget
     let character: KeywordCharacter
     let namePlaceholder: String
@@ -197,7 +191,12 @@ struct KeywordCharacterForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.compact) {
             KeywordSectionLabel(text: CreateText.text("create_section_basic_info"))
-            HStack(alignment: .top, spacing: theme.spacing.compact) {
+            // 접근성 글자 크기에서는 이름 칸이 좁아지지 않게 성별을 아래 줄에 둡니다.
+            let row =
+                dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.compact))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: theme.spacing.compact))
+            row {
                 KeywordNameField(
                     name: character.name,
                     placeholder: namePlaceholder,
@@ -207,15 +206,22 @@ struct KeywordCharacterForm: View {
                 ) { onIntent(.changeName(target, $0)) }
                 .layoutPriority(3)
                 Menu {
-                    ForEach([nil] + CharacterGender.allCases.map(Optional.some), id: \.self) { gender in
-                        Button(KeywordText.gender(gender)) { onIntent(.changeGender(target, gender)) }
+                    Picker(
+                        CreateText.text("general_gender"),
+                        selection: Binding(get: { character.gender }, set: { onIntent(.changeGender(target, $0)) })
+                    ) {
+                        ForEach([nil] + CharacterGender.allCases.map(Optional.some), id: \.self) { gender in
+                            Text(KeywordText.gender(gender)).tag(gender)
+                        }
                     }
                 } label: {
                     HStack {
                         Text(KeywordText.gender(character.gender))
                             .manyakTextStyle(theme.typography.bodyMedium)
-                            .foregroundStyle(character.gender == nil ? theme.colors.textSubtlest : theme.colors.text)
+                            .foregroundStyle(character.gender == nil ? theme.colors.textSubtle : theme.colors.text)
                             .lineLimit(1)
+                            // 이름 칸이 먼저 폭을 가져가도 고른 값은 잘리지 않게 글자 폭을 지킵니다.
+                            .fixedSize()
                         Spacer(minLength: theme.spacing.inline)
                         Image(ManyakIcon.chevronDown)
                             .resizable()
@@ -223,15 +229,10 @@ struct KeywordCharacterForm: View {
                             .foregroundStyle(theme.colors.textSubtle)
                     }
                     .padding(.horizontal, theme.spacing.controlHorizontal)
-                    .frame(minHeight: theme.sizes.input)
-                    .background(theme.colors.surfaceRaised, in: theme.shapes.control)
-                    .overlay {
-                        theme.shapes.control.strokeBorder(
-                            theme.colors.borderInput,
-                            lineWidth: theme.sizes.inputBorderWidth
-                        )
-                    }
+                    .keywordInputSurface()
                 }
+                // 메뉴의 체크와 글자를 앱 강조색이 아니라 본문 글자색으로 둡니다.
+                .tint(theme.colors.text)
                 .layoutPriority(2)
             }
             if isDuplicate {
@@ -319,16 +320,7 @@ private struct KeywordNameField: View {
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, theme.spacing.controlHorizontal)
-        .frame(minHeight: theme.sizes.input)
-        .background(theme.colors.surfaceRaised, in: theme.shapes.control)
-        .overlay {
-            theme.shapes.control.strokeBorder(
-                isDuplicate
-                    ? theme.colors.borderDanger
-                    : focusedField.wrappedValue == field ? theme.colors.borderFocused : theme.colors.borderInput,
-                lineWidth: theme.sizes.inputBorderWidth
-            )
-        }
+        .keywordInputSurface(hasError: isDuplicate)
         .onAppear {
             guard !didLoad else { return }
             didLoad = true
@@ -450,7 +442,7 @@ struct KeywordChipSkeleton: View {
         ManyakSkeleton {
             ManyakFlowLayout(horizontalSpacing: theme.spacing.compact, verticalSpacing: theme.spacing.compact) {
                 ForEach(Array(theme.sizes.keywordSkeletonChipWidths.enumerated()), id: \.offset) { _, width in
-                    ManyakSkeletonBlock(shape: theme.shapes.control)
+                    ManyakSkeletonBlock(shape: theme.shapes.pill)
                         .frame(width: width, height: theme.sizes.input)
                 }
             }
@@ -511,14 +503,7 @@ struct AddKeywordSheet: View {
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, theme.spacing.controlHorizontal)
-            .frame(minHeight: theme.sizes.input)
-            .background(theme.colors.surfaceRaised, in: theme.shapes.control)
-            .overlay {
-                theme.shapes.control.strokeBorder(
-                    showsEmptyError ? theme.colors.borderDanger : theme.colors.borderInput,
-                    lineWidth: theme.sizes.inputBorderWidth
-                )
-            }
+            .keywordInputSurface(hasError: showsEmptyError)
             if showsEmptyError {
                 Text(CreateText.text("create_add_keyword_error_empty"))
                     .manyakTextStyle(theme.typography.bodySmall)
@@ -529,7 +514,7 @@ struct AddKeywordSheet: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button(role: .confirm, action: submit)
                     .accessibilityLabel(CreateText.text("create_dialog_add"))
-                    .tint(theme.colors.brand)
+                    .tint(theme.colors.text)
             }
         }
         .manyakSheetContent(
@@ -546,5 +531,31 @@ struct AddKeywordSheet: View {
         }
         onSubmit(trimmed)
         dismiss()
+    }
+}
+
+extension View {
+    /// 폼 입력창(`ManyakFormTextField`)과 같은 캡슐 표면입니다. 경계는 평소와 포커스 때 같은 옅은 선이고
+    /// 오류일 때만 위험색입니다.
+    fileprivate func keywordInputSurface(hasError: Bool = false) -> some View {
+        modifier(KeywordInputSurface(hasError: hasError))
+    }
+}
+
+private struct KeywordInputSurface: ViewModifier {
+    @Environment(\.manyakTheme) private var theme
+    let hasError: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .frame(minHeight: theme.sizes.input)
+            .background(theme.colors.backgroundInput, in: theme.shapes.pill)
+            .overlay {
+                theme.shapes.pill.strokeBorder(
+                    hasError ? theme.colors.borderDanger : theme.colors.borderInputSubtle,
+                    lineWidth: theme.sizes.inputBorderWidth
+                )
+            }
+            .contentShape(theme.shapes.pill)
     }
 }

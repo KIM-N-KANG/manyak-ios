@@ -3,15 +3,17 @@ import ManyakDesignSystem
 import ManyakNavigation
 import SwiftUI
 
-/// 페르소나 관리 목록입니다. 응답 순서로 이름과 특징 요약을 두고, 행을 누르면 펼치며 옵션 메뉴에서 수정과 삭제를 합니다.
+/// 페르소나 관리 목록입니다. 응답 순서로 이름과 특징 요약을 두고, 행을 누르면 펼치며 옵션 시트에서 수정과 삭제를 합니다.
 ///
-/// 더보기는 시스템 메뉴, 길게 누르기는 같은 항목의 컨텍스트 메뉴이고 행을 왼쪽으로 밀면 삭제하기가 나옵니다.
+/// 더보기는 옵션 시트, 길게 누르기는 같은 항목의 컨텍스트 메뉴이고 행을 왼쪽으로 밀면 삭제하기가 나옵니다.
 /// 추가와 수정은 `onNavigate`로 경로만 넘깁니다. 목록은 들어올 때마다 다시 읽습니다.
 public struct PersonaListScreen: View {
     @Environment(\.manyakToast) private var toast
     @State private var store: PersonaListStore
     /// 펼친 행입니다. 화면 상태라 Store에 두지 않습니다.
     @State private var expanded: Set<String> = []
+    /// 옵션 시트를 연 페르소나입니다.
+    @State private var optionsTarget: Persona?
     private let onNavigate: (Route) -> Void
 
     public init(store: PersonaListStore, onNavigate: @escaping (Route) -> Void) {
@@ -26,10 +28,34 @@ public struct PersonaListScreen: View {
             onToggle: { id in
                 if expanded.contains(id) { expanded.remove(id) } else { expanded.insert(id) }
             },
+            onOptions: { optionsTarget = $0 },
             onEdit: { store.send(.edit($0)) },
             onDelete: { store.send(.requestDelete($0)) },
             onAdd: { store.send(.add) },
             onRetry: { store.send(.retry) }
+        )
+        // 고른 항목은 시트가 다 닫힌 뒤 처리하므로 삭제 확인 알림창과 겹치지 않습니다.
+        .manyakOptionsSheet(
+            for: $optionsTarget,
+            kind: MyText.personaOptionsKind,
+            title: \.name,
+            options: { _ in
+                [
+                    ManyakOption(PersonaOption.edit, label: MyText.personaEditAction, icon: .edit),
+                    ManyakOption(
+                        PersonaOption.delete,
+                        label: MyText.personaDeleteAction,
+                        icon: .delete,
+                        isDestructive: true
+                    ),
+                ]
+            },
+            onChoose: { persona, option in
+                switch option {
+                case .edit: store.send(.edit(persona))
+                case .delete: store.send(.requestDelete(persona))
+                }
+            }
         )
         .navigationTitle(MyText.personaManage)
         .navigationBarTitleDisplayMode(.inline)
@@ -65,6 +91,7 @@ struct PersonaListContentView: View {
     let state: PersonaListState
     let expanded: Set<String>
     let onToggle: (String) -> Void
+    let onOptions: (Persona) -> Void
     let onEdit: (Persona) -> Void
     let onDelete: (Persona) -> Void
     let onAdd: () -> Void
@@ -92,6 +119,7 @@ struct PersonaListContentView: View {
                             persona: persona,
                             isExpanded: expanded.contains(persona.id),
                             onToggle: { onToggle(persona.id) },
+                            onOptions: { onOptions(persona) },
                             onEdit: { onEdit(persona) },
                             onDelete: { onDelete(persona) }
                         )
@@ -137,7 +165,7 @@ extension View {
 }
 
 /// 굵은 이름과 특징 요약 최대 두 줄입니다. 누르면 이름 전체와 특징 원문 전체를 펼칩니다.
-/// 오른쪽 더보기 메뉴와 길게 누른 컨텍스트 메뉴는 같은 항목입니다.
+/// 오른쪽 더보기는 옵션 시트를 열고 길게 누른 컨텍스트 메뉴는 같은 항목입니다.
 private struct PersonaRow: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
@@ -145,6 +173,7 @@ private struct PersonaRow: View {
     let persona: Persona
     let isExpanded: Bool
     let onToggle: () -> Void
+    let onOptions: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
 
@@ -173,9 +202,7 @@ private struct PersonaRow: View {
             }
             .buttonStyle(.manyakPressable(Rectangle()))
             .accessibilityAddTraits(isExpanded ? .isSelected : [])
-            Menu {
-                PersonaOptionItems(onEdit: onEdit, onDelete: onDelete)
-            } label: {
+            Button(action: onOptions) {
                 Image(ManyakIcon.more)
                     .resizable()
                     .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLargeStrong)
@@ -184,43 +211,40 @@ private struct PersonaRow: View {
                     // 보이는 틀은 그대로 두고 누르는 영역만 44pt로 넓힙니다.
                     .contentShape(.rect.inset(by: -(theme.sizes.minimumTouchTarget - theme.sizes.controlSmall) / 2))
             }
-            // 기본 모양이면 목록이 행의 빈 곳 누르기를 이 메뉴로 보냅니다. 아이콘 자리만 받게 합니다.
-            .menuStyle(.button)
+            // 기본 모양이면 목록이 행의 빈 곳 누르기를 이 버튼으로 보냅니다. 아이콘 자리만 받게 합니다.
             .buttonStyle(.borderless)
             .accessibilityLabel(MyText.personaOptions(persona.name))
             .padding(.top, theme.spacing.compact)
             .padding(.trailing, theme.spacing.compact)
         }
         .background(theme.colors.surface)
+        // 길게 누르기는 시스템 컨텍스트 메뉴입니다. 아이콘이 앱 강조색(초록)으로 칠해지지 않게 글자색을 줍니다.
         .contextMenu {
-            PersonaOptionItems(onEdit: onEdit, onDelete: onDelete)
-        }
-    }
-}
-
-/// 더보기 메뉴와 컨텍스트 메뉴가 함께 쓰는 수정하기와 삭제하기입니다. 삭제는 확인창을 거칩니다.
-private struct PersonaOptionItems: View {
-    let onEdit: () -> Void
-    let onDelete: () -> Void
-
-    var body: some View {
-        Button(action: onEdit) {
-            Label {
-                Text(MyText.personaEditAction)
-            } icon: {
-                Image(ManyakIcon.edit)
-            }
-        }
-        Section {
-            Button(role: .destructive, action: onDelete) {
+            Button(action: onEdit) {
                 Label {
-                    Text(MyText.personaDeleteAction)
+                    Text(MyText.personaEditAction)
                 } icon: {
-                    Image(ManyakIcon.delete)
+                    Image(ManyakIcon.edit)
+                }
+            }
+            Section {
+                Button(role: .destructive, action: onDelete) {
+                    Label {
+                        Text(MyText.personaDeleteAction)
+                    } icon: {
+                        Image(ManyakIcon.delete)
+                    }
                 }
             }
         }
+        .tint(theme.colors.text)
     }
+}
+
+/// 페르소나 옵션 시트의 항목입니다. 삭제는 확인창을 거칩니다.
+private enum PersonaOption {
+    case edit
+    case delete
 }
 
 /// 마지막 행이나 빈 안내 아래 가운데의 "페르소나 추가" 보조 버튼입니다.

@@ -1,12 +1,17 @@
 #if DEBUG
+    import ManyakAnalytics
     import ManyakChat
+    import ManyakCommon
     import ManyakCreate
     import ManyakDesignSystem
+    import ManyakHome
     import ManyakLegal
     import ManyakLogin
     import ManyakMy
     import ManyakNotification
     import ManyakReport
+    import ManyakStory
+    import ManyakStudio
     import SwiftUI
 
     /// 앱 셸과 라우터가 붙기 전의 화면을 실제 앱 창에서 바로 띄우는 Debug 전용 진입입니다. 출시 빌드에는 들어가지 않습니다.
@@ -31,6 +36,11 @@
         case chatRoom
         case storyline
         case additionalInfo
+        case explore
+        case storyDetail
+        case inbox
+        case studio
+        case keyword
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -59,7 +69,98 @@
             case .storyline: StorylinePreview()
             // 상태는 `-additionalInfoScenario`로 고릅니다.
             case .additionalInfo: AdditionalInfoPreview()
+            case .explore: ExplorePreview()
+            // 표지, 소유, 좋아요는 `-storyPreviewCover`, `-storyPreviewOwner`, `-storyPreviewLiked`로 고릅니다.
+            case .storyDetail: StoryDetailPreviewScreen()
+            case .inbox: InboxPreview()
+            // 상태는 `-studioScenario`로 고릅니다. 탭 루트 헤더와 종 버튼은 앱 셸처럼 붙입니다.
+            case .studio: StudioTabPreview()
+            // 상태는 `-keywordScenario`로 고릅니다.
+            case .keyword: KeywordPreview()
             }
+        }
+    }
+
+    /// 제작 탭 루트를 앱 셸과 같은 헤더로 그립니다. 목록은 서버 대신 확인용 Store가 줍니다.
+    private struct StudioTabPreview: View {
+        @State private var store = StudioPreview.makeStore()
+
+        var body: some View {
+            NavigationStack {
+                StudioScreen(
+                    store: store,
+                    refreshToken: 0,
+                    onCreate: {},
+                    onResume: { _ in },
+                    onOpenStory: { _ in },
+                    onOpenSubmission: { _ in }
+                )
+                .tabRootHeader(.studio)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NotificationBellButton(hasUnread: false) {}
+                    }
+                }
+            }
+        }
+    }
+
+    /// 탐색 탭 루트를 서버 없이 띄웁니다. 표지는 dev 공개 응답의 주소라 막대 뒤 가장자리 효과를 볼 수 있습니다.
+    /// `-storyDetailScrollTo`처럼 스크롤 위치를 주는 인자는 없어 시뮬레이터에서 밀어 확인합니다.
+    private struct ExplorePreview: View {
+        var body: some View {
+            NavigationStack {
+                ExploreScreen(
+                    store: ExploreStore(
+                        pages: PreviewExplorePages(),
+                        analytics: PreviewAnalytics(),
+                        clock: SystemClock()
+                    ),
+                    entry: 0,
+                    onOpenStory: { _ in }
+                )
+                .tabRootHeader(.explore)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        ExploreSearchButton {}
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NotificationBellButton(hasUnread: false) {}
+                    }
+                }
+            }
+        }
+
+        private struct PreviewExplorePages: ExploreStoryPages {
+            private static let covers = [
+                "cca6358a-0ef3-4709-88d1-100b9faeeca8_6af3bd83",
+                "4c6243da-ddca-418a-8fbb-b62b175175c7_19cb9321",
+                "4e1e035f-169f-5f44-87eb-87c614bf5978_12c25008",
+                "82993e49-ba7d-5d64-9369-3318b5f6f0ba_99e3928e",
+                "e26a83c8-a920-5e6d-bd24-63543b0082d6_a893917f",
+            ]
+
+            func explorePage(after cursor: String?) async throws(CancellationError) -> DomainResult<StoryPage> {
+                let items = (0..<12).map { index in
+                    StorySummary(
+                        id: "preview-\(index)",
+                        title: "미리보기 스토리 \(index + 1)",
+                        oneLineIntro: "한 줄 소개가 두 줄까지 이어지는 미리보기 스토리입니다",
+                        genres: ["판타지", "로맨스"],
+                        thumbnailURL: "https://dev-cdn.manyak.app/thumbnails/originals/"
+                            + Self.covers[index % Self.covers.count] + ".webp",
+                        isOriginal: index == 0,
+                        turnCount: index * 10,
+                        likeCount: 0,
+                        authorNickname: nil
+                    )
+                }
+                return .success(StoryPage(items: items, nextCursor: nil))
+            }
+        }
+
+        private struct PreviewAnalytics: AnalyticsTracking {
+            func track(_ event: AnalyticsEvent) {}
         }
     }
 

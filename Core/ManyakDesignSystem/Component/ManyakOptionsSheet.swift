@@ -1,0 +1,315 @@
+import SwiftUI
+
+/// 옵션 시트의 항목 하나입니다. 아이콘과 글자는 본문 글자색이고 파괴 항목은 둘 다 textDanger입니다.
+public struct ManyakOption<ID: Hashable>: Identifiable {
+    public let id: ID
+    public let label: String
+    public let icon: ManyakIcon
+    public let isDestructive: Bool
+
+    public init(_ id: ID, label: String, icon: ManyakIcon, isDestructive: Bool = false) {
+        self.id = id
+        self.label = label
+        self.icon = icon
+        self.isDestructive = isDestructive
+    }
+}
+
+/// 하나 고르기 시트의 선택지 하나입니다.
+public struct ManyakChoice<Value: Hashable>: Identifiable {
+    public let value: Value
+    public let label: String
+
+    public var id: Value { value }
+
+    public init(_ value: Value, label: String) {
+        self.value = value
+        self.label = label
+    }
+}
+
+/// 하나 고르기 시트의 선택지 아래에 두는 동작 행입니다(예: 페르소나 생성하기). 고른 값을 바꾸지 않습니다.
+public struct ManyakSheetAction {
+    public let label: String
+    public let icon: ManyakIcon
+    public let action: () -> Void
+
+    public init(_ label: String, icon: ManyakIcon, action: @escaping () -> Void) {
+        self.label = label
+        self.icon = icon
+        self.action = action
+    }
+}
+
+extension View {
+    /// 더보기를 누르면 여는 옵션 시트입니다. 시스템 시트 안에 종류와 제목 머리글, 아이콘 행을 둡니다.
+    ///
+    /// 항목을 누르면 시트를 닫고, 시트가 다 닫힌 뒤 `onChoose`를 부릅니다. 그래서 고른 항목이 확인 알림창이나
+    /// 다른 시트를 띄워도 겹치지 않고, 쓰는 쪽은 열림 상태 하나만 가지면 됩니다. 항목은 `options` 순서대로 그리므로
+    /// 파괴 항목은 쓰는 쪽이 맨 아래에 둡니다. 외부 진입이 오면 고른 항목을 버리고 닫습니다.
+    ///
+    /// - Parameter kind: 제목 위의 종류 문구입니다(예: "내가 만든 스토리"). 대상이 화면 자체이면 `nil`입니다.
+    public func manyakOptionsSheet<ID: Hashable>(
+        isPresented: Binding<Bool>,
+        kind: String? = nil,
+        title: String,
+        options: [ManyakOption<ID>],
+        onChoose: @escaping (ID) -> Void
+    ) -> some View {
+        modifier(
+            OptionsSheetPresenter(
+                target: Binding(
+                    get: { isPresented.wrappedValue ? SheetToken() : nil },
+                    set: { if $0 == nil { isPresented.wrappedValue = false } }
+                ),
+                kind: kind,
+                title: { _ in title },
+                options: { _ in options },
+                onChoose: { _, id in onChoose(id) }
+            )
+        )
+    }
+
+    /// 목록 행처럼 대상마다 여는 옵션 시트입니다. `target`이 있으면 열리고 닫히는 동안에도 그 대상의 제목을 그립니다.
+    /// `onChoose`는 위 시트처럼 시트가 다 닫힌 뒤 연 대상과 고른 항목으로 부릅니다.
+    public func manyakOptionsSheet<Target: Identifiable, ID: Hashable>(
+        for target: Binding<Target?>,
+        kind: String? = nil,
+        title: @escaping (Target) -> String,
+        options: @escaping (Target) -> [ManyakOption<ID>],
+        onChoose: @escaping (Target, ID) -> Void
+    ) -> some View {
+        modifier(OptionsSheetPresenter(target: target, kind: kind, title: title, options: options, onChoose: onChoose))
+    }
+
+    /// 값 하나를 고르는 시트입니다. 원래 행은 그대로 두고 시트에 선택지를 보이며 지금 값 끝에 체크를 둡니다.
+    ///
+    /// 선택지를 누르면 바로 `onSelect`를 부르고 시트를 닫습니다. `action` 행은 시트가 다 닫힌 뒤 부릅니다.
+    ///
+    /// - Parameters:
+    ///   - selection: 지금 고른 값입니다. 같은 값의 선택지 끝에 체크를 둡니다.
+    ///   - action: 선택지 아래 구분선 뒤에 두는 동작 행입니다. 고른 값을 바꾸지 않고, 다른 화면이나 시트를 열어도
+    ///     겹치지 않게 시트가 다 닫힌 뒤 부릅니다.
+    public func manyakChoiceSheet<Value: Hashable>(
+        isPresented: Binding<Bool>,
+        title: String,
+        choices: [ManyakChoice<Value>],
+        selection: Value,
+        onSelect: @escaping (Value) -> Void,
+        action: ManyakSheetAction? = nil
+    ) -> some View {
+        modifier(
+            ChoiceSheetPresenter(
+                isPresented: isPresented,
+                title: title,
+                choices: choices,
+                selection: selection,
+                onSelect: onSelect,
+                action: action
+            )
+        )
+    }
+}
+
+private struct SheetToken: Identifiable {
+    let id = 0
+}
+
+private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable>: ViewModifier {
+    @Environment(\.manyakTheme) private var theme
+    @State private var chosen: Chosen?
+
+    @Binding var target: Target?
+    let kind: String?
+    let title: (Target) -> String
+    let options: (Target) -> [ManyakOption<ID>]
+    let onChoose: (Target, ID) -> Void
+
+    private struct Chosen {
+        let target: Target
+        let id: ID
+    }
+
+    func body(content: Content) -> some View {
+        content.sheet(item: $target, onDismiss: finish) { target in
+            ManyakSheetBody(kind: kind, title: title(target)) {
+                ForEach(options(target)) { option in
+                    ManyakSheetRow(
+                        option.label,
+                        icon: option.icon,
+                        tone: option.isDestructive ? .danger : .standard
+                    ) {
+                        chosen = Chosen(target: target, id: option.id)
+                        self.target = nil
+                    }
+                }
+            }
+            .manyakSheetContent()
+            // 유리 시트 뒤로 아래 화면의 채움 버튼 색이 번져 행이 눌린 것처럼 보이지 않게 불투명한 시트 바탕을 깝니다.
+            .presentationBackground(theme.colors.surfaceRaised)
+        }
+        // 외부 진입으로 다른 화면이 쌓이면 고른 항목을 버리고 닫습니다. 보이지 않는 대상에 동작하지 않게 합니다.
+        .manyakOnExternalEntry {
+            chosen = nil
+            target = nil
+        }
+    }
+
+    private func finish() {
+        guard let chosen else { return }
+        self.chosen = nil
+        onChoose(chosen.target, chosen.id)
+    }
+}
+
+private struct ChoiceSheetPresenter<Value: Hashable>: ViewModifier {
+    @Environment(\.manyakTheme) private var theme
+    @State private var actionChosen = false
+
+    @Binding var isPresented: Bool
+    let title: String
+    let choices: [ManyakChoice<Value>]
+    let selection: Value
+    let onSelect: (Value) -> Void
+    let action: ManyakSheetAction?
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented, onDismiss: finish) {
+            ManyakSheetBody(kind: nil, title: title) {
+                ForEach(choices) { choice in
+                    ManyakSheetRow(
+                        choice.label,
+                        tone: .standard,
+                        isSelected: choice.value == selection
+                    ) {
+                        onSelect(choice.value)
+                        isPresented = false
+                    }
+                }
+                if let action {
+                    Divider()
+                        .overlay(theme.colors.border)
+                        .padding(.vertical, theme.spacing.inline)
+                    ManyakSheetRow(action.label, icon: action.icon, tone: .subtle) {
+                        actionChosen = true
+                        isPresented = false
+                    }
+                }
+            }
+            .manyakSheetContent()
+            // 유리 시트 뒤로 아래 화면의 채움 버튼 색이 번져 행이 눌린 것처럼 보이지 않게 불투명한 시트 바탕을 깝니다.
+            .presentationBackground(theme.colors.surfaceRaised)
+        }
+        // 외부 진입으로 다른 화면이 쌓이면 동작 행 선택을 버리고 닫습니다.
+        .manyakOnExternalEntry {
+            actionChosen = false
+            isPresented = false
+        }
+    }
+
+    private func finish() {
+        guard actionChosen else { return }
+        actionChosen = false
+        action?.action()
+    }
+}
+
+/// 옵션 시트와 고르기 시트의 내용입니다. 왼쪽 정렬 머리글 아래에 행을 둡니다. 닫기 버튼은 두지 않고 끌어 닫습니다.
+private struct ManyakSheetBody<Rows: View>: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let kind: String?
+    let title: String
+    @ViewBuilder let rows: Rows
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.gutter) {
+            VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                if let kind {
+                    Text(kind)
+                        .manyakTextStyle(theme.typography.bodyMedium)
+                        .foregroundStyle(theme.colors.textSubtle)
+                }
+                Text(title)
+                    .manyakTextStyle(theme.typography.titleLarge)
+                    .foregroundStyle(theme.colors.text)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .accessibilityElement(children: .combine)
+            VStack(spacing: 0) {
+                rows
+            }
+        }
+    }
+}
+
+/// 시트 행 하나입니다. 왼쪽 아이콘(있으면), 글자, 고른 행이면 끝에 체크입니다. 모두 같은 글자색입니다.
+private struct ManyakSheetRow: View {
+    enum Tone {
+        case standard
+        case danger
+        case subtle
+    }
+
+    @Environment(\.manyakTheme) private var theme
+
+    private let label: String
+    private let icon: ManyakIcon?
+    private let tone: Tone
+    private let isSelected: Bool
+    private let action: () -> Void
+
+    init(
+        _ label: String,
+        icon: ManyakIcon? = nil,
+        tone: Tone,
+        isSelected: Bool = false,
+        action: @escaping () -> Void
+    ) {
+        self.label = label
+        self.icon = icon
+        self.tone = tone
+        self.isSelected = isSelected
+        self.action = action
+    }
+
+    private var color: Color {
+        switch tone {
+        case .standard: theme.colors.text
+        case .danger: theme.colors.textDanger
+        case .subtle: theme.colors.textSubtle
+        }
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: theme.spacing.component) {
+                if let icon {
+                    Image(icon)
+                        .resizable()
+                        .renderingMode(.template)
+                        .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
+                }
+                Text(label)
+                    .manyakTextStyle(theme.typography.bodyLarge)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if isSelected {
+                    Image(ManyakIcon.check)
+                        .resizable()
+                        .renderingMode(.template)
+                        .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
+                }
+            }
+            .foregroundStyle(color)
+            .padding(.horizontal, theme.spacing.compact)
+            .padding(.vertical, theme.spacing.compact)
+            .frame(minHeight: theme.sizes.control)
+            .background(isSelected ? theme.colors.overlayPressed : .clear, in: theme.shapes.menuItem)
+            .contentShape(theme.shapes.menuItem)
+        }
+        .buttonStyle(.manyakPressable(theme.shapes.menuItem))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}

@@ -3,6 +3,7 @@ import ManyakCommon
 
 /// 제작 탭 문구입니다. Android `feature/studio`와 같은 키와 문장입니다.
 enum StudioText {
+    static var createStory: String { text("studio_create_story") }
     static var createStoryShort: String { text("studio_create_story_short") }
     static var loading: String { text("studio_loading") }
     static var empty: String { text("studio_stories_empty") }

@@ -274,7 +274,11 @@ private struct InboxSkeleton: View {
                         ForEach(Array([0.3, 0.8, 1.0].enumerated()), id: \.offset) { _, fraction in
                             ManyakSkeletonBlock()
                                 .frame(height: theme.sizes.iconTiny)
-                                .containerRelativeFrame(.horizontal) { width, _ in width * fraction }
+                                // 비율은 줄의 좌우 여백 안쪽 폭 기준입니다. 화면 폭을 그대로 쓰면 골격이 화면보다 넓어져
+                                // 위 세그먼트 컨트롤까지 화면 끝으로 늘어납니다.
+                                .containerRelativeFrame(.horizontal) { width, _ in
+                                    (width - theme.spacing.gutter * 2) * fraction
+                                }
                         }
                     }
                     .padding(.horizontal, theme.spacing.gutter)
