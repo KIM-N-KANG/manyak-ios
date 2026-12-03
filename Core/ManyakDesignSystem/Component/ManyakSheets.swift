@@ -20,12 +20,15 @@ extension View {
     ///   - isLocked: 처리 중처럼 잠깐 닫히면 안 되는 동안 `true`. 끌어내리기, 바깥 탭과 닫기 버튼으로 닫지 못하고
     ///     끌기 표시는 그대로 둡니다.
     ///   - isDismissible: 처음부터 끌어 닫을 수 없는 시트(필수 동의)는 `false`. 끌기 표시도 두지 않습니다.
+    ///   - ownsScrolling: 페이지를 이어 읽는 목록처럼 내용이 스스로 스크롤하면 `true`. 시트가 내용을 스크롤로 감싸지
+    ///     않고 높이 단계도 정하지 않습니다(따로 주지 않으면 큰 단계). 목록의 바탕과 행 바탕도 시트 바탕을 따릅니다.
     ///   - onClose: 닫기 버튼의 동작입니다. `nil`이면 닫기 버튼 없이 끌어내리기와 바깥 탭으로만 닫습니다.
     public func manyakSheetContent(
         title: String? = nil,
         subtitle: String? = nil,
         isLocked: Bool = false,
         isDismissible: Bool = true,
+        ownsScrolling: Bool = false,
         onClose: (() -> Void)? = nil
     ) -> some View {
         modifier(
@@ -34,6 +37,7 @@ extension View {
                 subtitle: subtitle,
                 isLocked: isLocked,
                 isDismissible: isDismissible,
+                ownsScrolling: ownsScrolling,
                 onClose: onClose
             )
         )
@@ -86,6 +90,7 @@ private struct SheetContent: ViewModifier {
     let subtitle: String?
     let isLocked: Bool
     let isDismissible: Bool
+    let ownsScrolling: Bool
     let onClose: (() -> Void)?
 
     private var hasBar: Bool {
@@ -93,6 +98,16 @@ private struct SheetContent: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        if ownsScrolling {
+            bar(content.environment(\.manyakIsSheetContent, true))
+                .modifier(SheetPresentation(isLocked: isLocked, isDismissible: isDismissible))
+        } else {
+            fittedBody(content)
+                .modifier(SheetPresentation(isLocked: isLocked, isDismissible: isDismissible))
+        }
+    }
+
+    private func fittedBody(_ content: Content) -> some View {
         bar(
             ScrollView {
                 content
@@ -110,9 +125,6 @@ private struct SheetContent: ViewModifier {
             }
         )
         .background(SheetHeightDriver(height: contentHeight))
-        .presentationBackground(theme.colors.surfaceRaised)
-        .presentationDragIndicator(isDismissible ? .visible : .hidden)
-        .interactiveDismissDisabled(isLocked || !isDismissible)
     }
 
     private var topPadding: CGFloat {
@@ -156,6 +168,25 @@ private struct SheetContent: ViewModifier {
             body
         }
     }
+}
+
+private struct SheetPresentation: ViewModifier {
+    @Environment(\.manyakTheme) private var theme
+
+    let isLocked: Bool
+    let isDismissible: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .presentationBackground(theme.colors.surfaceRaised)
+            .presentationDragIndicator(isDismissible ? .visible : .hidden)
+            .interactiveDismissDisabled(isLocked || !isDismissible)
+    }
+}
+
+extension EnvironmentValues {
+    /// 시트 껍데기 안이면 `true`. 피드 목록이 화면 바탕 대신 시트 바탕을 씁니다.
+    @Entry var manyakIsSheetContent = false
 }
 
 /// 시트 높이를 시스템 시트 컨트롤러의 사용자 정의 높이 단계로 맞춥니다. 처음 높이는 바로 쓰고, 그 뒤 바뀐 높이는
