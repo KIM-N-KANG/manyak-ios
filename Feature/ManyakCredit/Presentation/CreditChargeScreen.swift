@@ -4,7 +4,7 @@ import ManyakNavigation
 import Observation
 import SwiftUI
 
-/// 이프 충전 화면입니다. 잔액과 세그먼트 컨트롤은 위에 고정하고 고른 탭의 내용만 스크롤합니다.
+/// 이프 충전 화면입니다. 잔액 상자는 내용과 함께 스크롤하고 세그먼트 컨트롤은 헤더 아래에 닿으면 붙습니다.
 ///
 /// 구매 탭, 구매 안내와 외부 충전 링크를 두지 않습니다. 친구 초대 줄은 마이가 만든 줄을 앱 조립 객체가 넘깁니다.
 public struct CreditChargeScreen<InviteEntry: View>: View {
@@ -64,8 +64,13 @@ private func pullToRefresh(_ store: CreditChargeStore, tab: CreditChargeTab) asy
 }
 
 /// 상태만으로 그리는 충전 화면 본문입니다.
+///
+/// 잔액 상자, 세그먼트와 고른 탭의 내용을 한 목록에 둡니다. 잔액 상자가 헤더 뒤로 올라가 세그먼트가 헤더 바로 아래에 닿으면
+/// 세그먼트를 상단 막대로 옮겨 그 자리에 붙입니다. 그동안 스크롤한 내용은 헤더와 세그먼트 뒤에서 옅게 사라집니다.
+/// 세그먼트는 한 번에 한 곳에만 그리고, 탭을 바꾸면 목록을 새로 그려 맨 위에서 시작합니다.
 struct CreditChargeContent<InviteEntry: View>: View {
     @Environment(\.manyakTheme) private var theme
+    @State private var layout = PinnedTabsLayout()
 
     let state: CreditChargeState
     let onSelectTab: (CreditChargeTab) -> Void
@@ -77,61 +82,106 @@ struct CreditChargeContent<InviteEntry: View>: View {
     let inviteEntry: InviteEntry
 
     var body: some View {
-        VStack(spacing: 0) {
-            ManyakCreditBalanceCard(balance: state.balance)
-                .padding(.horizontal, theme.spacing.gutter)
-                .padding(.top, theme.spacing.compact)
-            CreditChargeTabPicker(selected: state.selectedTab, onSelect: onSelectTab)
-                .padding(.horizontal, theme.spacing.gutter)
-                .padding(.top, theme.spacing.gutter)
-                .padding(.bottom, theme.spacing.compact)
-            switch state.selectedTab {
-            case .freeCharge:
-                FreeChargeTab(
-                    attendanceReward: state.attendanceReward,
-                    attendanceButton: state.attendanceButton,
-                    onClaimAttendance: onClaimAttendance,
-                    onRefresh: { [onRefresh] in await onRefresh(.freeCharge) },
-                    inviteEntry: inviteEntry
-                )
-            case .history:
-                HistoryTab(
-                    history: state.history,
-                    onRetry: onRetryHistory,
-                    onReachEnd: onReachHistoryEnd,
-                    onRetryMore: onRetryHistoryMore,
-                    onRefresh: { [onRefresh] in await onRefresh(.history) }
-                )
-                .equatable()
+        refreshableList
+            .manyakFeedList()
+            // 무료 충전처럼 내용이 짧아도 당겨서 새로고침할 수 있게 둡니다.
+            .scrollBounceBehavior(.always)
+            .onScrollGeometryChange(for: CGFloat.self, of: \.manyakVisibleHeight) { _, height in
+                layout.visibleHeight = height
+            }
+            .manyakTopBar {
+                // 막대 위 끝(헤더 아래 끝)입니다. 세그먼트 자리가 여기에 닿으면 붙입니다.
+                Color.clear
+                    .frame(height: 0)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.frame(in: .global).minY
+                    } action: {
+                        layout.barTop = $0
+                    }
+                if layout.isPinned { tabs }
+            }
+            .background(theme.colors.surface)
+    }
+
+    /// 자정이 지나 출석이 초기화됐는데 버튼이 "출석 완료"로 남았을 때 화면을 떠나지 않고 맞추도록 무료 충전은 늘 당겨서
+    /// 새로고침할 수 있습니다. 내역은 행이 그려진 상태에만 둡니다.
+    @ViewBuilder private var refreshableList: some View {
+        let list = List { rows }.id(state.selectedTab)
+        switch state.selectedTab {
+        case .freeCharge:
+            list.manyakRefreshable { [onRefresh] in await onRefresh(.freeCharge) }
+        case .history where state.history.hasRows:
+            list.manyakRefreshable { [onRefresh] in await onRefresh(.history) }
+        case .history:
+            list
+        }
+    }
+
+    @ViewBuilder private var rows: some View {
+        ManyakCreditBalanceCard(balance: state.balance)
+            .padding(.horizontal, theme.spacing.gutter)
+            .padding(.top, theme.spacing.compact)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { layout.balanceHeight = $0 }
+            .manyakPlainRow()
+        Group {
+            if layout.isPinned {
+                // 막대로 옮긴 동안 같은 높이를 비워 아래 행이 움직이지 않게 합니다.
+                Color.clear.frame(height: layout.tabsHeight)
+            } else {
+                tabs.onGeometryChange(for: CGFloat.self, of: \.size.height) { layout.tabsHeight = $0 }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(theme.colors.surface)
+        // 스크롤할 때마다가 아니라 붙고 떨어지는 순간에만 화면을 다시 그리도록 닿았는지만 넘깁니다.
+        // 막대를 붙여도 목록의 스크롤 위치는 그대로라 세그먼트 자리도 움직이지 않습니다.
+        .onGeometryChange(for: Bool.self) { [barTop = layout.barTop] in
+            $0.frame(in: .global).minY <= barTop
+        } action: {
+            layout.isPinned = $0
+        }
+        .manyakPlainRow()
+        switch state.selectedTab {
+        case .freeCharge:
+            FreeChargeRows(
+                attendanceReward: state.attendanceReward,
+                attendanceButton: state.attendanceButton,
+                onClaimAttendance: onClaimAttendance,
+                inviteEntry: inviteEntry
+            )
+        case .history:
+            // 목록이 행마다 셀을 만들도록 행을 감싸는 뷰 없이 바로 둡니다.
+            ManyakCreditHistoryRows(
+                ManyakCreditHistoryListModel(state.history),
+                stateHeight: layout.remainingHeight,
+                onRetry: onRetryHistory,
+                onReachEnd: onReachHistoryEnd,
+                onRetryMore: onRetryHistoryMore
+            )
+        }
+    }
+
+    private var tabs: some View {
+        CreditChargeTabPicker(selected: state.selectedTab) { tab in
+            // 새 탭은 맨 위에서 시작하므로 세그먼트도 목록 안 자리로 함께 돌려놓습니다.
+            layout.isPinned = false
+            onSelectTab(tab)
+        }
+        .padding(.horizontal, theme.spacing.gutter)
+        .padding(.top, theme.spacing.gutter)
+        .padding(.bottom, theme.spacing.compact)
     }
 }
 
-/// 내역 탭입니다. 잔액이나 출석이 바뀌어도 내역이 같으면 행 문구를 다시 만들지 않도록 내역만 비교합니다.
-///
-/// 콜백은 같은 Store로 보내는 일정한 동작이라 비교에서 뺍니다.
-private struct HistoryTab: View, Equatable {
-    let history: CreditHistoryState
-    let onRetry: () -> Void
-    let onReachEnd: () -> Void
-    let onRetryMore: () -> Void
-    let onRefresh: @Sendable () async -> Void
+/// 세그먼트를 상단 막대에 붙일지와 내역 안내를 둘 높이를 정하는 목록 배치입니다.
+private struct PinnedTabsLayout {
+    var balanceHeight: CGFloat = 0
+    var tabsHeight: CGFloat = 0
+    var visibleHeight: CGFloat = 0
+    var barTop: CGFloat = 0
+    var isPinned = false
 
-    var body: some View {
-        ManyakCreditHistoryList(
-            ManyakCreditHistoryListModel(history),
-            onRetry: onRetry,
-            onReachEnd: onReachEnd,
-            onRetryMore: onRetryMore,
-            onRefresh: onRefresh
-        )
-    }
-
-    nonisolated static func == (lhs: HistoryTab, rhs: HistoryTab) -> Bool {
-        lhs.history == rhs.history
+    /// 잔액 상자와 세그먼트 아래에 남은 보이는 높이입니다.
+    var remainingHeight: CGFloat {
+        max(0, visibleHeight - balanceHeight - tabsHeight)
     }
 }
 
@@ -157,40 +207,32 @@ private struct CreditChargeTabPicker: View {
     }
 }
 
-/// 무료 충전 탭입니다. 결제 없이 이프를 얻는 두 수단인 출석과 친구 초대만 모읍니다.
-///
-/// 자정이 지나 출석이 초기화됐는데 버튼이 "출석 완료"로 남았을 때 화면을 떠나지 않고 맞추도록
-/// 내용이 짧아도 당겨서 새로고침할 수 있게 둡니다.
-private struct FreeChargeTab<InviteEntry: View>: View {
+/// 무료 충전 탭의 행입니다. 결제 없이 이프를 얻는 두 수단인 출석과 친구 초대만 모읍니다.
+private struct FreeChargeRows<InviteEntry: View>: View {
     @Environment(\.manyakTheme) private var theme
 
     let attendanceReward: Int?
     let attendanceButton: AttendanceButton
     let onClaimAttendance: () -> Void
-    let onRefresh: @Sendable () async -> Void
     let inviteEntry: InviteEntry
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                AttendanceCard(
-                    reward: attendanceReward,
-                    button: attendanceButton,
-                    onClaim: onClaimAttendance
-                )
-                .padding(.horizontal, theme.spacing.gutter)
-                .padding(.bottom, theme.spacing.block)
-                // 초대 줄은 마이 메뉴와 같은 행을 출석 상자와 같은 회색 상자에 담습니다. 눌림은 상자 모서리 안에서만 그립니다.
-                inviteEntry
-                    .background(theme.colors.backgroundNeutral)
-                    .clipShape(theme.shapes.card)
-                    .padding(.horizontal, theme.spacing.gutter)
-            }
-            .padding(.top, theme.spacing.gutter)
+        AttendanceCard(
+            reward: attendanceReward,
+            button: attendanceButton,
+            onClaim: onClaimAttendance
+        )
+        .padding(.horizontal, theme.spacing.gutter)
+        .padding(.top, theme.spacing.gutter)
+        .padding(.bottom, theme.spacing.block)
+        .manyakPlainRow()
+        // 초대 줄은 마이 메뉴와 같은 행을 출석 상자와 같은 회색 상자에 담습니다. 눌림은 상자 모서리 안에서만 그립니다.
+        inviteEntry
+            .background(theme.colors.backgroundNeutral)
+            .clipShape(theme.shapes.card)
+            .padding(.horizontal, theme.spacing.gutter)
             .padding(.bottom, theme.spacing.screenBottom)
-        }
-        .scrollBounceBehavior(.always)
-        .manyakRefreshable(action: onRefresh)
+            .manyakPlainRow()
     }
 }
 
