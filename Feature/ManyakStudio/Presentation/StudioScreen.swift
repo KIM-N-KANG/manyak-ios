@@ -1,6 +1,5 @@
 import ManyakCommon
 import ManyakDesignSystem
-import ManyakReport
 import Observation
 import SwiftUI
 
@@ -144,7 +143,7 @@ extension StudioStore {
     public var showsCreateButton: Bool { state.showsCreateButton }
 }
 
-/// 옵션 시트, 삭제 확인 알림창과 신고 시트입니다.
+/// 옵션 시트와 삭제 확인 알림창입니다.
 private struct StudioCardOverlays: ViewModifier {
     let store: StudioStore
     @Binding var optionsTarget: StudioCard?
@@ -155,14 +154,14 @@ private struct StudioCardOverlays: ViewModifier {
         // 알림창이 처음 뜨는 갱신에서도 지금 카드의 문구를 쓰고, 닫히는 동안에는 마지막 문구를 둡니다.
         let shown = state.pendingDelete.map(StudioDeleteConfirmation.init) ?? confirmation
         content
-            // 고른 항목은 시트가 다 닫힌 뒤 처리하므로 삭제 확인 알림창이나 신고 시트와 겹치지 않습니다.
+            // 고른 항목은 시트가 다 닫힌 뒤 처리하므로 삭제 확인 알림창과 겹치지 않습니다.
             .manyakOptionsSheet(
                 for: $optionsTarget,
                 kind: { $0.kind },
                 title: { $0.title },
                 options: { $0.sheetOptions(isDeleting: store.state.deletingCardId != nil) },
                 // 시트가 다 닫힌 뒤에 Store의 대상을 비웁니다. 닫히는 동안 첫 진입 안내가 열리지 않고,
-                // 고른 항목의 알림창이나 신고 시트가 먼저 Store에 들어가 그 사이에도 안내 조건이 생기지 않습니다.
+                // 고른 항목의 알림창이 먼저 Store에 들어가 그 사이에도 안내 조건이 생기지 않습니다.
                 onDismiss: { if store.state.optionsTarget != nil { store.send(.card(.closeOptions)) } },
                 onChoose: { card, option in store.send(.card(.choose(card, option))) }
             )
@@ -185,11 +184,7 @@ private struct StudioCardOverlays: ViewModifier {
             .onChange(of: state.pendingDelete, initial: true) { _, card in
                 if let card { confirmation = StudioDeleteConfirmation(card) }
             }
-            .storyReportSheet(state.report) { store.send(.card(.report($0))) }
-            .manyakOnExternalEntry {
-                store.send(.card(.cancelDelete))
-                store.send(.card(.report(.dismissForExternalEntry)))
-            }
+            .manyakOnExternalEntry { store.send(.card(.cancelDelete)) }
             #if DEBUG
                 .modifier(StudioDebugOptions(store: store, optionsTarget: $optionsTarget))
             #endif
@@ -197,7 +192,7 @@ private struct StudioCardOverlays: ViewModifier {
 }
 
 #if DEBUG
-    /// `-studioOptions <sheet|delete|deleting|report>`는 목록을 받은 뒤 `-studioOptionsCard <story|draft|pending|rejected>`
+    /// `-studioOptions <sheet|delete|deleting>`는 목록을 받은 뒤 `-studioOptionsCard <story|draft|pending|rejected>`
     /// (기본 story) 카드의 옵션 시트를 열거나 옵션 항목을 누른 뒤의 화면을 엽니다.
     /// `deleting`은 실제 삭제 요청을 보내므로 가짜 의존을 쓰는 `-debugPreview`에서만 받습니다.
     private struct StudioDebugOptions: ViewModifier {
@@ -220,7 +215,6 @@ private struct StudioCardOverlays: ViewModifier {
                 case "delete": store.send(.card(.choose(card, .delete)))
                 case "deleting" where defaults.string(forKey: "debugPreview") != nil:
                     store.send(.card(.confirmDelete(card)))
-                case "report": store.send(.card(.choose(card, .report)))
                 default: break
                 }
             }

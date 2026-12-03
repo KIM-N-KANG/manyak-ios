@@ -1,6 +1,5 @@
 import ManyakAnalytics
 import ManyakCommon
-import ManyakReport
 import Observation
 
 public enum StudioIntent: Sendable {
@@ -32,7 +31,6 @@ public enum StudioCardIntent: Sendable {
     /// 알림창을 연 카드를 넘깁니다. 알림창이 닫히며 보내는 취소보다 늦게 처리돼도 그 카드를 지웁니다.
     case confirmDelete(StudioCard)
     case cancelDelete
-    case report(StoryReportIntent)
 }
 
 public enum StudioEvent: Sendable {
@@ -54,7 +52,6 @@ public enum StudioCardEvent: Sendable {
     case deleteConfirmationChanged(StudioCard?)
     case deleteStarted(cardId: String)
     case deleteFinished(StudioCard, removed: Bool)
-    case report(StoryReportEvent)
 }
 
 public enum StudioEffect: Equatable, Sendable {
@@ -96,7 +93,6 @@ public struct StudioState: Equatable, Sendable {
     public internal(set) var pendingDelete: StudioCard?
     /// 지우는 중인 카드의 `StudioCard.id`입니다. 그 카드에만 진행 표시와 잠금을 둡니다.
     public internal(set) var deletingCardId: String?
-    public internal(set) var report = StoryReportState()
 
     /// 내 스토리, 서버 초안과 제출본을 한 골격으로 준비하는 동안입니다.
     var isListLoading: Bool { isLoading || !draftsReady || !submissionsReady }
@@ -126,9 +122,9 @@ public struct StudioState: Equatable, Sendable {
     }
 
     /// 첫 진입 안내의 완성 중 단계를 받을 수 있는 화면입니다. 보이는 동안 완성 중인 요청이 있고,
-    /// 카드 옵션 시트, 삭제 확인, 신고 시트가 떠 있지 않을 때입니다. 다른 모달 위에는 안내를 띄울 수 없습니다.
+    /// 카드 옵션 시트와 삭제 확인이 떠 있지 않을 때입니다. 다른 모달 위에는 안내를 띄울 수 없습니다.
     public var tutorialScreen: CreateTutorialStage? {
-        let overlayShown = optionsTarget != nil || pendingDelete != nil || report.isPresented
+        let overlayShown = optionsTarget != nil || pendingDelete != nil
         let completing = completions.contains { $0.status == .completing }
         return isVisible && isForeground && !overlayShown && completing ? .completing : nil
     }
@@ -166,7 +162,6 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
     let progress: any CreationProgressAccess
     let analytics: any AnalyticsTracking
     let options: StudioOptionServices
-    let report: StoryReportController
     private let clock: any AppClock
     private var impressions: AnalyticsImpressions
     /// 간편 제작 첫 진입 안내의 마지막 단계입니다. 완성 요청을 보낸 뒤 이 화면에서 엽니다.
@@ -199,7 +194,6 @@ public final class StudioStore: MviStore<StudioIntent, StudioEvent, StudioState,
         self.analytics = analytics
         self.clock = clock
         impressions = AnalyticsImpressions(clock: clock)
-        report = StoryReportController(source: .studio, submitter: options.reports, analytics: analytics)
         super.init(initialState: StudioState())
     }
 

@@ -429,6 +429,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
             guard detail.isOwner else { return }
             emit(.openEdit(storyId: storyId))
         case .report:
+            guard !detail.isOwner else { return }
             report.handle(.open(storyId: detail.id), state: state.report, store: self) { .report($0) }
         case .delete:
             guard detail.isOwner else { return }

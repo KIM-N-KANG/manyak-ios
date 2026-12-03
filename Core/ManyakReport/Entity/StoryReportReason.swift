@@ -11,7 +11,6 @@ public enum StoryReportReason: String, CaseIterable, Equatable, Sendable {
 /// 신고 시트를 연 화면입니다. 원시 값은 분석 `source` 값입니다.
 public enum StoryReportSource: String, Equatable, Sendable {
     case storyDetail
-    case studio
     case chatList
     case chat
 }
