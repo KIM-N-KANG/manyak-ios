@@ -39,8 +39,8 @@ extension View {
     /// 좌우 여백은 sheetGutter, 아래 여백은 gutter이고 아래는 홈 표시기 위입니다.
     ///
     /// 제목을 주면 시트 위쪽에 시스템 막대를 두고 시스템 시트처럼 왼쪽 위에 닫기, 가운데에 제목, 확인이 있으면 오른쪽 위에
-    /// 확인 버튼을 둡니다. 화면 헤더의 왼쪽 제목과 달리 아래 시트는 iOS 시트 배치를 따릅니다. 긴 제목도 가운데에서 한 줄로
-    /// 말줄임됩니다. 끌어내리기와 바깥 탭으로도 닫힙니다.
+    /// 확인 버튼을 둡니다. 화면 헤더의 왼쪽 제목과 달리 아래 시트는 iOS 시트 배치를 따릅니다. 끌어내리기와 바깥 탭으로도
+    /// 닫힙니다.
     ///
     /// - Parameters:
     ///   - title: 시트 위쪽 막대의 제목입니다. 본문에 제목을 따로 그리지 않습니다.
@@ -51,6 +51,9 @@ extension View {
     ///   - ownsScrolling: 페이지를 이어 읽는 목록처럼 내용이 스스로 스크롤하면 `true`. 시트가 내용을 스크롤로 감싸지
     ///     않고 높이 단계도 정하지 않습니다(따로 주지 않으면 큰 단계). 목록의 바탕과 행 바탕도 시트 바탕을 따릅니다.
     ///   - confirmation: 오른쪽 위 확인 버튼입니다. 입력을 받아 확정하는 시트(키워드 추가, 신고)만 둡니다.
+    ///   - balancesTitle: 제목이 길 수 있는 시트(대상 이름을 제목으로 쓰는 옵션과 고르기 시트)는 `true`. 닫기나 확인이
+    ///     한쪽에만 있으면 반대쪽에 같은 폭의 빈 자리를 두어 긴 제목도 가운데에서 한 줄로 말줄임합니다. 내용이 막대에
+    ///     항목을 직접 두는 시트(이프 내역의 새로고침)는 그 항목이 밀리므로 켜지 않습니다.
     ///   - onClose: 닫기 버튼의 동작입니다. `nil`이면 닫기 버튼 없이 끌어내리기와 바깥 탭으로만 닫습니다.
     public func manyakSheetContent(
         title: String? = nil,
@@ -59,6 +62,7 @@ extension View {
         isDismissible: Bool = true,
         ownsScrolling: Bool = false,
         confirmation: ManyakSheetConfirmation? = nil,
+        balancesTitle: Bool = false,
         onClose: (() -> Void)? = nil
     ) -> some View {
         modifier(
@@ -69,6 +73,7 @@ extension View {
                 isDismissible: isDismissible,
                 ownsScrolling: ownsScrolling,
                 confirmation: confirmation,
+                balancesTitle: balancesTitle,
                 onClose: onClose
             )
         )
@@ -123,6 +128,7 @@ private struct SheetContent: ViewModifier {
     let isDismissible: Bool
     let ownsScrolling: Bool
     let confirmation: ManyakSheetConfirmation?
+    let balancesTitle: Bool
     let onClose: (() -> Void)?
 
     private var hasBar: Bool {
@@ -185,10 +191,10 @@ private struct SheetContent: ViewModifier {
                             ToolbarItem(placement: .confirmationAction) {
                                 confirmButton(confirmation)
                             }
-                        } else if onClose != nil {
+                        } else if balancesTitle, onClose != nil {
                             balancingItem(.confirmationAction)
                         }
-                        if confirmation != nil, onClose == nil {
+                        if balancesTitle, confirmation != nil, onClose == nil {
                             balancingItem(.cancellationAction)
                         }
                     }
