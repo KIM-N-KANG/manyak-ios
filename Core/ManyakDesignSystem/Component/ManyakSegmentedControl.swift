@@ -21,7 +21,7 @@ public struct ManyakSegment: Equatable, Sendable {
 /// 화면 안 탭에 쓰는 시스템 세그먼트 컨트롤입니다. 앱의 모든 세그먼트가 이 하나를 써서 높이와 글자가 같습니다.
 ///
 /// 칸이 폭에 다 들어가면 폭을 같게 나눠 채우고, 넘치면 칸마다 글자 폭으로 두고 가로로 넘깁니다.
-/// 넘기는 동안 고른 칸이 바뀌면 그 칸이 가운데에 오게 옮깁니다.
+/// 고른 칸이 바뀌면 누른 경우든 화면이 바꾼 경우든 그 칸이 가운데에 오게 옮깁니다.
 /// SwiftUI `Picker(.segmented)`는 높이, 칸 하나의 잠금과 글자색, 칸 위에서 시작한 가로 넘김을 다루지 못해 UIKit 컨트롤을 씁니다.
 public struct ManyakSegmentedControl: View {
     @Environment(\.manyakTheme) private var theme
@@ -106,6 +106,14 @@ private struct SegmentedControlRepresentable: UIViewRepresentable {
     func updateUIView(_ scrollView: SegmentScrollView, context: Context) {
         let control = scrollView.control
         context.coordinator.onSelect = onSelect
+        if control.numberOfSegments != segments.count {
+            control.removeAllSegments()
+            for (index, segment) in segments.enumerated() {
+                control.insertSegment(withTitle: segment.title, at: index, animated: false)
+            }
+            context.coordinator.rendered = nil
+            context.coordinator.revealed = nil
+        }
         let rendered = Rendering(segments: segments, style: style)
         if context.coordinator.rendered != rendered {
             control.setTitleTextAttributes([.font: style.font], for: .normal)
@@ -122,8 +130,10 @@ private struct SegmentedControlRepresentable: UIViewRepresentable {
         }
         control.isEnabled = isEnabled
         scrollView.update(widths: widths, height: height, inset: horizontalInset)
-        if control.selectedSegmentIndex != selectedIndex {
-            control.selectedSegmentIndex = selectedIndex
+        if control.selectedSegmentIndex != selectedIndex { control.selectedSegmentIndex = selectedIndex }
+        // 누른 칸은 컨트롤이 먼저 골라 두므로 컨트롤 값이 아니라 마지막으로 옮긴 칸과 비교합니다.
+        if context.coordinator.revealed != selectedIndex {
+            context.coordinator.revealed = selectedIndex
             scrollView.reveal(selectedIndex, animated: true)
         }
     }
@@ -160,6 +170,8 @@ private struct SegmentedControlRepresentable: UIViewRepresentable {
     final class Coordinator: NSObject {
         var onSelect: (Int) -> Void
         var rendered: Rendering?
+        /// 마지막으로 보이게 옮긴 칸입니다.
+        var revealed: Int?
 
         init(onSelect: @escaping (Int) -> Void) {
             self.onSelect = onSelect
@@ -174,10 +186,10 @@ private struct SegmentedControlRepresentable: UIViewRepresentable {
 /// 칸 위에서 시작한 끌기로 바깥 스크롤이 움직이는 세그먼트 컨트롤입니다.
 ///
 /// 시스템 컨트롤은 칸 위에서 시작한 가로 끌기를 고른 칸 옮기기로 쓰려고 바깥 스크롤의 끌기 인식을 막습니다.
-/// 그러면 칸이 꽉 찬 막대에서는 넘길 곳이 없어 끌기를 스크롤에 넘깁니다. 끌지 않은 누름은 그대로 칸을 고릅니다.
+/// 감싼 스크롤의 끌기만 허용해 넘치는 막대가 칸 위에서도 넘어가게 합니다. 끌지 않은 누름은 그대로 칸을 고릅니다.
 private final class ScrollableSegmentedControl: UISegmentedControl {
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        if gestureRecognizer.view !== self, gestureRecognizer.view is UIScrollView { return true }
+        if gestureRecognizer.view === superview { return true }
         return super.gestureRecognizerShouldBegin(gestureRecognizer)
     }
 }
@@ -232,23 +244,38 @@ private final class SegmentScrollView: UIScrollView {
         setContentOffset(CGPoint(x: min(max(center - bounds.width / 2, lowest), highest), y: 0), animated: animated)
     }
 
+    private var available: CGFloat {
+        bounds.width - inset * 2
+    }
+
     private var isScrollable: Bool {
-        widths.reduce(inset * 2, +) > bounds.width
+        widths.reduce(0, +) > available
+    }
+
+    /// 칸마다 둘 폭입니다. 0은 시스템이 남은 폭을 칸마다 같게 나눕니다.
+    /// 같게 나누면 긴 칸이 잘리는데 글자 폭의 합은 들어가면, 글자 폭에 남은 폭을 똑같이 더합니다.
+    private var segmentWidths: [CGFloat] {
+        if isScrollable { return widths }
+        let longest = widths.max() ?? 0
+        if longest * CGFloat(widths.count) <= available { return widths.map { _ in 0 } }
+        let extra = (available - widths.reduce(0, +)) / CGFloat(widths.count)
+        return widths.map { $0 + extra }
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard bounds.width > 0, !widths.isEmpty else { return }
+        guard bounds.width > 0, !widths.isEmpty, control.numberOfSegments == widths.count else { return }
         let scrolls = isScrollable
-        for (index, width) in widths.enumerated() {
-            // 0은 시스템이 남은 폭을 칸마다 같게 나눕니다.
-            let target = scrolls ? width : 0
-            if control.widthForSegment(at: index) != target { control.setWidth(target, forSegmentAt: index) }
+        for (index, target) in segmentWidths.enumerated() where control.widthForSegment(at: index) != target {
+            control.setWidth(target, forSegmentAt: index)
         }
-        let width = scrolls ? widths.reduce(0, +) : bounds.width - inset * 2
-        let size = CGSize(width: width, height: height)
+        let size = CGSize(width: scrolls ? widths.reduce(0, +) : available, height: height)
         if control.frame.size != size { control.frame = CGRect(origin: .zero, size: size) }
-        if contentSize != size { contentSize = size }
+        if contentSize != size {
+            contentSize = size
+            // 글자 크기가 바뀌어 막대가 줄면 넘긴 자리가 범위를 벗어나므로 고른 칸으로 다시 맞춥니다.
+            pendingReveal = pendingReveal ?? control.selectedSegmentIndex
+        }
         let insets = UIEdgeInsets(top: 0, left: inset, bottom: 0, right: inset)
         if contentInset != insets {
             contentInset = insets
