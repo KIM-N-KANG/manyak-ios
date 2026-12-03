@@ -50,7 +50,7 @@ public struct AdditionalInfoScreen: View {
                 } bar: {
                     footer(state)
                 }
-                .funnelHeaderBar {
+                .manyakTopBar {
                     FunnelStepIndicator(current: 2, stepName: CreateText.text("create_step_additional_info"))
                 }
             }
