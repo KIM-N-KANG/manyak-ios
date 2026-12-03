@@ -46,13 +46,12 @@ public struct StorySearchScreen: View {
                         // 라벨과 접근성 이름은 시스템이 줍니다. 시스템 검색창의 닫기처럼 글자를 비우고 키보드를 내립니다.
                         Button(role: .close) {
                             input = ""
-                            isInputFocused = false
+                            withAnimation(theme.motion.expand) { isInputFocused = false }
                         }
                         .tint(theme.colors.text)
                     }
                 }
             }
-            .animation(theme.motion.expand, value: isInputFocused)
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { screenWidth = $0 }
             .onChange(of: input) { _, value in
                 let clamped = Self.clamped(value)
@@ -141,7 +140,7 @@ public struct StorySearchScreen: View {
 
     private func submitInput() {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        // 짧으면 입력과 키보드를 그대로 두고 Store가 길이를 안내합니다.
+        // 짧으면 입력을 그대로 두고 Store가 길이를 안내합니다.
         if StorySearchStore.isSearchable(trimmed) {
             input = trimmed
             isInputFocused = false
@@ -206,7 +205,8 @@ private struct StorySearchField: View {
         // 가운데 막대 항목은 시스템 유리 바탕이 없어 글자만 떠 보이므로 뒤로 버튼과 같은 유리를 직접 둡니다.
         .glassEffect(.regular.interactive(), in: theme.shapes.pill)
         .onChange(of: isFocused) { _, focused in
-            if isEditing != focused { isEditing = focused }
+            // 막대의 닫기 버튼이 들고 나는 것만 움직입니다. 제출과 함께 바뀌는 본문 전환은 움직이지 않습니다.
+            if isEditing != focused { withAnimation(theme.motion.expand) { isEditing = focused } }
         }
         .onChange(of: isEditing, initial: true) { _, editing in
             if isFocused != editing { isFocused = editing }
