@@ -117,10 +117,10 @@ private struct CollapsibleItemHeader: View {
 }
 
 /// 머리 줄의 작은 글자 버튼입니다.
-private struct CollapsibleHeaderButton<Label: View>: View {
+private struct CollapsibleHeaderButton<Title: View>: View {
     @Environment(\.manyakTheme) private var theme
     let action: () -> Void
-    @ViewBuilder let label: Label
+    @ViewBuilder let label: Title
 
     var body: some View {
         Button(action: action) {

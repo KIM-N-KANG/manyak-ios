@@ -282,6 +282,7 @@ private struct SelectedStorylineBox: View {
     let text: String
     @Binding var isExpanded: Bool
     @State private var isCollapsing = false
+    @State private var collapseCount = 0
 
     var body: some View {
         VStack(spacing: theme.spacing.compact) {
@@ -327,16 +328,22 @@ private struct SelectedStorylineBox: View {
     }
 
     private func toggle() {
-        let animation = reduceMotion ? nil : theme.motion.expand
-        guard isExpanded else {
-            withAnimation(animation) { isExpanded = true }
+        guard !reduceMotion else {
+            isExpanded.toggle()
             return
         }
+        guard isExpanded else {
+            withAnimation(theme.motion.expand) { isExpanded = true }
+            return
+        }
+        // 접는 도중 다시 펴고 접으면 앞 접기의 완료가 늦게 와도 지금 접기를 끝내지 않게 차례를 셉니다.
+        collapseCount += 1
+        let collapse = collapseCount
         isCollapsing = true
-        withAnimation(animation) {
+        withAnimation(theme.motion.expand) {
             isExpanded = false
         } completion: {
-            isCollapsing = false
+            if collapse == collapseCount { isCollapsing = false }
         }
     }
 }
