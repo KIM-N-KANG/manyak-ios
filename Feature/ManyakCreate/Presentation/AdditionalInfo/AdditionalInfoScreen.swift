@@ -409,7 +409,7 @@ private struct ArtStyleCell: View {
                         cornerRadius: theme.shapes.card.cornerSize.width + theme.sizes.selectionBorderWidth,
                         style: .continuous
                     )
-                    .strokeBorder(theme.colors.borderBrand, lineWidth: theme.sizes.selectionBorderWidth)
+                    .strokeBorder(theme.colors.borderSelected, lineWidth: theme.sizes.selectionBorderWidth)
                     .opacity(isSelected ? 1 : 0)
                 }
                 .animation(

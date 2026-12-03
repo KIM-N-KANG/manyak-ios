@@ -72,7 +72,7 @@ struct LegalDocumentCover: View {
             LegalDocumentScreen(document: document, links: links, analytics: analytics)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        // 시스템 강조색 대신 다른 막대 아이콘과 같은 text 색으로 둡니다.
+                        // 다크의 AccentColor는 글자색보다 어두우므로 막대의 다른 아이콘과 같은 text 색을 직접 줍니다.
                         Button(role: .close, action: onClose)
                             .tint(theme.colors.text)
                     }

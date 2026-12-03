@@ -208,16 +208,14 @@ struct KeywordChip: View {
             .lineLimit(fillsWidth ? nil : 1)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
-            .foregroundStyle(
-                isSelected ? theme.colors.textBrand : isEnabled ? theme.colors.text : theme.colors.textDisabled
-            )
+            .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
             .padding(.horizontal, theme.spacing.controlHorizontal)
             .padding(.vertical, theme.spacing.controlVertical)
             .frame(minHeight: theme.sizes.input)
-            .background(isSelected ? theme.colors.backgroundBrandSubtle : theme.colors.surfaceRaised, in: shape)
+            .background(isSelected ? theme.colors.backgroundSelected : theme.colors.surfaceRaised, in: shape)
             .overlay {
                 shape.strokeBorder(
-                    isSelected ? theme.colors.borderBrand : theme.colors.border,
+                    isSelected ? theme.colors.borderSelected : theme.colors.border,
                     lineWidth: theme.sizes.borderWidth
                 )
             }

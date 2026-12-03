@@ -138,7 +138,7 @@ struct InboxContent: View {
                                     Image(ManyakIcon.check)
                                 }
                             }
-                            .tint(theme.colors.backgroundBrandBold)
+                            .tint(theme.colors.backgroundNeutralBold)
                         }
                     }
                     .onAppear {
