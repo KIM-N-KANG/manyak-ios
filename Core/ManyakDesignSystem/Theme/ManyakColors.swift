@@ -116,6 +116,8 @@ public struct ManyakColors: Sendable {
     public let backgroundDisabled: Color
     public let border: Color
     public let borderStrong: Color
+    /// 드롭다운처럼 카드 위에 떠 있는 판의 테두리. 다크에서는 판과 뒤 카드가 같은 바탕이라 경계가 보이게 더 밝습니다.
+    public let borderFloating: Color
     /// 바탕과 같은 색으로 떠 있는 안내 카드의 경계. 딤 위에서 카드가 묻히는 다크에만 보입니다.
     public let borderOverlay: Color
     public let borderInput: Color
@@ -183,6 +185,7 @@ extension ManyakColors {
         backgroundDisabled: .token(Palette.gray150, Palette.gray800),
         border: .token(Palette.gray150, Palette.gray850),
         borderStrong: .token(Palette.gray250, Palette.gray800),
+        borderFloating: .token(Palette.gray150, Palette.gray750),
         borderOverlay: .token(Palette.black, Palette.gray850, lightAlpha: 0),
         borderInput: .token(Palette.gray400, Palette.gray650),
         borderInputSubtle: .token(Palette.black, Palette.white, lightAlpha: 0.1, darkAlpha: 0.14),
