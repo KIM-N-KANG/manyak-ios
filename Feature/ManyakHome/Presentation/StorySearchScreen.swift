@@ -17,6 +17,7 @@ public struct StorySearchScreen: View {
     @State private var screenWidth: CGFloat = 0
     /// 검색창에 초점이 있는지입니다. 검색창은 막대 안이라 초점 상태를 검색창이 갖고 이 값과 맞춥니다.
     @State private var isInputFocused = false
+    @State private var showsClose = false
     private let onOpenStory: (String) -> Void
 
     public init(store: StorySearchStore, onOpenStory: @escaping (String) -> Void) {
@@ -30,7 +31,7 @@ public struct StorySearchScreen: View {
             .background(theme.colors.surface)
             .navigationBarTitleDisplayMode(.inline)
             // 시스템 검색창(`searchable`)은 iPhone에서 뒤로 버튼 아래 칸으로 내려가고 누르면 막대 자리로 올라가며 뒤로 버튼을
-            // 가립니다. 뒤로 버튼과 같은 줄에 검색창을 두고 초점이 가면 오른쪽에 닫기 버튼을 들입니다.
+            // 가립니다. 뒤로 버튼과 같은 줄에 검색창을 두고 그 오른쪽에 따로 떨어진 닫기 버튼을 들입니다.
             .toolbar {
                 ToolbarItem(placement: .title) {
                     StorySearchField(
@@ -41,16 +42,26 @@ public struct StorySearchScreen: View {
                     )
                     .onAppear(perform: focusOnFirstOpen)
                 }
-                if isInputFocused {
+                if showsClose {
                     ToolbarItem(placement: .topBarTrailing) {
-                        // 라벨과 접근성 이름은 시스템이 줍니다. 시스템 검색창의 닫기처럼 글자를 비우고 키보드를 내립니다.
-                        Button(role: .close) {
-                            input = ""
-                            withAnimation(theme.motion.expand) { isInputFocused = false }
+                        // 검색창 밖의 따로 떨어진 버튼입니다. 글자가 있으면 지우고 입력에 초점을 두며, 비어 있으면 키보드를 내리고 빠집니다.
+                        if input.isEmpty {
+                            Button(role: .close) { isInputFocused = false }
+                                .tint(theme.colors.text)
+                        } else {
+                            Button(role: .close) {
+                                input = ""
+                                isInputFocused = true
+                            }
+                            .tint(theme.colors.text)
+                            .accessibilityLabel(HomeText.searchClear)
                         }
-                        .tint(theme.colors.text)
                     }
                 }
+            }
+            // 입력 중이거나 검색어가 남아 있으면 닫기를 둡니다. 들고 날 때 다른 막대 버튼처럼 변형합니다.
+            .onChange(of: isInputFocused || !input.isEmpty, initial: true) { _, shows in
+                withAnimation(theme.motion.toolbarItemMorph) { showsClose = shows }
             }
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { screenWidth = $0 }
             .onChange(of: input) { _, value in
@@ -155,7 +166,7 @@ public struct StorySearchScreen: View {
     }
 }
 
-/// 막대 가운데의 검색창입니다. 높이는 뒤로 버튼과 같은 최소 터치 영역의 유리 캡슐이고 글자가 있으면 끝에 지우기 버튼을 둡니다.
+/// 막대 가운데의 검색창입니다. 높이는 뒤로 버튼과 같은 최소 터치 영역의 유리 캡슐입니다. 지우기는 검색창 밖의 닫기 버튼이 맡습니다.
 private struct StorySearchField: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -185,28 +196,13 @@ private struct StorySearchField: View {
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
             .onSubmit(onSubmit)
-            if !input.isEmpty {
-                Button {
-                    input = ""
-                } label: {
-                    Image(ManyakIcon.close)
-                        .resizable()
-                        .renderingMode(.template)
-                        .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
-                        .foregroundStyle(theme.colors.textSubtle)
-                }
-                .buttonStyle(.borderless)
-                .manyakMinimumTouchTarget()
-                .accessibilityLabel(HomeText.searchClear)
-            }
         }
         .padding(.horizontal, theme.spacing.component)
         .frame(idealWidth: idealWidth, maxWidth: .infinity, minHeight: theme.sizes.minimumTouchTarget)
         // 가운데 막대 항목은 시스템 유리 바탕이 없어 글자만 떠 보이므로 뒤로 버튼과 같은 유리를 직접 둡니다.
         .glassEffect(.regular.interactive(), in: theme.shapes.pill)
         .onChange(of: isFocused) { _, focused in
-            // 막대의 닫기 버튼이 들고 나는 것만 움직입니다. 제출과 함께 바뀌는 본문 전환은 움직이지 않습니다.
-            if isEditing != focused { withAnimation(theme.motion.expand) { isEditing = focused } }
+            if isEditing != focused { isEditing = focused }
         }
         .onChange(of: isEditing, initial: true) { _, editing in
             if isFocused != editing { isFocused = editing }
