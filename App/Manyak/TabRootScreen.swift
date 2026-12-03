@@ -125,7 +125,10 @@ extension TabRootScreen {
     private var studioStore: StudioStore {
         #if DEBUG
             // `-debugShell YES -studioScenario list`처럼 주면 서버 대신 확인용 목록으로 탭 전환을 녹화합니다.
-            if UserDefaults.standard.string(forKey: "studioScenario") != nil { return StudioPreview.makeStore() }
+            let defaults = UserDefaults.standard
+            if defaults.bool(forKey: "debugShell"), defaults.string(forKey: "studioScenario") != nil {
+                return StudioPreview.makeStore()
+            }
         #endif
         return StudioStore(
             lists: services.studioLists,

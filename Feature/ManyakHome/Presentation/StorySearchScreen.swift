@@ -236,23 +236,35 @@ private struct StorySearchTextField: UIViewRepresentable {
     }
 
     func updateUIView(_ field: FocusingTextField, context: Context) {
-        context.coordinator.parent = self
+        let coordinator = context.coordinator
+        coordinator.parent = self
         let metrics = style.metrics(for: dynamicTypeSize)
-        let font = UIFont(name: style.face.rawValue, size: metrics.size) ?? .systemFont(ofSize: metrics.size)
-        if field.font != font { field.font = font }
-        field.textColor = UIColor(textColor)
+        if metrics != coordinator.appliedMetrics {
+            coordinator.appliedMetrics = metrics
+            let font = UIFont(name: style.face.rawValue, size: metrics.size) ?? .systemFont(ofSize: metrics.size)
+            field.defaultTextAttributes = [
+                .font: font, .foregroundColor: UIColor(textColor), .kern: metrics.tracking,
+            ]
+            field.attributedPlaceholder = NSAttributedString(
+                string: HomeText.searchPlaceholder,
+                attributes: [.font: font, .foregroundColor: UIColor(placeholderColor), .kern: metrics.tracking]
+            )
+        }
         field.tintColor = UIColor(textColor)
-        field.attributedPlaceholder = NSAttributedString(
-            string: HomeText.searchPlaceholder,
-            attributes: [.font: font, .foregroundColor: UIColor(placeholderColor), .kern: metrics.tracking]
-        )
-        // 조합 중에 글자를 다시 쓰면 한글 조합이 끊기므로 조합이 끝난 뒤에 맞춥니다.
-        if field.text != text, field.markedTextRange == nil { field.text = text }
-        field.wantsFocus = isEditing
-        if isEditing, !field.isFirstResponder {
-            field.focusIfAttached()
-        } else if !isEditing, field.isFirstResponder {
-            field.resignFirstResponder()
+        // 입력창이 보낸 값은 조합 중인 글자까지 담아 늘 같으므로, 다르면 바깥(닫기, 칩, 길이 제한)에서 바꾼 값입니다.
+        // 입력창이 이미 앞서간 경우(보낸 값이 아직 돌아오는 중)만 두고, 그 밖에는 조합을 끝내고 덮어씁니다.
+        coordinator.withoutEcho {
+            if field.text != text, !(field.markedTextRange != nil && text == coordinator.lastSent) {
+                field.unmarkText()
+                field.text = text
+                coordinator.lastSent = text
+            }
+            field.wantsFocus = isEditing
+            if isEditing, !field.isFirstResponder {
+                field.focusIfAttached()
+            } else if !isEditing, field.isFirstResponder {
+                field.resignFirstResponder()
+            }
         }
     }
 
@@ -281,9 +293,23 @@ private struct StorySearchTextField: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: StorySearchTextField?
+        var appliedMetrics: ManyakTextStyle.Metrics?
+        /// 입력창이 마지막으로 바인딩에 보낸 글자입니다.
+        var lastSent: String?
+        /// 갱신 중에 입력창을 바꾸면 그 변화가 다시 상태로 돌아오지 않게 막습니다.
+        private var isApplying = false
+
+        func withoutEcho(_ apply: () -> Void) {
+            isApplying = true
+            apply()
+            isApplying = false
+        }
 
         @objc func textChanged(_ field: UITextField) {
-            parent?.text = field.text ?? ""
+            guard !isApplying else { return }
+            let value = field.text ?? ""
+            lastSent = value
+            parent?.text = value
         }
 
         func textFieldDidBeginEditing(_ textField: UITextField) {
@@ -291,6 +317,7 @@ private struct StorySearchTextField: UIViewRepresentable {
         }
 
         func textFieldDidEndEditing(_ textField: UITextField) {
+            guard !isApplying else { return }
             if parent?.isEditing == true { parent?.isEditing = false }
         }
 
