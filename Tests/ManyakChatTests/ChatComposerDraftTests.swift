@@ -136,6 +136,8 @@ struct ChatComposerDraftTests {
         let result = ChatEmphasisInsertion.wrap(korean, selection: caret)
         #expect(result.text == "가나**다라")
         #expect(result.selection.lowerBound.utf16Offset(in: result.text) == 3)
+        // 입력칸은 저장된 위치 값을 UTF-16 칸 수로 읽으므로 한글이 든 결과는 UTF-8로 저장되면 안 된다
+        #expect(result.text.utf8.withContiguousStorageIfAvailable { _ in true } == nil)
     }
 
     @Test("지운 칸의 ID는 다시 쓰지 않고 통째로 바꾼 칸도 쓴 적 없는 ID를 받는다")

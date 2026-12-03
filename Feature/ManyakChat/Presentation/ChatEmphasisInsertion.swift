@@ -25,6 +25,7 @@ enum ChatEmphasisInsertion {
     /// 돌려주는 글자는 UTF-16으로 저장된 문자열이고 선택도 그 문자열에서 잡습니다. 입력칸(`TextField(text:selection:)`)은
     /// 선택 위치를 UTF-16 칸 수로 읽는데, Swift가 이어 붙여 만든 문자열의 위치는 UTF-8 칸 수입니다. 한글이 앞에 있으면
     /// 위치가 글 끝을 넘어 커서가 끝으로 갑니다(iOS 27.2 시뮬레이터에서 영문은 맞고 한글만 끝으로 감을 확인).
+    /// 돌려준 글자를 고치면 다시 UTF-8로 저장되어 선택 위치가 어긋나므로 그대로 입력칸에 넘깁니다.
     static func wrap(_ text: String, range: Range<String.Index>) -> Result {
         let lower = text.utf16.distance(from: text.startIndex, to: range.lowerBound)
         let selected = String(text[range])

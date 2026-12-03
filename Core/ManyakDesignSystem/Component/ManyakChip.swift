@@ -40,7 +40,18 @@ extension View {
     ///
     /// - Parameter hasError: 고르지 않은 칩에 입력 오류가 있으면 `true`. 테두리가 위험색이 됩니다.
     public func manyakChipSurface(isSelected: Bool = false, hasError: Bool = false) -> some View {
-        modifier(ChipSurface(isSelected: isSelected, hasError: hasError, shape: Capsule()))
+        modifier(PillChipSurface(isSelected: isSelected, hasError: hasError))
+    }
+}
+
+private struct PillChipSurface: ViewModifier {
+    @Environment(\.manyakTheme) private var theme
+
+    let isSelected: Bool
+    let hasError: Bool
+
+    func body(content: Content) -> some View {
+        content.modifier(ChipSurface(isSelected: isSelected, hasError: hasError, shape: theme.shapes.pill))
     }
 }
 

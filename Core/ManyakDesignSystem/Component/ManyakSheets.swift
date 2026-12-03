@@ -185,7 +185,7 @@ private struct SheetPresentation: ViewModifier {
 }
 
 extension EnvironmentValues {
-    /// 시트 껍데기 안이면 `true`. 피드 목록이 화면 바탕 대신 시트 바탕을 씁니다.
+    /// 스스로 스크롤하는 내용(`ownsScrolling`)을 담은 시트 껍데기 안이면 `true`. 피드 목록이 화면 바탕 대신 시트 바탕을 씁니다.
     @Entry var manyakIsSheetContent = false
 }
 
