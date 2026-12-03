@@ -270,7 +270,8 @@ struct GeneralRatioField: View {
                     in: Double(range.lowerBound)...Double(range.upperBound),
                     step: 1
                 )
-                .tint(theme.colors.backgroundBrandBold)
+                // Android 분량 막대처럼 글자색입니다.
+                .tint(theme.colors.text)
                 .disabled(!context.isEnabled)
                 .accessibilityLabel(CreateText.text("general_ratio"))
                 .accessibilityValue(

@@ -78,7 +78,7 @@ struct ProfilePresetSheet: View {
     }
 }
 
-/// 원형 프리셋 칸입니다. 고른 칸은 바깥 2pt borderBrand 테두리이고 눌림 덮개를 두지 않습니다.
+/// 원형 프리셋 칸입니다. 고른 칸은 바깥 2pt borderSelected 테두리이고 눌림 덮개를 두지 않습니다.
 private struct PresetCell: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -96,7 +96,7 @@ private struct PresetCell: View {
                 if isSelected {
                     Circle()
                         .inset(by: -theme.sizes.selectionBorderWidth / 2)
-                        .stroke(theme.colors.borderBrand, lineWidth: theme.sizes.selectionBorderWidth)
+                        .stroke(theme.colors.borderSelected, lineWidth: theme.sizes.selectionBorderWidth)
                 }
             }
             .contentShape(Circle())

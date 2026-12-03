@@ -4,7 +4,7 @@
     import SwiftUI
 
     /// 알림함 확인용 화면입니다. 서버 없이 첫 페이지를 받는 중인 알림함을 하위 화면 막대와 함께 띄웁니다.
-    /// 출시 빌드에는 들어가지 않습니다.
+    /// `-inboxScenario list`면 안 읽은 알림 세 건을 받은 목록입니다. 출시 빌드에는 들어가지 않습니다.
     public struct InboxPreview: View {
         @State private var path = [0]
 
@@ -16,8 +16,8 @@
                     .navigationDestination(for: Int.self) { _ in
                         InboxScreen(
                             store: InboxStore(
-                                requests: PendingInbox(),
-                                counter: NotificationUnreadCounter(requests: PendingInbox()),
+                                requests: Self.requests,
+                                counter: NotificationUnreadCounter(requests: Self.requests),
                                 analytics: PreviewAnalytics(),
                                 clock: SystemClock()
                             ),
@@ -27,6 +27,48 @@
                         .toolbarRole(.editor)
                     }
             }
+        }
+
+        private static var requests: any InboxRequesting {
+            UserDefaults.standard.string(forKey: "inboxScenario") == "list" ? ListedInbox() : PendingInbox()
+        }
+    }
+
+    /// 안 읽은 소식 세 건을 바로 돌려주는 알림함 요청입니다. 읽음 요청은 성공합니다.
+    private struct ListedInbox: InboxRequesting {
+        func page(
+            _ category: NotificationCategory,
+            after cursor: String?
+        ) async throws(CancellationError) -> DomainResult<InboxPage> {
+            let titles = ["새 스토리가 공개됐어요", "이벤트 안내", "점검 안내"]
+            let items = titles.enumerated().map { index, title in
+                InboxNotification(
+                    id: "\(category.rawValue)-\(index)",
+                    category: category,
+                    type: "NOTICE",
+                    title: title,
+                    body: "확인용 알림 본문입니다.",
+                    deepLink: nil,
+                    storyId: nil,
+                    noticeId: nil,
+                    noticeTag: nil,
+                    createdAt: Date().addingTimeInterval(Double(-3600 * (index + 1))),
+                    isRead: false
+                )
+            }
+            return .success(InboxPage(items: items, nextCursor: nil))
+        }
+
+        func unreadCount() async throws(CancellationError) -> DomainResult<UnreadCount> {
+            .success(UnreadCount(total: 6, news: 3, activity: 3))
+        }
+
+        func markRead(_ id: String) async throws(CancellationError) -> DomainResult<Void> {
+            .success(())
+        }
+
+        func markAllRead() async throws(CancellationError) -> DomainResult<Void> {
+            .success(())
         }
     }
 

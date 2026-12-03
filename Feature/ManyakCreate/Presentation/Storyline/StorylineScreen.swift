@@ -261,7 +261,7 @@ private struct KeywordsButton: View {
     }
 }
 
-/// 좋아요와 별로예요 토글입니다. 시스템 테두리 버튼의 원형이고 켜지면 좋아요는 브랜드색, 별로예요는 위험색입니다.
+/// 좋아요와 별로예요 토글입니다. 시스템 테두리 버튼의 원형이고 켜지면 채운 원입니다. 좋아요는 글자색, 별로예요는 위험색입니다.
 private struct RatingButton: View {
     @Environment(\.manyakTheme) private var theme
     let rating: StorylineRating
@@ -269,19 +269,38 @@ private struct RatingButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(rating == .good ? ManyakIcon.thumbUp : ManyakIcon.thumbDown)
-                .resizable()
-                .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
+        Group {
+            if isActive {
+                button
+                    .buttonStyle(.borderedProminent)
+                    .tint(rating == .good ? theme.colors.text : theme.colors.backgroundDangerBold)
+            } else {
+                button
+                    .buttonStyle(.bordered)
+                    .tint(theme.colors.text)
+            }
         }
-        .buttonStyle(.bordered)
         .buttonBorderShape(.circle)
         .controlSize(.large)
-        .tint(isActive ? (rating == .good ? theme.colors.textBrand : theme.colors.textDanger) : theme.colors.text)
         .accessibilityLabel(
             CreateText.text(key: rating == .good ? "create_storyline_rating_good" : "create_storyline_rating_bad")
         )
         .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    private var button: some View {
+        Button(action: action) {
+            Image(rating == .good ? ManyakIcon.thumbUp : ManyakIcon.thumbDown)
+                .resizable()
+                .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
+                .foregroundStyle(iconColor)
+        }
+    }
+
+    /// 채운 원 위에서는 시스템 흰색 대신 채움과 대비되는 색을 줍니다. 다크의 글자색 채움은 밝습니다.
+    private var iconColor: Color {
+        guard isActive else { return theme.colors.text }
+        return rating == .good ? theme.colors.surface : theme.colors.textInverse
     }
 }
 
@@ -348,11 +367,11 @@ private struct SelectedKeywordChip: View {
         Text(name)
             .manyakTextStyle(theme.typography.bodyMedium)
             .lineLimit(1)
-            .foregroundStyle(theme.colors.textBrand)
+            .foregroundStyle(theme.colors.text)
             .padding(.horizontal, theme.spacing.controlHorizontal)
             .padding(.vertical, theme.spacing.controlVertical)
             .frame(minHeight: theme.sizes.input)
-            .background(theme.colors.backgroundBrandSubtle, in: Capsule())
-            .overlay { Capsule().strokeBorder(theme.colors.borderBrand, lineWidth: theme.sizes.borderWidth) }
+            .background(theme.colors.backgroundSelected, in: Capsule())
+            .overlay { Capsule().strokeBorder(theme.colors.borderSelected, lineWidth: theme.sizes.borderWidth) }
     }
 }
