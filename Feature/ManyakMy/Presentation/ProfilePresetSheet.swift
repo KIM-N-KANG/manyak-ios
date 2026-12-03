@@ -1,11 +1,12 @@
 import ManyakDesignSystem
 import SwiftUI
 
-/// 프로필 이미지 프리셋 시트입니다. 제목은 고정하고 4열 격자만 화면의 70% 안에서 스크롤합니다.
+/// 프로필 이미지 프리셋 시트입니다. 제목은 시트 막대에 두고 4열 격자만 화면의 70% 안에서 스크롤합니다.
 ///
 /// 고르면 미리보기만 바꾸고 시트를 닫습니다. 저장은 "저장하기"에서 합니다.
 struct ProfilePresetSheet: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dismiss) private var dismiss
     @State private var gridHeight: CGFloat = 0
 
     let load: ProfileEditLoad
@@ -21,11 +22,7 @@ struct ProfilePresetSheet: View {
     private static let columnCount = 4
 
     var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.gutter) {
-            Text(MyText.presetSheetTitle)
-                .manyakTextStyle(theme.typography.titleLarge)
-                .foregroundStyle(theme.colors.text)
-                .accessibilityAddTraits(.isHeader)
+        Group {
             switch load {
             case .loading:
                 ManyakSkeleton {
@@ -60,7 +57,7 @@ struct ProfilePresetSheet: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
         }
-        .manyakSheetContent()
+        .manyakSheetContent(title: MyText.presetSheetTitle) { dismiss() }
     }
 
     private func grid<Cells: View>(@ViewBuilder cells: () -> Cells) -> some View {

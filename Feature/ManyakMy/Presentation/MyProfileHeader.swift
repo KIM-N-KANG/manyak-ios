@@ -4,9 +4,9 @@ import SwiftUI
 
 /// 마이 맨 위의 프로필 행입니다. 행 전체가 프로필 수정으로 가는 버튼이고 안쪽 연동 버튼은 자기 동작을 합니다.
 ///
-/// 좌우 16pt, 위아래 8pt 여백까지 눌림 영역이라 눌리면 화면 폭 전체에 덮개가 깔립니다. SwiftUI는 버튼 안의 버튼을 따로 받지
-/// 못하므로 같은 배치를 두 번 그립니다. 아래 층은 행 전체 버튼이고 연동 칩 자리를 비워 둡니다. 위 층은 같은 자리에
-/// 연동 칩만 그립니다.
+/// 아바타 왼쪽은 아래 묶음 상자의 왼쪽 끝과 맞춰 좌우 여백을 두지 않고 위아래만 8pt 여백을 둡니다. 행 전체가
+/// 눌림 영역입니다. SwiftUI는 버튼 안의 버튼을 따로 받지 못하므로 같은 배치를 두 번 그립니다. 아래 층은 행 전체
+/// 버튼이고 연동 칩 자리를 비워 둡니다. 위 층은 같은 자리에 연동 칩만 그립니다.
 struct MyProfileHeader: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -67,7 +67,6 @@ private struct MyProfileHeaderLayout: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, theme.spacing.gutter)
         .padding(.vertical, theme.spacing.compact)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -236,7 +235,6 @@ private struct MyProfileHeaderLoading: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, theme.spacing.gutter)
         .padding(.vertical, theme.spacing.compact)
     }
 }
@@ -259,7 +257,6 @@ private struct MyProfileHeaderFailed: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, theme.spacing.gutter)
         .padding(.vertical, theme.spacing.compact)
     }
 }

@@ -20,7 +20,8 @@ private struct TabRootHeader: ViewModifier {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    leading
+                    // 막대 항목은 폭을 좁게 제안해 로고가 줄어들고 큰 글자에서 제목이 말줄임됩니다. 원래 크기를 그대로 씁니다.
+                    leading.fixedSize()
                 }
                 // 로고와 제목은 버튼이 아니라 시스템이 조작 요소에 두르는 바탕을 두지 않습니다.
                 .sharedBackgroundVisibility(.hidden)

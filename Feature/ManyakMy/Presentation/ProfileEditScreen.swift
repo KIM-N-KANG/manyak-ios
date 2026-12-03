@@ -148,8 +148,6 @@ struct ProfileEditContent: View {
                         action: onSubmit
                     )
                     .disabled(!state.canSave && !state.isSubmitting)
-                    .padding(.horizontal, theme.spacing.gutter)
-                    .padding(.vertical, theme.spacing.compact)
                 }
             }
         }

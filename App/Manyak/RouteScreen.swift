@@ -75,8 +75,7 @@ struct RouteScreen: View {
                     api: PushSettingsAPI(client: services.authorizedClient),
                     authorizer: SystemNotificationAuthorization(),
                     clock: services.clock
-                ),
-                onOpenPrivacy: { navigator.push(.legal(.privacy)) }
+                )
             )
         case .noticeList:
             NoticeListScreen(

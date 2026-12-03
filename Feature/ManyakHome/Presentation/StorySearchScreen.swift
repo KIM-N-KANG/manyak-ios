@@ -2,7 +2,7 @@ import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
 
-/// 스토리 검색 화면입니다. 탐색 탭 스택에 쌓이고 입력은 시스템 검색창입니다.
+/// 스토리 검색 화면입니다. 탐색 탭 스택에 쌓이고 검색창은 뒤로 버튼과 같은 막대 줄에 있습니다.
 ///
 /// 검색 전에는 최근 검색어와 대표 장르를, 검색 뒤에는 탐색과 같은 타일 그리드를 보입니다. 입력 중에는 찾지 않고 키보드의
 /// 검색 키나 칩으로 제출할 때만 찾습니다. 상세에서 돌아와도 입력, 제출한 검색어, 결과와 위치가 남습니다.
@@ -14,7 +14,9 @@ public struct StorySearchScreen: View {
     @State private var input = ""
     @State private var hasFocusedOnOpen = false
     @State private var position = ScrollPosition(edge: .top)
-    @FocusState private var isInputFocused: Bool
+    @State private var screenWidth: CGFloat = 0
+    /// 검색창에 초점이 있는지입니다. 검색창은 막대 안이라 초점 상태를 검색창이 갖고 이 값과 맞춥니다.
+    @State private var isInputFocused = false
     private let onOpenStory: (String) -> Void
 
     public init(store: StorySearchStore, onOpenStory: @escaping (String) -> Void) {
@@ -27,38 +29,39 @@ public struct StorySearchScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(theme.colors.surface)
             .navigationBarTitleDisplayMode(.inline)
-            // 하위 화면은 탭 바를 숨기므로 기본 위치(아래 막대)에서는 검색창이 사라집니다. 막대 아래 칸에 늘 둡니다.
-            .searchable(
-                text: $input,
-                placement: .navigationBarDrawer(displayMode: .always),
-                prompt: Text(HomeText.searchPlaceholder)
-            )
-            .searchFocused($isInputFocused)
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
-            .onSubmit(of: .search, submitInput)
+            // 시스템 검색창(`searchable`)은 iPhone에서 뒤로 버튼 아래 칸으로 내려가고 누르면 막대 자리로 올라가며 뒤로 버튼을
+            // 가립니다. 뒤로 버튼과 같은 줄에 검색창을 두고 초점이 가면 오른쪽에 닫기 버튼을 들입니다.
+            .toolbar {
+                ToolbarItem(placement: .title) {
+                    StorySearchField(
+                        input: $input,
+                        isEditing: $isInputFocused,
+                        idealWidth: screenWidth,
+                        onSubmit: submitInput
+                    )
+                    .onAppear(perform: focusOnFirstOpen)
+                }
+                if isInputFocused {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        // 라벨과 접근성 이름은 시스템이 줍니다. 시스템 검색창의 닫기처럼 글자를 비우고 키보드를 내립니다.
+                        Button(role: .close) {
+                            input = ""
+                            withAnimation(theme.motion.expand) { isInputFocused = false }
+                        }
+                        .tint(theme.colors.text)
+                    }
+                }
+            }
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { screenWidth = $0 }
             .onChange(of: input) { _, value in
                 let clamped = Self.clamped(value)
                 if clamped != value { input = clamped }
-                // 시스템 지우기와 취소는 글자를 비우므로 검색 전 화면으로 돌아갑니다. 제출이 아직 처리되기 전일 수 있어
+                // 지우기와 닫기는 글자를 비우므로 검색 전 화면으로 돌아갑니다. 제출이 아직 처리되기 전일 수 있어
                 // 검색어 유무를 보지 않고 보냅니다.
                 if clamped.isEmpty { store.send(.clear) }
             }
             .onAppear {
                 store.send(.appeared)
-                // 처음 열 때만 입력에 초점을 둡니다. 상세에서 돌아오면 키보드를 다시 올리지 않습니다.
-                if !hasFocusedOnOpen {
-                    hasFocusedOnOpen = true
-                    #if DEBUG
-                        // 누르기와 입력 도구 없이 결과 화면을 캡처하도록 `-debugSearchQuery "<검색어>"`로 한 번 제출합니다.
-                        if let query = UserDefaults.standard.string(forKey: "debugSearchQuery") {
-                            input = query
-                            submitInput()
-                            return
-                        }
-                    #endif
-                    if store.state.query == nil { isInputFocused = true }
-                }
             }
             .onChange(of: store.state.searchNumber) { position.scrollTo(edge: .top) }
             .task {
@@ -106,9 +109,6 @@ public struct StorySearchScreen: View {
             }
             .scrollPosition($position)
             .scrollDismissesKeyboard(.interactively)
-            // 표지 그림이 막대 뒤로 지나가는 목록이라 위쪽은 막대 높이에서 끊기는 hard 모양입니다. 앱 기본 soft는
-            // 흐림이 막대 아래 카드까지 번져 화면 위가 뿌옇게 보입니다.
-            .scrollEdgeEffectStyle(.hard, for: .top)
         }
     }
 
@@ -123,9 +123,24 @@ public struct StorySearchScreen: View {
         return result
     }
 
+    /// 처음 열 때만 입력에 초점을 둡니다. 상세에서 돌아오면 키보드를 다시 올리지 않습니다.
+    private func focusOnFirstOpen() {
+        guard !hasFocusedOnOpen else { return }
+        hasFocusedOnOpen = true
+        #if DEBUG
+            // 누르기와 입력 도구 없이 결과 화면을 캡처하도록 `-debugSearchQuery "<검색어>"`로 한 번 제출합니다.
+            if let query = UserDefaults.standard.string(forKey: "debugSearchQuery") {
+                input = query
+                submitInput()
+                return
+            }
+        #endif
+        if store.state.query == nil { isInputFocused = true }
+    }
+
     private func submitInput() {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        // 짧으면 입력과 키보드를 그대로 두고 Store가 길이를 안내합니다.
+        // 짧으면 입력을 그대로 두고 Store가 길이를 안내합니다.
         if StorySearchStore.isSearchable(trimmed) {
             input = trimmed
             isInputFocused = false
@@ -137,6 +152,65 @@ public struct StorySearchScreen: View {
         input = term
         isInputFocused = false
         store.send(.submit(term))
+    }
+}
+
+/// 막대 가운데의 검색창입니다. 높이는 뒤로 버튼과 같은 최소 터치 영역의 유리 캡슐이고 글자가 있으면 끝에 지우기 버튼을 둡니다.
+private struct StorySearchField: View {
+    @Environment(\.manyakTheme) private var theme
+
+    // 막대 항목은 화면과 다른 호스트에 그려져 화면의 초점 상태가 닿지 않으므로 초점 상태를 여기에 둡니다.
+    @FocusState private var isFocused: Bool
+    @Binding var input: String
+    @Binding var isEditing: Bool
+    /// 막대는 항목에 너비를 제안하지 않고 원하는 너비를 받은 뒤 남은 자리로 줄입니다. 화면 너비를 원하게 해 남은 자리를 채웁니다.
+    let idealWidth: CGFloat
+    let onSubmit: () -> Void
+
+    var body: some View {
+        HStack(spacing: theme.spacing.compact) {
+            Image(ManyakIcon.search)
+                .resizable()
+                .renderingMode(.template)
+                .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
+                .foregroundStyle(theme.colors.textSubtle)
+                .accessibilityHidden(true)
+            TextField(text: $input, prompt: Text(HomeText.searchPlaceholder)) {
+                Text(HomeText.searchLabel)
+            }
+            .manyakTextStyle(theme.typography.bodyLarge)
+            .foregroundStyle(theme.colors.text)
+            .focused($isFocused)
+            .submitLabel(.search)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .onSubmit(onSubmit)
+            if !input.isEmpty {
+                Button {
+                    input = ""
+                } label: {
+                    Image(ManyakIcon.close)
+                        .resizable()
+                        .renderingMode(.template)
+                        .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
+                        .foregroundStyle(theme.colors.textSubtle)
+                }
+                .buttonStyle(.borderless)
+                .manyakMinimumTouchTarget()
+                .accessibilityLabel(HomeText.searchClear)
+            }
+        }
+        .padding(.horizontal, theme.spacing.component)
+        .frame(idealWidth: idealWidth, maxWidth: .infinity, minHeight: theme.sizes.minimumTouchTarget)
+        // 가운데 막대 항목은 시스템 유리 바탕이 없어 글자만 떠 보이므로 뒤로 버튼과 같은 유리를 직접 둡니다.
+        .glassEffect(.regular.interactive(), in: theme.shapes.pill)
+        .onChange(of: isFocused) { _, focused in
+            // 막대의 닫기 버튼이 들고 나는 것만 움직입니다. 제출과 함께 바뀌는 본문 전환은 움직이지 않습니다.
+            if isEditing != focused { withAnimation(theme.motion.expand) { isEditing = focused } }
+        }
+        .onChange(of: isEditing, initial: true) { _, editing in
+            if isFocused != editing { isFocused = editing }
+        }
     }
 }
 
@@ -188,7 +262,7 @@ private struct StorySearchHome: View {
                             } label: {
                                 SearchChipLabel(text: genre)
                             }
-                            .searchChipStyle()
+                            .buttonStyle(.manyakChip)
                         }
                     }
                 }
@@ -208,7 +282,7 @@ private struct StorySearchHome: View {
     }
 }
 
-/// 칩 글자입니다. 캡슐 바탕, 높이와 눌림은 시스템 버튼 스타일이 줍니다.
+/// 칩 글자입니다. 캡슐 바탕, 테두리, 높이와 눌림은 공용 칩 스타일이 줍니다.
 private struct SearchChipLabel: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -222,27 +296,6 @@ private struct SearchChipLabel: View {
             .lineLimit(1)
             .frame(maxWidth: maxWidth, alignment: .leading)
             .fixedSize(horizontal: maxWidth == nil, vertical: false)
-    }
-}
-
-extension View {
-    /// 검색 칩의 시스템 캡슐 버튼 스타일입니다. 바탕은 글자색의 옅은 채움이고 터치 영역은 44pt까지 넓힙니다.
-    fileprivate func searchChipStyle() -> some View {
-        modifier(SearchChipStyle())
-    }
-}
-
-private struct SearchChipStyle: ViewModifier {
-    @Environment(\.manyakTheme) private var theme
-
-    func body(content: Content) -> some View {
-        content
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .controlSize(.regular)
-            // 시스템 `.bordered`는 바탕을 tint의 옅은 색으로 칠하므로 글자색을 주면 회색 바탕이 됩니다.
-            .tint(theme.colors.text)
-            .manyakMinimumTouchTarget()
     }
 }
 
@@ -261,10 +314,10 @@ private struct RecentSearchChip: View {
         let removeWidth = max(theme.sizes.minimumTouchTarget, iconSide + theme.spacing.controlHorizontal * 2)
         Button(action: onSubmit) {
             SearchChipLabel(text: term, maxWidth: theme.sizes.recentSearchChipTextMaxWidth)
-                // 시스템 캡슐은 글자 오른쪽에 약 12pt 안쪽 여백을 두므로 그만큼 빼고 x 버튼 자리를 비웁니다.
-                .padding(.trailing, removeWidth - theme.spacing.component)
+                // 칩은 글자 오른쪽에 controlHorizontal 안쪽 여백을 두므로 그만큼 빼고 x 버튼 자리를 비웁니다.
+                .padding(.trailing, removeWidth - theme.spacing.controlHorizontal)
         }
-        .searchChipStyle()
+        .buttonStyle(.manyakChip)
         .overlay(alignment: .trailing) {
             Button(action: onRemove) {
                 Image(ManyakIcon.close)

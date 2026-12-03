@@ -82,9 +82,9 @@ public struct ManyakColors: Sendable {
     public let backgroundNeutralBold: Color
     /// 고른 칩의 채움. 고른 표시는 브랜드 초록이 아니라 글자색 테두리와 이 회색 채움으로 구분합니다.
     public let backgroundSelected: Color
-    /// 설정 앱처럼 묶음 목록을 까는 화면의 바탕. 묶음 행(`surfaceGroupedRow`)이 바탕과 분명히 갈리도록 한 단계 어둡습니다.
+    /// 설정 앱처럼 묶음 목록을 까는 화면의 바탕. 다른 화면과 같은 `surface`입니다.
     public let surfaceGrouped: Color
-    /// 묶음 목록의 행 바탕. 라이트는 흰색, 다크는 묶음 바탕보다 두 단계 밝습니다.
+    /// 묶음 목록의 행 바탕. 이프 충전의 잔액 상자 같은 회색 상자(`backgroundNeutral`)와 같은 색입니다.
     public let surfaceGroupedRow: Color
     /// 고른 항목 채움처럼 바탕 위에 한 겹 더하는 옅은 색. Android의 눌림 색이며 iOS 눌림은 시스템이 그립니다.
     public let overlayPressed: Color
@@ -154,8 +154,8 @@ extension ManyakColors {
         backgroundNeutralRaised: .token(Palette.gray100, Palette.gray850),
         backgroundNeutralBold: .token(Palette.gray750, Palette.gray750),
         backgroundSelected: .token(Palette.gray100, Palette.gray850),
-        surfaceGrouped: .token(Palette.gray100, Palette.gray950),
-        surfaceGroupedRow: .token(Palette.gray0, Palette.gray850),
+        surfaceGrouped: .token(Palette.gray50, Palette.gray950),
+        surfaceGroupedRow: .token(Palette.gray100, Palette.gray900),
         // 라이트는 순백 위에서 gray100 근처가 되는 검정 6%, 다크는 한 단계 밝아지는 정도가 비슷한 흰색 8%
         overlayPressed: .token(Palette.black, Palette.white, lightAlpha: 0x0F / 255, darkAlpha: 0x14 / 255),
         imageViewerScrim: .token(Palette.black, Palette.black, lightAlpha: 0.92, darkAlpha: 0.92),

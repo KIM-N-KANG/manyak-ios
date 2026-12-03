@@ -85,6 +85,8 @@ public struct StoryOnboardingScreen: View {
                 store.send(.startChat)
             }
             .disabled(state.selectedStory == nil)
+            // 다른 화면의 하단 고정 버튼과 같은 유리 버튼입니다.
+            .manyakGlassButtons()
             .padding(.horizontal, theme.spacing.gutter)
             .padding(.top, theme.spacing.compact)
             .padding(.bottom, theme.spacing.gutter)

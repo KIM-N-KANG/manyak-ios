@@ -10,11 +10,9 @@ public struct NotificationSettingsScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @State private var store: NotificationSettingsStore
-    private let onOpenPrivacy: () -> Void
 
-    public init(store: NotificationSettingsStore, onOpenPrivacy: @escaping () -> Void) {
+    public init(store: NotificationSettingsStore) {
         _store = State(wrappedValue: store)
-        self.onOpenPrivacy = onOpenPrivacy
     }
 
     public var body: some View {
@@ -22,8 +20,7 @@ public struct NotificationSettingsScreen: View {
             state: store.state,
             onToggle: { store.send(.toggle($0)) },
             onEnable: { store.send(.enableNotifications) },
-            onRetry: { store.send(.retry) },
-            onOpenPrivacy: onOpenPrivacy
+            onRetry: { store.send(.retry) }
         )
         .navigationTitle(SettingsText.title)
         .toolbarTitleDisplayMode(.inline)
@@ -45,7 +42,7 @@ public struct NotificationSettingsScreen: View {
     }
 }
 
-/// 설정 앱과 같은 묶음 목록입니다. 기기 알림 안내, 세 스위치, 처리방침 행을 각자의 묶음에 둡니다.
+/// 설정 앱과 같은 묶음 목록입니다. 기기 알림 안내와 세 스위치를 각자의 묶음에 둡니다.
 struct NotificationSettingsContent: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -53,7 +50,6 @@ struct NotificationSettingsContent: View {
     let onToggle: (PushSettingKind) -> Void
     let onEnable: () -> Void
     let onRetry: () -> Void
-    let onOpenPrivacy: () -> Void
 
     var body: some View {
         Group {
@@ -87,25 +83,6 @@ struct NotificationSettingsContent: View {
                                 state.settings?.marketingNightPush
                             )
                         }
-                    }
-                    Section {
-                        // 기기 알림이 꺼져 있어도 처리방침은 열 수 있습니다. 기본 스타일이라 시스템 목록이 행 눌림을 줍니다.
-                        Button(action: onOpenPrivacy) {
-                            HStack(spacing: theme.spacing.component) {
-                                Text(SettingsText.privacyPolicy)
-                                    .manyakTextStyle(theme.typography.bodyLarge)
-                                    .foregroundStyle(theme.colors.text)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                Image(ManyakIcon.chevronRight)
-                                    .resizable()
-                                    .renderingMode(.template)
-                                    .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
-                                    .foregroundStyle(theme.colors.textSubtlest)
-                                    .accessibilityHidden(true)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .manyakGroupedRow()
                     }
                 }
                 .manyakGroupedList()
@@ -224,6 +201,6 @@ private struct MarketingConsentAlert: ViewModifier {
     var state = NotificationSettingsState()
     state.settings = PushSettings(servicePush: true, marketingPush: true, marketingNightPush: false)
     state.authorization = .denied
-    return NotificationSettingsContent(state: state, onToggle: { _ in }, onEnable: {}, onRetry: {}, onOpenPrivacy: {})
+    return NotificationSettingsContent(state: state, onToggle: { _ in }, onEnable: {}, onRetry: {})
         .manyakTheme()
 }

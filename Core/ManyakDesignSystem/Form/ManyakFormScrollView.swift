@@ -6,7 +6,8 @@ import SwiftUI
 /// 입력창을 누를 때와 키보드가 올라와 보이는 높이가 줄어들 때 그 칸이 가려졌으면 보이는 영역 안으로 스크롤합니다.
 /// 여백이 있어 칸이 키보드나 내비게이션 바에 딱 붙지 않습니다.
 ///
-/// 하단 버튼은 시스템 하단 막대(`safeAreaBar`)에 두어 스크롤 가장자리 효과를 받되 키보드를 따라 올라오지 않고
+/// 하단 버튼은 `manyakBottomBar`와 같은 시스템 하단 막대(`safeAreaBar`)의 유리 버튼이고 여백도 같습니다. 쓰는 쪽은
+/// 버튼만 넘기고 여백을 따로 두지 않습니다. 버튼은 키보드를 따라 올라오지 않고
 /// 화면 맨 아래 제자리에서 키보드에 가려집니다(Android와 같음). 대신 키보드가 가린 만큼 스크롤 끝에 여백을 더해
 /// 버튼이 차지하던 높이까지 내용이 키보드 바로 위로 올라올 수 있게 합니다.
 public struct ManyakFormScrollView<Content: View, Bar: View>: View {
@@ -49,9 +50,10 @@ public struct ManyakFormScrollView<Content: View, Bar: View>: View {
                     }
                 scroll
                     .contentMargins(.bottom, keyboardOverlap, for: .scrollContent)
-                    .safeAreaBar(edge: .bottom) {
+                    .safeAreaBar(edge: .bottom, spacing: 0) {
                         // 키보드에 가린 버튼이 반투명 키보드 너머로 비치지 않게 숨깁니다. 자리는 그대로 둡니다.
                         bar
+                            .manyakBottomBarContent()
                             .opacity(keyboardOverlap > 0 ? 0 : 1)
                             .accessibilityHidden(keyboardOverlap > 0)
                             .animation(
@@ -59,6 +61,7 @@ public struct ManyakFormScrollView<Content: View, Bar: View>: View {
                                 value: keyboardOverlap > 0
                             )
                     }
+                    .scrollEdgeEffectStyle(.soft, for: .bottom)
                     .ignoresSafeArea(.keyboard, edges: .bottom)
             }
         }

@@ -102,8 +102,6 @@ struct PersonaFormContent: View {
                 fillsWidth: true,
                 action: onSubmit
             )
-            .padding(.horizontal, theme.spacing.gutter)
-            .padding(.vertical, theme.spacing.compact)
         }
     }
 

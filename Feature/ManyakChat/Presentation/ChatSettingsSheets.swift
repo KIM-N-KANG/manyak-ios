@@ -329,7 +329,8 @@ private struct ChatSettingsGroup<Content: View>: View {
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 0) { content }
                 .padding(.horizontal, theme.spacing.controlHorizontal)
-                .background(theme.colors.surfaceRaised, in: theme.shapes.card)
+                // 시트 바탕이 surfaceRaised라 상자는 채팅 시작 시트의 카드처럼 한 단계 진한 색으로 둡니다.
+                .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.card)
         }
     }
 }

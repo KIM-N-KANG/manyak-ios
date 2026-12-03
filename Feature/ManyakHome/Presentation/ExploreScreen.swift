@@ -70,15 +70,12 @@ public struct ExploreScreen: View {
                 )
             }
             .scrollPosition($position)
-            // 표지 그림이 막대 뒤로 지나가는 목록이라 위쪽은 막대 높이에서 끊기는 hard 모양입니다. 앱 기본 soft는
-            // 흐림이 막대 아래 카드까지 번져 화면 위가 뿌옇게 보입니다.
-            .scrollEdgeEffectStyle(.hard, for: .top)
             .manyakRefreshable { [store] in await pullToRefresh(store) }
         }
     }
 }
 
-/// 탐색 헤더의 검색 버튼입니다. 앱이 헤더 오른쪽에 알림 버튼 바로 왼쪽으로 둡니다.
+/// 탐색 헤더의 검색 버튼입니다. 앱이 헤더 오른쪽 끝의 알림 버튼 왼쪽에 따로 둡니다.
 public struct ExploreSearchButton: View {
     private let action: () -> Void
 

@@ -7,14 +7,17 @@ import SwiftUI
 
 /// 스토리 상세입니다. 표지와 제목, 소개와 장르, 엔딩 이력, 주요 내용, 시작 상황, 주변 인물, 작성자와 제작일을 보입니다.
 ///
-/// 헤더는 시스템 내비게이션 바와 스크롤 가장자리 효과를 그대로 씁니다. 표지는 막대 아래까지 채우고 막대 버튼은 시스템
-/// 바탕이 읽히게 합니다. 본문 제목이 막대 뒤로 가려지면 같은 제목을 막대 제목으로 보입니다.
+/// 헤더는 시스템 내비게이션 바입니다. 표지는 막대 아래까지 채우고 막대 버튼은 시스템 유리 바탕으로 읽히게 합니다.
+/// 표지가 막대 뒤에 있는 동안에는 위쪽 가장자리 효과를 끄고, 표지 아래 본문이 막대 밑으로 들어오면 켭니다.
+/// 본문 제목이 막대 뒤로 가려지면 같은 제목을 막대 제목으로 보입니다.
 public struct StoryDetailScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
     @State private var store: StoryDetailStore
     /// 본문 제목 아래 끝의 스크롤 내용 좌표입니다.
     @State private var titleBottom: CGFloat = .infinity
+    /// 표지 아래 끝이 막대 아래 끝보다 위로 올라갔는지입니다. 그 전에는 표지가 흐려지지 않게 위쪽 가장자리 효과를 끕니다.
+    @State private var isHeroPastBar = false
     /// 상태 바와 내비게이션 바를 합친 높이입니다.
     @State private var barHeight: CGFloat = 0
     /// 표지 그림을 받지 못한 주소입니다. 받지 못한 표지는 뷰어로 열지 않습니다.
@@ -71,8 +74,8 @@ public struct StoryDetailScreen: View {
                 options: StoryDetailOptions.options(isOwner: state.detail?.isOwner == true),
                 onChoose: { store.send(.chooseOption($0)) }
             )
-            // 시스템 하단 막대입니다. 본문이 막대 아래로 들어가면 시스템이 hard 가장자리 효과로 막대 바탕을 깝니다.
-            .safeAreaBar(edge: .bottom, spacing: 0) {
+            // 좋아요와 시작 버튼은 막대 바탕 없이 본문 위에 뜬 유리 버튼입니다.
+            .manyakBottomBar(isPresented: state.detail != nil) {
                 if let detail = state.detail {
                     HStack(spacing: theme.spacing.component) {
                         if state.canLike {
@@ -87,8 +90,6 @@ public struct StoryDetailScreen: View {
                         // 채팅방으로 넘어가는 동안에는 시트를 다시 열지 않습니다.
                         .disabled(state.isStartingChat)
                     }
-                    .padding(.horizontal, theme.spacing.gutter)
-                    .padding(.vertical, theme.spacing.compact)
                 }
             }
             .onAppear { store.send(.appeared) }
@@ -179,14 +180,17 @@ public struct StoryDetailScreen: View {
                         onOpenThumbnail: { store.send(.openThumbnail) },
                         onOpenImage: { store.send(.openImage($0)) },
                         onSelectStartSetting: { store.send(.selectStartSetting(id: $0)) },
-                        onTitleBottom: { titleBottom = $0 }
+                        onTitleBottom: { titleBottom = $0 },
+                        onHeroBottom: { heroBottom in
+                            let isPast = heroBottom <= barHeight
+                            guard isPast != isHeroPastBar else { return }
+                            withAnimation(theme.motion.expand) { isHeroPastBar = isPast }
+                        }
                     )
                 }
+                .scrollEdgeEffectHidden(!isHeroPastBar, for: .top)
                 // 표지는 상태 바와 막대 아래까지 채웁니다. 막대 위 가장자리 효과는 앱 루트가 지정한 soft 모양입니다.
                 .ignoresSafeArea(edges: .top)
-                // 하단 막대 뒤는 경계선이 있는 hard 모양으로 본문을 가립니다. soft면 그림 위에서 버튼 바탕이 비쳐
-                // 좋아요 하트가 묻힙니다.
-                .scrollEdgeEffectStyle(.hard, for: .bottom)
                 .defaultScrollAnchor(Self.debugInitialAnchor)
             }
         }
@@ -225,10 +229,13 @@ private struct StoryDetailBody: View {
     let onOpenImage: (URL) -> Void
     let onSelectStartSetting: (String) -> Void
     let onTitleBottom: (CGFloat) -> Void
+    /// 표지 아래 끝의 스크롤 뷰 좌표입니다.
+    let onHeroBottom: (CGFloat) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             StoryDetailHero(detail: detail, coverFailed: coverFailed, onFailure: onCoverFailed, onOpen: onOpenThumbnail)
+                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .scrollView).maxY }, action: onHeroBottom)
             titleBlock
                 .padding(.horizontal, theme.spacing.gutter)
                 .padding(.top, theme.spacing.gutter)

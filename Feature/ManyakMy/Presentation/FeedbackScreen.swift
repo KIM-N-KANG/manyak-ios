@@ -72,8 +72,6 @@ public struct FeedbackScreen: View {
                     store.send(.submit)
                 }
             }
-            .padding(.horizontal, theme.spacing.gutter)
-            .padding(.vertical, theme.spacing.compact)
         }
         .background(theme.colors.surface)
         .navigationTitle(MyText.feedback)

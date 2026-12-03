@@ -2,28 +2,41 @@ import SwiftUI
 import UIKit
 
 extension View {
-    /// 시스템 시트의 내용에 붙입니다. 바탕, 모서리, 끌기 표시와 전환은 시스템을 따릅니다.
+    /// 시스템 시트의 내용에 붙입니다. 앱의 모든 아래 시트가 같은 껍데기를 씁니다.
     ///
+    /// 바탕은 불투명한 surfaceRaised이고 모서리, 끌기 표시와 전환은 시스템을 따릅니다. 유리 바탕은 아래 화면의
+    /// 그림과 채움 버튼 색이 비쳐 시트마다 다르게 보였습니다.
     /// 높이 단계는 하나이고 내용 높이에 맞춥니다. 내용이 화면을 넘으면 큰 단계에서 본문만 스크롤합니다.
     /// 행을 펼치는 것처럼 내용 높이가 바뀌면 시트 높이도 시스템 애니메이션으로 따라갑니다.
     /// 좌우 여백은 sheetGutter, 아래 여백은 gutter이고 아래는 홈 표시기 위입니다.
     ///
-    /// 제목이나 닫기를 주면 시트 위쪽에 시스템 막대를 두고 제목은 가운데, 닫기는 왼쪽 위의 시스템 닫기 버튼으로
-    /// 그립니다. 확인 동작은 내용에 `ToolbarItem(placement: .confirmationAction)`을 붙여 오른쪽 위에 둡니다.
+    /// 제목을 주면 시트 위쪽에 시스템 막대를 두고 하위 화면 헤더처럼 왼쪽 위 시스템 닫기 버튼 바로 옆에 제목을 둡니다.
+    /// 확인 동작은 내용에 `ToolbarItem(placement: .confirmationAction)`을 붙여 오른쪽 위에 둡니다. 끌어내리기와
+    /// 바깥 탭으로도 닫힙니다.
     ///
     /// - Parameters:
-    ///   - title: 시트 위쪽 막대 가운데의 제목입니다. 본문에 제목을 따로 그리지 않습니다.
+    ///   - title: 시트 위쪽 막대의 제목입니다. 본문에 제목을 따로 그리지 않습니다.
+    ///   - subtitle: 제목 아래 작은 글자입니다. 옵션 시트의 대상 종류(예: "스토리")를 둡니다.
     ///   - isLocked: 처리 중처럼 잠깐 닫히면 안 되는 동안 `true`. 끌어내리기, 바깥 탭과 닫기 버튼으로 닫지 못하고
     ///     끌기 표시는 그대로 둡니다.
     ///   - isDismissible: 처음부터 끌어 닫을 수 없는 시트(필수 동의)는 `false`. 끌기 표시도 두지 않습니다.
-    ///   - onClose: 닫기 버튼의 동작입니다. 주 동작이 없는 시트는 끌어내리기로 닫으므로 `nil`입니다.
+    ///   - onClose: 닫기 버튼의 동작입니다. `nil`이면 닫기 버튼 없이 끌어내리기와 바깥 탭으로만 닫습니다.
     public func manyakSheetContent(
         title: String? = nil,
+        subtitle: String? = nil,
         isLocked: Bool = false,
         isDismissible: Bool = true,
         onClose: (() -> Void)? = nil
     ) -> some View {
-        modifier(SheetContent(title: title, isLocked: isLocked, isDismissible: isDismissible, onClose: onClose))
+        modifier(
+            SheetContent(
+                title: title,
+                subtitle: subtitle,
+                isLocked: isLocked,
+                isDismissible: isDismissible,
+                onClose: onClose
+            )
+        )
     }
 
     /// 시스템 알림창으로 확인을 받습니다. 왼쪽은 취소 역할 "취소", 오른쪽은 확인 버튼입니다.
@@ -70,6 +83,7 @@ private struct SheetContent: ViewModifier {
     @State private var contentHeight: CGFloat?
 
     let title: String?
+    let subtitle: String?
     let isLocked: Bool
     let isDismissible: Bool
     let onClose: (() -> Void)?
@@ -96,6 +110,7 @@ private struct SheetContent: ViewModifier {
             }
         )
         .background(SheetHeightDriver(height: contentHeight))
+        .presentationBackground(theme.colors.surfaceRaised)
         .presentationDragIndicator(isDismissible ? .visible : .hidden)
         .interactiveDismissDisabled(isLocked || !isDismissible)
     }
@@ -110,9 +125,13 @@ private struct SheetContent: ViewModifier {
     private func bar(_ body: some View) -> some View {
         if hasBar {
             NavigationStack {
-                body
+                subtitled(body)
                     .navigationTitle(title ?? "")
                     .navigationBarTitleDisplayMode(.inline)
+                    // 하위 화면 헤더와 같이 제목을 닫기 버튼 옆 왼쪽에 둡니다. 시트의 첫 화면이라 돌아갈 곳이 없는데도
+                    // 이 역할이 빈 뒤로 버튼을 그리므로 숨깁니다.
+                    .toolbarRole(.editor)
+                    .navigationBarBackButtonHidden(true)
                     .toolbar {
                         if let onClose {
                             ToolbarItem(placement: .cancellationAction) {
@@ -124,6 +143,15 @@ private struct SheetContent: ViewModifier {
                         }
                     }
             }
+        } else {
+            body
+        }
+    }
+
+    @ViewBuilder
+    private func subtitled(_ body: some View) -> some View {
+        if let subtitle {
+            body.navigationSubtitle(subtitle)
         } else {
             body
         }
