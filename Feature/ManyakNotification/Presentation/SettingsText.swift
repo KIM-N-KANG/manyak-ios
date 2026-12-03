@@ -19,10 +19,6 @@ enum SettingsText {
     static var nightDescription: String {
         String(localized: "notification_settings_marketing_night_description", bundle: .module)
     }
-    static var privacyPolicy: String {
-        String(localized: "notification_settings_marketing_privacy_policy", bundle: .module)
-    }
-
     static var consentTitle: String { String(localized: "notification_consent_title", bundle: .module) }
     static var consentDescription: String { String(localized: "notification_consent_description", bundle: .module) }
     static var consentAccept: String { String(localized: "notification_consent_accept", bundle: .module) }

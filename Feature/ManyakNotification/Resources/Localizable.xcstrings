@@ -529,17 +529,6 @@
         }
       }
     },
-    "notification_settings_marketing_privacy_policy": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "개인정보 처리방침 보기"
-          }
-        }
-      }
-    },
     "notification_settings_save_failed": {
       "extractionState": "manual",
       "localizations": {
