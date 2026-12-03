@@ -13,6 +13,10 @@ public struct ManyakButton: View {
         case destructive
         /// 실패 자리의 다시 시도와 보조 동작. 시스템 회색 바탕에 text 글자
         case neutral
+        /// 회색 상자 안의 보조 동작(잔액 카드의 내역). 상자보다 한 단계 밝은 backgroundOnNeutral 바탕, 옅은 테두리,
+        /// text 글자입니다. 회색 상자 위에 시스템 회색 바탕을 겹치면 진해 보여 따로 둡니다. 테두리 때문에 모양은
+        /// 캡슐로 고정하므로 옆에 둔 버튼에도 `.buttonBorderShape(.capsule)`을 줍니다.
+        case neutralOnFill
     }
 
     @Environment(\.manyakTheme) private var theme
@@ -115,8 +119,13 @@ public struct ManyakButton: View {
         switch (material, role) {
         case (.solid, .primary), (.solid, .destructive): button.buttonStyle(.borderedProminent)
         case (.solid, .neutral): button.buttonStyle(.bordered)
+        case (.solid, .neutralOnFill):
+            button
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .overlay(Capsule().strokeBorder(theme.colors.borderInputSubtle, lineWidth: theme.sizes.borderWidth))
         case (.glass, .primary), (.glass, .destructive): button.buttonStyle(.glassProminent)
-        case (.glass, .neutral): button.buttonStyle(.glass)
+        case (.glass, .neutral), (.glass, .neutralOnFill): button.buttonStyle(.glass)
         }
     }
 
@@ -127,13 +136,14 @@ public struct ManyakButton: View {
         // 시스템 `.bordered`는 바탕을 tint의 옅은 색으로 칠하므로 글자색을 주면 회색 바탕이 됩니다.
         // 유리 중립 버튼은 색을 입히지 않은 맑은 유리입니다.
         case .neutral: material == .glass ? nil : theme.colors.text
+        case .neutralOnFill: material == .glass ? nil : theme.colors.backgroundOnNeutral
         }
     }
 
     private var contentColor: KeyPath<ManyakColors, Color> {
         switch role {
         case .primary, .destructive: \.textInverse
-        case .neutral: \.text
+        case .neutral, .neutralOnFill: \.text
         }
     }
 }

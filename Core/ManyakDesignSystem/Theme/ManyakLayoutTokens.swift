@@ -130,6 +130,8 @@ public struct ManyakSizes: Sendable {
     public let phraseRise: CGFloat
     /// 288pt. 채팅 안내 투어 카드의 폭
     public let tourCardWidth: CGFloat
+    /// 256pt. 버튼에 붙어 뜨는 작은 안내 팝오버의 폭
+    public let popoverWidth: CGFloat
     /// 6pt. 채팅 안내 투어 카드의 단계 점 지름
     public let tourStepDot: CGFloat
     /// 48pt. 간편 제작 첫 안내에서 마스코트 프로필의 지름
@@ -250,6 +252,7 @@ public struct ManyakSizes: Sendable {
         phraseDotLift: 3,
         phraseRise: 8,
         tourCardWidth: 288,
+        popoverWidth: 256,
         tourStepDot: 6,
         mascotAvatar: 48,
         studioCoverWidth: 128,
@@ -323,6 +326,8 @@ public struct ManyakMotion: Sendable {
     public let nudgeExitMillis: Int
     /// 이보다 빨리 끝나는 로딩은 골격과 진행 표시를 띄우지 않습니다.
     public let progressAppearDelayMillis: Int
+    /// 진행 표시가 사라지는 시간이자 그 뒤 불러온 내용이 나타나는 시간입니다(Android screenTransition).
+    public let contentRevealMillis: Int
     /// 탭에 들어온 뒤 탭 전용 막대 버튼을 들이기까지 기다리는 시간입니다. 탭의 막대가 다 나타난 뒤에 넣어야 옆 버튼에서
     /// 갈라져 나옵니다.
     public let toolbarAccessoryDelayMillis: Int
@@ -371,6 +376,7 @@ public struct ManyakMotion: Sendable {
         nudgeCardEnterMillis: 450,
         nudgeExitMillis: 300,
         progressAppearDelayMillis: 300,
+        contentRevealMillis: 150,
         toolbarAccessoryDelayMillis: 300,
         skeletonPulseMillis: 700,
         refreshMinimumMillis: 300,

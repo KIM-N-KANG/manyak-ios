@@ -2,7 +2,7 @@ import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
 
-/// 채팅 응답 시트입니다. 모델은 체크 표시 목록에서 하나를 고르고 긴 응답은 스위치로 켭니다.
+/// 채팅 응답 시트입니다. 모델은 이름, 이프 배지, 설명을 담은 체크 표시 목록에서 하나를 고르고 긴 응답은 스위치로 켭니다.
 ///
 /// 모델을 고르면 화면이 시트를 바로 닫고, 긴 응답은 시트를 연 채 바꿉니다.
 struct ChatResponseSheet: View {
@@ -40,16 +40,16 @@ struct ChatResponseSheet: View {
             onIntent(.selectModel(code: model.code))
         } label: {
             HStack(spacing: theme.spacing.component) {
-                VStack(alignment: .leading, spacing: theme.spacing.hairline) {
+                VStack(alignment: .leading, spacing: theme.spacing.inline) {
                     ChatAdaptiveStack(spacing: theme.spacing.compact) {
                         Text(model.name)
                             .manyakTextStyle(theme.typography.bodyLargeStrong)
                             .foregroundStyle(theme.colors.text)
-                        ChatCostAmount(full: cost.full, applied: cost.applied, color: \.textSubtle)
+                        ChatCostBadge(item: cost)
                     }
                     if let description = ChatText.modelDescription(code: model.code) {
                         Text(description)
-                            .manyakTextStyle(theme.typography.bodySmall)
+                            .manyakTextStyle(theme.typography.bodyMedium)
                             .foregroundStyle(theme.colors.textSubtle)
                     }
                 }
@@ -60,7 +60,7 @@ struct ChatResponseSheet: View {
                     .foregroundStyle(theme.colors.text)
                     .opacity(isSelected ? 1 : 0)
             }
-            .padding(.vertical, theme.spacing.controlVertical)
+            .padding(.vertical, theme.spacing.gutter)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -123,7 +123,7 @@ struct ChatSettingsSheetContent: View {
                             .accessibilityHidden(isImageGuidePresented)
                     }
                     if let imageCost {
-                        ChatCostAmount(full: imageCost.full, applied: imageCost.applied, color: \.textSubtle)
+                        ChatCostBadge(item: imageCost)
                     }
                 }
                 .anchorPreference(key: ImageRowBounds.self, value: .bounds) { $0 }
@@ -289,7 +289,7 @@ private struct ChatImageNoticeButton: View {
         } label: {
             Image(ManyakIcon.info)
                 .resizable()
-                .manyakIconFrame(theme.sizes.iconTiny, scaledLike: theme.typography.labelSmall)
+                .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodySmall)
                 .foregroundStyle(theme.colors.textSubtle)
                 .frame(minWidth: theme.sizes.controlSmall, minHeight: theme.sizes.controlSmall)
                 .contentShape(Rectangle())
@@ -301,8 +301,9 @@ private struct ChatImageNoticeButton: View {
                 .manyakTextStyle(theme.typography.bodySmall)
                 .foregroundStyle(theme.colors.text)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(theme.spacing.gutter)
-                .frame(width: theme.sizes.tourCardWidth)
+                .padding(.horizontal, theme.spacing.component)
+                .padding(.vertical, theme.spacing.compact)
+                .frame(width: theme.sizes.popoverWidth)
                 .presentationCompactAdaptation(.popover)
         }
     }
@@ -370,11 +371,11 @@ private struct ChatSettingRow<Accessory: View>: View {
                 Image(icon)
                     .resizable()
                     .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
-                    .foregroundStyle(theme.colors.textSubtle)
+                    .foregroundStyle(theme.colors.text)
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: theme.spacing.hairline) {
-                ChatAdaptiveStack(spacing: theme.spacing.inline) {
+                ChatAdaptiveStack(spacing: theme.spacing.dense) {
                     Text(label)
                         .manyakTextStyle(theme.typography.bodyLarge)
                         .foregroundStyle(theme.colors.text)
@@ -395,7 +396,8 @@ private struct ChatSettingRow<Accessory: View>: View {
                 .accessibilityLabel(label)
                 .accessibilityHint(description)
         }
-        .padding(.vertical, theme.spacing.controlVertical)
+        .padding(.vertical, theme.spacing.compact)
+        .frame(minHeight: theme.sizes.control)
     }
 }
 
