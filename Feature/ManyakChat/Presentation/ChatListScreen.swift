@@ -395,8 +395,11 @@ private struct ChatListMetaChip: View {
 /// 실제 목록과 카드 배치에 자리 표시 값을 넣어 그린 골격입니다. 불러온 뒤 카드가 같은 자리에 놓입니다.
 private struct ChatListSkeleton: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        // 카드와 같이 접근성 글자 크기에서는 줄을 줄이지 않습니다.
+        let lineLimit = dynamicTypeSize.isAccessibilitySize ? nil : 1
         ManyakSkeleton {
             List(0..<8, id: \.self) { _ in
                 ChatListCardLayout {
@@ -405,13 +408,13 @@ private struct ChatListSkeleton: View {
                     HStack(alignment: .top, spacing: theme.spacing.compact) {
                         Text(verbatim: "스토리 제목 자리")
                             .manyakTextStyle(theme.typography.bodyLargeStrong)
-                            .lineLimit(1)
+                            .lineLimit(lineLimit)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         ManyakCardMoreIcon().hidden()
                     }
                     Text(verbatim: "마지막 장면의 첫 줄이 이어지는 자리입니다 마지막 장면의 첫 줄이 이어지는 자리입니다")
                         .manyakTextStyle(theme.typography.bodyMedium)
-                        .lineLimit(1)
+                        .lineLimit(lineLimit)
                 } meta: {
                     Text(verbatim: "12  1시간 전")
                         .manyakTextStyle(theme.typography.bodySmall)

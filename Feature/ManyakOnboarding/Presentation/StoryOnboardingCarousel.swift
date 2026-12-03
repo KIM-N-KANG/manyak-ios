@@ -322,6 +322,11 @@ struct StoryOnboardingSkeleton: View {
         .overlay {
             theme.shapes.featureCard.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth)
         }
+        .shadow(
+            color: theme.colors.featureCardShadow,
+            radius: theme.sizes.featureCardShadowRadius,
+            y: theme.sizes.featureCardShadowOffset
+        )
         .manyakSkeletonPlaceholder()
         .padding(.vertical, theme.spacing.section)
     }

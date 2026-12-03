@@ -100,8 +100,11 @@ struct StoryDetailSkeleton: View {
     var body: some View {
         ManyakSkeleton {
             VStack(alignment: .leading, spacing: 0) {
+                // 본문은 스크롤 안이라 표지가 늘 화면 폭입니다. 골격은 스크롤 밖이라 큰 글자에서 글이 높이를 차지해도
+                // 표지가 줄지 않게 폭 기준 높이로 고정합니다.
                 ManyakSkeletonBlock(shape: Rectangle())
                     .aspectRatio(3 / 4, contentMode: .fit)
+                    .fixedSize(horizontal: false, vertical: true)
                 // 표지 아래 선 자리입니다. 표지 골격과 이어 칠합니다.
                 ManyakSkeletonBlock(shape: Rectangle())
                     .frame(height: theme.sizes.borderWidth)
