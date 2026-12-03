@@ -3,6 +3,7 @@
     import ManyakChat
     import ManyakCommon
     import ManyakCreate
+    import ManyakCredit
     import ManyakDesignSystem
     import ManyakHome
     import ManyakLegal
@@ -44,6 +45,7 @@
         case studio
         case keyword
         case general
+        case creditCharge
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -87,6 +89,8 @@
             case .keyword: KeywordPreview()
             // 상태는 `-generalScenario`로 고릅니다.
             case .general: GeneralCreatePreview()
+            // 상태는 `-creditChargeScenario`로 고릅니다.
+            case .creditCharge: CreditChargePreview()
             }
         }
     }

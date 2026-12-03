@@ -111,7 +111,7 @@ public struct ManyakCreditHistoryList: View {
             }
             if tail != .idle {
                 CreditHistoryTail(tail: tail, onRetry: onRetryMore)
-                    .manyakFeedRow(separator: .hidden)
+                    .manyakFeedRow()
             }
         }
         .manyakFeedList()

@@ -66,7 +66,8 @@
                         size: theme.sizes.controlSmall,
                         scaledLike: theme.typography.bodyMedium
                     ) {}
-                    ManyakIconButton(.more, accessibilityName: "더보기", scaledLike: theme.typography.bodyLarge) {}
+                    ManyakIconButton(.moreHorizontal, accessibilityName: "더보기", scaledLike: theme.typography.bodyLarge)
+                    {}
                 }
             }
         }

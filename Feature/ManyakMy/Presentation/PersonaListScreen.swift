@@ -124,16 +124,11 @@ struct PersonaListContentView: View {
                         .plainListRow(theme)
                         // 확인창을 거치므로 끝까지 밀어 바로 지우지 않습니다. 파괴 역할을 주면 확인 전에 행이 사라져 보입니다.
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button {
-                                onDelete(persona)
-                            } label: {
-                                Label {
-                                    Text(MyText.personaDeleteAction)
-                                } icon: {
-                                    Image(ManyakIcon.delete)
-                                }
-                            }
-                            .tint(theme.colors.backgroundDangerBold)
+                            ManyakSwipeActionButton(
+                                MyText.personaDeleteAction,
+                                icon: .delete,
+                                tint: theme.colors.backgroundDangerBold
+                            ) { onDelete(persona) }
                         }
                     }
                     PersonaAddButton(action: onAdd)
@@ -197,9 +192,7 @@ private struct PersonaRow: View {
             .buttonStyle(.manyakPressable(Rectangle()))
             .accessibilityAddTraits(isExpanded ? .isSelected : [])
             Button(action: onOptions) {
-                Image(ManyakIcon.more)
-                    .resizable()
-                    .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLargeStrong)
+                ManyakCardMoreIcon()
                     .foregroundStyle(isEnabled ? theme.colors.textSubtle : theme.colors.textDisabled)
                     .frame(minWidth: theme.sizes.controlSmall, minHeight: theme.sizes.controlSmall)
                     // 보이는 틀은 그대로 두고 누르는 영역만 44pt로 넓힙니다.

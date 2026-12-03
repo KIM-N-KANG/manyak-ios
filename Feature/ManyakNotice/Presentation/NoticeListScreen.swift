@@ -100,10 +100,10 @@ struct NoticeListContent: View {
             if state.isLoadingMore {
                 ManyakProgressView()
                     .frame(maxWidth: .infinity)
-                    .manyakFeedRow(separator: .hidden)
+                    .manyakFeedRow()
             } else if state.loadMoreFailed {
                 ManyakLoadMoreRetry(onRetry: onRetryMore)
-                    .manyakFeedRow(separator: .hidden)
+                    .manyakFeedRow()
             }
         }
         .manyakFeedList()

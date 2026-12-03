@@ -241,3 +241,17 @@ public struct ManyakIconButton: View {
         .accessibilityLabel(accessibilityName)
     }
 }
+
+/// 목록 카드 오른쪽 위의 더보기 아이콘입니다. 가로 점 셋이고 카드 제목 글자 크기를 따라 커집니다.
+/// 색과 누르는 영역은 쓰는 쪽이 정합니다.
+public struct ManyakCardMoreIcon: View {
+    @Environment(\.manyakTheme) private var theme
+
+    public init() {}
+
+    public var body: some View {
+        Image(ManyakIcon.moreHorizontal)
+            .resizable()
+            .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLargeStrong)
+    }
+}
