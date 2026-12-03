@@ -88,6 +88,9 @@ enum GeneralTextLines {
 }
 
 /// 접는 반복 항목 하나입니다. 머리 줄 아래 입력을 위 변을 붙잡고 여닫습니다.
+///
+/// 머리 줄 띠는 탭 입력의 좌우 여백 밖으로 늘려 화면 끝까지 닿게 합니다. 펼친 입력은 아래 여백을 깔고 있어
+/// 접힌 머리 줄끼리만 붙습니다.
 struct GeneralCollapsibleItem<Content: View>: View {
     @Environment(\.manyakTheme) private var theme
     let context: GeneralFormContext
@@ -100,23 +103,34 @@ struct GeneralCollapsibleItem<Content: View>: View {
 
     var body: some View {
         let isExpanded = !context.state.isCollapsed(id)
-        VStack(alignment: .leading, spacing: theme.spacing.section) {
-            GeneralItemHeader(
+        VStack(alignment: .leading, spacing: 0) {
+            CollapsibleItemHeader(
                 title: title,
                 count: count,
                 isExpanded: isExpanded,
-                isEnabled: context.isEnabled,
                 onToggle: { context.send(.toggleCollapse(id)) },
-                onDelete: removal.map { item in { context.send(.remove(item)) } }
+                onDelete: removal.map { item in { context.send(.remove(item)) } },
+                isDeleteEnabled: context.isEnabled
             )
+            .padding(.horizontal, -theme.spacing.gutter)
             if isExpanded {
-                content
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                VStack(alignment: .leading, spacing: theme.spacing.section) {
+                    content
+                }
+                .padding(.vertical, theme.spacing.gutter)
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(.bottom, isExpanded ? theme.spacing.gutter : theme.spacing.compact)
         .animation(theme.motion.expand, value: isExpanded)
         .id(id)
+    }
+}
+
+extension GeneralFormContext {
+    /// 반복 항목 아래 추가 버튼 위 간격입니다. 펼친 마지막 항목은 아래 여백을 이미 깔고 있어 간격을 두지 않습니다.
+    func addButtonGap(after lastId: String?, _ gap: CGFloat) -> CGFloat {
+        guard let lastId, !state.isCollapsed(lastId) else { return gap }
+        return 0
     }
 }
 
@@ -151,7 +165,7 @@ struct GeneralSupportingSection: View {
                 isEnabled: context.isEnabled && form.supporting.count < GeneralStoryForm.supportingMax
             ) { context.send(.addSupporting) }
             .frame(maxWidth: .infinity)
-            .padding(.top, theme.spacing.compact)
+            .padding(.top, context.addButtonGap(after: form.supporting.last?.id, theme.spacing.gutter))
         }
     }
 
@@ -276,7 +290,7 @@ struct GeneralStartSection: View {
                 isEnabled: context.isEnabled && start.endings.count < GeneralStoryForm.endingMax
             ) { context.send(.addEnding(startId: start.id)) }
             .frame(maxWidth: .infinity)
-            .padding(.top, theme.spacing.compact)
+            .padding(.top, context.addButtonGap(after: start.endings.last?.id, theme.spacing.gutter))
         }
     }
 
@@ -412,7 +426,7 @@ struct GeneralEventsSection: View {
                 isEnabled: context.isEnabled && events.count < GeneralStoryForm.eventMax
             ) { context.send(.addEvent) }
             .frame(maxWidth: .infinity)
-            .padding(.top, theme.spacing.compact)
+            .padding(.top, context.addButtonGap(after: events.last?.id, theme.spacing.gutter))
         }
     }
 
