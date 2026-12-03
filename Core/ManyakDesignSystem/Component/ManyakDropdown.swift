@@ -273,7 +273,7 @@ private struct DropdownMenu<Value: Hashable>: View {
         }
         .background(theme.colors.surfaceRaised, in: theme.shapes.control)
         .overlay {
-            theme.shapes.control.strokeBorder(theme.colors.border, lineWidth: theme.sizes.inputBorderWidth)
+            theme.shapes.control.strokeBorder(theme.colors.borderFloating, lineWidth: theme.sizes.inputBorderWidth)
         }
         .clipShape(theme.shapes.control)
         .shadow(
