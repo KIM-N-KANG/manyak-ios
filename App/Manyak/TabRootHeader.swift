@@ -34,6 +34,8 @@ private struct TabRootHeader: ViewModifier {
                 .resizable()
                 .scaledToFit()
                 .frame(height: theme.sizes.logo)
+                // 막대 항목은 폭을 좁게 제안해 로고가 그 폭에 맞춰 줄어듭니다. 원본 비율의 폭을 그대로 씁니다.
+                .fixedSize()
                 .accessibilityElement()
                 .accessibilityLabel(Text("app_logo_description"))
                 .accessibilityAddTraits([.isImage, .isHeader])
