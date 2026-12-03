@@ -3,7 +3,7 @@ import UIKit
 
 /// 폼 화면의 입력창입니다. 이름표, 입력 상자와 글자 수, 상자 아래 안내 또는 오류를 둡니다.
 ///
-/// 한 줄 입력은 캡슐, 여러 줄 입력은 큰 둥근 사각형입니다. 상한 자르기의 정본은 Store의 `reduce`지만 상태는
+/// 한 줄 입력은 캡슐, 여러 줄 입력은 큰 둥근 사각형이고 표면은 `manyakInputSurface`입니다. 상한 자르기의 정본은 Store의 `reduce`지만 상태는
 /// Store를 거쳐 늦게 돌아오므로 입력창이 글자를 갖고 Store에는 바뀐 값만 보냅니다. 늦게 돌아온 자기 값으로 글자를
 /// 되돌리면 조합 중인 한글이 끊겨 자모가 따로 들어가기 때문입니다.
 public struct ManyakFormTextField: View {
@@ -242,20 +242,16 @@ public struct ManyakFormTextField: View {
             .padding(.vertical, theme.spacing.controlVertical)
             // 옆 조작이 더 높으면 입력 상자도 그 높이까지 늘어납니다.
             .frame(minHeight: theme.sizes.input, maxHeight: accessory == nil ? nil : .infinity)
-            .background(theme.colors.backgroundInput, in: shape)
-            .overlay { shape.strokeBorder(borderColor, lineWidth: theme.sizes.inputBorderWidth) }
-            .contentShape(shape)
+            .manyakInputSurface(shape, hasError: hasError || isErrorMessage)
             // 입력창 바깥 여백을 눌러도 입력을 시작합니다.
             .onTapGesture {
                 if isEnabled { setFocus(true) }
             }
     }
 
-    /// 포커스는 커서로 드러나므로 경계는 평소와 같은 옅은 선이고 오류일 때만 위험색입니다.
-    private var borderColor: Color {
-        if hasError { return theme.colors.borderDanger }
-        if case .error = message { return theme.colors.borderDanger }
-        return theme.colors.borderInputSubtle
+    private var isErrorMessage: Bool {
+        if case .error = message { return true }
+        return false
     }
 
     private var hasFocus: Bool {
@@ -282,6 +278,33 @@ public struct ManyakFormTextField: View {
             return
         }
         if sync.shouldSend(value, current: text) { onChange(value) }
+    }
+}
+
+extension View {
+    /// 입력창과 그 옆 선택 상자의 표면입니다. 키워드 칩처럼 흰 바탕에 옅은 경계를 두르고 오류일 때만 경계가
+    /// 위험색입니다. 포커스는 커서로 드러나므로 경계를 바꾸지 않습니다.
+    public func manyakInputSurface(_ shape: some InsettableShape, hasError: Bool = false) -> some View {
+        modifier(ManyakInputSurface(shape: shape, hasError: hasError))
+    }
+}
+
+private struct ManyakInputSurface<S: InsettableShape>: ViewModifier {
+    @Environment(\.manyakTheme) private var theme
+    let shape: S
+    let hasError: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .frame(minHeight: theme.sizes.input)
+            .background(theme.colors.surfaceRaised, in: shape)
+            .overlay {
+                shape.strokeBorder(
+                    hasError ? theme.colors.borderDanger : theme.colors.border,
+                    lineWidth: theme.sizes.inputBorderWidth
+                )
+            }
+            .contentShape(shape)
     }
 }
 

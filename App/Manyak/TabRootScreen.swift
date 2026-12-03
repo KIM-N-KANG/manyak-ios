@@ -72,10 +72,15 @@ struct TabRootScreen: View {
                 onOpenStory: { navigator.push(.storyDetail(storyId: $0)) },
                 onOpenSubmission: { navigator.push(.generalResubmission(submissionId: $0)) },
                 onEditStory: { navigator.push(.storyEdit(storyId: $0)) },
-                onOpenHome: { navigator.switchTab(.home) }
+                onOpenHome: { navigator.switchTab(.home) },
+                // 만들기 버튼이 종 왼쪽에 오도록 제작 화면이 종을 자기 툴바 끝에 둡니다.
+                notificationButton: {
+                    NotificationBellButton(hasUnread: services.notificationUnread.hasUnread) {
+                        navigator.push(.notificationInbox)
+                    }
+                }
             )
             .tabRootHeader(.studio)
-            .notificationBell(services: services, navigator: navigator)
         case .explore:
             ExploreScreen(
                 store: ExploreStore(pages: services.storyLists, analytics: services.analytics, clock: services.clock),
@@ -117,7 +122,8 @@ struct TabRootScreen: View {
 }
 
 extension View {
-    /// 홈, 채팅과 제작 탭 루트 헤더 오른쪽의 종 버튼입니다. 탐색은 검색 버튼과 함께 따로 둡니다. 누르면 이 탭 스택에 알림함을 쌓습니다.
+    /// 홈과 채팅 탭 루트 헤더 오른쪽의 종 버튼입니다. 탐색은 검색 버튼과 함께, 제작은 만들기 버튼과 함께 따로 둡니다.
+    /// 누르면 이 탭 스택에 알림함을 쌓습니다.
     fileprivate func notificationBell(services: AppServices, navigator: TabNavigator) -> some View {
         toolbar {
             ToolbarItem(placement: .topBarTrailing) {

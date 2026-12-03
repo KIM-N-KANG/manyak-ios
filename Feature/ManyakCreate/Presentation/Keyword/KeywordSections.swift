@@ -103,7 +103,7 @@ struct GenreSection<State: GenreSearchDisplay, Field: Hashable, Label: View>: Vi
             )
         }
         .padding(.leading, theme.spacing.controlHorizontal)
-        .keywordInputSurface()
+        .manyakInputSurface(theme.shapes.pill)
     }
 
     private var menu: some View {
@@ -222,7 +222,7 @@ struct KeywordCharacterForm: View {
             let row =
                 dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.compact))
-                : AnyLayout(HStackLayout(alignment: .top, spacing: theme.spacing.compact))
+                : AnyLayout(NameGenderRow(spacing: theme.spacing.compact))
             row {
                 KeywordNameField(
                     name: character.name,
@@ -231,7 +231,6 @@ struct KeywordCharacterForm: View {
                     focusedField: focusedField,
                     field: .name(target)
                 ) { onIntent(.changeName(target, $0)) }
-                .layoutPriority(3)
                 CreateGenderSelect(
                     choices: ([nil] + CharacterGender.allCases.map(Optional.some)).map {
                         ManyakChoice($0, label: KeywordText.gender($0))
@@ -242,7 +241,6 @@ struct KeywordCharacterForm: View {
                     hasError: false,
                     isEnabled: true
                 ) { onIntent(.changeGender(target, $0)) }
-                .layoutPriority(2)
             }
             .fixedSize(horizontal: false, vertical: true)
             if isDuplicate {
@@ -325,12 +323,12 @@ private struct KeywordNameField: View {
                     onChange(text)
                 }
             Text("\(text.count)/\(KeywordState.nameMax)")
-                .manyakTextStyle(theme.typography.labelSmall)
-                .foregroundStyle(theme.colors.textSubtlest)
+                .manyakTextStyle(theme.typography.bodySmall)
+                .foregroundStyle(theme.colors.textSubtle)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, theme.spacing.controlHorizontal)
-        .keywordInputSurface(hasError: isDuplicate)
+        .manyakInputSurface(theme.shapes.pill, hasError: isDuplicate)
         .onAppear {
             guard !didLoad else { return }
             didLoad = true
@@ -340,6 +338,9 @@ private struct KeywordNameField: View {
 }
 
 /// 주변 인물 탭입니다. 인물마다 접고 지울 수 있는 묶음을 두고 마지막에 인물 추가 버튼을 둡니다.
+///
+/// 머리 줄 띠는 화면 끝까지 닿고 입력은 띠 아래 사방 여백 안에 둡니다. 펼친 입력은 아래 여백을 깔고 있어
+/// 접힌 머리 줄끼리만 붙습니다.
 struct SupportingCharacterList: View {
     @Environment(\.manyakTheme) private var theme
     let state: KeywordState
@@ -362,15 +363,22 @@ struct SupportingCharacterList: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.top, theme.spacing.gutter)
+                    .padding(.horizontal, theme.spacing.gutter)
             }
             KeywordAddButton(
                 label: CreateText.text("create_add_character"),
                 isEnabled: state.supporting.count < KeywordState.supportingMax
             ) { onIntent(.addSupporting) }
             .frame(maxWidth: .infinity)
-            .padding(.top, theme.spacing.gutter)
+            .padding(.top, addButtonGap)
+            .animation(theme.motion.expand, value: addButtonGap)
         }
-        .padding(.horizontal, theme.spacing.gutter)
+    }
+
+    /// 펼친 마지막 입력은 아래 여백을 이미 깔고 있어 빈 안내나 접힌 머리 줄 뒤에만 간격을 둡니다.
+    private var addButtonGap: CGFloat {
+        guard let last = state.supporting.last, !state.collapsed.contains(last.id) else { return theme.spacing.gutter }
+        return 0
     }
 
     private func section(index: Int, item: KeywordState.Supporting) -> some View {
@@ -379,25 +387,14 @@ struct SupportingCharacterList: View {
         let label =
             item.character.name.trimmingCharacters(in: .whitespaces).isEmpty
             ? CreateText.format("create_supporting_character_label", order) : item.character.name
-        return VStack(alignment: .leading, spacing: theme.spacing.compact) {
-            HStack(spacing: theme.spacing.compact) {
-                Text(label)
-                    .manyakTextStyle(theme.typography.titleMediumStrong)
-                    .foregroundStyle(theme.colors.text)
-                    .lineLimit(1)
-                Text(CreateText.format("create_supporting_character_count", order, KeywordState.supportingMax))
-                    .manyakTextStyle(theme.typography.labelLarge)
-                    .foregroundStyle(theme.colors.textSubtle)
-                Spacer(minLength: 0)
-                SupportingHeaderButton(
-                    label: CreateText.text(isExpanded ? "create_section_collapse" : "create_section_expand"),
-                    icon: isExpanded ? .angleUp : .angleDown
-                ) { onIntent(.toggleCollapse(id: item.id)) }
-                SupportingHeaderButton(label: CreateText.text("create_supporting_delete"), icon: nil) {
-                    onIntent(.removeSupporting(id: item.id))
-                }
-            }
-            .padding(.top, theme.spacing.gutter)
+        return VStack(alignment: .leading, spacing: 0) {
+            CollapsibleItemHeader(
+                title: label,
+                count: CreateText.format("create_supporting_character_count", order, KeywordState.supportingMax),
+                isExpanded: isExpanded,
+                onToggle: { onIntent(.toggleCollapse(id: item.id)) },
+                onDelete: { onIntent(.removeSupporting(id: item.id)) }
+            )
             if isExpanded {
                 KeywordCharacterForm(
                     target: .supporting(id: item.id),
@@ -411,40 +408,11 @@ struct SupportingCharacterList: View {
                     onIntent: onIntent,
                     onAddKeyword: { onAddKeyword(.supporting(id: item.id)) }
                 )
+                .padding(theme.spacing.gutter)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .animation(theme.motion.expand, value: isExpanded)
-    }
-}
-
-/// 접는 항목 머리 줄의 작은 글자 버튼입니다. 일반 제작의 반복 항목도 같이 씁니다.
-struct SupportingHeaderButton: View {
-    @Environment(\.manyakTheme) private var theme
-    let label: String
-    let icon: ManyakIcon?
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: theme.spacing.hairline) {
-                Text(label)
-                    .manyakTextStyle(theme.typography.labelSmall)
-                    .lineLimit(1)
-                    .fixedSize()
-                if let icon {
-                    Image(icon)
-                        .resizable()
-                        .manyakIconFrame(theme.sizes.iconTiny, scaledLike: theme.typography.labelSmall)
-                }
-            }
-            .foregroundStyle(theme.colors.textSubtle)
-            .padding(.horizontal, theme.spacing.compact)
-            .frame(minHeight: theme.sizes.controlSmall)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.manyakPressable(theme.shapes.control))
-        .frame(minHeight: theme.sizes.minimumTouchTarget)
     }
 }
 
@@ -511,12 +479,12 @@ struct AddKeywordSheet: View {
                         if !new.trimmingCharacters(in: .whitespaces).isEmpty { showsEmptyError = false }
                     }
                 Text("\(text.count)/\(KeywordState.customKeywordMax)")
-                    .manyakTextStyle(theme.typography.labelSmall)
-                    .foregroundStyle(theme.colors.textSubtlest)
+                    .manyakTextStyle(theme.typography.bodySmall)
+                    .foregroundStyle(theme.colors.textSubtle)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, theme.spacing.controlHorizontal)
-            .keywordInputSurface(hasError: showsEmptyError)
+            .manyakInputSurface(theme.shapes.pill, hasError: showsEmptyError)
             if showsEmptyError {
                 Text(CreateText.text("create_add_keyword_error_empty"))
                     .manyakTextStyle(theme.typography.bodySmall)
@@ -544,32 +512,6 @@ struct AddKeywordSheet: View {
         }
         onSubmit(trimmed)
         dismiss()
-    }
-}
-
-extension View {
-    /// 폼 입력창(`ManyakFormTextField`)과 같은 캡슐 표면입니다. 경계는 평소와 포커스 때 같은 옅은 선이고
-    /// 오류일 때만 위험색입니다.
-    func keywordInputSurface(hasError: Bool = false) -> some View {
-        modifier(KeywordInputSurface(hasError: hasError))
-    }
-}
-
-private struct KeywordInputSurface: ViewModifier {
-    @Environment(\.manyakTheme) private var theme
-    let hasError: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .frame(minHeight: theme.sizes.input)
-            .background(theme.colors.backgroundInput, in: theme.shapes.pill)
-            .overlay {
-                theme.shapes.pill.strokeBorder(
-                    hasError ? theme.colors.borderDanger : theme.colors.borderInputSubtle,
-                    lineWidth: theme.sizes.inputBorderWidth
-                )
-            }
-            .contentShape(theme.shapes.pill)
     }
 }
 
