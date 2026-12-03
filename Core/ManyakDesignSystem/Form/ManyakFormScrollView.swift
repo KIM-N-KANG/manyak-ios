@@ -234,6 +234,29 @@ extension View {
     public func manyakFormRevealsAddedItem<ID: Hashable>(_ ids: [ID]) -> some View {
         modifier(FormRevealsAdded(ids: ids))
     }
+
+    /// `ManyakFormTextField`가 아닌 시스템 `TextField`를 폼 스크롤 뷰에 둘 때 붙입니다. 칸의 위치와 초점을 알려
+    /// 초점을 받거나 키보드가 올라와 칸이 가리면 보이게 스크롤합니다. 폼 스크롤 뷰는 키보드 안전 영역을 무시하므로
+    /// 이것이 없으면 키보드가 칸을 가립니다.
+    public func manyakFormFocusTarget(_ id: some Hashable, isFocused: Bool) -> some View {
+        modifier(FormFocusTarget(key: FormRevealKey(id: AnyHashable(id)), isFocused: isFocused))
+    }
+}
+
+private struct FormFocusTarget: ViewModifier {
+    @Environment(\.manyakFormScroller) private var scroller
+    let key: FormRevealKey
+    let isFocused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: { frame in
+                scroller?.frameChanged(key, frame)
+            }
+            .onChange(of: isFocused) { _, focused in scroller?.focusChanged(key, focused) }
+    }
 }
 
 private struct FormRevealKey: Hashable {
@@ -259,7 +282,10 @@ private struct FormRevealsAdded<ID: Hashable>: ViewModifier {
 
     func body(content: Content) -> some View {
         content.onChange(of: ids) { old, new in
-            guard new.count > old.count, Array(new.prefix(old.count)) == old, let added = new.last else { return }
+            // 빈 목록이 한 번에 여럿으로 채워진 것은 불러온 것이라 더한 것으로 보지 않습니다.
+            guard new.count > old.count, !old.isEmpty || new.count == 1, Array(new.prefix(old.count)) == old,
+                let added = new.last
+            else { return }
             scroller?.revealWhenPlaced(FormRevealKey(id: AnyHashable(added)))
         }
     }

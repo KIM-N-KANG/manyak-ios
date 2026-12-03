@@ -104,6 +104,7 @@ struct GenreSection<State: GenreSearchDisplay, Field: Hashable, Label: View>: Vi
         }
         .padding(.leading, theme.spacing.controlHorizontal)
         .manyakInputSurface(theme.shapes.pill)
+        .manyakFormFocusTarget(searchField, isFocused: focusedField.wrappedValue == searchField)
     }
 
     private var menu: some View {
@@ -329,6 +330,7 @@ private struct KeywordNameField: View {
         }
         .padding(.horizontal, theme.spacing.controlHorizontal)
         .manyakInputSurface(theme.shapes.pill, hasError: isDuplicate)
+        .manyakFormFocusTarget(field, isFocused: focusedField.wrappedValue == field)
         .onAppear {
             guard !didLoad else { return }
             didLoad = true

@@ -89,6 +89,13 @@ public struct KeywordScreen: View {
                 try? await Task.sleep(for: .seconds(2))
                 addKeywordTarget = .protagonist
             }
+            // 키보드가 칸을 가리지 않는지 녹화하도록 `-debugFocusLastName <초>`면 그 뒤 마지막 주변 인물 이름 칸에 초점을 둡니다.
+            .task {
+                let delay = UserDefaults.standard.integer(forKey: "debugFocusLastName")
+                guard delay > 0 else { return }
+                try? await Task.sleep(for: .seconds(delay))
+                if let last = store.state.supporting.last { focusedField = .name(.supporting(id: last.id)) }
+            }
         #endif
         .task {
             for await effect in store.effects() {
