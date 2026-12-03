@@ -184,17 +184,12 @@ private struct StorylineResultView: View {
 
     /// 순번 탭은 시스템 세그먼트 컨트롤입니다. 결과가 없으면 잠긴 세 칸을 둡니다.
     private var tabs: some View {
-        Picker(
-            CreateText.text("create_step_storyline"),
-            selection: Binding(get: { state.activeIndex }, set: { onIntent(.selectTab($0)) })
-        ) {
-            ForEach(0..<state.tabCount, id: \.self) { index in
-                Text(tabLabel(index)).tag(index)
-            }
-        }
-        .pickerStyle(.segmented)
+        ManyakSegmentedControl(
+            (0..<state.tabCount).map { ManyakSegment(tabLabel($0)) },
+            selectedIndex: state.activeIndex,
+            horizontalInset: theme.spacing.gutter
+        ) { onIntent(.selectTab($0)) }
         .disabled(state.storylines.isEmpty)
-        .padding(.horizontal, theme.spacing.gutter)
         .padding(.vertical, theme.spacing.compact)
         .background(theme.colors.surface)
     }
