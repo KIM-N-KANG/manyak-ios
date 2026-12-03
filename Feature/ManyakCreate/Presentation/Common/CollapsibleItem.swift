@@ -42,6 +42,7 @@ struct CollapsibleItem<Content: View>: View {
 extension View {
     /// 접는 반복 항목들을 담은 쪽에 붙입니다. 접힘이 바뀌면 여닫는 항목과 그 아래 항목, 추가 버튼이 같은 움직임으로
     /// 자리를 옮깁니다. 상태는 Store가 나중에 바꾸므로 보내는 쪽의 `withAnimation`이 닿지 않습니다.
+    /// `collapsed`는 화면에 접혀 보이는 상태를 줍니다. 탭 전환처럼 항목 밖의 변화까지 움직이지 않게 목록에만 붙입니다.
     func collapsibleItemsAnimation(_ collapsed: some Equatable) -> some View {
         modifier(CollapsibleItemsAnimation(collapsed: collapsed))
     }

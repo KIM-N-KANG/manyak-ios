@@ -13,6 +13,11 @@ struct GeneralFormContext {
     func message(_ target: GeneralFieldTarget) -> String? {
         state.error(target).map { GeneralText.error($0, field: target.field) }
     }
+
+    /// 항목마다 지금 접혀 보이는지입니다. 접힘 기록만이 아니라 오류로 펼쳐 보이는 것까지 반영합니다.
+    func shownCollapsed(_ ids: [String]) -> [Bool] {
+        ids.map(state.isCollapsed)
+    }
 }
 
 /// 이름표, 입력창, 안내 또는 오류를 묶은 칸 하나입니다. 오류가 있으면 안내 자리를 오류가 대신합니다.

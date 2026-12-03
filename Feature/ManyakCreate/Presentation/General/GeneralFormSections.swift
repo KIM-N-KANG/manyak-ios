@@ -19,7 +19,6 @@ struct GeneralTabContent: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .collapsibleItemsAnimation(context.state.collapsed)
     }
 
     @ViewBuilder private var profile: some View {
@@ -168,6 +167,7 @@ struct GeneralSupportingSection: View {
                 value: context.addButtonGap(after: form.supporting.last?.id, theme.spacing.gutter)
             )
         }
+        .collapsibleItemsAnimation(context.shownCollapsed(form.supporting.map(\.id)))
     }
 
     @ViewBuilder
@@ -297,6 +297,7 @@ struct GeneralStartSection: View {
                 value: context.addButtonGap(after: start.endings.last?.id, theme.spacing.gutter)
             )
         }
+        .collapsibleItemsAnimation(context.shownCollapsed(start.endings.map(\.id)))
     }
 
     @ViewBuilder
@@ -431,6 +432,7 @@ struct GeneralEventsSection: View {
             .padding(.top, context.addButtonGap(after: events.last?.id, theme.spacing.gutter))
             .animation(theme.motion.expand, value: context.addButtonGap(after: events.last?.id, theme.spacing.gutter))
         }
+        .collapsibleItemsAnimation(context.shownCollapsed(events.map(\.id)))
     }
 
     @ViewBuilder
