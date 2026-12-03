@@ -2,7 +2,7 @@ import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
 
-/// 진행 블록입니다. 이어쓰기는 보낸 입력 밴드 아래에 받은 조각을 도착 순서대로 그립니다.
+/// 진행 블록입니다. 이어쓰기는 보낸 입력 밴드 아래에 받은 조각을 확정 본문과 같은 모양으로 도착 순서대로 그립니다.
 ///
 /// 첫 조각 전에는 대기 모양을 두고, 대기가 차지한 높이를 본문이 그만큼 자랄 때까지 최소 높이로 지켜 읽던 위치가 내려앉지 않게 합니다.
 struct ChatGenerationBlock: View {
@@ -13,51 +13,33 @@ struct ChatGenerationBlock: View {
     let onOpenImage: (URL, _ isCharacter: Bool) -> Void
 
     var body: some View {
+        let segments = generation.segments
         VStack(spacing: 0) {
             if let userInput = generation.userInput, !userInput.isBlank {
                 ChatUserBand(text: userInput)
             }
             Group {
-                if generation.pieces.isEmpty {
+                if segments.isEmpty {
                     ChatWaitingPlaceholder(realtimeImage: generation.realtimeImage)
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) {
                             waitingHeight = max(waitingHeight, $0)
                         }
                         .transition(.opacity)
                 } else {
-                    pieces
+                    ChatAIOutput(segments: segments, endingName: nil, onOpenImage: onOpenImage)
                         .transition(.opacity)
                 }
             }
             .frame(minHeight: waitingHeight, alignment: .top)
             .animation(
                 .easeOut(duration: Double(theme.motion.elementExitMillis) / 1000),
-                value: generation.pieces.isEmpty
+                value: segments.isEmpty
             )
         }
     }
-
-    private var pieces: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.passage) {
-            ForEach(Array(generation.pieces.enumerated()), id: \.offset) { index, piece in
-                switch piece {
-                case .text(let text):
-                    ManyakEmphasizedText(text, style: theme.typography.bodyReading)
-                        .foregroundStyle(theme.colors.text)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                case .image(let name, let url):
-                    ManyakCharacterImage(name: name, imageURL: url) { onOpenImage($0, true) }
-                        .padding(.top, index == 0 ? 0 : theme.spacing.passage)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, theme.spacing.gutter)
-        .padding(.vertical, theme.spacing.passage)
-    }
 }
 
-/// 첫 조각 전의 대기 모양입니다. 실시간 이미지를 끄면 "다음 내용 준비 중" 반짝임, 켜면 순환 문구와 4:3 장면 자리입니다.
+/// 첫 조각 전의 대기 모양입니다. 실시간 이미지를 끄면 "다음 내용 준비 중" 반짝임, 켜면 4:3 장면 자리와 그 아래 순환 문구입니다.
 struct ChatWaitingPlaceholder: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -66,11 +48,13 @@ struct ChatWaitingPlaceholder: View {
     var body: some View {
         Group {
             if realtimeImage {
+                // 장면 자리를 맨 위에 두어 이미지로 시작하는 응답이 같은 자리에서 대기를 바꾸고, 응답이 끝난 뒤와 이미지 위
+                // 간격이 같습니다. 순환 문구는 자리 아래에 둡니다.
                 VStack(alignment: .leading, spacing: theme.spacing.passage) {
-                    ChatCyclingPhrases()
                     ManyakSkeletonBlock(shape: theme.shapes.overlay)
                         .aspectRatio(4 / 3, contentMode: .fit)
                         .manyakSkeletonPulse()
+                    ChatCyclingPhrases()
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(ChatText.sceneStatus)

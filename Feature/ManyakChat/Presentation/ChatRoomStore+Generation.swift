@@ -417,6 +417,29 @@ public struct ChatGenerationView: Equatable, Sendable {
         }
     }
 
+    /// 진행 조각을 확정 본문(`ManyakPassage.segments`)과 같은 조각으로 바꿉니다.
+    ///
+    /// 서버는 본문의 이미지 마커 줄만 이미지 이벤트로 바꿔 보내 앞뒤 빈 줄이 글자 조각에 남습니다. 확정 본문처럼 이미지 앞
+    /// 줄바꿈과 이미지 뒤 빈 줄을 버려 이미지 위아래 간격을 조각 사이 간격 하나로 둡니다. 끝의 줄바꿈도 다음 글자가 오기 전에는
+    /// 빈 줄로 그리지 않습니다.
+    var segments: [ManyakPassageSegment] {
+        var segments: [ManyakPassageSegment] = []
+        for piece in pieces {
+            switch piece {
+            case .text(let text):
+                var text = Substring(text)
+                if segments.isEmpty || segments.last.map(\.isImage) == true {
+                    text = text.drop { $0 == "\n" }
+                }
+                while text.last == "\n" { text = text.dropLast() }
+                if !text.isEmpty { segments.append(.text(String(text))) }
+            case .image(let name, let url):
+                segments.append(.characterImage(name: name, url: url))
+            }
+        }
+        return segments
+    }
+
     /// 진행 조각의 이미지 주소입니다. 받을 때 허용 주소만 조각으로 남깁니다.
     var imageURLs: [URL] {
         pieces.compactMap { piece in
@@ -457,5 +480,11 @@ extension ChatRoomState {
             !showsImage(url)
         else { return }
         imageViewerURL = nil
+    }
+}
+
+extension ManyakPassageSegment {
+    fileprivate var isImage: Bool {
+        if case .text = self { false } else { true }
     }
 }
