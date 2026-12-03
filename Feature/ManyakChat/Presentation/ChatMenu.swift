@@ -25,7 +25,7 @@ enum ChatMenuItem: Hashable {
         }
     }
 
-    /// 새 채팅과 공유와 신고, 삭제 순입니다. 요청 중인 항목은 진행 표시 대신 비활성으로 둡니다.
+    /// 새 채팅과 공유, 신고와 삭제 두 상자 순입니다. 요청 중인 항목은 진행 표시 대신 비활성으로 둡니다.
     ///
     /// - Parameters:
     ///   - hasStory: 참조 스토리가 있을 때만 새 채팅과 신고를 둡니다.
@@ -38,7 +38,10 @@ enum ChatMenuItem: Hashable {
         }
         options.append(ManyakOption(.share, label: ChatText.share, icon: .share, isDisabled: menu.isSharing))
         if hasStory {
-            options.append(ManyakOption(.report, label: StoryReportLabels.action, icon: .alertTriangle))
+            // 신고는 삭제와 같이 다른 사람에게 알리거나 되돌리기 어려운 동작이라 삭제와 한 상자에 둡니다.
+            options.append(
+                ManyakOption(.report, label: StoryReportLabels.action, icon: .alertTriangle, group: .caution)
+            )
         }
         options.append(
             ManyakOption(.delete, label: ChatText.delete, icon: .delete, isDestructive: true, isDisabled: changesRoom)
@@ -74,7 +77,8 @@ struct ChatMenuCreditCard: View {
             }
         }
         .padding(theme.spacing.gutter)
-        .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.card)
+        // 아래 항목 묶음 상자와 같은 바탕과 모서리로 둡니다.
+        .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.control)
     }
 }
 
