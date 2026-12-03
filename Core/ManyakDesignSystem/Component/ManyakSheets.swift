@@ -39,8 +39,8 @@ extension View {
     /// 좌우 여백은 sheetGutter, 아래 여백은 gutter이고 아래는 홈 표시기 위입니다.
     ///
     /// 제목을 주면 시트 위쪽에 시스템 막대를 두고 시스템 시트처럼 왼쪽 위에 닫기, 가운데에 제목, 확인이 있으면 오른쪽 위에
-    /// 확인 버튼을 둡니다. 화면 헤더의 왼쪽 제목과 달리 아래 시트는 iOS 시트 배치를 따릅니다. 끌어내리기와 바깥 탭으로도
-    /// 닫힙니다.
+    /// 확인 버튼을 둡니다. 화면 헤더의 왼쪽 제목과 달리 아래 시트는 iOS 시트 배치를 따릅니다. 긴 제목도 가운데에서 한 줄로
+    /// 말줄임됩니다. 끌어내리기와 바깥 탭으로도 닫힙니다.
     ///
     /// - Parameters:
     ///   - title: 시트 위쪽 막대의 제목입니다. 본문에 제목을 따로 그리지 않습니다.
@@ -185,12 +185,28 @@ private struct SheetContent: ViewModifier {
                             ToolbarItem(placement: .confirmationAction) {
                                 confirmButton(confirmation)
                             }
+                        } else if onClose != nil {
+                            balancingItem(.confirmationAction)
+                        }
+                        if confirmation != nil, onClose == nil {
+                            balancingItem(.cancellationAction)
                         }
                     }
             }
         } else {
             body
         }
+    }
+
+    /// 버튼이 한쪽에만 있으면 반대쪽에 같은 폭의 빈 항목을 둡니다. 시스템 막대는 가운데에 다 들어가지 않는 제목을
+    /// 버튼 옆 남은 폭에 왼쪽부터 놓으므로, 긴 제목도 양쪽이 같은 폭 안에서 가운데에 놓이고 말줄임되게 합니다.
+    private func balancingItem(_ placement: ToolbarItemPlacement) -> some ToolbarContent {
+        ToolbarItem(placement: placement) {
+            Color.clear
+                .frame(width: theme.sizes.minimumTouchTarget, height: theme.sizes.minimumTouchTarget)
+                .accessibilityHidden(true)
+        }
+        .sharedBackgroundVisibility(.hidden)
     }
 
     @ViewBuilder
