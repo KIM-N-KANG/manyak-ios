@@ -257,30 +257,30 @@ private struct InboxEmpty: View {
     }
 }
 
+/// 첫 페이지를 기다리는 동안의 골격입니다. 실제 목록과 행에 자리 표시 값을 넣어 그려 불러온 뒤 행이 같은 자리에 놓입니다.
 private struct InboxSkeleton: View {
-    @Environment(\.manyakTheme) private var theme
+    private static let placeholder = InboxNotification(
+        id: "",
+        category: .news,
+        type: "NOTICE",
+        title: "새 스토리가 공개됐어요",
+        body: "알림 본문 자리입니다",
+        deepLink: nil,
+        storyId: nil,
+        noticeId: nil,
+        noticeTag: nil,
+        createdAt: .distantPast,
+        isRead: true
+    )
 
     var body: some View {
         ManyakSkeleton {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(0..<6, id: \.self) { _ in
-                    VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                        ForEach(Array([0.3, 0.8, 1.0].enumerated()), id: \.offset) { _, fraction in
-                            ManyakSkeletonBlock()
-                                .frame(height: theme.sizes.iconTiny)
-                                // 비율은 줄의 좌우 여백 안쪽 폭 기준입니다. 화면 폭을 그대로 쓰면 골격이 화면보다 넓어져
-                                // 위 세그먼트 컨트롤까지 화면 끝으로 늘어납니다.
-                                .containerRelativeFrame(.horizontal) { width, _ in
-                                    (width - theme.spacing.gutter * 2) * fraction
-                                }
-                        }
-                    }
-                    .padding(.horizontal, theme.spacing.gutter)
-                    .padding(.vertical, theme.spacing.component)
-                }
-                Spacer(minLength: 0)
+            List(0..<8, id: \.self) { _ in
+                InboxRow(item: Self.placeholder, now: .distantPast) {}
+                    .manyakFeedRow()
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .manyakFeedList()
+            .manyakSkeletonPlaceholder()
         }
         .accessibilityElement()
         .accessibilityLabel(InboxText.loading)

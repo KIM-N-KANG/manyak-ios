@@ -82,31 +82,31 @@ private struct NoticeNotFound: View {
     }
 }
 
+/// 상세를 받기 전의 골격입니다. 본문과 같은 배치에 자리 표시 값을 넣어 그려 불러온 뒤 줄이 같은 자리에 놓입니다.
 private struct NoticeDetailSkeleton: View {
     @Environment(\.manyakTheme) private var theme
 
     var body: some View {
         ManyakSkeleton {
-            VStack(alignment: .leading, spacing: theme.spacing.component) {
-                block(0.8, height: theme.sizes.icon)
-                block(0.3, height: theme.sizes.iconTiny)
-                ForEach(Array([1.0, 1.0, 0.9, 0.65].enumerated()), id: \.offset) { _, fraction in
-                    block(fraction, height: theme.sizes.iconSmall)
+            ScrollView {
+                VStack(alignment: .leading, spacing: theme.spacing.component) {
+                    NoticeTagBadge(tag: .update, isLarge: true)
+                        .manyakSkeletonShape(theme.shapes.pill)
+                    Text(verbatim: "공지 제목 자리입니다")
+                        .manyakTextStyle(theme.typography.titleLarge)
+                    Text(verbatim: "2026. 1. 1.")
+                        .manyakTextStyle(theme.typography.bodySmall)
+                    Text(verbatim: "공지 본문의 첫 줄 자리입니다 공지 본문의\n공지 본문의 둘째 줄 자리입니다 공지\n셋째 줄 자리입니다")
+                        .manyakTextStyle(theme.typography.bodyLarge)
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, theme.spacing.gutter)
+                .padding(.vertical, theme.spacing.block)
             }
-            .padding(.horizontal, theme.spacing.gutter)
-            .padding(.vertical, theme.spacing.block)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .manyakSkeletonPlaceholder()
         }
         .accessibilityElement()
         .accessibilityLabel(NoticeText.loading)
-    }
-
-    private func block(_ fraction: CGFloat, height: CGFloat) -> some View {
-        ManyakSkeletonBlock()
-            .frame(height: height)
-            .containerRelativeFrame(.horizontal) { width, _ in width * fraction }
     }
 }
 
