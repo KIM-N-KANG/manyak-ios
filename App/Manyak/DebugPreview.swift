@@ -149,6 +149,7 @@
                     ToolbarItem(placement: .topBarTrailing) {
                         ExploreSearchButton {}
                     }
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
                     ToolbarItem(placement: .topBarTrailing) {
                         NotificationBellButton(hasUnread: false) {}
                     }
