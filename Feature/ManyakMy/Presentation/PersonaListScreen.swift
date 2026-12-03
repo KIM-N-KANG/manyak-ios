@@ -211,6 +211,8 @@ private struct PersonaRow: View {
             .padding(.top, theme.spacing.compact)
             .padding(.trailing, theme.spacing.compact)
         }
+        // 바탕을 행 바탕으로 옮겨 빈 곳이 터치를 받지 않으므로 행 전체에서 길게 누르기를 받게 합니다.
+        .contentShape(Rectangle())
         .manyakLongPressOptions(isEnabled: isEnabled, open: onOptions)
     }
 }
