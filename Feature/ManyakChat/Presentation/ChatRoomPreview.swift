@@ -19,7 +19,8 @@
     /// 1초 뒤 실패합니다. 기기 누적 이어쓰기는 1회에서 시작해 `-debugChatSend`로 한 번 보내면 실시간 이미지 안내가 열립니다.
     /// `-chatPreviewImages YES`면 프롤로그에 장면 이미지, 마지막 턴에 인물 이미지를 두고 응답 조각 세 번째 뒤에 인물 이미지가
     /// 도착합니다. `-debugChatImageViewer <scene|character|streamed>`는 그 그림의 뷰어를 누르기 없이 엽니다(`streamed`는
-    /// 진행 조각의 이미지가 도착한 뒤). 누른 자리가 없어 시스템 기본 확대로 열립니다.
+    /// 진행 조각의 이미지가 도착한 뒤). 누른 자리가 없어 시스템 기본 확대로 열립니다. `-debugChatViewerThenMenu <밀리초>`는
+    /// 처음 열린 뷰어를 닫고 그 밀리초 뒤 더보기를 엽니다.
     /// 방 제목은 `-chatPreviewTitle "<제목>"`으로 바꿔 긴 제목의 말줄임을 캡처합니다.
     /// 첫 채팅 투어는 `-chatPreviewTurns 0 -chatPreviewTour YES`, 스텝은 `-debugChatTourStep <순번>`, 추천 안내는
     /// `-chatPreviewTurns 0 -chatPreviewHint YES`로 엽니다.
@@ -144,8 +145,8 @@
             store.send(.openImage(url, isCharacter: isCharacter))
         }
 
-        /// `-debugChatViewerThenMenu <밀리초>`는 뷰어가 열리면(누르기나 `-debugChatImageViewer`) 1.5초 뒤 닫고 그 밀리초 뒤
-        /// 더보기를 열어 뷰어가 닫힌 직후 뜨는 시트를 녹화합니다.
+        /// `-debugChatViewerThenMenu <밀리초>`는 처음 뷰어가 열리면(누르기나 `-debugChatImageViewer`) 1.5초 뒤 닫고 그 밀리초
+        /// 뒤 더보기를 열어 뷰어가 닫힌 직후 뜨는 시트를 녹화합니다. 한 번만 동작합니다.
         private func openMenuAfterViewerIfRequested() async {
             guard let millis = UserDefaults.standard.string(forKey: "debugChatViewerThenMenu").flatMap(Int.init) else {
                 return
