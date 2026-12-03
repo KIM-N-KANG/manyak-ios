@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 
 @testable import ManyakChat
@@ -107,6 +108,28 @@ struct ChatComposerDraftTests {
         #expect(empty.text == "**")
         #expect(empty.text.distance(from: empty.text.startIndex, to: empty.selection.lowerBound) == 1)
         #expect(empty.selection.isEmpty)
+    }
+
+    @Test("상황 추가는 커서 자리, 선택 범위, 커서가 없으면 끝에 넣고 표기 안쪽을 가리킨다")
+    func emphasisInsertionFollowsSelection() {
+        func inserted(_ text: String, _ selection: TextSelection?) -> String {
+            let result = ChatEmphasisInsertion.wrap(text, selection: selection)
+            let lower = result.text.distance(from: result.text.startIndex, to: result.selection.lowerBound)
+            let upper = result.text.distance(from: result.text.startIndex, to: result.selection.upperBound)
+            return "\(result.text) \(lower)..<\(upper)"
+        }
+        let text = "문을 연다"
+        // 글 가운데의 커서: 그 자리에 빈 표기를 넣고 커서는 두 별표 사이
+        let middle = text.index(text.startIndex, offsetBy: 2)
+        #expect(inserted(text, TextSelection(insertionPoint: middle)) == "문을** 연다 3..<3")
+        // 선택 범위: 감싸고 감싼 글자를 다시 선택
+        let word = text.index(text.startIndex, offsetBy: 3)..<text.endIndex
+        #expect(inserted(text, TextSelection(range: word)) == "문을 *연다* 4..<6")
+        // 커서를 둔 적 없음: 끝
+        #expect(inserted(text, nil) == "문을 연다** 6..<6")
+        // 바꾸기 전 글자의 선택이 지금 글자 밖: 끝
+        let longer = "문을 활짝 연다"
+        #expect(inserted("문", TextSelection(insertionPoint: longer.endIndex)) == "문** 2..<2")
     }
 
     @Test("지운 칸의 ID는 다시 쓰지 않고 통째로 바꾼 칸도 쓴 적 없는 ID를 받는다")
