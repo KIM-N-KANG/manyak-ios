@@ -46,13 +46,13 @@ public struct ManyakSheetAction {
 }
 
 extension View {
-    /// 더보기를 누르면 여는 옵션 시트입니다. 시스템 시트 안에 종류와 제목 머리글, 아이콘 행을 둡니다.
+    /// 더보기를 누르면 여는 옵션 시트입니다. 공용 시트 막대에 제목과 종류, 닫기 버튼을 두고 안에 아이콘 행을 둡니다.
     ///
     /// 항목을 누르면 시트를 닫고, 시트가 다 닫힌 뒤 `onChoose`를 부릅니다. 그래서 고른 항목이 확인 알림창이나
     /// 다른 시트를 띄워도 겹치지 않고, 쓰는 쪽은 열림 상태 하나만 가지면 됩니다. 항목은 `options` 순서대로 그리므로
     /// 파괴 항목은 쓰는 쪽이 맨 아래에 둡니다. 외부 진입이 오면 고른 항목을 버리고 닫습니다.
     ///
-    /// - Parameter kind: 제목 위의 종류 문구입니다(예: "내가 만든 스토리"). 대상이 화면 자체이면 `nil`입니다.
+    /// - Parameter kind: 제목 아래의 종류 문구입니다(예: "내가 만든 스토리"). 대상이 화면 자체이면 `nil`입니다.
     public func manyakOptionsSheet<ID: Hashable>(
         isPresented: Binding<Bool>,
         kind: String? = nil,
@@ -167,7 +167,6 @@ private struct SheetToken: Identifiable {
 }
 
 private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable, Header: View>: ViewModifier {
-    @Environment(\.manyakTheme) private var theme
     @State private var chosen: Chosen?
 
     @Binding var target: Target?
@@ -185,7 +184,7 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable, Header:
 
     func body(content: Content) -> some View {
         content.sheet(item: $target, onDismiss: finish) { target in
-            ManyakSheetBody(kind: kind(target), title: title(target)) {
+            ManyakSheetBody {
                 header(target) { id in choose(id, for: target) }
             } rows: {
                 ForEach(options(target)) { option in
@@ -199,9 +198,7 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable, Header:
                     .disabled(option.isDisabled)
                 }
             }
-            .manyakSheetContent()
-            // 유리 시트 뒤로 아래 화면의 채움 버튼 색이 번져 행이 눌린 것처럼 보이지 않게 불투명한 시트 바탕을 깝니다.
-            .presentationBackground(theme.colors.surfaceRaised)
+            .manyakSheetContent(title: title(target), subtitle: kind(target)) { self.target = nil }
         }
         // 외부 진입으로 다른 화면이 쌓이면 고른 항목을 버리고 닫습니다. 보이지 않는 대상에 동작하지 않게 합니다.
         .manyakOnExternalEntry {
@@ -237,7 +234,7 @@ private struct ChoiceSheetPresenter<Value: Hashable>: ViewModifier {
 
     func body(content: Content) -> some View {
         content.sheet(isPresented: $isPresented, onDismiss: finish) {
-            ManyakSheetBody(kind: nil, title: title) {
+            ManyakSheetBody {
                 ForEach(choices) { choice in
                     ManyakSheetRow(
                         choice.label,
@@ -258,9 +255,7 @@ private struct ChoiceSheetPresenter<Value: Hashable>: ViewModifier {
                     }
                 }
             }
-            .manyakSheetContent()
-            // 유리 시트 뒤로 아래 화면의 채움 버튼 색이 번져 행이 눌린 것처럼 보이지 않게 불투명한 시트 바탕을 깝니다.
-            .presentationBackground(theme.colors.surfaceRaised)
+            .manyakSheetContent(title: title) { isPresented = false }
         }
         // 외부 진입으로 다른 화면이 쌓이면 동작 행 선택을 버리고 닫습니다.
         .manyakOnExternalEntry {
@@ -276,42 +271,25 @@ private struct ChoiceSheetPresenter<Value: Hashable>: ViewModifier {
     }
 }
 
-/// 옵션 시트와 고르기 시트의 내용입니다. 왼쪽 정렬 머리글, 머리 내용(있으면), 행 순입니다.
-/// 닫기 버튼은 두지 않고 끌어 닫습니다.
+/// 옵션 시트와 고르기 시트의 내용입니다. 머리 내용(있으면)과 행 순입니다. 제목, 종류와 닫기 버튼은 공용 시트 막대가
+/// 그립니다.
 private struct ManyakSheetBody<Header: View, Rows: View>: View {
     @Environment(\.manyakTheme) private var theme
 
-    let kind: String?
-    let title: String
     let header: Header
     let rows: Rows
 
-    init(kind: String?, title: String, @ViewBuilder header: () -> Header, @ViewBuilder rows: () -> Rows) {
-        self.kind = kind
-        self.title = title
+    init(@ViewBuilder header: () -> Header, @ViewBuilder rows: () -> Rows) {
         self.header = header()
         self.rows = rows()
     }
 
-    init(kind: String?, title: String, @ViewBuilder rows: () -> Rows) where Header == EmptyView {
-        self.init(kind: kind, title: title, header: { EmptyView() }, rows: rows)
+    init(@ViewBuilder rows: () -> Rows) where Header == EmptyView {
+        self.init(header: { EmptyView() }, rows: rows)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.gutter) {
-            VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                if let kind {
-                    Text(kind)
-                        .manyakTextStyle(theme.typography.bodyMedium)
-                        .foregroundStyle(theme.colors.textSubtle)
-                }
-                Text(title)
-                    .manyakTextStyle(theme.typography.titleLarge)
-                    .foregroundStyle(theme.colors.text)
-                    .lineLimit(1)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            .accessibilityElement(children: .combine)
             header
             VStack(spacing: 0) {
                 rows
