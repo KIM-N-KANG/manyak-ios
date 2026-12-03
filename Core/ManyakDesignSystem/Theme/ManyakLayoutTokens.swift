@@ -96,6 +96,8 @@ public struct ManyakSizes: Sendable {
     public let input: CGFloat
     /// 40pt. 카드 안에 놓이는 라벨 버튼의 보이는 높이
     public let controlCompact: CGFloat
+    /// 36pt. 회색 상자 안 캡슐 버튼(`ManyakInsetButton`, 잔액 카드의 내역과 충전)의 보이는 높이
+    public let controlInset: CGFloat
     /// 32pt. 작은 보조 버튼
     public let controlSmall: CGFloat
     /// 40pt. 화면 안 탭으로 쓰는 세그먼트 컨트롤의 높이. 시스템 기본(32pt)보다 조금 높여 입력창과 맞춥니다.
@@ -134,6 +136,8 @@ public struct ManyakSizes: Sendable {
     public let phraseRise: CGFloat
     /// 288pt. 채팅 안내 투어 카드의 폭
     public let tourCardWidth: CGFloat
+    /// 256pt. 버튼에 붙어 뜨는 작은 안내 팝오버의 폭
+    public let popoverWidth: CGFloat
     /// 6pt. 채팅 안내 투어 카드의 단계 점 지름
     public let tourStepDot: CGFloat
     /// 48pt. 간편 제작 첫 안내에서 마스코트 프로필의 지름
@@ -237,6 +241,7 @@ public struct ManyakSizes: Sendable {
         control: 48,
         input: 40,
         controlCompact: 40,
+        controlInset: 36,
         controlSmall: 32,
         segmentedControl: 40,
         controlTiny: 28,
@@ -256,6 +261,7 @@ public struct ManyakSizes: Sendable {
         phraseDotLift: 3,
         phraseRise: 8,
         tourCardWidth: 288,
+        popoverWidth: 256,
         tourStepDot: 6,
         mascotAvatar: 48,
         studioCoverWidth: 128,
@@ -329,6 +335,8 @@ public struct ManyakMotion: Sendable {
     public let nudgeExitMillis: Int
     /// 이보다 빨리 끝나는 로딩은 골격과 진행 표시를 띄우지 않습니다.
     public let progressAppearDelayMillis: Int
+    /// 진행 표시가 사라지는 시간이자 그 뒤 불러온 내용이 나타나는 시간입니다(Android screenTransition).
+    public let contentRevealMillis: Int
     /// 탭에 들어온 뒤 떠난 탭의 막대 버튼을 이 탭의 버튼으로 바꾸기까지 기다리는 시간입니다. 막대가 자리 잡기 전에 바꾸면
     /// 버튼만 변형되지 않고 제목까지 막대 전체가 흐려졌다 다시 나타납니다(iOS 27.2 시뮬레이터 녹화에서 0은 그랬고 100은
     /// 버튼만 변형됨).
@@ -378,6 +386,7 @@ public struct ManyakMotion: Sendable {
         nudgeCardEnterMillis: 450,
         nudgeExitMillis: 300,
         progressAppearDelayMillis: 300,
+        contentRevealMillis: 150,
         toolbarAccessoryDelayMillis: 150,
         skeletonPulseMillis: 700,
         refreshMinimumMillis: 300,

@@ -138,6 +138,71 @@ public struct ManyakButton: View {
     }
 }
 
+/// 회색 상자 안에 나란히 두는 작은 캡슐 버튼입니다. 잔액 카드의 내역과 충전처럼 상자 안의 동작에 씁니다.
+///
+/// 보이는 높이는 `controlInset`이고 터치 영역은 44pt입니다. 주 동작은 brand 바탕이고, 보조 동작은 상자보다 한 단계 밝은
+/// backgroundOnNeutral 바탕에 borderInputSubtle 테두리입니다. 회색 상자 위에 시스템 회색 버튼을 겹치면 진해 보여 따로
+/// 둡니다. 큰 글자에서는 글자만큼 높아집니다.
+public struct ManyakInsetButton: View {
+    public enum Role: Sendable {
+        /// 주 동작. 바탕 brand, 글자 textInverse
+        case primary
+        /// 보조 동작. 바탕 backgroundOnNeutral, 테두리 borderInputSubtle, 글자 text
+        case neutral
+    }
+
+    @Environment(\.manyakTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+
+    private let label: String
+    private let role: Role
+    private let action: () -> Void
+
+    public init(_ label: String, role: Role = .primary, action: @escaping () -> Void) {
+        self.label = label
+        self.role = role
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Text(label)
+                .manyakTextStyle(theme.typography.labelLarge)
+                .foregroundStyle(foreground)
+                .lineLimit(1)
+                .padding(.horizontal, theme.spacing.gutter)
+                .padding(.vertical, theme.spacing.inline)
+                .frame(minHeight: theme.sizes.controlInset)
+                .background(fill, in: theme.shapes.pill)
+                .overlay {
+                    if role == .neutral {
+                        theme.shapes.pill.strokeBorder(
+                            theme.colors.borderInputSubtle,
+                            lineWidth: theme.sizes.borderWidth
+                        )
+                    }
+                }
+        }
+        .buttonStyle(.manyakPressable(theme.shapes.pill))
+    }
+
+    private var fill: Color {
+        guard isEnabled else { return theme.colors.backgroundDisabled }
+        return switch role {
+        case .primary: theme.colors.brand
+        case .neutral: theme.colors.backgroundOnNeutral
+        }
+    }
+
+    private var foreground: Color {
+        guard isEnabled else { return theme.colors.textDisabled }
+        return switch role {
+        case .primary: theme.colors.textInverse
+        case .neutral: theme.colors.text
+        }
+    }
+}
+
 /// 바탕 없는 글자 버튼입니다. 닫기는 `.subtle`, 진입과 재시도는 `.brand`입니다. 위험 안내처럼 색 바탕 위에서는
 /// 강조색 대신 `.neutral`을 씁니다. 눌림은 시스템 `.borderless`가 줍니다.
 public struct ManyakTextButton: View {

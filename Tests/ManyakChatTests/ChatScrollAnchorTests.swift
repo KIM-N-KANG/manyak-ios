@@ -70,12 +70,12 @@ struct ChatScrollAnchorTests {
         ChatScrollFrame(offsetY: offset, visibleHeight: visible, contentHeight: content, topInset: 110)
     }
 
-    @Test("끝까지 내리지 않았을 때만 아래로 더 내릴 수 있고, 내용이 짧으면 내릴 곳이 없다")
-    func canScrollDown() {
-        #expect(!frame(offset: 1290).canScrollDown)
-        #expect(!frame(offset: 1289.5).canScrollDown)
-        #expect(frame(offset: 1000).canScrollDown)
-        #expect(!frame(offset: -110, content: 300).canScrollDown)
+    @Test("끝 위치는 마지막 항목 아래 끝을 보이는 영역 아래 끝에 두고, 내용이 짧으면 맨 위다")
+    func scrollYAtEnd() {
+        // 끝 빈 공간 32를 뺀 1968이 아래 끝에 오도록 맨 위 1368이 보입니다. 이 값으로 옮긴 뒤에는 내려갈 본문이 없습니다.
+        #expect(frame(offset: 0).scrollYAtEnd(pad: 32) == 1368)
+        #expect(!frame(offset: 1368 - 110).hasContentBelow(pad: 32))
+        #expect(frame(offset: 0, content: 300).scrollYAtEnd(pad: 32) == 0)
     }
 
     @Test("보이는 영역 아래에 빈 공간만 남았으면 내려갈 본문이 없다")

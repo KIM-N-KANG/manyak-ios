@@ -80,6 +80,9 @@ public struct ManyakColors: Sendable {
     public let backgroundNeutralRaised: Color
     /// 밀어서 나오는 중립 동작(알림함 읽음)처럼 흰 글자와 아이콘을 얹는 진한 회색 채움입니다. 라이트와 다크가 같습니다.
     public let backgroundNeutralBold: Color
+    /// 회색 상자(`backgroundNeutral`, `backgroundNeutralRaised`) 안 보조 버튼의 채움. 상자보다 한 단계 밝고
+    /// `borderInputSubtle` 테두리와 함께 씁니다. 회색 위에 회색을 겹쳐 진해 보이지 않게 합니다.
+    public let backgroundOnNeutral: Color
     /// 고른 칩의 채움. 고른 표시는 브랜드 초록이 아니라 글자색 테두리와 이 회색 채움으로 구분합니다.
     public let backgroundSelected: Color
     /// 설정 앱처럼 묶음 목록을 까는 화면의 바탕. 다른 화면과 같은 `surface`입니다.
@@ -153,6 +156,7 @@ extension ManyakColors {
         backgroundNeutralPressed: .token(Palette.gray150, Palette.gray750),
         backgroundNeutralRaised: .token(Palette.gray100, Palette.gray850),
         backgroundNeutralBold: .token(Palette.gray750, Palette.gray750),
+        backgroundOnNeutral: .token(Palette.gray0, Palette.gray800),
         backgroundSelected: .token(Palette.gray100, Palette.gray850),
         surfaceGrouped: .token(Palette.gray50, Palette.gray950),
         surfaceGroupedRow: .token(Palette.gray100, Palette.gray900),

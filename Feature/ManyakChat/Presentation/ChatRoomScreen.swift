@@ -21,6 +21,7 @@ public enum ChatRoomDestination: Equatable, Sendable {
 public struct ChatRoomScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var store: ChatRoomStore
     /// 키보드 위에 남은 채팅방 높이입니다. 입력 영역은 이 높이의 일부까지만 자라고 넘으면 그 안에서 스크롤합니다.
     @State private var visibleHeight: CGFloat = 0
@@ -62,7 +63,14 @@ public struct ChatRoomScreen: View {
             .background(theme.colors.surface)
             .navigationTitle(state.title ?? "")
             .navigationBarTitleDisplayMode(.inline)
-            .onChange(of: state.content == .room ? state.selectedModel : nil, initial: true) { _, model in
+            .task(id: state.content == .room ? state.selectedModel : nil) {
+                let model = store.state.content == .room ? store.state.selectedModel : nil
+                if barModel == nil, model != nil {
+                    // 방을 처음 열면 대화가 자리를 잡고 나타난 뒤에 갈라져 나옵니다. 같은 갱신에서 애니메이션으로 넣으면 대화의
+                    // 첫 배치까지 애니메이션 안에서 일어나, 끝으로 옮기는 스크롤이 중간에서 멈췄습니다.
+                    try? await Task.sleep(for: .milliseconds(theme.motion.contentRevealMillis * 2))
+                    guard !Task.isCancelled else { return }
+                }
                 withAnimation(theme.motion.toolbarItemMorph) { barModel = model }
             }
             // 메뉴는 방을 열기 전에도 두어 화면이 쌓일 때 막대가 뒤로 버튼과 함께 변형하며 들입니다. 모델 이름은 방을 연 뒤에
@@ -87,6 +95,10 @@ public struct ChatRoomScreen: View {
             // 입력 중에 방이 실패로 바뀌면 입력 영역이 초점을 알리지 못한 채 사라집니다.
             .onChange(of: state.content == .room) { _, isRoom in
                 if !isRoom { (isEditing, isEditorFocused, hasEditedComposer) = (false, false, false) }
+            }
+            // 고치는 동안 입력 영역이 초점을 알리지 못한 채 사라집니다.
+            .onChange(of: state.editing != nil) { _, isEditingTurn in
+                if isEditingTurn { isEditing = false }
             }
             .onAppear { store.send(.appeared) }
             .task {
@@ -355,6 +367,18 @@ public struct ChatRoomScreen: View {
             }
     }
 
+    /// 진행 표시가 사라지는 시간이자 그 뒤 대화가 나타나는 시간입니다.
+    private var revealSeconds: Double {
+        Double(theme.motion.contentRevealMillis) / 1000
+    }
+
+    /// 입력 영역이 아래로 내려가 숨거나 다시 올라오는 움직임입니다.
+    private func composerMotion(isShowing: Bool) -> Animation {
+        isShowing
+            ? theme.motion.settle(millis: theme.motion.elementEnterMillis)
+            : .easeIn(duration: Double(theme.motion.elementExitMillis) / 1000)
+    }
+
     private func settingsSheetBinding(_ sheet: ChatSettingsSheet) -> Binding<Bool> {
         Binding(
             get: { store.state.settings.sheet == sheet },
@@ -366,7 +390,12 @@ public struct ChatRoomScreen: View {
     private func content(_ state: ChatRoomState) -> some View {
         switch state.content {
         case .loading:
-            ChatRoomSkeleton()
+            // Android처럼 가운데 진행 표시를 두고, 불러온 대화는 진행 표시가 사라진 뒤 페이드로 나타납니다. 대화는 그 사이
+            // 보이지 않는 동안 끝 위치를 잡아 위치를 맞추는 움직임이 보이지 않습니다. 300ms 안에 끝나면 진행 표시는 없습니다.
+            ManyakProgressView()
+                .manyakAppearsAfterDelay()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .transition(.opacity.animation(reduceMotion ? nil : .easeOut(duration: revealSeconds)))
         case .failed:
             ManyakLoadFailedView(message: ChatText.loadError) { store.send(.retry) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -395,66 +424,47 @@ public struct ChatRoomScreen: View {
             // 모드 바꾸기처럼 입력 영역 밖에서 바뀐 입력도 사용자가 바꾼 것입니다.
             .onChange(of: state.composer) { hasEditedComposer = true }
             .safeAreaBar(edge: .bottom, spacing: 0) {
-                ChatComposer(
-                    draft: state.composer,
-                    isLocked: state.isGenerating,
-                    randomSendAvailability: state.randomSendAvailability,
-                    cost: ChatCostSummary(
-                        cost: store.nextTurnCost,
-                        modelName: state.selectedModel?.name,
-                        longResponse: state.settings.longResponse,
-                        isCovered: state.settings.sheet != nil
-                    ),
-                    // 큰 글자에서도 대화가 보이도록 입력 영역은 남은 높이의 일부까지만 자랍니다.
-                    maxInputHeight: max(theme.sizes.input, visibleHeight * theme.sizes.chatComposerMaxHeightRatio),
-                    endEditingRequest: endEditingRequest,
-                    onEditingChange: { isEditing = $0 },
-                    onIntent: {
-                        hasEditedComposer = true
-                        store.send(.composer($0))
-                    },
-                    onSettings: { store.send(.settings(.openSettings)) },
-                    onSend: { store.send(.send) }
-                )
-                .environment(\.chatTourTargets, tourTargets)
-            }
-        }
-    }
-}
-
-/// 방을 불러오는 동안의 골격입니다. 불러오기가 길어지면 빈 화면 대신 본문 문단 자리를 보입니다.
-private struct ChatRoomSkeleton: View {
-    @Environment(\.manyakTheme) private var theme
-
-    /// 문단마다 줄 너비 비율입니다. 마지막 줄을 짧게 두어 문단처럼 보입니다.
-    private static let paragraphs: [[CGFloat]] = [
-        [1, 0.92, 0.96, 0.55],
-        [0.94, 1, 0.7],
-        [1, 0.88, 0.97, 0.4],
-    ]
-
-    var body: some View {
-        ManyakSkeleton {
-            VStack(alignment: .leading, spacing: theme.spacing.passage) {
-                ForEach(Self.paragraphs.indices, id: \.self) { index in
-                    VStack(alignment: .leading, spacing: theme.spacing.compact) {
-                        ForEach(Self.paragraphs[index].indices, id: \.self) { line in
-                            bar(widthRatio: Self.paragraphs[index][line])
-                        }
+                // 보낸 입력을 고치는 동안은 편집기가 입력을 받으므로 아래 입력 영역을 내려 숨기고, 끝내면 다시 올립니다.
+                // 입력 영역의 글은 Store가 가지고 있어 다시 나타나도 그대로입니다.
+                VStack(spacing: 0) {
+                    if state.editing == nil {
+                        ChatComposer(
+                            draft: state.composer,
+                            isLocked: state.isGenerating,
+                            randomSendAvailability: state.randomSendAvailability,
+                            cost: ChatCostSummary(
+                                cost: store.nextTurnCost,
+                                modelName: state.selectedModel?.name,
+                                longResponse: state.settings.longResponse,
+                                isCovered: state.settings.sheet != nil
+                            ),
+                            // 큰 글자에서도 대화가 보이도록 입력 영역은 남은 높이의 일부까지만 자랍니다.
+                            maxInputHeight: max(
+                                theme.sizes.input,
+                                visibleHeight * theme.sizes.chatComposerMaxHeightRatio
+                            ),
+                            endEditingRequest: endEditingRequest,
+                            onEditingChange: { isEditing = $0 },
+                            onIntent: {
+                                hasEditedComposer = true
+                                store.send(.composer($0))
+                            },
+                            onSettings: { store.send(.settings(.openSettings)) },
+                            onSend: { store.send(.send) }
+                        )
+                        .environment(\.chatTourTargets, tourTargets)
+                        .transition(
+                            reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)
+                        )
                     }
                 }
+                .animation(composerMotion(isShowing: state.editing == nil), value: state.editing == nil)
             }
-            .padding(.horizontal, theme.spacing.gutter)
-            .padding(.vertical, theme.spacing.passage)
+            // 불러온 대화와 입력 영역은 진행 표시가 다 사라진 뒤 함께 나타납니다.
+            .transition(
+                .opacity.animation(reduceMotion ? nil : .easeIn(duration: revealSeconds).delay(revealSeconds))
+            )
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    private func bar(widthRatio: CGFloat) -> some View {
-        GeometryReader { proxy in
-            ManyakSkeletonBlock().frame(width: proxy.size.width * widthRatio, height: theme.sizes.skeletonLineBar)
-        }
-        .frame(height: theme.sizes.skeletonLineBar)
     }
 }
 
