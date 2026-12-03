@@ -2,13 +2,12 @@
     import Foundation
     import ManyakAnalytics
     import ManyakCommon
-    import ManyakReport
 
     /// 제작 탭 확인용 Store입니다. 서버와 기기 기록 없이 탭의 상태를 열어 캡처합니다. 출시 빌드에는 들어가지 않습니다.
     ///
     /// `-studioScenario`로 고릅니다. `loading`(기본)은 목록을 끝내 받지 않아 골격에 머물고, `list`는 표지 없는
     /// 내 스토리 여섯 개, `empty`는 빈 목록, `completing`은 내 스토리 앞에 완성 중 카드 하나를 둡니다.
-    /// `cards`는 만들던 스토리, 검토 중과 반려 제출본과 내 스토리 세 개입니다. 삭제와 신고 요청은 진행 중 모양을
+    /// `cards`는 만들던 스토리, 검토 중과 반려 제출본과 내 스토리 세 개입니다. 삭제 요청은 진행 중 모양을
     /// 캡처하도록 끝나지 않습니다.
     /// `-createTutorialStage additional-info`를 함께 주면 완성 중 카드 위에 첫 진입 안내의 마지막 단계를 엽니다.
     /// 안내 기록은 기기에 읽거나 쓰지 않습니다.
@@ -25,15 +24,7 @@
             return StudioStore(
                 lists: PreviewStudioLists(scenario: scenario),
                 progress: PreviewCreationProgress(scenario: scenario),
-                options: StudioOptionServices(
-                    deletion: actions,
-                    reports: StoryReportSubmitter(
-                        reports: actions,
-                        analytics: PreviewStudioAnalytics(),
-                        crashes: PreviewStudioAnalytics(),
-                        showToast: { _ in }
-                    )
-                ),
+                options: StudioOptionServices(deletion: actions),
                 analytics: PreviewStudioAnalytics(),
                 clock: PreviewStudioClock(),
                 tutorial: UserDefaults.standard.string(forKey: "createTutorialStage").map {
@@ -155,20 +146,14 @@
             func changes() -> AsyncStream<CreationProgressChange> { AsyncStream { _ in } }
         }
 
-        private struct PreviewStudioActions: StoryDeletion, StoryReporting {
+        private struct PreviewStudioActions: StoryDeletion {
             func deleteStory(id: String) async throws(CancellationError) -> DomainResult<Void> {
-                try await StudioPreview.never()
-            }
-
-            func report(_ submission: StoryReportSubmission) async throws(CancellationError) -> DomainResult<Void> {
                 try await StudioPreview.never()
             }
         }
 
-        private struct PreviewStudioAnalytics: AnalyticsTracking, CrashReporting {
+        private struct PreviewStudioAnalytics: AnalyticsTracking {
             func track(_ event: AnalyticsEvent) {}
-            func setCrashKeys(_ keys: CrashKeys) {}
-            func recordNonFatal(_ error: DomainError) {}
         }
 
         private struct PreviewStudioClock: AppClock {

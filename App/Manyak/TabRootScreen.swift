@@ -162,10 +162,7 @@ extension TabRootScreen {
         return StudioStore(
             lists: services.studioLists,
             progress: services.creationProgress,
-            options: StudioOptionServices(
-                deletion: StoryDeletionAPI(client: services.authorizedClient),
-                reports: services.reportSubmitter
-            ),
+            options: StudioOptionServices(deletion: StoryDeletionAPI(client: services.authorizedClient)),
             analytics: services.analytics,
             clock: services.clock,
             tutorial: services.createTutorial

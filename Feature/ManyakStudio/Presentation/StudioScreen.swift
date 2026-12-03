@@ -1,6 +1,5 @@
 import ManyakCommon
 import ManyakDesignSystem
-import ManyakReport
 import Observation
 import SwiftUI
 
@@ -185,11 +184,7 @@ private struct StudioCardOverlays: ViewModifier {
             .onChange(of: state.pendingDelete, initial: true) { _, card in
                 if let card { confirmation = StudioDeleteConfirmation(card) }
             }
-            .storyReportSheet(state.report) { store.send(.card(.report($0))) }
-            .manyakOnExternalEntry {
-                store.send(.card(.cancelDelete))
-                store.send(.card(.report(.dismissForExternalEntry)))
-            }
+            .manyakOnExternalEntry { store.send(.card(.cancelDelete)) }
             #if DEBUG
                 .modifier(StudioDebugOptions(store: store, optionsTarget: $optionsTarget))
             #endif
@@ -197,7 +192,7 @@ private struct StudioCardOverlays: ViewModifier {
 }
 
 #if DEBUG
-    /// `-studioOptions <sheet|delete|deleting|report>`는 목록을 받은 뒤 `-studioOptionsCard <story|draft|pending|rejected>`
+    /// `-studioOptions <sheet|delete|deleting>`는 목록을 받은 뒤 `-studioOptionsCard <story|draft|pending|rejected>`
     /// (기본 story) 카드의 옵션 시트를 열거나 옵션 항목을 누른 뒤의 화면을 엽니다.
     /// `deleting`은 실제 삭제 요청을 보내므로 가짜 의존을 쓰는 `-debugPreview`에서만 받습니다.
     private struct StudioDebugOptions: ViewModifier {
@@ -220,7 +215,6 @@ private struct StudioCardOverlays: ViewModifier {
                 case "delete": store.send(.card(.choose(card, .delete)))
                 case "deleting" where defaults.string(forKey: "debugPreview") != nil:
                     store.send(.card(.confirmDelete(card)))
-                case "report": store.send(.card(.choose(card, .report)))
                 default: break
                 }
             }

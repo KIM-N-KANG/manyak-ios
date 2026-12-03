@@ -1,6 +1,5 @@
 import ManyakCommon
 import ManyakDesignSystem
-import ManyakReport
 
 /// 옵션을 여는 제작 카드입니다. 완성 요청 카드에는 옵션이 없습니다.
 public enum StudioCard: Equatable, Sendable, Identifiable {
@@ -41,19 +40,18 @@ public enum StudioCard: Equatable, Sendable, Identifiable {
         return false
     }
 
-    /// 카드 종류와 상태별 항목입니다. 수정하기, 신고하기, 삭제 순이고 삭제는 맨 아래입니다.
+    /// 카드 종류와 상태별 항목입니다. 수정하기, 삭제 순이고 삭제는 맨 아래입니다. 모두 내 카드라 신고하기를 두지 않습니다.
     var options: [StudioCardOption] {
         switch self {
         case .draft: [.delete]
         case .submission(let submission): submission.status == .pending ? [.delete] : [.edit, .delete]
-        case .story: [.edit, .report, .delete]
+        case .story: [.edit, .delete]
         }
     }
 
     func label(for option: StudioCardOption) -> String {
         switch option {
         case .edit: StudioText.editStory
-        case .report: StoryReportLabels.action
         case .delete: isPendingSubmission ? StudioText.submissionCancel : StudioText.delete
         }
     }
@@ -76,14 +74,12 @@ public enum StudioCard: Equatable, Sendable, Identifiable {
 /// 카드 옵션 시트와 밀어서 나오는 동작의 항목입니다.
 public enum StudioCardOption: Hashable, Sendable {
     case edit
-    case report
     /// 삭제하기, 검토 중 제출본은 등록 취소입니다.
     case delete
 
     var icon: ManyakIcon {
         switch self {
         case .edit: .edit
-        case .report: .alertTriangle
         case .delete: .delete
         }
     }

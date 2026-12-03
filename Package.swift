@@ -140,7 +140,7 @@ let package = Package(
         ),
         .target(
             name: "ManyakStudio",
-            dependencies: base + ["ManyakReport"],
+            dependencies: base,
             path: "Feature/ManyakStudio",
             resources: [.process("Resources")]
         ),

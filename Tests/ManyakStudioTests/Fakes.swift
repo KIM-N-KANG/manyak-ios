@@ -2,7 +2,6 @@ import Foundation
 import ManyakAnalytics
 import ManyakCommon
 import ManyakNetwork
-import ManyakReport
 import ManyakTesting
 import Synchronization
 
@@ -145,28 +144,9 @@ final class FakeStoryDeletion: StoryDeletion {
     }
 }
 
-final class FakeStoryReports: StoryReporting {
-    func report(_ submission: StoryReportSubmission) async throws(CancellationError) -> DomainResult<Void> {
-        .success(())
-    }
-}
-
-struct NoCrashes: CrashReporting {
-    func setCrashKeys(_ keys: CrashKeys) {}
-    func recordNonFatal(_ error: DomainError) {}
-}
-
 @MainActor
 func studioOptions(deletion: FakeStoryDeletion = FakeStoryDeletion()) -> StudioOptionServices {
-    StudioOptionServices(
-        deletion: deletion,
-        reports: StoryReportSubmitter(
-            reports: FakeStoryReports(),
-            analytics: AnalyticsLog(),
-            crashes: NoCrashes(),
-            showToast: { _ in }
-        )
-    )
+    StudioOptionServices(deletion: deletion)
 }
 
 @MainActor
