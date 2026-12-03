@@ -1,7 +1,7 @@
 import Foundation
 import ManyakCommon
 
-/// 자르기 덮개에 띄울 이미지입니다.
+/// 자르기 시트에 띄울 이미지입니다.
 public struct GeneralCropRequest: Equatable, Identifiable, Sendable {
     let slot: GeneralImageSlot
     let source: GeneralImageSource

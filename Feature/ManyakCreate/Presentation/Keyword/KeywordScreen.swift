@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 간편 제작의 키워드 단계입니다. 장르, 주인공(나), 주변 인물 세 탭에서 키워드를 고르고 스토리라인 생성을 요청합니다.
 ///
-/// 헤더는 뒤로 버튼 없이 왼쪽 제목과 임시 저장, 닫기를 둡니다. 하단 버튼은 시스템 하단 막대에 두고 키보드가 열린 동안 숨깁니다.
+/// 헤더는 왼쪽에 닫기 동작의 뒤로 버튼과 제목, 오른쪽에 임시 저장을 둡니다. 하단 버튼은 시스템 하단 막대에 두고 키보드가 열린 동안 숨깁니다.
 public struct KeywordScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast

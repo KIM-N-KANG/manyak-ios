@@ -102,27 +102,22 @@ struct GeneralCollapsibleItem<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        let isExpanded = !context.state.isCollapsed(id)
-        VStack(alignment: .leading, spacing: 0) {
-            CollapsibleItemHeader(
-                title: title,
-                count: count,
-                isExpanded: isExpanded,
-                onToggle: { context.send(.toggleCollapse(id)) },
-                onDelete: removal.map { item in { context.send(.remove(item)) } },
-                isDeleteEnabled: context.isEnabled
-            )
+        CollapsibleItem(
+            title: title,
+            count: count,
+            isExpanded: !context.state.isCollapsed(id),
+            onToggle: { context.send(.toggleCollapse(id)) },
+            onDelete: removal.map { item in { context.send(.remove(item)) } },
+            isDeleteEnabled: context.isEnabled,
             // 탭 입력 전체에 두른 좌우 gutter(`GeneralCreateScreen`)만큼 늘립니다.
-            .padding(.horizontal, -theme.spacing.gutter)
-            if isExpanded {
+            headerBleed: theme.spacing.gutter,
+            content: {
                 VStack(alignment: .leading, spacing: theme.spacing.section) {
                     content
                 }
                 .padding(.vertical, theme.spacing.gutter)
-                .transition(.opacity.combined(with: .move(edge: .top)))
             }
-        }
-        .animation(theme.motion.expand, value: isExpanded)
+        )
         .id(id)
     }
 }
@@ -172,6 +167,7 @@ struct GeneralSupportingSection: View {
                 value: context.addButtonGap(after: form.supporting.last?.id, theme.spacing.gutter)
             )
         }
+        .collapsibleItemsAnimation(context.shownCollapsed(form.supporting.map(\.id)))
     }
 
     @ViewBuilder
@@ -301,6 +297,7 @@ struct GeneralStartSection: View {
                 value: context.addButtonGap(after: start.endings.last?.id, theme.spacing.gutter)
             )
         }
+        .collapsibleItemsAnimation(context.shownCollapsed(start.endings.map(\.id)))
     }
 
     @ViewBuilder
@@ -435,6 +432,7 @@ struct GeneralEventsSection: View {
             .padding(.top, context.addButtonGap(after: events.last?.id, theme.spacing.gutter))
             .animation(theme.motion.expand, value: context.addButtonGap(after: events.last?.id, theme.spacing.gutter))
         }
+        .collapsibleItemsAnimation(context.shownCollapsed(events.map(\.id)))
     }
 
     @ViewBuilder
