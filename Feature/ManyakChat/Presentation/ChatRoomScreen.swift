@@ -31,6 +31,8 @@ public struct ChatRoomScreen: View {
     @State private var isEditing = false
     /// 입력 수정 편집기에 초점이 있습니다.
     @State private var isEditorFocused = false
+    /// 방을 연 뒤 입력 영역의 글이나 칸이 바뀌었습니다.
+    @State private var hasEditedComposer = false
     /// 늘 때마다 입력칸의 초점을 뺍니다.
     @State private var endEditingRequest = 0
     /// 실패를 알릴 때마다 늘려 햅틱을 줍니다.
@@ -396,8 +398,10 @@ public struct ChatRoomScreen: View {
                     } else {
                         headerHidden.toggle()
                     }
-                }
+                },
+                hasEditedComposer: hasEditedComposer
             )
+            .onChange(of: state.composer) { hasEditedComposer = true }
             .safeAreaBar(edge: .bottom, spacing: 0) {
                 ChatComposer(
                     draft: state.composer,
