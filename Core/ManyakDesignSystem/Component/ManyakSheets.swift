@@ -116,7 +116,7 @@ private struct SheetContent: ViewModifier {
                     .toolbar {
                         if let onClose {
                             ToolbarItem(placement: .cancellationAction) {
-                                // 라벨과 접근성 이름은 시스템이 줍니다. tint를 주지 않으면 앱 강조색으로 칠해집니다.
+                                // 라벨과 접근성 이름은 시스템이 줍니다. 다크의 AccentColor는 글자색보다 어두우므로 막대의 다른 아이콘과 같은 text 색을 직접 줍니다.
                                 Button(role: .close, action: onClose)
                                     .tint(theme.colors.text)
                                     .disabled(isLocked)
