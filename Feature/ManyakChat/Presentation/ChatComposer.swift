@@ -59,9 +59,7 @@ struct ChatComposer: View {
             guard appliedRevision != revision else { return }
             appliedRevision = revision
             blockTexts = Dictionary(uniqueKeysWithValues: draft.blocks.map { ($0.id, $0.text) })
-            plainText = draft.plainText
-            // 선택 범위는 바꾸기 전 글자 기준이라 버립니다.
-            plainSelection = nil
+            replacePlainText(draft.plainText)
         }
         .onChange(of: draft.blocks.map(\.id)) { _, ids in
             // 지운 칸의 글자를 남기지 않습니다.
@@ -77,6 +75,17 @@ struct ChatComposer: View {
                 guard UserDefaults.standard.bool(forKey: "debugChatFocus") else { return }
                 try? await Task.sleep(for: .seconds(1))
                 focus = draft.mode == .plain ? .plain : draft.blocks.first.map { .block($0.id) }
+                // `-debugChatSituation <글자>`는 일반 입력에 그 글자를 넣고 가운데에 커서를 둔 뒤(빈 글자면 커서를
+                // 두지 않음) 상황 추가를 누른 상태를 만듭니다.
+                guard draft.mode == .plain, let sample = UserDefaults.standard.string(forKey: "debugChatSituation")
+                else { return }
+                plainText = sample
+                onIntent(.editPlain(sample))
+                try? await Task.sleep(for: .milliseconds(500))
+                let middle = sample.index(sample.startIndex, offsetBy: sample.count / 2)
+                if !sample.isEmpty { plainSelection = TextSelection(insertionPoint: middle) }
+                try? await Task.sleep(for: .milliseconds(500))
+                insertSituation()
             }
         #endif
     }
@@ -235,25 +244,32 @@ struct ChatComposer: View {
         .lockedTapTarget(isLocked) { onIntent(.lockedInputTapped) }
     }
 
+    /// 입력칸 글자를 통째로 바꿉니다. 선택은 바꾸기 전 글자 기준이라 새 글자 끝으로 옮깁니다. 글자를 바꾸는 같은 갱신에
+    /// 선택을 비우면(`nil`) 입력칸이 그 뒤 코드로 준 선택을 따르지 않아 상황 추가의 커서가 끝에 남습니다.
+    private func replacePlainText(_ text: String) {
+        plainText = text
+        plainSelection = TextSelection(insertionPoint: text.endIndex)
+    }
+
     /// 일반 입력칸이 자랄 수 있는 줄 수입니다. 최대 높이를 본문 글자 한 줄 높이로 나눠 잡고 넘치면 칸 안에서 스크롤합니다.
     private var plainMaxLines: Int {
         max(1, Int(maxInputHeight / theme.typography.bodyMedium.lineHeight))
     }
 
-    /// 선택한 글자를 `*...*`로 감쌉니다. 선택이 없으면 커서 자리에 빈 표기를 넣고 그 사이에 커서를 둡니다.
+    /// 선택한 글자를 `*...*`로 감싸고 감싼 글자를 다시 선택합니다. 선택이 없으면 커서 자리에, 커서를 둔 적이 없으면
+    /// 끝에 빈 표기를 넣고 그 사이에 커서를 둡니다. 초점이 없었으면 입력칸에 초점을 줘 바로 이어 쓰게 합니다.
     private func insertSituation() {
-        var range = plainText.endIndex..<plainText.endIndex
-        // 선택 범위가 지금 글자 밖이면(바꾸기 전 글자 기준) 끝에 넣습니다.
-        if case .selection(let selected) = plainSelection?.indices,
-            selected.lowerBound >= plainText.startIndex, selected.upperBound <= plainText.endIndex
-        {
-            range = selected
-        }
-        let inserted = ChatEmphasisInsertion.wrap(plainText, range: range)
+        let inserted = ChatEmphasisInsertion.wrap(plainText, selection: plainSelection)
         plainText = inserted.text
-        plainSelection = TextSelection(range: inserted.selection)
+        focus = .plain
         onIntent(.editPlain(inserted.text))
         onIntent(.situationInserted)
+        // 글자와 선택을 한 번에 바꾸면 입력칸이 새 글자를 받으며 커서를 끝으로 옮겨 선택이 먹지 않습니다.
+        // 새 글자가 입력칸에 들어간 다음 차례에 선택을 줍니다.
+        Task { @MainActor in
+            guard plainText == inserted.text else { return }
+            plainSelection = TextSelection(range: inserted.selection)
+        }
     }
 
     // MARK: 도구 줄
@@ -367,19 +383,6 @@ struct ChatComposer: View {
 enum ChatComposerFocus: Hashable {
     case block(Int)
     case plain
-}
-
-/// 일반 입력의 상황 추가입니다.
-enum ChatEmphasisInsertion {
-    /// 감싼 글자와 표기 안쪽을 가리키는 선택 범위입니다.
-    static func wrap(_ text: String, range: Range<String.Index>) -> (text: String, selection: Range<String.Index>) {
-        let lower = text.unicodeScalars.distance(from: text.startIndex, to: range.lowerBound)
-        let selected = String(text[range])
-        let result = String(text[..<range.lowerBound]) + "*" + selected + "*" + String(text[range.upperBound...])
-        let start = result.unicodeScalars.index(result.startIndex, offsetBy: lower + 1)
-        let end = result.unicodeScalars.index(start, offsetBy: selected.unicodeScalars.count)
-        return (result, start..<end)
-    }
 }
 
 /// 입력칸입니다. 안내 문구는 큰 글자에서도 잘리지 않게 입력칸 뒤에 여러 줄로 따로 그립니다.
