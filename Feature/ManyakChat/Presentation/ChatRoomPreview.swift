@@ -356,17 +356,31 @@
             let pieces = (0..<max(1, tokens)).map { index in
                 (index == 0 ? "" : index.isMultiple(of: 5) ? "\n\n" : " ") + "어둠 속에서 무언가 움직였다."
             }
-            // 이미지는 세 번째 조각 뒤에 도착하고, 확정 본문에는 같은 자리에 저장 마커로 남습니다.
-            let imageAfter = images && pieces.count > 3 ? 3 : nil
-            for (index, piece) in pieces.enumerated() {
+            // 이미지는 `-chatPreviewImageAfter`번째(기본 3) 조각 뒤에 도착하고, 확정 본문에는 같은 자리에 저장 마커로
+            // 남습니다. 진행 조각은 서버처럼 마커 줄만 이미지 이벤트로 바뀌어 앞뒤 빈 줄과 이름 라벨이 글자 조각으로 옵니다.
+            let defaults = UserDefaults.standard
+            let after =
+                defaults.object(forKey: "chatPreviewImageAfter") == nil
+                ? 3 : max(0, defaults.integer(forKey: "chatPreviewImageAfter"))
+            let imageAfter = images && pieces.count > after ? after : nil
+            // `-chatPreviewFirstTokenDelay <밀리초>`는 첫 조각 전 대기 모양을 그만큼 보입니다.
+            let firstDelay = defaults.integer(forKey: "chatPreviewFirstTokenDelay")
+            func wait(_ milliseconds: Int) async throws(CancellationError) {
                 do {
-                    try await Task.sleep(for: .milliseconds(150))
+                    try await Task.sleep(for: .milliseconds(milliseconds))
                 } catch {
                     throw CancellationError()
                 }
-                await onEvent(.token(piece))
-                if index + 1 == imageAfter {
+            }
+            for (index, piece) in pieces.enumerated() {
+                try await wait(index == 0 ? max(150, firstDelay) : 150)
+                if index == imageAfter {
+                    if index > 0 { await onEvent(.token("\n\n")) }
                     await onEvent(.characterImage(name: "차민재", url: PreviewRoom.streamedImage))
+                    try await wait(150)
+                    await onEvent(.token("\n\n차민재: " + piece.trimmingCharacters(in: .whitespacesAndNewlines)))
+                } else {
+                    await onEvent(.token(piece))
                 }
             }
             if fails { return .failed }
@@ -374,7 +388,7 @@
             if let imageAfter {
                 let head = pieces.prefix(imageAfter).joined()
                 let tail = pieces.dropFirst(imageAfter).joined().trimmingCharacters(in: .whitespacesAndNewlines)
-                output = head + "\n\n[[\(PreviewRoom.streamedImage)]]\n\n차민재: " + tail
+                output = (head.isEmpty ? "" : head + "\n\n") + "[[\(PreviewRoom.streamedImage)]]\n\n차민재: " + tail
             }
             if let regenerating {
                 room.replace(turnId: regenerating, aiOutput: output)
@@ -397,7 +411,8 @@
         func setInputMode(_ mode: ChatInputMode) {}
         var choicesEnabled: Bool { true }
         func setChoicesEnabled(_ enabled: Bool) {}
-        var realtimeImageEnabled: Bool { false }
+        /// `-chatPreviewRealtimeImage YES`면 실시간 이미지를 켠 기기로 엽니다. 응답 대기가 4:3 장면 자리 모양입니다.
+        var realtimeImageEnabled: Bool { UserDefaults.standard.bool(forKey: "chatPreviewRealtimeImage") }
         func setRealtimeImageEnabled(_ enabled: Bool) {}
         private let completedTurns = Mutex(1)
         func recordCompletedTurn() -> Int? {

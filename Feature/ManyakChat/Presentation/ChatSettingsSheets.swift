@@ -126,7 +126,7 @@ struct ChatSettingsSheetContent: View {
                         ChatCostBadge(item: imageCost)
                     }
                 }
-                .anchorPreference(key: ImageRowBounds.self, value: .bounds) { $0 }
+                .anchorPreference(key: ImageGuideBounds.self, value: .bounds) { ImageGuideBounds.Value(row: $0) }
                 .id(Self.imageRowID)
                 Divider()
                 ChatSettingRow(
@@ -147,11 +147,11 @@ struct ChatSettingsSheetContent: View {
             }
             .accessibilityHidden(isImageGuidePresented)
         }
-        .overlayPreferenceValue(ImageRowBounds.self) { anchor in
+        .overlayPreferenceValue(ImageGuideBounds.self) { bounds in
             GeometryReader { proxy in
-                if isImageGuidePresented, let anchor {
+                if isImageGuidePresented, let row = bounds.row {
                     guide(
-                        row: proxy[anchor],
+                        highlight: highlight(row: row, boxes: bounds.boxes, in: proxy),
                         in: proxy.size,
                         visible: proxy.bounds(of: .scrollView(axis: .vertical))
                     )
@@ -170,23 +170,37 @@ struct ChatSettingsSheetContent: View {
         }
     }
 
-    /// 덮개는 내용 바깥 여백까지 덮고 시트의 스크롤 영역이 자릅니다. 강조는 시트 좌우에서 compact만큼 안쪽입니다.
-    /// `visible`은 시트 스크롤 영역에서 지금 보이는 범위입니다. 카드는 그 아래 끝을 넘지 않고 넘치는 글만 카드 안에서 스크롤합니다.
-    private func guide(row: CGRect, in size: CGSize, visible: CGRect?) -> some View {
-        let gutter = theme.spacing.sheetGutter
-        let highlight = CGRect(
-            x: row.minX - gutter + theme.spacing.compact,
-            y: row.minY - theme.spacing.inline,
-            width: row.width + (gutter - theme.spacing.compact) * 2,
-            height: row.height + theme.spacing.inline * 2
+    /// 강조는 실시간 이미지 행이 차지한 묶음 상자 칸 그대로입니다. 가로는 행을 담은 상자의 양 끝, 세로는 행의 위아래 끝이고
+    /// 상자 끝에 닿은 모서리만 상자와 같게 둥급니다. 둘 다 그려진 자리에서 재므로 글자 크기나 기기 폭이 바뀌어도 어긋나지 않습니다.
+    private func highlight(
+        row anchor: Anchor<CGRect>,
+        boxes: [Anchor<CGRect>],
+        in proxy: GeometryProxy
+    ) -> ChatGuideHighlight {
+        let row = proxy[anchor]
+        let box = boxes.map { proxy[$0] }.first { $0.contains(CGPoint(x: row.midX, y: row.midY)) } ?? row
+        let radius = theme.shapes.card.cornerSize.width
+        let rect = CGRect(x: box.minX, y: row.minY, width: box.width, height: row.height)
+        return ChatGuideHighlight(
+            rect: rect,
+            radii: RectangleCornerRadii(
+                topLeading: abs(rect.minY - box.minY) < 1 ? radius : 0,
+                bottomLeading: abs(rect.maxY - box.maxY) < 1 ? radius : 0,
+                bottomTrailing: abs(rect.maxY - box.maxY) < 1 ? radius : 0,
+                topTrailing: abs(rect.minY - box.minY) < 1 ? radius : 0
+            )
         )
+    }
+
+    /// 덮개는 내용 바깥 여백까지 덮고 시트의 스크롤 영역이 자릅니다.
+    /// `visible`은 시트 스크롤 영역에서 지금 보이는 범위입니다. 카드는 그 아래 끝을 넘지 않고 넘치는 글만 카드 안에서 스크롤합니다.
+    private func guide(highlight hole: ChatGuideHighlight, in size: CGSize, visible: CGRect?) -> some View {
+        let gutter = theme.spacing.sheetGutter
+        let highlight = hole.rect
         let cover = Path { path in
             // 위아래로 내용 높이만큼 넉넉히 넓혀 아래 여백과 스크롤 영역 끝까지 덮습니다.
             path.addRect(CGRect(origin: .zero, size: size).insetBy(dx: -gutter, dy: -size.height))
-            path.addRoundedRect(
-                in: highlight,
-                cornerSize: CGSize(width: theme.spacing.component, height: theme.spacing.component)
-            )
+            path.addPath(UnevenRoundedRectangle(cornerRadii: hole.radii).path(in: highlight))
         }
         return ZStack(alignment: .topLeading) {
             cover
@@ -223,12 +237,25 @@ struct ChatSettingsSheetContent: View {
     }
 }
 
-/// 실시간 이미지 행의 자리입니다. 안내가 이 자리를 뚫고 바로 아래에 카드를 둡니다.
-private struct ImageRowBounds: PreferenceKey {
-    static let defaultValue: Anchor<CGRect>? = nil
+/// 안내가 뚫는 자리와 모서리입니다.
+private struct ChatGuideHighlight {
+    let rect: CGRect
+    let radii: RectangleCornerRadii
+}
 
-    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
-        value = value ?? nextValue()
+/// 실시간 이미지 행과 설정 묶음 상자들의 자리입니다. 안내가 행을 담은 상자 칸을 뚫고 바로 아래에 카드를 둡니다.
+private struct ImageGuideBounds: PreferenceKey {
+    struct Value {
+        var row: Anchor<CGRect>?
+        var boxes: [Anchor<CGRect>] = []
+    }
+
+    static let defaultValue = Value()
+
+    static func reduce(value: inout Value, nextValue: () -> Value) {
+        let next = nextValue()
+        value.row = value.row ?? next.row
+        value.boxes += next.boxes
     }
 }
 
@@ -332,6 +359,8 @@ private struct ChatSettingsGroup<Content: View>: View {
                 .padding(.horizontal, theme.spacing.controlHorizontal)
                 // 시트 바탕이 surfaceRaised라 상자는 채팅 시작 시트의 카드처럼 한 단계 진한 색으로 둡니다.
                 .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.card)
+                // 안의 행이 알린 자리를 지우지 않도록 덧붙입니다.
+                .transformAnchorPreference(key: ImageGuideBounds.self, value: .bounds) { $0.boxes.append($1) }
         }
     }
 }
