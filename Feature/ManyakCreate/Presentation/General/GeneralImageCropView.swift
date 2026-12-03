@@ -1,8 +1,9 @@
 import ManyakDesignSystem
 import SwiftUI
 
-/// 이미지 자르기 덮개입니다. 검은 판 위 고정 비율 창(표지 3:4, 인물 4:3)에 이미지를 끌어 옮기고 핀치나 슬라이더로
+/// 이미지 자르기 시트입니다. 검은 판 위 고정 비율 창(표지 3:4, 인물 4:3)에 이미지를 끌어 옮기고 핀치나 슬라이더로
 /// 확대해 맞춥니다. 창 밖은 어둡게 덮고, 창 안이 비지 않도록 이동과 확대를 이미지 안으로 제한합니다.
+/// 판은 시트 폭 끝까지 닿고 확대 슬라이더는 시트 여백 안에 둡니다.
 struct GeneralImageCropView: View {
     @Environment(\.manyakTheme) private var theme
     let request: GeneralCropRequest
@@ -26,38 +27,25 @@ struct GeneralImageCropView: View {
     private var imageSize: CGSize { request.source.pixelSize }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: theme.spacing.section) {
-                GeometryReader { geometry in
-                    board(in: geometry.size)
-                }
-                zoomSlider
-                    .padding(.horizontal, theme.spacing.gutter)
-                    .padding(.bottom, theme.spacing.gutter)
+        VStack(spacing: theme.spacing.section) {
+            GeometryReader { geometry in
+                board(in: geometry.size)
             }
-            .background(theme.colors.imageViewerScrim)
-            .navigationTitle(CreateText.text("general_image_crop_title"))
-            .navigationBarTitleDisplayMode(.inline)
-            // 하위 화면 헤더처럼 제목을 닫기 버튼 옆 왼쪽에 둡니다. 첫 화면이라 이 역할이 그리는 빈 뒤로 버튼은 숨깁니다.
-            .toolbarRole(.editor)
-            .navigationBarBackButtonHidden(true)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    ManyakToolbarButton(
-                        .close,
-                        accessibilityName: CreateText.text("general_image_close"),
-                        action: onCancel
-                    )
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    ManyakToolbarTextButton(CreateText.text("general_image_crop_apply")) {
-                        onApply(cropRect)
-                    }
-                }
-            }
+            zoomSlider
+                .padding(.horizontal, theme.spacing.sheetGutter)
         }
-        // 사진을 다루는 검은 판이라 앱 모양 설정과 관계없이 어두운 모양으로 둡니다.
-        .environment(\.colorScheme, .dark)
+        .padding(.bottom, theme.spacing.gutter)
+        // 끌기로 이미지를 옮기므로 시트를 끌어내려 닫지 않고 닫기와 자르기 버튼으로만 닫습니다.
+        .manyakSheetContent(
+            title: CreateText.text("general_image_crop_title"),
+            isDismissible: false,
+            ownsScrolling: true,
+            confirmation: ManyakSheetConfirmation(CreateText.text("general_image_crop_apply")) {
+                onApply(cropRect)
+            },
+            onClose: onCancel
+        )
+        .presentationDetents([.large])
     }
 
     private var cropRect: CGRect {
@@ -100,6 +88,7 @@ struct GeneralImageCropView: View {
                 .position(boardCenter)
         }
         .frame(width: size.width, height: size.height)
+        .background(theme.colors.imageViewerScrim)
         .clipped()
         .contentShape(Rectangle())
         .gesture(drag(scale: scale).simultaneously(with: magnify))
@@ -137,10 +126,10 @@ struct GeneralImageCropView: View {
         HStack(spacing: theme.spacing.compact) {
             Text(CreateText.text("general_image_zoom"))
                 .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(theme.colors.textOnImage)
+                .foregroundStyle(theme.colors.text)
                 .accessibilityHidden(true)
             Slider(value: Binding(get: { zoom }, set: setZoom), in: 1...GeneralCropGeometry.maxZoom)
-                .tint(theme.colors.textOnImage)
+                .tint(theme.colors.text)
                 .accessibilityLabel(CreateText.text("general_image_zoom"))
         }
     }

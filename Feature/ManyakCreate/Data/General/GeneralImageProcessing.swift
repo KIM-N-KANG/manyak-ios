@@ -3,7 +3,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// 사진 선택기에서 받아 방향을 반영해 줄여 둔 이미지입니다. 자르기 덮개가 그리고 자를 때 씁니다.
+/// 사진 선택기에서 받아 방향을 반영해 줄여 둔 이미지입니다. 자르기 시트가 그리고 자를 때 씁니다.
 public struct GeneralImageSource: Sendable {
     let id = UUID()
     let image: CGImage

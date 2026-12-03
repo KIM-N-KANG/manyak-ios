@@ -83,7 +83,7 @@ public struct GeneralCreateScreen: View {
         ) {
             store.send(.confirmRemoval)
         }
-        .fullScreenCover(
+        .sheet(
             item: Binding(get: { store.state.cropping }, set: { if $0 == nil { store.send(.cancelCrop) } })
         ) { request in
             GeneralImageCropView(
