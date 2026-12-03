@@ -49,26 +49,42 @@ public struct ManyakToolbarButton: View {
     }
 }
 
-/// 시스템 뒤로 버튼을 숨긴 화면이 대신 두는 뒤로 버튼입니다. `ToolbarItem(placement: .topBarLeading)` 안에만 둡니다.
+/// 시스템 뒤로 버튼을 숨긴 화면이 대신 두는 왼쪽 버튼입니다. `ToolbarItem(placement: .topBarLeading)` 안에만 둡니다.
 ///
-/// 떠나기 전에 확인을 받아야 하는 화면은 시스템 뒤로 버튼의 누르기를 가로챌 수 없어 이 버튼으로 바꿉니다. 시스템 뒤로 버튼과
-/// 같은 SF Symbols 꺾쇠와 굵기를 쓰고 바탕과 터치 영역은 시스템이 줍니다.
+/// 떠나기 전에 확인을 받아야 하는 화면은 시스템 뒤로 버튼의 누르기를 가로챌 수 없어 이 버튼으로 바꿉니다. 바탕과 터치 영역은
+/// 시스템이 줍니다.
 public struct ManyakToolbarBackButton: View {
+    /// 버튼이 떠나는 범위입니다.
+    public enum Kind: Sendable {
+        /// 한 화면만 돌아갑니다. 시스템 뒤로 버튼과 같은 SF Symbols 꺾쇠와 굵기입니다.
+        case back
+        /// 여러 화면에 걸친 흐름 전체를 닫습니다. 시스템 닫기 버튼(`Button(role: .close)`)의 X입니다.
+        case close
+    }
+
+    private let kind: Kind
     private let accessibilityName: String
     private let action: () -> Void
 
     /// - Parameter accessibilityName: VoiceOver가 읽는 이름입니다. 문구는 쓰는 도메인이 정합니다.
-    public init(accessibilityName: String, action: @escaping () -> Void) {
+    public init(_ kind: Kind = .back, accessibilityName: String, action: @escaping () -> Void) {
+        self.kind = kind
         self.accessibilityName = accessibilityName
         self.action = action
     }
 
     public var body: some View {
-        Button(action: action) {
-            Image(systemName: "chevron.backward")
-                .fontWeight(.semibold)
+        switch kind {
+        case .back:
+            Button(action: action) {
+                Image(systemName: "chevron.backward")
+                    .fontWeight(.semibold)
+            }
+            .accessibilityLabel(accessibilityName)
+        case .close:
+            Button(role: .close, action: action)
+                .accessibilityLabel(accessibilityName)
         }
-        .accessibilityLabel(accessibilityName)
     }
 }
 

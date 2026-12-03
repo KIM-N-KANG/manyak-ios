@@ -354,7 +354,7 @@ struct SupportingCharacterList: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(state.supporting.enumerated()), id: \.element.id) { index, item in
                 section(index: index, item: item)
-                    .id(item.id)
+                    .manyakFormRevealTarget(item.id)
             }
             if state.supporting.isEmpty {
                 Text(CreateText.text("create_supporting_empty_description"))
@@ -374,6 +374,8 @@ struct SupportingCharacterList: View {
             .animation(theme.motion.expand, value: addButtonGap)
         }
         .collapsibleItemsAnimation(state.collapsed)
+        // 인물을 더하면 새 인물이 가렸을 때만 보이게 스크롤합니다.
+        .manyakFormRevealsAddedItem(state.supporting.map(\.id))
     }
 
     /// 펼친 마지막 입력은 아래 여백을 이미 깔고 있어 빈 안내나 접힌 머리 줄 뒤에만 간격을 둡니다.

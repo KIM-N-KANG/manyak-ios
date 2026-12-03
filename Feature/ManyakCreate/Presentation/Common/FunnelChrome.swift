@@ -1,32 +1,49 @@
 import ManyakDesignSystem
 import SwiftUI
 
-/// 간편 제작 세 단계의 진행 표시입니다. 지난 단계, 지금 단계, 남은 단계를 막대 색으로 구분하고 한 요소로 읽힙니다.
+/// 간편 제작 세 단계의 진행 표시입니다. VoiceOver는 단계 이름과 "3단계 중 1단계"로 읽습니다.
+///
+/// 처음 나타날 때 앞 단계 위치에서 지금 단계로 채워져, 화면을 넘길 때 진행이 이어지는 것처럼 보입니다.
 struct FunnelStepIndicator: View {
     static let stepCount = 3
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hasAppeared = false
 
     let current: Int
     let stepName: String
 
     var body: some View {
-        HStack(spacing: theme.spacing.component) {
-            ForEach(0..<Self.stepCount, id: \.self) { index in
-                Capsule()
-                    .fill(color(index))
-                    .frame(height: theme.sizes.stepIndicatorHeight)
+        let shown = hasAppeared || reduceMotion ? current : max(current - 1, 0)
+        indicator(shown)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(stepName)
+            .accessibilityValue(CreateText.format("create_step_progress_value", current + 1, Self.stepCount))
+            .task {
+                guard !hasAppeared else { return }
+                // 화면을 쌓는 전환이 끝날 즈음 채웁니다.
+                try? await Task.sleep(for: .milliseconds(theme.motion.elementEnterMillis))
+                withAnimation(theme.motion.expand) { hasAppeared = true }
             }
-        }
-        .padding(.horizontal, theme.spacing.gutter)
-        .padding(.bottom, theme.spacing.gutter)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(CreateText.format("create_step_progress", stepName, current + 1, Self.stepCount))
     }
 
-    private func color(_ index: Int) -> Color {
-        if index < current { return theme.colors.textDisabled }
-        if index == current { return theme.colors.stepIndicatorActive }
-        return theme.colors.border
+    /// 시스템 선형 진행 표시입니다. 주요 버튼만 브랜드 초록이라 채움은 글자색입니다.
+    private func indicator(_ shown: Int) -> some View {
+        ProgressView(value: Double(shown + 1), total: Double(Self.stepCount))
+            .progressViewStyle(.linear)
+            .tint(theme.colors.text)
+            .padding(.horizontal, theme.spacing.gutter)
+            .padding(.vertical, theme.spacing.compact)
+    }
+}
+
+extension View {
+    /// 제작 화면에서 헤더 아래에 고정하는 줄(단계 표시, 세그먼트)입니다. 시스템 상단 막대(`safeAreaBar`)라 다른 화면의
+    /// 헤더처럼 스크롤한 내용이 헤더와 이 줄 뒤에서 옅게 사라집니다. 스크롤 영역에 붙입니다.
+    func funnelHeaderBar(@ViewBuilder _ bar: () -> some View) -> some View {
+        safeAreaBar(edge: .top, spacing: 0) {
+            VStack(spacing: 0, content: bar)
+        }
     }
 }
 
@@ -38,11 +55,11 @@ struct FunnelDraftSave {
 }
 
 extension View {
-    /// 제작과 수정 화면의 시스템 내비게이션 바입니다. 왼쪽에 뒤로 버튼과 제목, 오른쪽에 임시 저장을 둡니다.
+    /// 제작과 수정 화면의 시스템 내비게이션 바입니다. 왼쪽에 닫기 버튼과 제목, 오른쪽에 임시 저장을 둡니다.
     /// 임시 저장이 없는 화면(재제출, 수정)은 오른쪽을 비웁니다. 버튼의 바탕과 터치 영역은 시스템이 줍니다.
     ///
-    /// 뒤로 버튼은 다른 화면의 시스템 뒤로 버튼과 같은 자리와 모양이지만 누르면 `onClose`로 이탈 확인을 거쳐 제작을
-    /// 닫습니다. 시스템 뒤로 버튼은 누르기를 가로챌 수 없어 숨깁니다.
+    /// 닫기 버튼은 시스템 뒤로 버튼 자리에 두고 어느 단계에서 누르든 `onClose`로 이탈 확인을 거쳐 제작 전체를 닫습니다.
+    /// 한 화면 복귀가 아니라 X입니다. 시스템 뒤로 버튼은 누르기를 가로챌 수 없어 숨깁니다.
     func funnelNavigationBar(
         title: String,
         draftSave: FunnelDraftSave?,
@@ -52,7 +69,11 @@ extension View {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    ManyakToolbarBackButton(accessibilityName: CreateText.text("create_close_funnel"), action: onClose)
+                    ManyakToolbarBackButton(
+                        .close,
+                        accessibilityName: CreateText.text("create_close_funnel"),
+                        action: onClose
+                    )
                 }
                 createTitleItem(title)
                 if let draftSave {
@@ -181,7 +202,7 @@ struct FunnelFooter: View {
     }
 }
 
-/// 키워드 칩입니다. 상한에 닿으면 고르지 않은 칩을 흐리게 막습니다.
+/// 키워드 칩입니다. 고른 칩은 브랜드 색이고 상한에 닿으면 고르지 않은 칩을 흐리게 막습니다.
 /// 한 줄 칩은 캡슐이고, 폭을 채우는 칩(추가 정보 추천)은 문구를 여러 줄로 다 보이도록 둥근 사각형입니다.
 struct KeywordChip: View {
     @Environment(\.manyakTheme) private var theme
@@ -198,7 +219,6 @@ struct KeywordChip: View {
                 .manyakTextStyle(theme.typography.bodyMedium)
                 .lineLimit(fillsWidth ? nil : 1)
                 .multilineTextAlignment(.leading)
-                .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
         }
         .buttonStyle(.manyakChip(isSelected: isSelected, fillsWidth: fillsWidth))
         .disabled(!isEnabled)

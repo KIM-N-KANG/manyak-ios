@@ -3,6 +3,13 @@ import Foundation
 /// 스토리라인 생성 요청 하나입니다. 기기 기록 `generationCommand` 열과 서버 초안의 `generationRequest`가 같은 형식이고
 /// `POST stories/simple/storylines` 본문의 바탕입니다. 같은 실패 요청을 다시 보낼 때는 `requestId`를 유지합니다.
 public struct StorylineGenerationCommand: Equatable, Codable, Sendable {
+    /// 고른 장르, 인물 특징과 직접 입력 키워드를 모두 더한 수입니다.
+    public var keywordCount: Int {
+        let characters = [protagonist] + supportingCharacters
+        return genreTagIds.count + customGenreTags.count
+            + characters.reduce(0) { $0 + $1.featureTagIds.count + $1.customTags.count }
+    }
+
     public struct Character: Equatable, Codable, Sendable {
         /// 비운 이름은 `nil`이고 서버가 짓습니다.
         public var name: String?

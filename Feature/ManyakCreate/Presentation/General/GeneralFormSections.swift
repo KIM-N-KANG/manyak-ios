@@ -119,6 +119,7 @@ struct GeneralCollapsibleItem<Content: View>: View {
             }
         )
         .id(id)
+        .manyakFormRevealTarget(id)
     }
 }
 
@@ -168,6 +169,7 @@ struct GeneralSupportingSection: View {
             )
         }
         .collapsibleItemsAnimation(context.shownCollapsed(form.supporting.map(\.id)))
+        .manyakFormRevealsAddedItem(form.supporting.map(\.id))
     }
 
     @ViewBuilder
@@ -298,6 +300,7 @@ struct GeneralStartSection: View {
             )
         }
         .collapsibleItemsAnimation(context.shownCollapsed(start.endings.map(\.id)))
+        .manyakFormRevealsAddedItem(start.endings.map(\.id))
     }
 
     @ViewBuilder
@@ -365,7 +368,6 @@ private struct GeneralStartChips: View {
     private func chip(_ start: GeneralStartSetting, index: Int, isSelected: Bool) -> some View {
         let text = label(start, index: index)
         let hasError = context.state.errorStarts.contains(start.id)
-        let foreground = hasError && !isSelected ? theme.colors.textDanger : theme.colors.text
         return HStack(spacing: theme.spacing.inline) {
             Button {
                 context.send(.selectStart(start.id))
@@ -394,7 +396,6 @@ private struct GeneralStartChips: View {
                 .accessibilityLabel(CreateText.format("general_remove_named", text))
             }
         }
-        .foregroundStyle(foreground)
         .padding(.leading, theme.spacing.controlHorizontal)
         .padding(.trailing, index > 0 ? theme.spacing.compact : theme.spacing.controlHorizontal)
         .manyakChipSurface(isSelected: isSelected, hasError: hasError)
@@ -433,6 +434,7 @@ struct GeneralEventsSection: View {
             .animation(theme.motion.expand, value: context.addButtonGap(after: events.last?.id, theme.spacing.gutter))
         }
         .collapsibleItemsAnimation(context.shownCollapsed(events.map(\.id)))
+        .manyakFormRevealsAddedItem(events.map(\.id))
     }
 
     @ViewBuilder

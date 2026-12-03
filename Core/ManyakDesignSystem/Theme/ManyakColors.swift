@@ -131,7 +131,6 @@ public struct ManyakColors: Sendable {
     public let borderWarning: Color
     public let borderInformation: Color
     public let borderFocused: Color
-    public let stepIndicatorActive: Color
     public let progressIndicator: Color
     /// 카카오 로그인 버튼의 바탕과 글자. 제공자 지침이라 라이트와 다크가 같습니다.
     public let kakaoContainer: Color
@@ -197,7 +196,6 @@ extension ManyakColors {
         borderWarning: .token(Palette.amber700, Palette.amber400),
         borderInformation: .token(Palette.blue700, Palette.blue400),
         borderFocused: .token(Palette.green700, Palette.green400),
-        stepIndicatorActive: .token(Palette.gray300, Palette.gray650),
         progressIndicator: .token(Palette.gray400, Palette.gray400),
         kakaoContainer: .token(Palette.kakaoYellow, Palette.kakaoYellow),
         kakaoContent: .token(Palette.black, Palette.black, lightAlpha: 0xE6 / 255, darkAlpha: 0xE6 / 255),

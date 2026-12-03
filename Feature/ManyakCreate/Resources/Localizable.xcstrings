@@ -1288,13 +1288,13 @@
         }
       }
     },
-    "create_step_progress": {
+    "create_step_progress_value": {
       "extractionState": "manual",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 단계 (%2$ld/%3$ld)"
+            "value": "%2$ld단계 중 %1$ld단계"
           }
         }
       }
@@ -1519,13 +1519,13 @@
         }
       }
     },
-    "create_storyline_view_keywords": {
+    "create_storyline_view_keywords_count": {
       "extractionState": "manual",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "선택한 키워드 보기"
+            "value": "선택한 키워드 %ld개 보기"
           }
         }
       }
