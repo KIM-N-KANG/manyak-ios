@@ -102,12 +102,11 @@ struct GeneralBasicInfo: View {
         let row =
             dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.compact))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: theme.spacing.compact))
+            : AnyLayout(NameGenderRow(spacing: theme.spacing.compact))
         VStack(alignment: .leading, spacing: theme.spacing.compact) {
             KeywordSectionLabel(text: CreateText.text("general_basic_info"), isRequired: true)
             row {
                 GeneralTextInput(context: context, target: nameTarget, placeholder: placeholder, showsFrame: false)
-                    .layoutPriority(3)
                 CreateGenderSelect(
                     choices: CharacterGender.allCases.map { ManyakChoice(Optional($0), label: GeneralText.gender($0)) },
                     selection: character.gender,
@@ -118,7 +117,6 @@ struct GeneralBasicInfo: View {
                 ) { gender in
                     if let gender { context.send(.setGender(genderTarget, gender)) }
                 }
-                .layoutPriority(2)
                 .id(genderTarget)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -295,45 +293,6 @@ struct GeneralRatioField: View {
         .foregroundStyle(theme.colors.text)
         .fixedSize()
         .accessibilityHidden(true)
-    }
-}
-
-/// 반복 항목의 회색 머리 줄입니다. 이름 또는 순번, 순번/상한, 접기와 삭제를 둡니다.
-struct GeneralItemHeader: View {
-    @Environment(\.manyakTheme) private var theme
-    let title: String
-    let count: String
-    let isExpanded: Bool
-    let isEnabled: Bool
-    let onToggle: () -> Void
-    /// 지울 수 없는 항목이면 `nil`입니다.
-    let onDelete: (() -> Void)?
-
-    var body: some View {
-        HStack(spacing: theme.spacing.compact) {
-            Text(title)
-                .manyakTextStyle(theme.typography.labelLarge)
-                .foregroundStyle(theme.colors.text)
-                .lineLimit(1)
-                .accessibilityAddTraits(.isHeader)
-            Text(count)
-                .manyakTextStyle(theme.typography.labelSmall)
-                .foregroundStyle(theme.colors.textSubtle)
-            Spacer(minLength: 0)
-            SupportingHeaderButton(
-                label: CreateText.text(isExpanded ? "create_section_collapse" : "create_section_expand"),
-                icon: isExpanded ? .angleUp : .angleDown,
-                action: onToggle
-            )
-            if let onDelete {
-                SupportingHeaderButton(label: CreateText.text("create_supporting_delete"), icon: nil, action: onDelete)
-                    .disabled(!isEnabled)
-                    .accessibilityLabel(CreateText.format("general_remove_named", title))
-            }
-        }
-        .padding(.leading, theme.spacing.controlHorizontal)
-        .padding(.trailing, theme.spacing.inline)
-        .background(theme.colors.backgroundNeutral, in: theme.shapes.control)
     }
 }
 

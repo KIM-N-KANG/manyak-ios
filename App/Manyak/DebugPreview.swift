@@ -118,14 +118,10 @@
                     onOpenStory: { _ in },
                     onOpenSubmission: { _ in },
                     onEditStory: { _ in },
-                    onOpenHome: {}
+                    onOpenHome: {},
+                    notificationButton: { NotificationBellButton(hasUnread: false) {} }
                 )
                 .tabRootHeader(.studio)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        NotificationBellButton(hasUnread: false) {}
-                    }
-                }
             }
         }
     }

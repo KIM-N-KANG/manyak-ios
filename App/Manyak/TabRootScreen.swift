@@ -74,10 +74,15 @@ struct TabRootScreen: View {
                 onOpenStory: { navigator.push(.storyDetail(storyId: $0)) },
                 onOpenSubmission: { navigator.push(.generalResubmission(submissionId: $0)) },
                 onEditStory: { navigator.push(.storyEdit(storyId: $0)) },
-                onOpenHome: { navigator.switchTab(.home) }
+                onOpenHome: { navigator.switchTab(.home) },
+                // 만들기 버튼이 종 왼쪽에 오도록 제작 화면이 종을 자기 툴바 끝에 둡니다.
+                notificationButton: {
+                    NotificationBellButton(hasUnread: services.notificationUnread.hasUnread) {
+                        navigator.push(.notificationInbox)
+                    }
+                }
             )
             .tabRootHeader(.studio)
-            .tabRootTrailingBar(services: services, navigator: navigator, isSelected: isSelected)
         case .explore:
             ExploreScreen(
                 store: ExploreStore(pages: services.storyLists, analytics: services.analytics, clock: services.clock),
@@ -111,7 +116,8 @@ struct TabRootScreen: View {
 }
 
 extension View {
-    /// 마이를 뺀 탭 루트 헤더의 오른쪽 끝 종 버튼입니다. 누르면 이 탭 스택에 알림함을 쌓습니다.
+    /// 홈과 채팅 탭 루트 헤더의 오른쪽 끝 종 버튼입니다. 제작은 만들기 버튼 때문에 화면이 종을 직접 둡니다.
+    /// 누르면 이 탭 스택에 알림함을 쌓습니다.
     fileprivate func tabRootTrailingBar(services: AppServices, navigator: TabNavigator, isSelected: Bool) -> some View {
         tabRootTrailingBar(services: services, navigator: navigator, isSelected: isSelected) { EmptyView() }
     }

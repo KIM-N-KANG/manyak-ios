@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 이름 칸 옆의 성별 고르기입니다. 누르면 하나 고르기 시트를 열고 지금 값에 체크를 둡니다.
 ///
-/// 옆 이름 입력창과 같은 캡슐, 바탕과 경계이고 이름 칸이 먼저 폭을 가져가도 고른 값은 잘리지 않습니다.
+/// 옆 이름 입력창과 같은 캡슐, 바탕과 경계입니다. 폭은 줄이 3:2로 나눠 주고 넘치는 글자는 말줄임합니다.
 struct CreateGenderSelect<Value: Hashable>: View {
     @Environment(\.manyakTheme) private var theme
     @State private var isPresented = false
@@ -29,7 +29,6 @@ struct CreateGenderSelect<Value: Hashable>: View {
                             ? theme.colors.textDisabled : isPlaceholder ? theme.colors.textSubtle : theme.colors.text
                     )
                     .lineLimit(1)
-                    .fixedSize()
                 Spacer(minLength: theme.spacing.inline)
                 Image(ManyakIcon.chevronDown)
                     .resizable()
@@ -40,7 +39,7 @@ struct CreateGenderSelect<Value: Hashable>: View {
             .padding(.horizontal, theme.spacing.controlHorizontal)
             // 줄의 높이를 채워 옆 이름 입력창과 높이를 맞춥니다. 줄에 세로 `fixedSize`를 함께 둡니다.
             .frame(maxHeight: .infinity)
-            .keywordInputSurface(hasError: hasError)
+            .manyakInputSurface(theme.shapes.pill, hasError: hasError)
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)

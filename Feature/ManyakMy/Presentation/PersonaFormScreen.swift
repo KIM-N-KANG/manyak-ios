@@ -223,14 +223,7 @@ private struct PersonaGenderSelect: View {
             .padding(.horizontal, theme.spacing.controlHorizontal)
             .padding(.vertical, theme.spacing.controlVertical)
             .frame(minHeight: theme.sizes.input, maxHeight: .infinity)
-            // 옆 이름 입력창과 같은 캡슐, 바탕, 경계입니다.
-            .background(theme.colors.backgroundInput, in: theme.shapes.pill)
-            .overlay {
-                theme.shapes.pill.strokeBorder(
-                    hasError ? theme.colors.borderDanger : theme.colors.borderInputSubtle,
-                    lineWidth: theme.sizes.inputBorderWidth
-                )
-            }
+            .manyakInputSurface(theme.shapes.pill, hasError: hasError)
         }
         .buttonStyle(.plain)
         .manyakMinimumTouchTarget()
