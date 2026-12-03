@@ -127,14 +127,14 @@ public struct StudioScreen: View {
 /// 제작 탭 헤더의 만들기 글자 버튼입니다. 앱이 헤더 오른쪽 끝의 알림 버튼 왼쪽에 따로 두고, 목록 상태로 들고 나는지는
 /// `StudioStore.showsCreateButton`을 따릅니다.
 public struct StudioCreateButton: View {
-    private let store: StudioStore
+    private let action: () -> Void
 
-    public init(store: StudioStore) {
-        self.store = store
+    public init(action: @escaping () -> Void) {
+        self.action = action
     }
 
     public var body: some View {
-        ManyakToolbarTextButton(StudioText.createStoryShort) { store.send(.createTapped) }
+        ManyakToolbarTextButton(StudioText.createStoryShort, action: action)
             .accessibilityLabel(StudioText.createStory)
     }
 }
