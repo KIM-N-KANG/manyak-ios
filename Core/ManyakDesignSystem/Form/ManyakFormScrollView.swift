@@ -108,12 +108,24 @@ public struct ManyakFormScrollView<Content: View, Bar: View>: View {
                 frameChanged: { id, frame in
                     let previous = layout.fieldFrames[id]
                     layout.fieldFrames[id] = frame
+                    if layout.pendingReveal == id {
+                        layout.pendingReveal = nil
+                        // 새 항목으로 늘어난 스크롤 범위가 반영된 다음 차례에 옮깁니다.
+                        Task { @MainActor in reveal(id) }
+                    }
                     // 입력으로 줄이 늘어 칸이 커지면 늘어난 위치로 다시 판정합니다. 시스템은 늘어난 칸을 따라가지 않습니다.
                     // 스크롤 중 화면 좌표의 소수점 오차로 높이가 미세하게 달라지는 것은 늘어난 것으로 보지 않습니다.
                     guard id == layout.focusedField, let previous, frame.height > previous.height + 0.5 else { return }
                     reveal(id, whileTyping: true)
                 },
-                reveal: { reveal($0, whileTyping: true) }
+                reveal: { reveal($0, whileTyping: true) },
+                revealWhenPlaced: { id in
+                    if layout.fieldFrames[id] != nil {
+                        Task { @MainActor in reveal(id) }
+                    } else {
+                        layout.pendingReveal = id
+                    }
+                }
             )
         )
     }
@@ -156,6 +168,8 @@ final class ManyakFormLayout {
     var keyboardTop: CGFloat?
     var lastViewport: Viewport?
     var fieldFrames: [AnyHashable: CGRect] = [:]
+    /// 더한 뒤 아직 자리를 잡지 않은 항목입니다. 위치를 알리면 보이게 합니다.
+    var pendingReveal: AnyHashable?
 
     /// 칸이 보일 수 있는 범위입니다. 하단 막대와 키보드 중 더 위에 있는 쪽까지입니다.
     var viewport: Viewport? {
@@ -203,6 +217,52 @@ struct ManyakFormScroller {
     let focusChanged: @MainActor (AnyHashable, Bool) -> Void
     let frameChanged: @MainActor (AnyHashable, CGRect) -> Void
     let reveal: @MainActor (AnyHashable) -> Void
+    /// 막 더한 항목입니다. 자리를 잡으면 가린 경우에만 보이게 합니다.
+    let revealWhenPlaced: @MainActor (AnyHashable) -> Void
+}
+
+extension View {
+    /// 폼 스크롤 뷰 안 목록의 한 항목입니다. 목록이 `manyakFormRevealsAddedItem(_:)`으로 이 항목을 더했다고 알리면
+    /// 이 항목이 보이게 스크롤합니다.
+    public func manyakFormRevealTarget(_ id: some Hashable) -> some View {
+        modifier(FormRevealTarget(key: FormRevealKey(id: AnyHashable(id))))
+    }
+
+    /// 목록 끝에 항목이 더해지면 그 항목(`manyakFormRevealTarget`)이 보이게 합니다. 항목과 위아래 여백이 이미 다 보이면
+    /// 스크롤하지 않고, 가렸으면 보이는 데 필요한 만큼만 옮깁니다. 키보드가 가린 것도 가린 것으로 봅니다. 항목이 보이는 범위보다
+    /// 크면 위 끝을 맞춥니다. 탭을 바꾸는 것처럼 목록이 통째로 바뀐 것은 더한 것으로 보지 않습니다.
+    public func manyakFormRevealsAddedItem<ID: Hashable>(_ ids: [ID]) -> some View {
+        modifier(FormRevealsAdded(ids: ids))
+    }
+}
+
+private struct FormRevealKey: Hashable {
+    let id: AnyHashable
+}
+
+private struct FormRevealTarget: ViewModifier {
+    @Environment(\.manyakFormScroller) private var scroller
+    let key: FormRevealKey
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .global)
+        } action: { frame in
+            scroller?.frameChanged(key, frame)
+        }
+    }
+}
+
+private struct FormRevealsAdded<ID: Hashable>: ViewModifier {
+    @Environment(\.manyakFormScroller) private var scroller
+    let ids: [ID]
+
+    func body(content: Content) -> some View {
+        content.onChange(of: ids) { old, new in
+            guard new.count > old.count, Array(new.prefix(old.count)) == old, let added = new.last else { return }
+            scroller?.revealWhenPlaced(FormRevealKey(id: AnyHashable(added)))
+        }
+    }
 }
 
 extension EnvironmentValues {
