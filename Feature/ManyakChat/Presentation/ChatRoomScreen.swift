@@ -28,7 +28,8 @@ public struct ChatRoomScreen: View {
     @State private var isEditing = false
     /// 입력 수정 편집기에 초점이 있습니다.
     @State private var isEditorFocused = false
-    /// 방을 연 뒤 입력 영역의 글이나 칸이 바뀌었습니다.
+    /// 방을 연 뒤 사용자가 입력 영역이나 추천으로 입력을 바꿨습니다. 바꾸는 그 갱신에서 세워야 그 갱신의 높이 변화를
+    /// 입력 영역이 자란 것으로 봅니다.
     @State private var hasEditedComposer = false
     /// 늘 때마다 입력칸의 초점을 뺍니다.
     @State private var endEditingRequest = 0
@@ -80,7 +81,7 @@ public struct ChatRoomScreen: View {
             .sensoryFeedback(.error, trigger: failureCount)
             // 입력 중에 방이 실패로 바뀌면 입력 영역이 초점을 알리지 못한 채 사라집니다.
             .onChange(of: state.content == .room) { _, isRoom in
-                if !isRoom { (isEditing, isEditorFocused) = (false, false) }
+                if !isRoom { (isEditing, isEditorFocused, hasEditedComposer) = (false, false, false) }
             }
             .onAppear { store.send(.appeared) }
             .task {
@@ -377,12 +378,16 @@ public struct ChatRoomScreen: View {
                 onEditorFocusChange: { isEditorFocused = $0 },
                 onTurn: { store.send(.turn($0)) },
                 onOpenImage: { url, isCharacter in store.send(.openImage(url, isCharacter: isCharacter)) },
-                onSuggestion: { store.send(.suggestion($0)) },
+                onSuggestion: {
+                    hasEditedComposer = true
+                    store.send(.suggestion($0))
+                },
                 onEmptyTap: {
                     if isEditing || isEditorFocused { endEditingRequest += 1 }
                 },
                 hasEditedComposer: hasEditedComposer
             )
+            // 모드 바꾸기처럼 입력 영역 밖에서 바뀐 입력도 사용자가 바꾼 것입니다.
             .onChange(of: state.composer) { hasEditedComposer = true }
             .safeAreaBar(edge: .bottom, spacing: 0) {
                 ChatComposer(
@@ -399,7 +404,10 @@ public struct ChatRoomScreen: View {
                     maxInputHeight: max(theme.sizes.input, visibleHeight * theme.sizes.chatComposerMaxHeightRatio),
                     endEditingRequest: endEditingRequest,
                     onEditingChange: { isEditing = $0 },
-                    onIntent: { store.send(.composer($0)) },
+                    onIntent: {
+                        hasEditedComposer = true
+                        store.send(.composer($0))
+                    },
                     onSettings: { store.send(.settings(.openSettings)) },
                     onSend: { store.send(.send) }
                 )
@@ -409,7 +417,7 @@ public struct ChatRoomScreen: View {
     }
 }
 
-/// 방을 불러오는 동안의 골격입니다. 진입 전환 동안 빈 화면 대신 본문 문단 자리를 보입니다.
+/// 방을 불러오는 동안의 골격입니다. 불러오기가 길어지면 빈 화면 대신 본문 문단 자리를 보입니다.
 private struct ChatRoomSkeleton: View {
     @Environment(\.manyakTheme) private var theme
 

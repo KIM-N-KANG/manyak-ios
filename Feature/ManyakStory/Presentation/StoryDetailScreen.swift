@@ -147,7 +147,11 @@ public struct StoryDetailScreen: View {
                 onConfirm: { store.send(.confirmDelete) }
             )
             .storyReportSheet(state.report) { store.send(.report($0)) }
-            .manyakOnExternalEntry { store.send(.dismissForExternalEntry) }
+            .manyakOnExternalEntry {
+                // 시트가 내려가는 사이 외부 진입이 연 화면 위에 채팅방을 쌓지 않습니다.
+                pendingChatId = nil
+                store.send(.dismissForExternalEntry)
+            }
             // 삭제 요청 중에 떠나면 성공해도 제작 탭으로 가지 못하므로 뒤로 조작을 막고 진행을 보입니다.
             .navigationBarBackButtonHidden(state.isDeleting)
             .manyakBlocksInteractivePop(state.isDeleting)
