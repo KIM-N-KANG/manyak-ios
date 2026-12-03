@@ -240,20 +240,14 @@ struct ChatListContentView: View {
                 // 한 번에 한 카드만 지우므로 지우는 동안에는 밀어도 반응하지 않습니다.
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if !anyDeleting {
-                        Button {
-                            actions.choose(chat, .delete)
-                        } label: {
-                            Label {
-                                Text(ChatText.delete)
-                            } icon: {
-                                Image(ManyakIcon.delete)
-                            }
-                        }
-                        .tint(theme.colors.backgroundDangerBold)
+                        ManyakSwipeActionButton(
+                            ChatText.delete,
+                            icon: .delete,
+                            tint: theme.colors.backgroundDangerBold
+                        ) { actions.choose(chat, .delete) }
                     }
                 }
-                // 카드 사이는 위아래 여백으로만 나눕니다.
-                .manyakFeedRow(separator: .hidden)
+                .manyakFeedRow()
             }
         }
         .manyakFeedList()
@@ -290,7 +284,7 @@ struct ChatListCard: View {
                         .lineLimit(lineLimit)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     // 제목 줄 끝의 더보기 자리를 글자 크기에 맞춰 비웁니다.
-                    ChatListMoreIcon().hidden()
+                    ManyakCardMoreIcon().hidden()
                 }
                 Text(chat.lastStoryPreview ?? ChatListText.emptyPreview)
                     .manyakTextStyle(theme.typography.bodyMedium)
@@ -316,7 +310,7 @@ struct ChatListCard: View {
                         .manyakAppearsAfterDelay()
                 } else {
                     Button(action: onOptions) {
-                        ChatListMoreIcon()
+                        ManyakCardMoreIcon()
                             .foregroundStyle(theme.colors.textSubtle)
                             // 보이는 틀은 그대로 두고 누르는 영역만 44pt로 넓힙니다.
                             .contentShape(.rect.inset(by: -(theme.sizes.minimumTouchTarget - theme.sizes.icon) / 2))
@@ -359,17 +353,6 @@ struct ChatListCardLayout<Cover: View, Top: View, Meta: View>: View {
             .padding(.vertical, theme.spacing.hairline)
             .frame(maxWidth: .infinity, minHeight: coverWidth * 4 / 3, alignment: .topLeading)
         }
-    }
-}
-
-/// 카드 더보기 아이콘입니다. 제목 글자 크기를 따라 커집니다.
-private struct ChatListMoreIcon: View {
-    @Environment(\.manyakTheme) private var theme
-
-    var body: some View {
-        Image(ManyakIcon.more)
-            .resizable()
-            .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLargeStrong)
     }
 }
 

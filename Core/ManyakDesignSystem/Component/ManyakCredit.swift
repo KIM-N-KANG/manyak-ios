@@ -80,6 +80,43 @@ public struct ManyakCreditBalanceCard: View {
     }
 }
 
+/// 회색 상자 안의 "내 이프" 잔액과 오른쪽 캡슐 버튼(`ManyakInsetButton`)입니다. 마이 탭과 채팅 메뉴가 같은 모양으로 씁니다.
+///
+/// 접근성 글자 크기에서는 숫자가 낱글자로 꺾이지 않게 버튼을 잔액 아래 줄로 내립니다. 잔액을 모르면 수치 자리에만
+/// 자리표시를 둡니다. 바탕과 모서리는 놓이는 자리(묶음 목록 행, 시트 위 상자)가 정합니다.
+public struct ManyakCreditSummary<Actions: View>: View {
+    @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private let balance: Int?
+    private let actions: Actions
+
+    /// - Parameter balance: 받지 못했으면 `nil`입니다. 0으로 바꿔 넘기지 않습니다.
+    public init(balance: Int?, @ViewBuilder actions: () -> Actions) {
+        self.balance = balance
+        self.actions = actions()
+    }
+
+    public var body: some View {
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.component))
+            : AnyLayout(HStackLayout(spacing: theme.spacing.component))
+        layout {
+            VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                Text(String(localized: "credit_balance_label", bundle: .module))
+                    .manyakTextStyle(theme.typography.bodyMedium)
+                    .foregroundStyle(theme.colors.textSubtle)
+                ManyakCreditAmount(balance, style: \.titleMediumStrong)
+            }
+            .accessibilityElement(children: .combine)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: theme.spacing.compact) { actions }
+        }
+        .padding(theme.spacing.gutter)
+    }
+}
+
 /// 이프 부족 시트가 그릴 값입니다. 소비 화면이 자기 Store의 부족 상태에서 만듭니다.
 public struct ManyakCreditShortageSheetModel: Equatable, Sendable {
     public var isPresented: Bool

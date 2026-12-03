@@ -143,15 +143,10 @@ private struct CreditChargeTabPicker: View {
     private static let tabs: [CreditChargeTab] = [.freeCharge, .history]
 
     var body: some View {
-        Picker(
-            String(localized: "credit_charge_title", bundle: .module),
-            selection: Binding(get: { selected }, set: onSelect)
-        ) {
-            ForEach(Self.tabs, id: \.self) { tab in
-                Text(Self.label(tab)).tag(tab)
-            }
-        }
-        .pickerStyle(.segmented)
+        ManyakSegmentedControl(
+            Self.tabs.map { ManyakSegment(Self.label($0)) },
+            selectedIndex: Self.tabs.firstIndex(of: selected) ?? 0
+        ) { onSelect(Self.tabs[$0]) }
     }
 
     private static func label(_ tab: CreditChargeTab) -> String {
@@ -185,8 +180,11 @@ private struct FreeChargeTab<InviteEntry: View>: View {
                 )
                 .padding(.horizontal, theme.spacing.gutter)
                 .padding(.bottom, theme.spacing.block)
-                // 초대 줄은 마이 메뉴와 같은 전체 폭 행이라 가로 여백을 주지 않습니다.
+                // 초대 줄은 마이 메뉴와 같은 행을 출석 상자와 같은 회색 상자에 담습니다. 눌림은 상자 모서리 안에서만 그립니다.
                 inviteEntry
+                    .background(theme.colors.backgroundNeutral)
+                    .clipShape(theme.shapes.card)
+                    .padding(.horizontal, theme.spacing.gutter)
             }
             .padding(.top, theme.spacing.gutter)
             .padding(.bottom, theme.spacing.screenBottom)

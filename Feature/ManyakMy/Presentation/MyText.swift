@@ -22,7 +22,6 @@ enum MyText {
     static var profileEditAction: String { String(localized: "my_profile_edit_action", bundle: .module) }
     static var profileLoadFailed: String { String(localized: "my_profile_load_failed", bundle: .module) }
     static var retry: String { String(localized: "my_retry", bundle: .module) }
-    static var creditBalanceLabel: String { String(localized: "my_credit_balance_label", bundle: .module) }
     static var creditCharge: String { String(localized: "my_credit_charge", bundle: .module) }
 
     static var back: String { String(localized: "my_back", bundle: .module) }

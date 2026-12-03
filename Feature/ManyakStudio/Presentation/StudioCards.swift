@@ -427,20 +427,9 @@ struct StudioTitleLine<Content: View>: View {
         } else {
             HStack(alignment: .top, spacing: theme.spacing.compact) {
                 content.frame(maxWidth: .infinity, alignment: .leading)
-                StudioMoreIcon().hidden()
+                ManyakCardMoreIcon().hidden()
             }
         }
-    }
-}
-
-/// 카드 더보기 아이콘입니다. 제목 글자 크기를 따라 커집니다.
-struct StudioMoreIcon: View {
-    @Environment(\.manyakTheme) private var theme
-
-    var body: some View {
-        Image(ManyakIcon.more)
-            .resizable()
-            .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLargeStrong)
     }
 }
 
@@ -476,7 +465,7 @@ private struct StudioMoreButton: ViewModifier {
                             .manyakAppearsAfterDelay()
                     } else {
                         Button(action: action) {
-                            StudioMoreIcon()
+                            ManyakCardMoreIcon()
                                 .foregroundStyle(theme.colors.textSubtle)
                                 // 보이는 틀은 그대로 두고 누르는 영역만 44pt로 넓힙니다.
                                 .contentShape(.rect.inset(by: -(theme.sizes.minimumTouchTarget - theme.sizes.icon) / 2))

@@ -139,16 +139,11 @@ private struct StudioCardActions: ViewModifier {
             // 한 번에 한 카드만 지우므로 지우는 동안에는 밀어도 반응하지 않습니다.
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if !anyDeleting {
-                    Button {
-                        choose(card, .delete)
-                    } label: {
-                        Label {
-                            Text(card.label(for: .delete))
-                        } icon: {
-                            Image(ManyakIcon.delete)
-                        }
-                    }
-                    .tint(theme.colors.backgroundDangerBold)
+                    ManyakSwipeActionButton(
+                        card.label(for: .delete),
+                        icon: .delete,
+                        tint: theme.colors.backgroundDangerBold
+                    ) { choose(card, .delete) }
                 }
             }
             .studioListRow()

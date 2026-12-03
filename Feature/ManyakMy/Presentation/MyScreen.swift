@@ -132,6 +132,8 @@ struct MyContent: View {
                 .listSectionSpacing(.compact)
                 Section {
                     MyCreditCard(balance: state.profile?.creditBalance, onCharge: onCharge)
+                        // 안쪽 여백은 잔액 상자가 둡니다.
+                        .listRowInsets(EdgeInsets())
                         .manyakGroupedRow()
                 }
                 MySection(MyText.sectionPersona) {
@@ -476,47 +478,14 @@ public struct MyInviteMenuRow: View {
     }
 }
 
-/// 마이 이프 묶음 행입니다. 왼쪽 위 "내 이프", 그 아래 잔액이고 오른쪽에 강조색 "충전"을 둡니다.
-///
-/// 잔액을 모르면 라벨만 남기고 0이나 임의 수치를 보이지 않습니다. 글자가 커져 한 줄에 들어가지 않으면
-/// 숫자가 중간에서 끊기지 않도록 "충전"을 잔액 아래로 내립니다.
+/// 마이 이프 묶음 행입니다. 채팅 메뉴의 잔액 상자와 같은 모양으로 오른쪽에 상자 안 캡슐 "충전"을 둡니다.
 struct MyCreditCard: View {
-    @Environment(\.manyakTheme) private var theme
-
     let balance: Int?
     let onCharge: () -> Void
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: theme.spacing.compact) {
-                summary
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                chargeButton
-            }
-            VStack(alignment: .leading, spacing: theme.spacing.component) {
-                summary
-                chargeButton
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        ManyakCreditSummary(balance: balance) {
+            ManyakInsetButton(MyText.creditCharge, action: onCharge)
         }
-        // 목록 행 안쪽 여백보다 조금 더 두어 잔액과 버튼이 묶음 가장자리에 붙지 않게 합니다.
-        .padding(.vertical, theme.spacing.compact)
-    }
-
-    private var summary: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.inline) {
-            Text(MyText.creditBalanceLabel)
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(theme.colors.textSubtle)
-            if let balance {
-                ManyakCreditAmount(balance, style: \.titleMediumStrong)
-                    .fixedSize()
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var chargeButton: some View {
-        ManyakButton(MyText.creditCharge, controlSize: .regular, action: onCharge)
     }
 }

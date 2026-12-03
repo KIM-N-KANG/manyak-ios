@@ -100,6 +100,8 @@ public struct ManyakSizes: Sendable {
     public let controlInset: CGFloat
     /// 32pt. 작은 보조 버튼
     public let controlSmall: CGFloat
+    /// 40pt. 화면 안 탭으로 쓰는 세그먼트 컨트롤의 높이. 시스템 기본(32pt)보다 조금 높여 입력창과 맞춥니다.
+    public let segmentedControl: CGFloat
     /// 28pt. 제목 줄 높이 안에 드는 원형 보조 버튼
     public let controlTiny: CGFloat
     /// 12pt. 작은 보조 버튼 안 12pt 라벨 옆 아이콘
@@ -116,6 +118,8 @@ public struct ManyakSizes: Sendable {
     public let logo: CGFloat
     /// 64pt. 시작 화면의 로고 심벌
     public let startupSymbol: CGFloat
+    /// 32pt. 표지나 그림이 없는 자리 가운데의 로고 심벌
+    public let placeholderSymbol: CGFloat
     /// 2pt. 선택하지 않은 체크박스 경계
     public let selectionBorderWidth: CGFloat
     /// 60pt. 텍스트 시머 띠의 반폭
@@ -239,6 +243,7 @@ public struct ManyakSizes: Sendable {
         controlCompact: 40,
         controlInset: 36,
         controlSmall: 32,
+        segmentedControl: 40,
         controlTiny: 28,
         iconTiny: 12,
         iconSmall: 16,
@@ -247,6 +252,7 @@ public struct ManyakSizes: Sendable {
         toolbarIcon: 24,
         logo: 24,
         startupSymbol: 64,
+        placeholderSymbol: 32,
         selectionBorderWidth: 2,
         shimmerBandHalfWidth: 60,
         generationDotGap: 10,

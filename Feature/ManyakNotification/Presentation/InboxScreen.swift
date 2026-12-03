@@ -129,16 +129,11 @@ struct InboxContent: View {
                     .manyakFeedRow()
                     .swipeActions(edge: .leading) {
                         if !item.isRead {
-                            Button {
-                                onMarkRead(item)
-                            } label: {
-                                Label {
-                                    Text(InboxText.markRead)
-                                } icon: {
-                                    Image(ManyakIcon.check)
-                                }
-                            }
-                            .tint(theme.colors.backgroundNeutralBold)
+                            ManyakSwipeActionButton(
+                                InboxText.markRead,
+                                icon: .check,
+                                tint: theme.colors.backgroundNeutralBold
+                            ) { onMarkRead(item) }
                         }
                     }
                     .onAppear {
@@ -148,10 +143,10 @@ struct InboxContent: View {
             if page.isLoadingMore {
                 ManyakProgressView()
                     .frame(maxWidth: .infinity)
-                    .manyakFeedRow(separator: .hidden)
+                    .manyakFeedRow()
             } else if page.loadMoreFailed {
                 ManyakLoadMoreRetry(onRetry: onRetryMore)
-                    .manyakFeedRow(separator: .hidden)
+                    .manyakFeedRow()
             }
         }
         .manyakFeedList()
@@ -170,14 +165,13 @@ private struct InboxCategoryPicker: View {
     let onSelect: (NotificationCategory) -> Void
 
     var body: some View {
-        Picker(InboxText.title, selection: Binding(get: { selected }, set: onSelect)) {
-            ForEach(NotificationCategory.allCases, id: \.self) { category in
-                Text(InboxText.category(category))
-                    .accessibilityLabel(accessibilityName(category))
-                    .tag(category)
-            }
-        }
-        .pickerStyle(.segmented)
+        let categories = NotificationCategory.allCases
+        ManyakSegmentedControl(
+            categories.map {
+                ManyakSegment(InboxText.category($0), accessibilityLabel: accessibilityName($0))
+            },
+            selectedIndex: categories.firstIndex(of: selected) ?? 0
+        ) { onSelect(categories[$0]) }
         .overlay {
             HStack(spacing: 0) {
                 ForEach(NotificationCategory.allCases, id: \.self) { category in

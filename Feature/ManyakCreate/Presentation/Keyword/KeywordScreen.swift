@@ -218,60 +218,15 @@ private struct KeywordCategoryTabs: View {
 
     var body: some View {
         let categories = StoryTagCategory.allCases
-        KeywordCategorySegments(
-            titles: categories.map { KeywordText.tabLabel($0) + ($0.isRequired ? " *" : "") },
-            enabled: categories.map(state.isUnlocked),
-            selectedIndex: categories.firstIndex(of: state.activeCategory) ?? 0
+        ManyakSegmentedControl(
+            categories.map {
+                ManyakSegment(KeywordText.tabLabel($0) + ($0.isRequired ? " *" : ""), isEnabled: state.isUnlocked($0))
+            },
+            selectedIndex: categories.firstIndex(of: state.activeCategory) ?? 0,
+            horizontalInset: theme.spacing.gutter
         ) { onSelect(categories[$0]) }
-        .padding(.horizontal, theme.spacing.gutter)
         .padding(.vertical, theme.spacing.compact)
         .background(theme.colors.surface)
-    }
-}
-
-/// 칸마다 잠글 수 있는 시스템 세그먼트 컨트롤입니다. SwiftUI `Picker(.segmented)`는 칸 하나만 비활성으로 그리지 못해
-/// UIKit 컨트롤을 그대로 씁니다.
-private struct KeywordCategorySegments: UIViewRepresentable {
-    let titles: [String]
-    let enabled: [Bool]
-    let selectedIndex: Int
-    let onSelect: (Int) -> Void
-
-    func makeUIView(context: Context) -> UISegmentedControl {
-        let control = UISegmentedControl(items: titles)
-        control.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
-        return control
-    }
-
-    func updateUIView(_ control: UISegmentedControl, context: Context) {
-        context.coordinator.onSelect = onSelect
-        for (index, title) in titles.enumerated() {
-            if control.titleForSegment(at: index) != title { control.setTitle(title, forSegmentAt: index) }
-            control.setEnabled(enabled[index], forSegmentAt: index)
-        }
-        if control.selectedSegmentIndex != selectedIndex { control.selectedSegmentIndex = selectedIndex }
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UISegmentedControl, context: Context) -> CGSize? {
-        let fitting = uiView.intrinsicContentSize
-        return CGSize(width: proposal.width ?? fitting.width, height: fitting.height)
-    }
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onSelect: onSelect)
-    }
-
-    @MainActor
-    final class Coordinator: NSObject {
-        var onSelect: (Int) -> Void
-
-        init(onSelect: @escaping (Int) -> Void) {
-            self.onSelect = onSelect
-        }
-
-        @objc func changed(_ control: UISegmentedControl) {
-            onSelect(control.selectedSegmentIndex)
-        }
     }
 }
 

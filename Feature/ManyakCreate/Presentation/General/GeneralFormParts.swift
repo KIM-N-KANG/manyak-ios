@@ -209,7 +209,7 @@ struct GeneralImageField: View {
                     Image(ManyakIcon.manyakSymbol)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: theme.sizes.mascotAvatar)
+                        .frame(width: theme.sizes.placeholderSymbol)
                         .foregroundStyle(theme.colors.textSubtlest)
                 }
             }

@@ -384,7 +384,7 @@ private struct ArtStyleCell: View {
                         Image(ManyakIcon.manyakSymbol)
                             .resizable()
                             .scaledToFit()
-                            .frame(width: theme.sizes.mascotAvatar)
+                            .frame(width: theme.sizes.placeholderSymbol)
                             .foregroundStyle(theme.colors.textDisabled)
                     } else {
                         ManyakRemoteImage(url: style.previewImageURL)

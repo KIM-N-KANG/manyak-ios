@@ -202,7 +202,7 @@ public struct ManyakStoryCoverPlaceholder: View {
                 Image(ManyakIcon.manyakSymbol)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: theme.sizes.startupSymbol, height: theme.sizes.startupSymbol)
+                    .frame(width: theme.sizes.placeholderSymbol, height: theme.sizes.placeholderSymbol)
                     .foregroundStyle(theme.colors.textDisabled)
             }
             .accessibilityElement()
