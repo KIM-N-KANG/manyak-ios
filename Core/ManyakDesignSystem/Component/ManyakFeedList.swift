@@ -13,6 +13,26 @@ extension View {
     public func manyakFeedRow() -> some View {
         modifier(FeedRow())
     }
+
+    /// 여백, 행 바탕, 구분선 없이 내용이 자리를 정하는 피드 목록 행입니다. 목록 위의 요약 상자처럼 누르는 행이 아닌 곳에 씁니다.
+    public func manyakPlainRow() -> some View {
+        listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+    }
+
+    /// 첫 조회 실패와 빈 상태 안내를 `height` 가운데에 두는 피드 목록 행입니다.
+    public func manyakStateRow(height: CGFloat) -> some View {
+        frame(maxWidth: .infinity, minHeight: height)
+            .manyakPlainRow()
+    }
+}
+
+extension ScrollGeometry {
+    /// 상단 막대와 아래 여백을 뺀, 내용이 보이는 높이입니다.
+    public var manyakVisibleHeight: CGFloat {
+        containerSize.height - contentInsets.top - contentInsets.bottom
+    }
 }
 
 private struct FeedList: ViewModifier {
