@@ -10,7 +10,16 @@ import SwiftUI
 @MainActor
 @Observable
 final class AppRouter {
-    private(set) var navigation: TabNavigation
+    private(set) var navigation: TabNavigation {
+        didSet {
+            guard navigation.selectedTab != oldValue.selectedTab else { return }
+            entryCarried = carriedAccessory(over: oldValue)
+        }
+    }
+    /// 탭마다 고른 동안 루트 막대에 보이던 탭 전용 버튼입니다.
+    private var displayedAccessories: [MainTab: TabAccessory] = [:]
+    /// 지금 탭으로 들어올 때 떠난 탭의 막대에 보이던 탭 전용 버튼입니다.
+    private var entryCarried: TabAccessory?
     /// 탭마다 이탈 확인을 기다리는 화면들입니다. 하나라도 있으면 다시 누르기로 그 탭 스택을 되돌리지 않습니다.
     @ObservationIgnored private var exitBlocks: [MainTab: Set<UUID>] = [:]
     /// 탭마다 한 번 만들어 둡니다. 본문을 다시 그릴 때마다 새 값을 환경에 넣어 하위 화면을 무효화하지 않게 합니다.
@@ -41,6 +50,26 @@ final class AppRouter {
     /// 앱의 이동이 `tab`의 루트를 연 횟수입니다. 제작 탭은 이 값이 바뀌면 목록을 바로 다시 읽습니다.
     func rootReturnCount(for tab: MainTab) -> Int {
         navigation.rootReturnCount(for: tab)
+    }
+
+    /// 고른 탭의 루트 막대에 보이는 탭 전용 버튼이 바뀌었습니다.
+    func reportAccessory(_ accessory: TabAccessory?, in tab: MainTab) {
+        guard displayedAccessories[tab] != accessory else { return }
+        displayedAccessories[tab] = accessory
+    }
+
+    /// `tab`의 막대가 이어받아 보일 탭 전용 버튼입니다.
+    ///
+    /// 고른 탭은 들어올 때 떠난 탭에 보이던 버튼이고, 다른 탭은 지금 고른 탭에 보이는 버튼입니다. 숨은 탭의 막대가
+    /// 미리 같은 버튼을 들고 있어야 탭을 바꾼 순간 막대가 바뀌지 않고, 들어온 뒤 이 탭의 버튼으로 변형됩니다.
+    func carriedAccessory(into tab: MainTab) -> TabAccessory? {
+        tab == selectedTab ? entryCarried : carriedAccessory(over: navigation)
+    }
+
+    /// 하위 화면이 덮은 탭의 막대에는 탭 전용 버튼이 없으므로 넘기지 않습니다.
+    private func carriedAccessory(over navigation: TabNavigation) -> TabAccessory? {
+        let tab = navigation.selectedTab
+        return navigation.stack(for: tab).isEmpty ? displayedAccessories[tab] : nil
     }
 
     /// 탭 바에서 고른 탭입니다. 이미 선택한 탭이면 다시 누르기라 그 탭 스택을 루트로 되돌립니다.

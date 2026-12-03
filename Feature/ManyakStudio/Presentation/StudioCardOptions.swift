@@ -66,7 +66,8 @@ public enum StudioCard: Equatable, Sendable, Identifiable {
                 label: label(for: option),
                 icon: option.icon,
                 isDestructive: option == .delete,
-                isDisabled: option == .delete && isDeleting
+                isDisabled: option == .delete && isDeleting,
+                group: option == .edit ? .standard : .caution
             )
         }
     }

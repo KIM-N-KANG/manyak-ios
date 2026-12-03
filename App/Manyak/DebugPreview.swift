@@ -135,8 +135,12 @@
                     onOpenHome: {}
                 )
                 .tabRootHeader(.studio)
-                .manyakTabRootTrailingBar(isSelected: true, showsAccessory: store.showsCreateButton) {
-                    StudioCreateButton(store: store)
+                .manyakTabRootTrailingBar(
+                    isSelected: true,
+                    accessory: store.showsCreateButton ? true : nil,
+                    carried: nil
+                ) { _ in
+                    StudioCreateButton { store.send(.createTapped) }
                 } trailing: {
                     NotificationBellButton(hasUnread: false) {}
                 }

@@ -211,7 +211,9 @@ private struct TabStack: View {
                 navigator: navigator,
                 rootEntry: router.rootEntryCount(for: tab),
                 rootReturn: router.rootReturnCount(for: tab),
-                isSelected: router.selectedTab == tab
+                isSelected: router.selectedTab == tab,
+                carried: router.carriedAccessory(into: tab),
+                reportAccessory: { router.reportAccessory($0, in: tab) }
             )
             .navigationDestination(for: Route.self) { route in
                 RouteScreen(route: route, services: services, navigator: navigator)

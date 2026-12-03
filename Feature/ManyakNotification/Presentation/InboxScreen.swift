@@ -212,7 +212,6 @@ private struct InboxRow: View {
     let onTap: () -> Void
 
     var body: some View {
-        // 기본 스타일이라 시스템 목록이 행 전체의 눌림을 줍니다.
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: theme.spacing.inline) {
                 HStack {
@@ -250,6 +249,7 @@ private struct InboxRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
+        .buttonStyle(.manyakPressable(Rectangle()))
         .accessibilityElement(children: .combine)
     }
 }

@@ -1,6 +1,34 @@
 import SwiftUI
 import UIKit
 
+/// 시트 막대 오른쪽 위의 확인 버튼입니다. 시스템 확인 역할 버튼(체크 표시)으로 그리고 읽는 이름만 따로 둡니다.
+public struct ManyakSheetConfirmation {
+    let accessibilityName: String
+    let isEnabled: Bool
+    let isInProgress: Bool
+    let isDestructive: Bool
+    let action: () -> Void
+
+    /// - Parameters:
+    ///   - accessibilityName: VoiceOver가 읽는 동작 이름입니다(예: "추가하기", "신고하기").
+    ///   - isEnabled: 입력이 모자라 누를 수 없으면 `false`입니다.
+    ///   - isInProgress: 보내는 중이면 `true`. 버튼 자리에 진행 표시를 둡니다.
+    ///   - isDestructive: 신고처럼 되돌릴 수 없는 확인이면 `true`. 위험 색 바탕입니다.
+    public init(
+        _ accessibilityName: String,
+        isEnabled: Bool = true,
+        isInProgress: Bool = false,
+        isDestructive: Bool = false,
+        action: @escaping () -> Void
+    ) {
+        self.accessibilityName = accessibilityName
+        self.isEnabled = isEnabled
+        self.isInProgress = isInProgress
+        self.isDestructive = isDestructive
+        self.action = action
+    }
+}
+
 extension View {
     /// 시스템 시트의 내용에 붙입니다. 앱의 모든 아래 시트가 같은 껍데기를 씁니다.
     ///
@@ -10,9 +38,9 @@ extension View {
     /// 행을 펼치는 것처럼 내용 높이가 바뀌면 시트 높이도 시스템 애니메이션으로 따라갑니다.
     /// 좌우 여백은 sheetGutter, 아래 여백은 gutter이고 아래는 홈 표시기 위입니다.
     ///
-    /// 제목을 주면 시트 위쪽에 시스템 막대를 두고 하위 화면 헤더처럼 왼쪽 위 시스템 닫기 버튼 바로 옆에 제목을 둡니다.
-    /// 확인 동작은 내용에 `ToolbarItem(placement: .confirmationAction)`을 붙여 오른쪽 위에 둡니다. 끌어내리기와
-    /// 바깥 탭으로도 닫힙니다.
+    /// 제목을 주면 시트 위쪽에 시스템 막대를 두고 시스템 시트처럼 왼쪽 위에 닫기, 가운데에 제목, 확인이 있으면 오른쪽 위에
+    /// 확인 버튼을 둡니다. 화면 헤더의 왼쪽 제목과 달리 아래 시트는 iOS 시트 배치를 따릅니다. 끌어내리기와 바깥 탭으로도
+    /// 닫힙니다.
     ///
     /// - Parameters:
     ///   - title: 시트 위쪽 막대의 제목입니다. 본문에 제목을 따로 그리지 않습니다.
@@ -22,6 +50,7 @@ extension View {
     ///   - isDismissible: 처음부터 끌어 닫을 수 없는 시트(필수 동의)는 `false`. 끌기 표시도 두지 않습니다.
     ///   - ownsScrolling: 페이지를 이어 읽는 목록처럼 내용이 스스로 스크롤하면 `true`. 시트가 내용을 스크롤로 감싸지
     ///     않고 높이 단계도 정하지 않습니다(따로 주지 않으면 큰 단계). 목록의 바탕과 행 바탕도 시트 바탕을 따릅니다.
+    ///   - confirmation: 오른쪽 위 확인 버튼입니다. 입력을 받아 확정하는 시트(키워드 추가, 신고)만 둡니다.
     ///   - onClose: 닫기 버튼의 동작입니다. `nil`이면 닫기 버튼 없이 끌어내리기와 바깥 탭으로만 닫습니다.
     public func manyakSheetContent(
         title: String? = nil,
@@ -29,6 +58,7 @@ extension View {
         isLocked: Bool = false,
         isDismissible: Bool = true,
         ownsScrolling: Bool = false,
+        confirmation: ManyakSheetConfirmation? = nil,
         onClose: (() -> Void)? = nil
     ) -> some View {
         modifier(
@@ -38,6 +68,7 @@ extension View {
                 isLocked: isLocked,
                 isDismissible: isDismissible,
                 ownsScrolling: ownsScrolling,
+                confirmation: confirmation,
                 onClose: onClose
             )
         )
@@ -91,10 +122,11 @@ private struct SheetContent: ViewModifier {
     let isLocked: Bool
     let isDismissible: Bool
     let ownsScrolling: Bool
+    let confirmation: ManyakSheetConfirmation?
     let onClose: (() -> Void)?
 
     private var hasBar: Bool {
-        title != nil || onClose != nil
+        title != nil || onClose != nil || confirmation != nil
     }
 
     func body(content: Content) -> some View {
@@ -140,10 +172,6 @@ private struct SheetContent: ViewModifier {
                 subtitled(body)
                     .navigationTitle(title ?? "")
                     .navigationBarTitleDisplayMode(.inline)
-                    // 하위 화면 헤더와 같이 제목을 닫기 버튼 옆 왼쪽에 둡니다. 시트의 첫 화면이라 돌아갈 곳이 없는데도
-                    // 이 역할이 빈 뒤로 버튼을 그리므로 숨깁니다.
-                    .toolbarRole(.editor)
-                    .navigationBarBackButtonHidden(true)
                     .toolbar {
                         if let onClose {
                             ToolbarItem(placement: .cancellationAction) {
@@ -153,10 +181,28 @@ private struct SheetContent: ViewModifier {
                                     .disabled(isLocked)
                             }
                         }
+                        if let confirmation {
+                            ToolbarItem(placement: .confirmationAction) {
+                                confirmButton(confirmation)
+                            }
+                        }
                     }
             }
         } else {
             body
+        }
+    }
+
+    @ViewBuilder
+    private func confirmButton(_ confirmation: ManyakSheetConfirmation) -> some View {
+        if confirmation.isInProgress {
+            ManyakProgressView(controlSize: .regular)
+        } else {
+            // 모양은 시스템 확인 버튼(강조 바탕의 체크) 그대로 두고 바탕색만 앱 강조색 대신 글자색으로 줍니다.
+            Button(role: .confirm, action: confirmation.action)
+                .accessibilityLabel(confirmation.accessibilityName)
+                .tint(confirmation.isDestructive ? theme.colors.backgroundDangerBold : theme.colors.text)
+                .disabled(!confirmation.isEnabled)
         }
     }
 

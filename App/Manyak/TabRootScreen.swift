@@ -22,6 +22,10 @@ struct TabRootScreen: View {
     let rootReturn: Int
     /// 탭 바에서 지금 고른 탭인지입니다. 헤더의 탭 전용 버튼이 탭에 들어올 때 나타나게 합니다.
     let isSelected: Bool
+    /// 이 탭으로 들어올 때 떠난 탭의 막대에 보이던 탭 전용 버튼입니다.
+    let carried: TabAccessory?
+    /// 고른 동안 막대에 보이는 탭 전용 버튼을 라우터에 알립니다.
+    let reportAccessory: (TabAccessory?) -> Void
 
     var body: some View {
         switch tab {
@@ -37,7 +41,7 @@ struct TabRootScreen: View {
                 }
             )
             .tabRootHeader(.home)
-            .tabRootTrailingBar(services: services, navigator: navigator, isSelected: isSelected)
+            .tabRootTrailingBar(bar)
         case .chat:
             ChatListRoute(
                 store: ChatListStore(
@@ -54,16 +58,10 @@ struct TabRootScreen: View {
                 onOpenChat: { navigator.push(.chatRoom(chatId: $0)) }
             )
             .tabRootHeader(.chat)
-            .tabRootTrailingBar(services: services, navigator: navigator, isSelected: isSelected)
+            .tabRootTrailingBar(bar)
         case .studio:
             // 만들기 버튼은 제작 목록 상태로 들고 나므로 Store를 쥔 경로가 다른 탭과 같은 오른쪽 버튼 줄을 붙입니다.
-            StudioRoute(
-                store: studioStore,
-                services: services,
-                navigator: navigator,
-                refreshToken: rootReturn,
-                isSelected: isSelected
-            )
+            StudioRoute(store: studioStore, navigator: navigator, refreshToken: rootReturn, bar: bar)
         case .explore:
             ExploreScreen(
                 store: ExploreStore(pages: services.storyLists, analytics: services.analytics, clock: services.clock),
@@ -71,9 +69,7 @@ struct TabRootScreen: View {
                 onOpenStory: { navigator.push(.storyDetail(storyId: $0)) }
             )
             .tabRootHeader(.explore)
-            .tabRootTrailingBar(services: services, navigator: navigator, isSelected: isSelected) {
-                ExploreSearchButton { navigator.push(.storySearch) }
-            }
+            .tabRootTrailingBar(bar, accessory: .search) { navigator.push(.storySearch) }
         case .my:
             MyScreen(
                 store: MyStore(
@@ -96,26 +92,59 @@ struct TabRootScreen: View {
     }
 }
 
-extension View {
-    /// 홈과 채팅 탭 루트 헤더의 오른쪽 끝 종 버튼입니다. 누르면 이 탭 스택에 알림함을 쌓습니다.
-    fileprivate func tabRootTrailingBar(services: AppServices, navigator: TabNavigator, isSelected: Bool) -> some View {
-        tabRootTrailingBar(services: services, navigator: navigator, isSelected: isSelected, showsAccessory: false) {
-            EmptyView()
-        }
-    }
+/// 탭 루트 막대 오른쪽의 탭 전용 버튼입니다.
+enum TabAccessory: Hashable {
+    /// 탐색의 검색
+    case search
+    /// 제작의 만들기
+    case create
+}
 
-    /// 종 버튼 왼쪽에 탭 전용 버튼(탐색의 검색, 제작의 만들기)을 더한 헤더입니다. 탭 전용 버튼은 모두 이 한 경로로 붙고
-    /// 탭에 들어올 때 종에서 갈라져 나옵니다.
-    fileprivate func tabRootTrailingBar<Accessory: View>(
-        services: AppServices,
-        navigator: TabNavigator,
-        isSelected: Bool,
-        showsAccessory: Bool = true,
-        @ViewBuilder accessory: () -> Accessory
+/// 탭 루트 오른쪽 버튼 줄에 필요한 앱 값입니다.
+struct TabRootBar {
+    let services: AppServices
+    let navigator: TabNavigator
+    let isSelected: Bool
+    let carried: TabAccessory?
+    let report: (TabAccessory?) -> Void
+}
+
+extension TabRootScreen {
+    fileprivate var bar: TabRootBar {
+        TabRootBar(
+            services: services,
+            navigator: navigator,
+            isSelected: isSelected,
+            carried: carried,
+            report: reportAccessory
+        )
+    }
+}
+
+extension View {
+    /// 탭 루트 헤더의 오른쪽 버튼 줄입니다. 맨 오른쪽은 종 버튼이고, 탭 전용 버튼(탐색의 검색, 제작의 만들기)은 모두
+    /// 이 한 경로로 그 왼쪽에 붙습니다. 탭을 오가면 떠난 탭의 버튼에서 이 탭의 버튼으로 변형됩니다.
+    ///
+    /// - Parameter action: 이 탭의 탭 전용 버튼 동작입니다. 떠난 탭에서 이어받은 버튼은 바뀌기 직전 한순간만 보이므로
+    ///   같은 동작을 줍니다.
+    fileprivate func tabRootTrailingBar(
+        _ bar: TabRootBar,
+        accessory: TabAccessory? = nil,
+        action: @escaping () -> Void = {}
     ) -> some View {
-        manyakTabRootTrailingBar(isSelected: isSelected, showsAccessory: showsAccessory, accessory: accessory) {
-            NotificationBellButton(hasUnread: services.notificationUnread.hasUnread) {
-                navigator.push(.notificationInbox)
+        manyakTabRootTrailingBar(
+            isSelected: bar.isSelected,
+            accessory: accessory,
+            carried: bar.carried,
+            onDisplay: bar.report
+        ) { kind in
+            switch kind {
+            case .search: ExploreSearchButton(action: action)
+            case .create: StudioCreateButton(action: action)
+            }
+        } trailing: {
+            NotificationBellButton(hasUnread: bar.services.notificationUnread.hasUnread) {
+                bar.navigator.push(.notificationInbox)
             }
         }
     }
@@ -147,17 +176,15 @@ extension TabRootScreen {
 /// 제작 탭 루트입니다. 헤더의 만들기 버튼이 목록 상태를 따르므로 Store를 여기서 쥐고 화면과 헤더가 함께 씁니다.
 private struct StudioRoute: View {
     @State private var store: StudioStore
-    let services: AppServices
     let navigator: TabNavigator
     let refreshToken: Int
-    let isSelected: Bool
+    let bar: TabRootBar
 
-    init(store: StudioStore, services: AppServices, navigator: TabNavigator, refreshToken: Int, isSelected: Bool) {
+    init(store: StudioStore, navigator: TabNavigator, refreshToken: Int, bar: TabRootBar) {
         _store = State(wrappedValue: store)
-        self.services = services
         self.navigator = navigator
         self.refreshToken = refreshToken
-        self.isSelected = isSelected
+        self.bar = bar
     }
 
     var body: some View {
@@ -172,14 +199,7 @@ private struct StudioRoute: View {
             onOpenHome: { navigator.switchTab(.home) }
         )
         .tabRootHeader(.studio)
-        .tabRootTrailingBar(
-            services: services,
-            navigator: navigator,
-            isSelected: isSelected,
-            showsAccessory: store.showsCreateButton
-        ) {
-            StudioCreateButton(store: store)
-        }
+        .tabRootTrailingBar(bar, accessory: store.showsCreateButton ? .create : nil) { store.send(.createTapped) }
     }
 }
 

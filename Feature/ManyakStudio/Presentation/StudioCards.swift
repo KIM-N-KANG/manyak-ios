@@ -168,13 +168,13 @@ struct StudioCompletionCard: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityValue(StudioText.completingState)
         case .completed(let storyId, _):
-            // 기본 스타일이라 시스템 목록이 행 전체의 눌림을 줍니다.
             Button {
                 onOpenStory(storyId)
             } label: {
                 row(title: StudioText.completedTitle, description: StudioText.completedDescription, completing: false)
                     .contentShape(Rectangle())
             }
+            .buttonStyle(.manyakPressable(Rectangle()))
         }
     }
 
@@ -317,7 +317,8 @@ struct StudioStoryCard: View {
             }
             .contentShape(Rectangle())
         }
-        // 기본 스타일이라 시스템 목록이 행 전체의 눌림을 줍니다. 더보기는 버튼 밖에 겹쳐 따로 누릅니다.
+        .buttonStyle(.manyakPressable(Rectangle()))
+        // 더보기는 버튼 밖에 겹쳐 따로 누릅니다.
         .studioMoreButton(isDeleting: isDeleting, label: StudioText.more, action: onOptions)
     }
 }

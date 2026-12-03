@@ -331,8 +331,9 @@ public struct ManyakMotion: Sendable {
     public let progressAppearDelayMillis: Int
     /// 진행 표시가 사라지는 시간이자 그 뒤 불러온 내용이 나타나는 시간입니다(Android screenTransition).
     public let contentRevealMillis: Int
-    /// 탭에 들어온 뒤 탭 전용 막대 버튼을 들이기까지 기다리는 시간입니다. 탭의 막대가 다 나타난 뒤에 넣어야 옆 버튼에서
-    /// 갈라져 나옵니다.
+    /// 탭에 들어온 뒤 떠난 탭의 막대 버튼을 이 탭의 버튼으로 바꾸기까지 기다리는 시간입니다. 막대가 자리 잡기 전에 바꾸면
+    /// 버튼만 변형되지 않고 제목까지 막대 전체가 흐려졌다 다시 나타납니다(iOS 27.2 시뮬레이터 녹화에서 0은 그랬고 100은
+    /// 버튼만 변형됨).
     public let toolbarAccessoryDelayMillis: Int
     /// 로딩 골격이 불투명도 1과 0.5 사이를 한 방향으로 오가는 시간
     public let skeletonPulseMillis: Int
@@ -380,7 +381,7 @@ public struct ManyakMotion: Sendable {
         nudgeExitMillis: 300,
         progressAppearDelayMillis: 300,
         contentRevealMillis: 150,
-        toolbarAccessoryDelayMillis: 300,
+        toolbarAccessoryDelayMillis: 150,
         skeletonPulseMillis: 700,
         refreshMinimumMillis: 300,
         loginBackdropHoldMillis: 4000,
