@@ -83,24 +83,24 @@ struct InboxContent: View {
     let onRefresh: @Sendable () async -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            // 목록 위에 고정합니다. 목록이 아래로 지나가게 두면 반투명한 컨트롤 뒤로 글자가 비칩니다.
+        // 분류마다 화면을 따로 살려 두어 분류를 오가도 스크롤 위치가 남습니다.
+        ZStack {
+            ForEach(NotificationCategory.allCases, id: \.self) { category in
+                let isSelected = category == state.category
+                if isSelected || state.page(category).load != .idle {
+                    page(category, state.page(category))
+                        .opacity(isSelected ? 1 : 0)
+                        .allowsHitTesting(isSelected)
+                        .accessibilityHidden(!isSelected)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // 세그먼트는 헤더 아래 상단 막대에 두어 스크롤한 목록이 헤더와 세그먼트 뒤에서 옅게 사라집니다.
+        .manyakTopBar {
             InboxCategoryPicker(selected: state.category, unread: state.unread, onSelect: onSelect)
                 .padding(.horizontal, theme.spacing.gutter)
                 .padding(.vertical, theme.spacing.compact)
-            // 분류마다 화면을 따로 살려 두어 분류를 오가도 스크롤 위치가 남습니다.
-            ZStack {
-                ForEach(NotificationCategory.allCases, id: \.self) { category in
-                    let isSelected = category == state.category
-                    if isSelected || state.page(category).load != .idle {
-                        page(category, state.page(category))
-                            .opacity(isSelected ? 1 : 0)
-                            .allowsHitTesting(isSelected)
-                            .accessibilityHidden(!isSelected)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(theme.colors.surface)
     }
