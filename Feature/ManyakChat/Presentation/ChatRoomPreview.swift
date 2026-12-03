@@ -26,8 +26,11 @@
     /// 입력 영역은 `-chatPreviewBlocks`, `-chatPreviewGrowBlocks`(아래 설명)와 `-debugChatFocus YES`(첫 입력칸에 초점, 키보드)로 캡처합니다.
     public struct ChatRoomPreview: View {
         @State private var store: ChatRoomStore
+        private let embedsNavigationStack: Bool
 
-        public init() {
+        /// - Parameter embedsNavigationStack: 앱 셸 미리보기가 자기 스택에 쌓을 때는 `false`로 스택을 두지 않습니다.
+        public init(embedsNavigationStack: Bool = true) {
+            self.embedsNavigationStack = embedsNavigationStack
             let defaults = UserDefaults.standard
             let turns =
                 defaults.object(forKey: "chatPreviewTurns") == nil ? 6 : defaults.integer(forKey: "chatPreviewTurns")
@@ -81,13 +84,21 @@
         }
 
         public var body: some View {
-            NavigationStack {
-                ChatRoomScreen(store: store) { _ in }
-                    // 앱에서는 라우트 화면이 붙이는 왼쪽 제목을 미리보기에도 붙입니다.
-                    .toolbarRole(.editor)
+            Group {
+                if embedsNavigationStack {
+                    NavigationStack { screen }
+                } else {
+                    screen
+                }
             }
             .task { await openViewerIfRequested() }
             .task { await fillBlocksIfRequested() }
+        }
+
+        private var screen: some View {
+            ChatRoomScreen(store: store) { _ in }
+                // 앱에서는 라우트 화면이 붙이는 왼쪽 제목을 미리보기에도 붙입니다.
+                .toolbarRole(.editor)
         }
 
         /// `-chatPreviewBlocks <개수>`는 방이 열리면 블럭 입력을 그 개수까지 상황과 대사를 번갈아 늘립니다.
