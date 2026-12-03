@@ -398,9 +398,7 @@ struct ChatTranscript: View {
             // 비어 있는 입력이나 응답은 빈 밴드와 여백을 남기지 않도록 그리지 않습니다.
             VStack(spacing: 0) {
                 if !turn.userInput.isBlank {
-                    ChatUserBand(text: turn.userInput) {
-                        ChatEditButton(isLocked: isLocked) { onTurn(.edit(turnId: turn.id)) }
-                    }
+                    ChatUserBand(text: turn.userInput, isEditLocked: isLocked) { onTurn(.edit(turnId: turn.id)) }
                 }
                 response(turn)
             }
@@ -440,12 +438,15 @@ struct ChatTranscript: View {
 }
 
 /// 사용자 입력입니다. 말풍선이 아니라 화면 폭을 다 쓰는 밴드이며 AI 응답과는 바탕으로만 가릅니다.
-/// 확정 턴은 본문 아래 오른쪽에 입력 수정 버튼을 둡니다.
-struct ChatUserBand<Action: View>: View {
+///
+/// 본문 아래 오른쪽에 입력 수정 버튼을 둡니다. 응답을 만드는 동안에도 잠긴 버튼으로 두어, 응답이 끝나 버튼이 눌릴 수 있게
+/// 되어도 밴드 높이와 아래 응답의 자리가 바뀌지 않습니다.
+struct ChatUserBand: View {
     @Environment(\.manyakTheme) private var theme
 
     let text: String
-    @ViewBuilder let action: () -> Action
+    var isEditLocked = true
+    var onEdit: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
@@ -454,31 +455,44 @@ struct ChatUserBand<Action: View>: View {
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, theme.spacing.gutter)
-            if Action.self != EmptyView.self {
-                // 버튼은 본문 여백보다 안쪽이라 글리프가 아니라 눌리는 사각형이 오른쪽 끝에 섭니다.
-                action()
-                    .padding(.trailing, theme.spacing.component)
-                    .padding(.top, theme.spacing.passage)
-            }
+            // 버튼은 본문 여백보다 안쪽이라 글리프가 아니라 눌리는 사각형이 오른쪽 끝에 섭니다.
+            ChatEditButton(isLocked: isEditLocked, action: onEdit)
+                .padding(.trailing, theme.spacing.component)
+                .padding(.top, theme.spacing.passage)
         }
         .padding(.vertical, theme.spacing.passage)
         .background(theme.colors.backgroundNeutral)
     }
 }
 
-extension ChatUserBand where Action == EmptyView {
-    init(text: String) {
-        self.init(text: text) { EmptyView() }
-    }
-}
-
-/// 프롤로그와 AI 응답입니다. 바탕 없이 본문과 이미지 조각을 그립니다.
+/// 프롤로그, AI 응답과 만들고 있는 응답입니다. 바탕 없이 본문과 이미지 조각을 그립니다.
+///
+/// 만들고 있는 응답도 같은 조각과 간격으로 그려 응답이 끝나 확정 본문으로 바뀌어도 자리가 움직이지 않습니다.
 struct ChatAIOutput: View {
     @Environment(\.manyakTheme) private var theme
 
-    let content: String
+    let segments: [ManyakPassageSegment]
     let endingName: String?
     let onOpenImage: (URL, _ isCharacter: Bool) -> Void
+
+    init(
+        segments: [ManyakPassageSegment],
+        endingName: String?,
+        onOpenImage: @escaping (URL, _ isCharacter: Bool) -> Void
+    ) {
+        self.segments = segments
+        self.endingName = endingName
+        self.onOpenImage = onOpenImage
+    }
+
+    /// 서버는 AI 본문 앞뒤 줄바꿈을 다듬지 않고 저장합니다. 진행 중 조각처럼 앞뒤 줄바꿈을 버려 확정될 때 블록 높이가 바뀌지 않게 합니다.
+    init(content: String, endingName: String?, onOpenImage: @escaping (URL, _ isCharacter: Bool) -> Void) {
+        self.init(
+            segments: ManyakPassage.segments(content.trimmingCharacters(in: .newlines)),
+            endingName: endingName,
+            onOpenImage: onOpenImage
+        )
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -487,16 +501,16 @@ struct ChatAIOutput: View {
                 ChatEndingBadge(name: endingName)
                     .padding(.bottom, theme.spacing.controlVertical)
             }
-            segments
+            passage
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, theme.spacing.gutter)
         .padding(.vertical, theme.spacing.passage)
     }
 
-    private var segments: some View {
+    private var passage: some View {
         VStack(alignment: .leading, spacing: theme.spacing.passage) {
-            ForEach(Array(ManyakPassage.segments(content).enumerated()), id: \.offset) { index, segment in
+            ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
                 switch segment {
                 case .text(let text):
                     ManyakEmphasizedText(text, style: theme.typography.bodyReading)
