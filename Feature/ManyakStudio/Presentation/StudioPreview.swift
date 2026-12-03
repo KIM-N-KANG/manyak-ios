@@ -43,6 +43,13 @@
         }
 
         private static let date = Date(timeIntervalSince1970: 1_796_000_000)
+
+        /// `-studioListDelay 1.5`처럼 주면 목록 응답을 그만큼 늦춰 서버를 기다리는 동안과 도착하는 순간을 녹화합니다.
+        private static func networkDelay() async throws(CancellationError) {
+            let seconds = UserDefaults.standard.double(forKey: "studioListDelay")
+            guard seconds > 0 else { return }
+            do { try await Task.sleep(for: .seconds(seconds)) } catch { throw CancellationError() }
+        }
         private struct PreviewTutorialProgress: CreateTutorialProgress {
             let finished: String?
             func recordFinished(_ value: String) {}
@@ -54,11 +61,12 @@
             func myStories() async throws(CancellationError) -> DomainResult<[StudioStory]> {
                 switch scenario {
                 case .loading:
-                    try await StudioPreview.never()
+                    return try await StudioPreview.never()
                 case .empty:
-                    .success([])
+                    return .success([])
                 case .list, .completing, .cards:
-                    .success(
+                    try await StudioPreview.networkDelay()
+                    return .success(
                         (1...(scenario == .cards ? 3 : 6)).map { index in
                             StudioStory(
                                 id: "preview-\(index)",

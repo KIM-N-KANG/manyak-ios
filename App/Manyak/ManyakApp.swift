@@ -75,11 +75,7 @@ struct ManyakApp: App {
     #if DEBUG
         private static var debugShellRoutes: [Route] {
             guard let value = UserDefaults.standard.string(forKey: "debugShellRoute") else { return [] }
-            if value == "storySearch" { return [.storySearch] }
-            if value == "notificationSettings" { return [.notificationSettings] }
-            if value.hasPrefix("storyDetail:") { return [.storyDetail(storyId: String(value.dropFirst(12)))] }
-            if value.hasPrefix("chatRoom:") { return [.chatRoom(chatId: String(value.dropFirst(9)))] }
-            return []
+            return DebugShellSteps.route(value).map { [$0] } ?? []
         }
     #endif
 }

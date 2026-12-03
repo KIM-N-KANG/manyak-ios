@@ -60,14 +60,13 @@ public struct StoryDetailScreen: View {
             // 제목이 본문에 보이는 동안에는 막대 제목을 비워 같은 제목을 두 번 보이지 않습니다.
             .navigationTitle(showsBarTitle(state) ? state.detail?.title ?? "" : "")
             .navigationBarTitleDisplayMode(.inline)
+            // 더보기는 상세를 읽기 전에도 두어 화면이 쌓일 때 막대가 뒤로 버튼과 함께 변형하며 들입니다. 상세가 오면 켭니다.
             .toolbar {
-                if state.detail != nil {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        ManyakToolbarButton(.moreHorizontal, accessibilityName: StoryDetailText.options) {
-                            isOptionsPresented = true
-                        }
-                        .disabled(state.isDeleting)
+                ToolbarItem(placement: .topBarTrailing) {
+                    ManyakToolbarButton(.moreHorizontal, accessibilityName: StoryDetailText.options) {
+                        isOptionsPresented = true
                     }
+                    .disabled(state.detail == nil || state.isDeleting)
                 }
             }
             // 고른 항목은 시트가 다 닫힌 뒤 처리하므로 신고 시트나 삭제 확인과 겹치지 않습니다.

@@ -92,18 +92,28 @@
     }
 
     /// 채팅 탭 루트를 앱 셸과 같은 헤더로 그립니다. 목록은 서버 대신 확인용 Store가 줍니다.
+    /// `-chatListPushRoom YES`면 3초 뒤 확인용 채팅방을 쌓아 들어가는 전환을 녹화할 수 있습니다.
     private struct ChatListTabPreview: View {
         @State private var store = ChatListPreview.makeStore()
+        @State private var opensRoom = false
 
         var body: some View {
             NavigationStack {
-                ChatListScreen(store: store, onOpenChat: { _ in })
+                ChatListScreen(store: store, onOpenChat: { _ in opensRoom = true })
                     .tabRootHeader(.chat)
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             NotificationBellButton(hasUnread: false) {}
                         }
                     }
+                    .navigationDestination(isPresented: $opensRoom) {
+                        ChatRoomPreview(embedsNavigationStack: false)
+                    }
+            }
+            .task {
+                guard UserDefaults.standard.bool(forKey: "chatListPushRoom") else { return }
+                try? await Task.sleep(for: .seconds(3))
+                opensRoom = true
             }
         }
     }
@@ -122,10 +132,14 @@
                     onOpenStory: { _ in },
                     onOpenSubmission: { _ in },
                     onEditStory: { _ in },
-                    onOpenHome: {},
-                    notificationButton: { NotificationBellButton(hasUnread: false) {} }
+                    onOpenHome: {}
                 )
                 .tabRootHeader(.studio)
+                .manyakTabRootTrailingBar(isSelected: true, showsAccessory: store.showsCreateButton) {
+                    StudioCreateButton(store: store)
+                } trailing: {
+                    NotificationBellButton(hasUnread: false) {}
+                }
             }
         }
     }
