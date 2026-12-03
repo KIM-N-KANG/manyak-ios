@@ -81,8 +81,8 @@ struct ChatCyclingPhrases: View {
         // 바뀌는 동안 두 문구가 같은 자리에 겹쳐 높이가 출렁이지 않게 합니다. 큰 글자에서 줄바꿈되는 문구가 있어도 아래
         // 장면 자리가 움직이지 않게 가장 긴 문구 높이를 숨긴 글자로 잡습니다.
         ZStack(alignment: .topLeading) {
-            ForEach(phrases, id: \.self) { phrase in
-                Text(phrase).manyakTextStyle(theme.typography.bodyReading).hidden()
+            ForEach(phrases.indices, id: \.self) { index in
+                Text(phrases[index]).manyakTextStyle(theme.typography.bodyReading).hidden()
             }
             ChatShimmerText(phrases[index % phrases.count], style: theme.typography.bodyReading)
                 .id(index)

@@ -9,8 +9,9 @@
     ///
     /// 요청은 보내지 않고 정한 결과를 돌려줍니다. 실행 인자 `-profileEditScenario <이름>`으로 상태를 고릅니다.
     /// 이름은 `ProfileEditScenario`의 원시 값입니다. 가장자리 밀기와 화면 어디서나 미는 뒤로가기를 확인하려고
-    /// 실제 내비게이션 스택에 쌓습니다. `-profileEditPresetSheet YES`면 연 뒤 프리셋 시트를 띄우고 `-profileEditPresetPick <순번>`이면 그 칸을 고른 뒤 다시 엽니다. 프리셋은 서버처럼
-    /// 40개이고 `-previewLoadDelay`만큼 늦게 받습니다.
+    /// 실제 내비게이션 스택에 쌓습니다. `-profileEditPresetSheet YES`면 연 뒤 프리셋 시트를 띄우고
+    /// `-profileEditPresetPick <순번>`이면 그 칸을 고른 뒤 다시 엽니다. 프리셋은 서버처럼 40개이고
+    /// `-previewLoadDelay`만큼 늦게 받습니다.
     public struct ProfileEditPreview: View {
         @State private var path: [Int] = []
         // 시트를 띄우려고 화면 밖에서 Store를 쥡니다. 시나리오는 쌓는 화면이 처음 만들어질 때 알아야 하므로 생성할 때 읽습니다.
@@ -42,6 +43,10 @@
                     // `-profileEditPresetPick <순번>`이면 그 칸을 고르고, 고르면 닫히는 시트를 다시 열어 고른 표시를 보입니다.
                     let pick = UserDefaults.standard.integer(forKey: "profileEditPresetPick")
                     if pick > 0 {
+                        // 프리셋은 `-previewLoadDelay`만큼 늦게 오므로 칸이 찰 때까지 기다립니다.
+                        while !store.state.presets.indices.contains(pick - 1), !Task.isCancelled {
+                            try? await Task.sleep(for: .milliseconds(200))
+                        }
                         try? await Task.sleep(for: .seconds(1))
                         let presets = store.state.presets
                         if presets.indices.contains(pick - 1) {
