@@ -1,5 +1,13 @@
 import SwiftUI
 
+/// 옵션 시트 항목의 묶음입니다. 이어진 같은 묶음의 항목을 둥근 상자 하나에 담습니다.
+public enum ManyakOptionGroup: Hashable, Sendable {
+    /// 수정, 공유, 새 채팅 같은 일반 동작
+    case standard
+    /// 신고, 삭제처럼 되돌리기 어렵거나 다른 사람에게 알리는 동작
+    case caution
+}
+
 /// 옵션 시트의 항목 하나입니다. 아이콘과 글자는 본문 글자색이고 파괴 항목은 둘 다 textDanger입니다.
 /// 비활성 항목은 textDisabled로 그리고 누를 수 없습니다.
 public struct ManyakOption<ID: Hashable>: Identifiable {
@@ -8,14 +16,38 @@ public struct ManyakOption<ID: Hashable>: Identifiable {
     public let icon: ManyakIcon
     public let isDestructive: Bool
     public let isDisabled: Bool
+    public let group: ManyakOptionGroup
 
-    /// - Parameter isDisabled: 요청이 진행 중인 항목처럼 지금 누를 수 없으면 `true`입니다.
-    public init(_ id: ID, label: String, icon: ManyakIcon, isDestructive: Bool = false, isDisabled: Bool = false) {
+    /// - Parameters:
+    ///   - isDisabled: 요청이 진행 중인 항목처럼 지금 누를 수 없으면 `true`입니다.
+    ///   - group: 담을 상자입니다. 주지 않으면 파괴 항목은 `caution`, 나머지는 `standard`입니다.
+    public init(
+        _ id: ID,
+        label: String,
+        icon: ManyakIcon,
+        isDestructive: Bool = false,
+        isDisabled: Bool = false,
+        group: ManyakOptionGroup? = nil
+    ) {
         self.id = id
         self.label = label
         self.icon = icon
         self.isDestructive = isDestructive
         self.isDisabled = isDisabled
+        self.group = group ?? (isDestructive ? .caution : .standard)
+    }
+}
+
+extension Array {
+    /// 이어진 같은 묶음끼리 나눕니다. 순서는 그대로입니다.
+    func manyakGroupedRuns<Key: Equatable>(by key: (Element) -> Key) -> [[Element]] {
+        reduce(into: []) { runs, element in
+            if let last = runs.last?.last, key(last) == key(element) {
+                runs[runs.count - 1].append(element)
+            } else {
+                runs.append([element])
+            }
+        }
     }
 }
 
@@ -47,6 +79,7 @@ public struct ManyakSheetAction {
 
 extension View {
     /// 더보기를 누르면 여는 옵션 시트입니다. 공용 시트 막대에 제목과 종류, 닫기 버튼을 두고 안에 아이콘 행을 둡니다.
+    /// 행은 묶음(`ManyakOptionGroup`)마다 둥근 상자에 담습니다.
     ///
     /// 항목을 누르면 시트를 닫고, 시트가 다 닫힌 뒤 `onChoose`를 부릅니다. 그래서 고른 항목이 확인 알림창이나
     /// 다른 시트를 띄워도 겹치지 않고, 쓰는 쪽은 열림 상태 하나만 가지면 됩니다. 항목은 `options` 순서대로 그리므로
@@ -139,7 +172,7 @@ extension View {
     ///
     /// - Parameters:
     ///   - selection: 지금 고른 값입니다. 같은 값의 선택지 끝에 체크를 둡니다.
-    ///   - action: 선택지 아래 구분선 뒤에 두는 동작 행입니다. 고른 값을 바꾸지 않고, 다른 화면이나 시트를 열어도
+    ///   - action: 선택지 상자 아래 따로 둔 상자의 동작 행입니다. 고른 값을 바꾸지 않고, 다른 화면이나 시트를 열어도
     ///     겹치지 않게 시트가 다 닫힌 뒤 부릅니다.
     public func manyakChoiceSheet<Value: Hashable>(
         isPresented: Binding<Bool>,
@@ -187,15 +220,20 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable, Header:
             ManyakSheetBody {
                 header(target) { id in choose(id, for: target) }
             } rows: {
-                ForEach(options(target)) { option in
-                    ManyakSheetRow(
-                        option.label,
-                        icon: option.icon,
-                        tone: option.isDestructive ? .danger : .standard
-                    ) {
-                        choose(option.id, for: target)
+                let runs = options(target).manyakGroupedRuns(by: \.group)
+                ForEach(runs.indices, id: \.self) { index in
+                    ManyakGroupedBox {
+                        ForEach(runs[index]) { option in
+                            ManyakSheetRow(
+                                option.label,
+                                icon: option.icon,
+                                tone: option.isDestructive ? .danger : .standard
+                            ) {
+                                choose(option.id, for: target)
+                            }
+                            .disabled(option.isDisabled)
+                        }
                     }
-                    .disabled(option.isDisabled)
                 }
             }
             .manyakSheetContent(title: title(target), subtitle: kind(target)) { self.target = nil }
@@ -222,7 +260,6 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable, Header:
 }
 
 private struct ChoiceSheetPresenter<Value: Hashable>: ViewModifier {
-    @Environment(\.manyakTheme) private var theme
     @State private var actionChosen = false
 
     @Binding var isPresented: Bool
@@ -235,23 +272,24 @@ private struct ChoiceSheetPresenter<Value: Hashable>: ViewModifier {
     func body(content: Content) -> some View {
         content.sheet(isPresented: $isPresented, onDismiss: finish) {
             ManyakSheetBody {
-                ForEach(choices) { choice in
-                    ManyakSheetRow(
-                        choice.label,
-                        tone: .standard,
-                        isSelected: choice.value == selection
-                    ) {
-                        onSelect(choice.value)
-                        isPresented = false
+                ManyakGroupedBox {
+                    ForEach(choices) { choice in
+                        ManyakSheetRow(
+                            choice.label,
+                            tone: .standard,
+                            isSelected: choice.value == selection
+                        ) {
+                            onSelect(choice.value)
+                            isPresented = false
+                        }
                     }
                 }
                 if let action {
-                    Divider()
-                        .overlay(theme.colors.border)
-                        .padding(.vertical, theme.spacing.inline)
-                    ManyakSheetRow(action.label, icon: action.icon, tone: .subtle) {
-                        actionChosen = true
-                        isPresented = false
+                    ManyakGroupedBox {
+                        ManyakSheetRow(action.label, icon: action.icon, tone: .subtle) {
+                            actionChosen = true
+                            isPresented = false
+                        }
                     }
                 }
             }
@@ -271,7 +309,7 @@ private struct ChoiceSheetPresenter<Value: Hashable>: ViewModifier {
     }
 }
 
-/// 옵션 시트와 고르기 시트의 내용입니다. 머리 내용(있으면)과 행 순입니다. 제목, 종류와 닫기 버튼은 공용 시트 막대가
+/// 옵션 시트와 고르기 시트의 내용입니다. 머리 내용(있으면)과 행 상자들 순입니다. 제목, 종류와 닫기 버튼은 공용 시트 막대가
 /// 그립니다.
 private struct ManyakSheetBody<Header: View, Rows: View>: View {
     @Environment(\.manyakTheme) private var theme
@@ -291,14 +329,14 @@ private struct ManyakSheetBody<Header: View, Rows: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.gutter) {
             header
-            VStack(spacing: 0) {
+            VStack(spacing: theme.spacing.gutter) {
                 rows
             }
         }
     }
 }
 
-/// 시트 행 하나입니다. 왼쪽 아이콘(있으면), 글자, 고른 행이면 끝에 체크입니다. 모두 같은 글자색입니다.
+/// 상자 안 시트 행 하나입니다. 왼쪽 아이콘(있으면), 글자, 고른 행이면 끝에 체크입니다. 모두 같은 글자색입니다.
 private struct ManyakSheetRow: View {
     enum Tone {
         case standard
@@ -359,13 +397,11 @@ private struct ManyakSheetRow: View {
                 }
             }
             .foregroundStyle(color)
-            .padding(.horizontal, theme.spacing.compact)
+            .padding(.horizontal, theme.spacing.gutter)
             .padding(.vertical, theme.spacing.compact)
             .frame(minHeight: theme.sizes.control)
-            .background(isSelected ? theme.colors.overlayPressed : .clear, in: theme.shapes.menuItem)
-            .contentShape(theme.shapes.menuItem)
         }
-        .buttonStyle(.manyakPressable(theme.shapes.menuItem))
+        .buttonStyle(.manyakPressable(Rectangle()))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

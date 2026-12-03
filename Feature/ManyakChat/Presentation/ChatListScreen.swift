@@ -160,7 +160,8 @@ enum ChatListCardOption: Hashable {
                 label: item.label,
                 icon: item.icon,
                 isDestructive: item == .delete,
-                isDisabled: item.isDisabled(isSharing: isSharing, isDeleting: isDeleting)
+                isDisabled: item.isDisabled(isSharing: isSharing, isDeleting: isDeleting),
+                group: item == .share ? .standard : .caution
             )
         }
     }

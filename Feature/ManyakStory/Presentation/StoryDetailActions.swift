@@ -37,7 +37,7 @@ enum StoryDetailOptions {
         if isOwner {
             options.append(ManyakOption(.edit, label: StoryDetailText.edit, icon: .edit))
         }
-        options.append(ManyakOption(.report, label: StoryReportLabels.action, icon: .alertTriangle))
+        options.append(ManyakOption(.report, label: StoryReportLabels.action, icon: .alertTriangle, group: .caution))
         if isOwner {
             options.append(ManyakOption(.delete, label: StoryDetailText.delete, icon: .delete, isDestructive: true))
         }
