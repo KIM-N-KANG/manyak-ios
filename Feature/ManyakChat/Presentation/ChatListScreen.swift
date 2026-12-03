@@ -392,36 +392,39 @@ private struct ChatListMetaChip: View {
     }
 }
 
-/// 실제 카드와 같은 배치의 골격입니다.
+/// 실제 목록과 카드 배치에 자리 표시 값을 넣어 그린 골격입니다. 불러온 뒤 카드가 같은 자리에 놓입니다.
 private struct ChatListSkeleton: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        // 골격이 화면보다 길어도 헤더 아래에서 시작하도록 스크롤 안에 둡니다.
-        ScrollView {
-            ManyakSkeleton {
-                VStack(spacing: 0) {
-                    ForEach(0..<8, id: \.self) { _ in
-                        ChatListCardLayout {
-                            ManyakSkeletonBlock(shape: theme.shapes.thumbnail)
-                        } top: {
-                            // 제목 줄은 미리보기 줄보다 표지 폭만큼 짧게 둡니다.
-                            ManyakSkeletonBlock().frame(height: theme.sizes.iconTiny)
-                                .padding(.trailing, theme.sizes.chatListCoverWidth)
-                            ManyakSkeletonBlock().frame(height: theme.sizes.iconTiny)
-                        } meta: {
-                            ManyakSkeletonBlock().frame(
-                                width: theme.sizes.chatListCoverWidth,
-                                height: theme.sizes.iconTiny
-                            )
-                        }
-                        .padding(.horizontal, theme.spacing.gutter)
-                        .padding(.vertical, theme.spacing.component)
+        // 카드와 같이 접근성 글자 크기에서는 줄을 줄이지 않습니다.
+        let lineLimit = dynamicTypeSize.isAccessibilitySize ? nil : 1
+        ManyakSkeleton {
+            List(0..<8, id: \.self) { _ in
+                ChatListCardLayout {
+                    ManyakSkeletonBlock(shape: theme.shapes.thumbnail)
+                } top: {
+                    HStack(alignment: .top, spacing: theme.spacing.compact) {
+                        Text(verbatim: "스토리 제목 자리")
+                            .manyakTextStyle(theme.typography.bodyLargeStrong)
+                            .lineLimit(lineLimit)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        ManyakCardMoreIcon().hidden()
                     }
+                    Text(verbatim: "마지막 장면의 첫 줄이 이어지는 자리입니다 마지막 장면의 첫 줄이 이어지는 자리입니다")
+                        .manyakTextStyle(theme.typography.bodyMedium)
+                        .lineLimit(lineLimit)
+                } meta: {
+                    Text(verbatim: "12  1시간 전")
+                        .manyakTextStyle(theme.typography.bodySmall)
                 }
+                .manyakFeedRow()
             }
+            .manyakFeedList()
+            .contentMargins(.bottom, theme.spacing.compact, for: .scrollContent)
+            .manyakSkeletonPlaceholder()
         }
-        .scrollDisabled(true)
         .accessibilityElement()
         .accessibilityLabel(ChatListText.loading)
     }

@@ -56,10 +56,8 @@ struct StudioListView: View {
                 .studioListRow()
             }
             if state.isListLoading {
-                ManyakSkeleton {
-                    VStack(spacing: 0) { ForEach(0..<5, id: \.self) { _ in StudioSkeletonCard() } }
-                }
-                .studioListRow()
+                StudioSkeletonSection(showsHeader: state.storyCount == 0)
+                    .studioListRow()
             } else {
                 ForEach(Array(state.stories.enumerated()), id: \.element.id) { position, story in
                     let card = StudioCard.story(story)

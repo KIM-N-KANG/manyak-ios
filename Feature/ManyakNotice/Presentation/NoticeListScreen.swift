@@ -162,27 +162,26 @@ private struct NoticeTitleLine: View {
     }
 }
 
+/// 첫 페이지를 기다리는 동안의 골격입니다. 실제 목록에 행과 같은 배치의 자리 표시 값을 넣어 그려 불러온 뒤 행이 같은
+/// 자리에 놓입니다. 공지는 대부분 태그가 있어 태그 배지 자리를 둡니다.
 private struct NoticeListSkeleton: View {
     @Environment(\.manyakTheme) private var theme
 
     var body: some View {
         ManyakSkeleton {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(0..<8, id: \.self) { index in
-                    VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                        ManyakSkeletonBlock()
-                            .frame(height: theme.sizes.iconSmall)
-                            .containerRelativeFrame(.horizontal) { width, _ in width * (index % 3 == 0 ? 0.8 : 0.6) }
-                        ManyakSkeletonBlock()
-                            .frame(height: theme.sizes.iconTiny)
-                            .containerRelativeFrame(.horizontal) { width, _ in width * 0.25 }
-                    }
-                    .padding(.horizontal, theme.spacing.gutter)
-                    .padding(.vertical, theme.spacing.component)
+            List(0..<8, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                    NoticeTagBadge(tag: .update, isLarge: false)
+                        .manyakSkeletonShape(theme.shapes.pill)
+                    NoticeTitleLine(title: "공지 제목 자리입니다", isUnread: false)
+                    Text(verbatim: "2026. 1. 1.")
+                        .manyakTextStyle(theme.typography.bodySmall)
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .manyakFeedRow()
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .manyakFeedList()
+            .manyakSkeletonPlaceholder()
         }
         .accessibilityElement()
         .accessibilityLabel(NoticeText.loading)

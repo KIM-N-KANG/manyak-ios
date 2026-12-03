@@ -11,7 +11,8 @@
     /// 출시 빌드에는 들어가지 않습니다.
     ///
     /// 요청은 보내지 않고 정한 시간 뒤 정한 결과를 돌려줍니다. 실행 인자 `-creditChargeScenario <이름>`으로
-    /// 캡처할 상태까지 자동으로 진행합니다. 이름은 `ChargeScenario`의 원시 값입니다.
+    /// 캡처할 상태까지 자동으로 진행합니다. 이름은 `ChargeScenario`의 원시 값입니다. 내역 첫 페이지는
+    /// `-previewLoadDelay`만큼 더 늦게 받습니다.
     public struct CreditChargePreview: View {
         @State private var store: CreditChargeStore?
         @State private var scenario = ChargeScenario.notAttended
@@ -199,6 +200,7 @@
                 throw CancellationError()
             }
             guard let index else { return next }
+            try await debugPreviewLoadDelay()
             return first[min(index, first.count - 1)]
         }
     }

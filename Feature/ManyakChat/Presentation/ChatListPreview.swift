@@ -8,7 +8,7 @@
     ///
     /// `-chatListScenario`로 고릅니다. `list`(기본)는 표지, 삭제된 스토리, 0턴과 큰 턴 수가 섞인 카드, `loading`은
     /// 끝내 받지 않아 골격, `empty`는 빈 목록, `failed`는 첫 조회 실패입니다. `-chatListRefreshFails YES`면 두 번째
-    /// 조회부터 실패해 당겨 새로고침의 토스트를 봅니다.
+    /// 조회부터 실패해 당겨 새로고침의 토스트를 봅니다. `list`는 `-previewLoadDelay`만큼 늦게 받습니다.
     public enum ChatListPreview {
         private enum Scenario: String {
             case list, loading, empty, failed
@@ -106,6 +106,7 @@
                 case .failed:
                     return .failure(.network)
                 case .list:
+                    try await debugPreviewLoadDelay()
                     if refreshFails && calls > 1 { return .failure(.network) }
                     return .success(ChatListPreview.chats)
                 }

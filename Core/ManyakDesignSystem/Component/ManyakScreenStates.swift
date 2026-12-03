@@ -90,20 +90,70 @@ extension View {
     }
 }
 
+extension View {
+    /// 실제 행이나 칸을 자리 표시 값으로 그린 것을 골격으로 바꿉니다. 글자는 줄마다 골격 조각으로 칠하고 배치는 그대로
+    /// 두므로 불러온 뒤 내용이 같은 자리에 놓입니다. 누르기와 스크롤은 막습니다.
+    ///
+    /// 글자가 아닌 그림과 도형은 바꾸지 않습니다. 쓰는 쪽이 자리 표시 값에서 빼거나 골격 조각으로 바꿉니다.
+    /// `barColor`는 골격 면 위에 조각을 올려 바탕색과 구분해야 할 때만 줍니다. 기본은 골격 조각 색입니다.
+    public func manyakSkeletonPlaceholder(barColor: Color? = nil) -> some View {
+        modifier(SkeletonPlaceholder(barColor: barColor))
+    }
+
+    /// 실제 부품의 크기는 그대로 두고 그 자리를 골격 조각으로 칠합니다. 배지, 칩, 스위치처럼 바탕이나 그림이 있는
+    /// 부품을 골격에 둘 때 씁니다.
+    public func manyakSkeletonShape(_ shape: some Shape) -> some View {
+        hidden().overlay { ManyakSkeletonBlock(shape: shape) }
+    }
+}
+
+private struct SkeletonPlaceholder: ViewModifier {
+    @Environment(\.manyakTheme) private var theme
+
+    let barColor: Color?
+
+    func body(content: Content) -> some View {
+        content
+            .textRenderer(SkeletonTextRenderer(color: barColor ?? theme.colors.border))
+            // `scrollDisabled`는 내비게이션 막대 아래 목록의 위 여백을 빼 첫 행이 막대 뒤로 올라가므로 터치만 막습니다.
+            .allowsHitTesting(false)
+    }
+}
+
+/// 글리프 대신 줄마다 글자 폭의 pill을 칠합니다. 높이는 줄의 글자 높이에 맞춰 위아래를 조금 비웁니다.
+private struct SkeletonTextRenderer: TextRenderer {
+    private static let barHeightRatio: CGFloat = 0.55
+
+    let color: Color
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        for line in layout {
+            let bounds = line.typographicBounds
+            let height = (bounds.ascent + bounds.descent) * Self.barHeightRatio
+            let rect = CGRect(
+                x: bounds.rect.minX,
+                y: bounds.rect.midY - height / 2,
+                width: bounds.width,
+                height: height
+            )
+            context.fill(Capsule().path(in: rect), with: .color(color))
+        }
+    }
+}
+
 private struct SkeletonPulse: ViewModifier {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDimmed = false
 
     func body(content: Content) -> some View {
+        let pulse = Double(theme.motion.skeletonPulseMillis) / 1000
+        // 반복 애니메이션을 불투명도에만 겁니다. 화면 전체에 걸면 같은 때 바뀐 목록의 위 여백까지 끝없이 오가며 행이 흔들립니다.
         content
-            .opacity(isDimmed && !reduceMotion ? 0.5 : 1)
-            .onAppear {
-                let pulse = Double(theme.motion.skeletonPulseMillis) / 1000
-                withAnimation(.easeInOut(duration: pulse).repeatForever(autoreverses: true)) {
-                    isDimmed = true
-                }
+            .animation(.easeInOut(duration: pulse).repeatForever(autoreverses: true)) {
+                $0.opacity(isDimmed && !reduceMotion ? 0.5 : 1)
             }
+            .onAppear { isDimmed = true }
     }
 }
 

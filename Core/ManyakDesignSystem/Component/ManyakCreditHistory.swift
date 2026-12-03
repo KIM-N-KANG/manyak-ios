@@ -72,9 +72,6 @@ public struct ManyakCreditHistoryList: View {
         switch model {
         case .loading:
             CreditHistorySkeleton()
-                .padding(.horizontal, theme.spacing.gutter)
-                .padding(.top, theme.spacing.compact)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         case .failed:
             ManyakLoadFailedView(
                 message: String(localized: "credit_history_load_failed", bundle: .module),
@@ -155,41 +152,26 @@ public struct ManyakCreditHistoryRow: View {
     }
 }
 
-/// 첫 페이지를 기다리는 동안 행 자리에 두는 골격입니다. 조각 높이는 실제 행의 글자 크기를 따릅니다.
+/// 첫 페이지를 기다리는 동안의 골격입니다. 실제 목록과 행에 자리 표시 값을 넣어 그려 불러온 뒤 행이 같은 자리에 놓입니다.
+/// 내역은 대부분 대상 스토리가 있는 사용이라 제목 줄이 있는 행으로 둡니다.
 private struct CreditHistorySkeleton: View {
-    @Environment(\.manyakTheme) private var theme
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
     private static let rowCount = 8
+    private static let placeholder = ManyakCreditHistoryRowModel(
+        reason: "채팅 전송",
+        subtitle: "스토리 제목 자리",
+        dateLine: "2026-01-01",
+        amount: "-20",
+        isEarned: false
+    )
 
     var body: some View {
-        let reasonHeight = theme.typography.bodyLargeStrong.metrics(for: dynamicTypeSize).size
-        let dateHeight = theme.typography.bodySmall.metrics(for: dynamicTypeSize).size
         ManyakSkeleton {
-            VStack(spacing: 0) {
-                ForEach(0..<Self.rowCount, id: \.self) { _ in
-                    HStack(spacing: theme.spacing.compact) {
-                        VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                            Color.clear
-                                .frame(maxWidth: .infinity, minHeight: reasonHeight, maxHeight: reasonHeight)
-                                .overlay(alignment: .leading) {
-                                    GeometryReader { proxy in
-                                        ManyakSkeletonBlock()
-                                            .frame(
-                                                width: proxy.size.width
-                                                    * theme.sizes.creditHistoryReasonSkeletonWidthRatio
-                                            )
-                                    }
-                                }
-                            ManyakSkeletonBlock()
-                                .frame(width: theme.sizes.creditHistoryDateSkeletonWidth, height: dateHeight)
-                        }
-                        ManyakSkeletonBlock()
-                            .frame(width: theme.sizes.creditHistoryAmountSkeletonWidth, height: reasonHeight)
-                    }
-                    .padding(.vertical, theme.spacing.compact)
-                }
+            List(0..<Self.rowCount, id: \.self) { _ in
+                ManyakCreditHistoryRow(Self.placeholder)
+                    .manyakFeedRow()
             }
+            .manyakFeedList()
+            .manyakSkeletonPlaceholder()
         }
     }
 }

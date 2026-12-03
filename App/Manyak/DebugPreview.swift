@@ -9,7 +9,9 @@
     import ManyakLegal
     import ManyakLogin
     import ManyakMy
+    import ManyakNotice
     import ManyakNotification
+    import ManyakOnboarding
     import ManyakReport
     import ManyakStory
     import ManyakStudio
@@ -46,6 +48,10 @@
         case keyword
         case general
         case creditCharge
+        case home
+        case onboarding
+        case notices
+        case notificationSettings
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -91,6 +97,13 @@
             case .general: GeneralCreatePreview()
             // 상태는 `-creditChargeScenario`로 고릅니다.
             case .creditCharge: CreditChargePreview()
+            // 아래 넷은 응답을 `-previewLoadDelay`만큼 늦춰 로딩 골격과 내용으로 바뀌는 순간을 봅니다.
+            case .home: HomePreview()
+            case .onboarding: OnboardingPreview()
+            // `-noticePreviewDetail YES`면 상세를 엽니다.
+            case .notices: NoticePreview()
+            // `-notificationSettingsMarketing YES`면 광고 알림이 켜져 있습니다.
+            case .notificationSettings: NotificationSettingsPreview()
             }
         }
     }
@@ -154,6 +167,7 @@
 
     /// 탐색 탭 루트를 서버 없이 띄웁니다. 표지는 dev 공개 응답의 주소라 막대 뒤 가장자리 효과를 볼 수 있습니다.
     /// `-storyDetailScrollTo`처럼 스크롤 위치를 주는 인자는 없어 시뮬레이터에서 밀어 확인합니다.
+    /// 목록은 `-previewLoadDelay`만큼 늦게 받습니다.
     private struct ExplorePreview: View {
         var body: some View {
             NavigationStack {
@@ -189,6 +203,7 @@
             ]
 
             func explorePage(after cursor: String?) async throws(CancellationError) -> DomainResult<StoryPage> {
+                try await debugPreviewLoadDelay()
                 let items = (0..<12).map { index in
                     StorySummary(
                         id: "preview-\(index)",
@@ -206,10 +221,113 @@
                 return .success(StoryPage(items: items, nextCursor: nil))
             }
         }
+    }
 
-        private struct PreviewAnalytics: AnalyticsTracking {
-            func track(_ event: AnalyticsEvent) {}
+    /// 홈 탭 루트를 서버 없이 띄웁니다. 섹션 둘에 표지가 있는 카드를 다섯 장씩 둡니다.
+    private struct HomePreview: View {
+        var body: some View {
+            NavigationStack {
+                HomeScreen(
+                    store: HomeStore(sections: PreviewSections(), analytics: PreviewAnalytics(), clock: SystemClock()),
+                    onOpenStory: { _ in },
+                    footer: { ManyakBusinessInfoFooter(onOpenTerms: {}, onOpenPrivacy: {}) }
+                )
+                .tabRootHeader(.home)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NotificationBellButton(hasUnread: false) {}
+                    }
+                }
+            }
         }
+
+        private struct PreviewSections: HomeSectionsSource {
+            func homeSections() async throws(CancellationError) -> DomainResult<[HomeSection]> {
+                try await debugPreviewLoadDelay()
+                let sections = ["지금 인기 있는 스토리", "새로 올라온 스토리"].enumerated().map { position, name in
+                    HomeSection(
+                        serverId: "preview-\(position)",
+                        name: name,
+                        stories: PreviewStories.items(prefix: "home-\(position)", count: 5),
+                        position: position
+                    )
+                }
+                return .success(sections)
+            }
+        }
+    }
+
+    /// 가입 온보딩을 서버 없이 띄웁니다. 오리지널 스토리 다섯 편을 돌려 보고 채팅 시작은 끝나지 않습니다.
+    private struct OnboardingPreview: View {
+        var body: some View {
+            NavigationStack {
+                StoryOnboardingScreen(
+                    store: StoryOnboardingStore(
+                        stories: PreviewOriginals(),
+                        chats: PreviewChats(),
+                        analytics: PreviewAnalytics(),
+                        clock: SystemClock()
+                    ),
+                    onOpenStory: { _ in },
+                    onChatStarted: { _, _ in },
+                    onCreate: {}
+                )
+            }
+        }
+
+        private struct PreviewOriginals: PopularOriginalStories {
+            func popularOriginals() async throws(CancellationError) -> DomainResult<[StorySummary]> {
+                try await debugPreviewLoadDelay()
+                return .success(PreviewStories.items(prefix: "onboarding", count: 5))
+            }
+        }
+
+        private struct PreviewChats: ChatStarter {
+            func startChat(
+                storyId: String,
+                startSettingId: String?,
+                personaId: String?
+            ) async throws(CancellationError) -> DomainResult<String> {
+                do {
+                    try await Task.sleep(for: .seconds(86_400))
+                } catch {
+                    throw CancellationError()
+                }
+                return .failure(.network)
+            }
+        }
+    }
+
+    /// 홈과 온보딩 확인 화면이 함께 쓰는 dev 공개 표지의 스토리입니다.
+    private enum PreviewStories {
+        private static let covers = [
+            "cca6358a-0ef3-4709-88d1-100b9faeeca8_6af3bd83",
+            "4c6243da-ddca-418a-8fbb-b62b175175c7_19cb9321",
+            "4e1e035f-169f-5f44-87eb-87c614bf5978_12c25008",
+            "82993e49-ba7d-5d64-9369-3318b5f6f0ba_99e3928e",
+            "e26a83c8-a920-5e6d-bd24-63543b0082d6_a893917f",
+        ]
+
+        static func items(prefix: String, count: Int) -> [StorySummary] {
+            (0..<count).map { index in
+                StorySummary(
+                    id: "\(prefix)-\(index)",
+                    title: "미리보기 스토리 \(index + 1)",
+                    oneLineIntro: "한 줄 소개가 두 줄까지 이어지는 미리보기 스토리입니다",
+                    genres: ["판타지", "로맨스"],
+                    thumbnailURL: "https://dev-cdn.manyak.app/thumbnails/originals/" + covers[index % covers.count]
+                        + ".webp",
+                    isOriginal: index == 0,
+                    turnCount: index * 10,
+                    likeCount: 0,
+                    authorNickname: nil
+                )
+            }
+        }
+    }
+
+    private struct PreviewAnalytics: AnalyticsTracking {
+        func track(_ event: AnalyticsEvent) {}
     }
 
     /// 이미지 뷰어를 열었다 닫은 뒤에도 앱의 테마 선택이 남는지 보는 화면입니다. 누르기 도구 없이 확인하도록

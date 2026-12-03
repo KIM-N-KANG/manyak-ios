@@ -101,26 +101,33 @@ struct ProfileEditContent: View {
     var body: some View {
         VStack(spacing: 0) {
             switch state.load {
-            case .loading:
-                ProfileEditSkeleton()
-                    .frame(maxHeight: .infinity, alignment: .top)
             case .failed:
                 ProfileEditLoadFailed(onRetry: onRetry)
-            case .ready:
+            case .loading, .ready:
+                // 받는 동안에도 같은 폼을 그려 불러온 뒤 칸과 버튼이 같은 자리에 놓입니다. 이미지만 골격이고 입력과
+                // 저장은 잠급니다. 입력창은 받은 닉네임으로 새로 만들도록 상태마다 따로 둡니다.
+                let isLoading = state.load == .loading
                 ManyakFormScrollView {
                     VStack(spacing: theme.spacing.block) {
-                        ProfileEditImageButton(
-                            thumbnail: state.imageThumbnail,
-                            url: state.imageURL,
-                            isEnabled: !state.isSubmitting,
-                            action: onOpenPresets
-                        )
+                        if isLoading {
+                            ManyakSkeleton {
+                                ManyakSkeletonBlock(shape: Circle())
+                                    .frame(width: theme.sizes.profileEditImage, height: theme.sizes.profileEditImage)
+                            }
+                        } else {
+                            ProfileEditImageButton(
+                                thumbnail: state.imageThumbnail,
+                                url: state.imageURL,
+                                isEnabled: !state.isSubmitting,
+                                action: onOpenPresets
+                            )
+                        }
                         ManyakFormTextField(
                             label: MyText.nickname,
                             text: state.nickname,
                             counter: MyText.counter(state.nickname.count, NicknameRule.maxLength),
                             message: nicknameMessage,
-                            isEnabled: !state.isSubmitting,
+                            isEnabled: !isLoading && !state.isSubmitting,
                             options: ManyakFormTextField.Options(
                                 autocapitalization: .never,
                                 disablesAutocorrection: true
@@ -129,6 +136,7 @@ struct ProfileEditContent: View {
                             onChange: onNicknameChange,
                             onSubmit: onSubmit
                         )
+                        .id(isLoading)
                     }
                     .padding(.horizontal, theme.spacing.gutter)
                     .padding(.top, theme.spacing.section)
@@ -215,28 +223,6 @@ struct ProfileImageCircle: View {
         .frame(width: side, height: side)
         .clipShape(Circle())
         .accessibilityHidden(true)
-    }
-}
-
-/// 프로필을 받기 전의 골격입니다. 이미지와 입력 자리만 둡니다.
-private struct ProfileEditSkeleton: View {
-    @Environment(\.manyakTheme) private var theme
-
-    var body: some View {
-        ManyakSkeleton {
-            VStack(spacing: theme.spacing.block) {
-                ManyakSkeletonBlock(shape: Circle())
-                    .frame(width: theme.sizes.profileEditImage, height: theme.sizes.profileEditImage)
-                VStack(alignment: .leading, spacing: theme.spacing.compact) {
-                    ManyakSkeletonBlock()
-                        .frame(width: theme.sizes.control, height: theme.sizes.iconSmall)
-                    ManyakSkeletonBlock(shape: theme.shapes.control)
-                        .frame(height: theme.sizes.input)
-                }
-            }
-            .padding(.horizontal, theme.spacing.gutter)
-            .padding(.top, theme.spacing.section)
-        }
     }
 }
 

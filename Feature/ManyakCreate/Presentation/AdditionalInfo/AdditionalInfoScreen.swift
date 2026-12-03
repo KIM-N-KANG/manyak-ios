@@ -365,8 +365,10 @@ private struct ArtStyleSection: View {
                 grid {
                     ForEach(0..<Self.skeletonCount, id: \.self) { _ in
                         ManyakSkeleton {
+                            // 칸이 고른 테두리 자리를 바깥에 비워 두므로 같은 만큼 들입니다.
                             ManyakSkeletonBlock(shape: theme.shapes.card)
                                 .aspectRatio(3 / 4, contentMode: .fit)
+                                .padding(theme.sizes.selectionBorderWidth)
                         }
                     }
                 }

@@ -390,7 +390,8 @@ struct StudioShimmer: ViewModifier {
     }
 }
 
-/// 첫 조회 골격 카드입니다. 카드와 같은 배치입니다.
+/// 첫 조회 골격 카드입니다. 스토리 카드와 같은 부품에 자리 표시 값을 넣어 그려 큰 글자에서도 카드 높이가 같습니다.
+/// 제목은 가장 흔한 한 줄, 소개는 두 줄, 장르는 하나입니다.
 struct StudioSkeletonCard: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -398,18 +399,49 @@ struct StudioSkeletonCard: View {
         StudioCardRow {
             ManyakSkeletonBlock(shape: theme.shapes.card)
         } top: {
-            ManyakSkeletonBlock()
-                .frame(width: theme.sizes.skeletonGenreBarWidth * 2, height: theme.sizes.skeletonTitleBar)
-            ManyakSkeletonBlock()
-                .frame(height: theme.sizes.skeletonLineBar)
-                .padding(.top, theme.spacing.compact)
-            ManyakSkeletonBlock()
-                .frame(width: theme.sizes.skeletonGenreBarWidth, height: theme.sizes.skeletonLineBar)
+            StudioTitleLine {
+                Text(verbatim: "스토리 제목 자리")
+                    .manyakTextStyle(theme.typography.bodyLargeStrong)
+                    .lineLimit(2)
+            }
+            Text(verbatim: "스토리를 소개하는 한 줄 소개가 두 줄까지 이어지는 자리입니다")
+                .manyakTextStyle(theme.typography.bodyMedium)
+                .lineLimit(2)
+                .padding(.top, theme.spacing.inline)
+            ManyakGenreBadgeRow(["장르"], scale: .large)
+                .fixedSize()
+                .manyakSkeletonShape(theme.shapes.pill)
                 .padding(.top, theme.spacing.compact)
         } bottom: {
-            ManyakSkeletonBlock()
-                .frame(width: theme.sizes.skeletonGenreBarWidth, height: theme.sizes.skeletonLineBar)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+            HStack(spacing: theme.spacing.inline) {
+                Image(ManyakIcon.calendar)
+                    .resizable()
+                    .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
+                    .hidden()
+                Text(verbatim: "2026-01-01")
+                    .manyakTextStyle(theme.typography.bodyMedium)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .manyakSkeletonPlaceholder()
+    }
+}
+
+/// 목록을 받는 동안의 구역 머리글과 카드 골격입니다. 머리글은 불러온 뒤 가장 흔한 "내 스토리" 구역의 머리글 자리입니다.
+struct StudioSkeletonSection: View {
+    @Environment(\.manyakTheme) private var theme
+    let showsHeader: Bool
+
+    var body: some View {
+        ManyakSkeleton {
+            VStack(spacing: 0) {
+                if showsHeader {
+                    StudioSectionHeader(title: StudioText.sectionStories, count: 0, topSpacing: theme.spacing.compact)
+                        .manyakSkeletonPlaceholder()
+                }
+                ForEach(0..<5, id: \.self) { _ in StudioSkeletonCard() }
+            }
         }
     }
 }

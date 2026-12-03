@@ -4,7 +4,8 @@
     import SwiftUI
 
     /// 알림함 확인용 화면입니다. 서버 없이 첫 페이지를 받는 중인 알림함을 하위 화면 막대와 함께 띄웁니다.
-    /// `-inboxScenario list`면 안 읽은 알림 세 건을 받은 목록입니다. 출시 빌드에는 들어가지 않습니다.
+    /// `-inboxScenario list`면 안 읽은 알림 세 건을 받은 목록이고 `-previewLoadDelay`만큼 늦게 받습니다.
+    /// 출시 빌드에는 들어가지 않습니다.
     public struct InboxPreview: View {
         @State private var path = [0]
 
@@ -40,6 +41,7 @@
             _ category: NotificationCategory,
             after cursor: String?
         ) async throws(CancellationError) -> DomainResult<InboxPage> {
+            try await debugPreviewLoadDelay()
             let titles = ["새 스토리가 공개됐어요", "이벤트 안내", "점검 안내"]
             let items = titles.enumerated().map { index, title in
                 InboxNotification(
