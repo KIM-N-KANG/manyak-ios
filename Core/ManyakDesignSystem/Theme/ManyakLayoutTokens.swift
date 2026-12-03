@@ -96,6 +96,8 @@ public struct ManyakSizes: Sendable {
     public let input: CGFloat
     /// 40pt. 카드 안에 놓이는 라벨 버튼의 보이는 높이
     public let controlCompact: CGFloat
+    /// 36pt. 회색 상자 안 캡슐 버튼(`ManyakInsetButton`, 잔액 카드의 내역과 충전)의 보이는 높이
+    public let controlInset: CGFloat
     /// 32pt. 작은 보조 버튼
     public let controlSmall: CGFloat
     /// 28pt. 제목 줄 높이 안에 드는 원형 보조 버튼
@@ -235,6 +237,7 @@ public struct ManyakSizes: Sendable {
         control: 48,
         input: 40,
         controlCompact: 40,
+        controlInset: 36,
         controlSmall: 32,
         controlTiny: 28,
         iconTiny: 12,

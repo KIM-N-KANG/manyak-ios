@@ -65,17 +65,13 @@ struct ChatMenuCreditCard: View {
             }
             .accessibilityElement(children: .combine)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // 충전이 주 동작이라 크게 두고, 내역은 상자보다 밝은 보조 버튼으로 둡니다.
+            // 상자 안 버튼이라 상자보다 밝은 보조 버튼과 주 동작을 작은 캡슐로 둡니다.
             HStack(spacing: theme.spacing.compact) {
-                ManyakButton(ChatText.creditHistoryButton, role: .neutralOnFill, controlSize: .large) {
-                    onChoose(.history)
-                }
-                .accessibilityLabel(ChatText.creditHistory)
-                ManyakButton(ChatText.creditChargeButton, controlSize: .large) { onChoose(.charge) }
+                ManyakInsetButton(ChatText.creditHistoryButton, role: .neutral) { onChoose(.history) }
+                    .accessibilityLabel(ChatText.creditHistory)
+                ManyakInsetButton(ChatText.creditChargeButton) { onChoose(.charge) }
                     .accessibilityLabel(ChatText.creditCharge)
             }
-            // 테두리를 두른 내역이 캡슐이라 충전도 같은 모양으로 맞춥니다.
-            .buttonBorderShape(.capsule)
         }
         .padding(theme.spacing.gutter)
         .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.card)

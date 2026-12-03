@@ -73,7 +73,7 @@ struct ChatCostBadge: View {
         ChatCostAmount(full: item.full, applied: item.applied)
             .padding(.horizontal, theme.spacing.compact)
             .padding(.vertical, theme.spacing.hairline)
-            .background(theme.colors.surfaceRaised, in: theme.shapes.pill)
+            .background(theme.colors.backgroundOnNeutral, in: theme.shapes.pill)
     }
 }
 

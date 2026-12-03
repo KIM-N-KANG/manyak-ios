@@ -13,10 +13,6 @@ public struct ManyakButton: View {
         case destructive
         /// 실패 자리의 다시 시도와 보조 동작. 시스템 회색 바탕에 text 글자
         case neutral
-        /// 회색 상자 안의 보조 동작(잔액 카드의 내역). 상자보다 한 단계 밝은 backgroundOnNeutral 바탕, 옅은 테두리,
-        /// text 글자입니다. 회색 상자 위에 시스템 회색 바탕을 겹치면 진해 보여 따로 둡니다. 테두리 때문에 모양은
-        /// 캡슐로 고정하므로 옆에 둔 버튼에도 `.buttonBorderShape(.capsule)`을 줍니다.
-        case neutralOnFill
     }
 
     @Environment(\.manyakTheme) private var theme
@@ -119,13 +115,8 @@ public struct ManyakButton: View {
         switch (material, role) {
         case (.solid, .primary), (.solid, .destructive): button.buttonStyle(.borderedProminent)
         case (.solid, .neutral): button.buttonStyle(.bordered)
-        case (.solid, .neutralOnFill):
-            button
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .overlay(Capsule().strokeBorder(theme.colors.borderInputSubtle, lineWidth: theme.sizes.borderWidth))
         case (.glass, .primary), (.glass, .destructive): button.buttonStyle(.glassProminent)
-        case (.glass, .neutral), (.glass, .neutralOnFill): button.buttonStyle(.glass)
+        case (.glass, .neutral): button.buttonStyle(.glass)
         }
     }
 
@@ -136,14 +127,78 @@ public struct ManyakButton: View {
         // 시스템 `.bordered`는 바탕을 tint의 옅은 색으로 칠하므로 글자색을 주면 회색 바탕이 됩니다.
         // 유리 중립 버튼은 색을 입히지 않은 맑은 유리입니다.
         case .neutral: material == .glass ? nil : theme.colors.text
-        case .neutralOnFill: material == .glass ? nil : theme.colors.backgroundOnNeutral
         }
     }
 
     private var contentColor: KeyPath<ManyakColors, Color> {
         switch role {
         case .primary, .destructive: \.textInverse
-        case .neutral, .neutralOnFill: \.text
+        case .neutral: \.text
+        }
+    }
+}
+
+/// 회색 상자 안에 나란히 두는 작은 캡슐 버튼입니다. 잔액 카드의 내역과 충전처럼 상자 안의 동작에 씁니다.
+///
+/// 보이는 높이는 `controlInset`이고 터치 영역은 44pt입니다. 주 동작은 brand 바탕이고, 보조 동작은 상자보다 한 단계 밝은
+/// backgroundOnNeutral 바탕에 borderInputSubtle 테두리입니다. 회색 상자 위에 시스템 회색 버튼을 겹치면 진해 보여 따로
+/// 둡니다. 큰 글자에서는 글자만큼 높아집니다.
+public struct ManyakInsetButton: View {
+    public enum Role: Sendable {
+        /// 주 동작. 바탕 brand, 글자 textInverse
+        case primary
+        /// 보조 동작. 바탕 backgroundOnNeutral, 테두리 borderInputSubtle, 글자 text
+        case neutral
+    }
+
+    @Environment(\.manyakTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+
+    private let label: String
+    private let role: Role
+    private let action: () -> Void
+
+    public init(_ label: String, role: Role = .primary, action: @escaping () -> Void) {
+        self.label = label
+        self.role = role
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Text(label)
+                .manyakTextStyle(theme.typography.labelLarge)
+                .foregroundStyle(foreground)
+                .lineLimit(1)
+                .padding(.horizontal, theme.spacing.gutter)
+                .padding(.vertical, theme.spacing.inline)
+                .frame(minHeight: theme.sizes.controlInset)
+                .background(fill, in: theme.shapes.pill)
+                .overlay {
+                    if role == .neutral {
+                        theme.shapes.pill.strokeBorder(
+                            theme.colors.borderInputSubtle,
+                            lineWidth: theme.sizes.borderWidth
+                        )
+                    }
+                }
+        }
+        .buttonStyle(.manyakPressable(theme.shapes.pill))
+    }
+
+    private var fill: Color {
+        guard isEnabled else { return theme.colors.backgroundDisabled }
+        return switch role {
+        case .primary: theme.colors.brand
+        case .neutral: theme.colors.backgroundOnNeutral
+        }
+    }
+
+    private var foreground: Color {
+        guard isEnabled else { return theme.colors.textDisabled }
+        return switch role {
+        case .primary: theme.colors.textInverse
+        case .neutral: theme.colors.text
         }
     }
 }
