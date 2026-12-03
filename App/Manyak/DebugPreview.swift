@@ -39,6 +39,7 @@
         case additionalInfo
         case explore
         case storyDetail
+        case storyChat
         case inbox
         case studio
         case keyword
@@ -76,6 +77,9 @@
             case .explore: ExplorePreview()
             // 표지, 소유, 좋아요는 `-storyPreviewCover`, `-storyPreviewOwner`, `-storyPreviewLiked`로 고릅니다.
             case .storyDetail: StoryDetailPreviewScreen()
+            // 상세의 시작 시트에서 채팅을 시작해 같은 스택에 채팅방을 쌓습니다. `-storyDetailOpenStartSheet closed`와
+            // `-storyDetailStartChat YES`로 시트를 열고 시작을 누릅니다.
+            case .storyChat: StoryDetailPreviewScreen { _ in ChatRoomPreview(embedsNavigationStack: false) }
             case .inbox: InboxPreview()
             // 상태는 `-studioScenario`로 고릅니다. 탭 루트 헤더와 종 버튼은 앱 셸처럼 붙입니다.
             case .studio: StudioTabPreview()

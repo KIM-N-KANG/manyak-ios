@@ -103,6 +103,13 @@ public struct StoryDetailScreen: View {
                         store.send(.openStartSheet)
                         if row == "persona" { store.send(.toggleSheetRow(.persona)) }
                         if row == "startSetting" { store.send(.toggleSheetRow(.startSetting)) }
+                        // `-storyDetailStartChat YES`는 시트가 올라온 뒤 시작 버튼을 누릅니다.
+                        if UserDefaults.standard.bool(forKey: "storyDetailStartChat") {
+                            Task {
+                                try? await Task.sleep(for: .seconds(1))
+                                store.send(.startChat)
+                            }
+                        }
                     }
                 #endif
             }
