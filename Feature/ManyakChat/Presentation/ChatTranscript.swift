@@ -485,8 +485,13 @@ struct ChatAIOutput: View {
         self.onOpenImage = onOpenImage
     }
 
+    /// 서버는 AI 본문 앞뒤 줄바꿈을 다듬지 않고 저장합니다. 진행 중 조각처럼 앞뒤 줄바꿈을 버려 확정될 때 블록 높이가 바뀌지 않게 합니다.
     init(content: String, endingName: String?, onOpenImage: @escaping (URL, _ isCharacter: Bool) -> Void) {
-        self.init(segments: ManyakPassage.segments(content), endingName: endingName, onOpenImage: onOpenImage)
+        self.init(
+            segments: ManyakPassage.segments(content.trimmingCharacters(in: .newlines)),
+            endingName: endingName,
+            onOpenImage: onOpenImage
+        )
     }
 
     var body: some View {

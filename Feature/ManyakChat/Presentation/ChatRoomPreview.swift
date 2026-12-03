@@ -361,7 +361,7 @@
             let defaults = UserDefaults.standard
             let after =
                 defaults.object(forKey: "chatPreviewImageAfter") == nil
-                ? 3 : defaults.integer(forKey: "chatPreviewImageAfter")
+                ? 3 : max(0, defaults.integer(forKey: "chatPreviewImageAfter"))
             let imageAfter = images && pieces.count > after ? after : nil
             // `-chatPreviewFirstTokenDelay <밀리초>`는 첫 조각 전 대기 모양을 그만큼 보입니다.
             let firstDelay = defaults.integer(forKey: "chatPreviewFirstTokenDelay")

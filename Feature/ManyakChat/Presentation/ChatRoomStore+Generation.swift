@@ -429,9 +429,9 @@ public struct ChatGenerationView: Equatable, Sendable {
             case .text(let text):
                 var text = Substring(text)
                 if segments.isEmpty || segments.last.map(\.isImage) == true {
-                    text = text.drop { $0 == "\n" }
+                    text = text.drop(while: \.isNewline)
                 }
-                while text.last == "\n" { text = text.dropLast() }
+                while text.last?.isNewline == true { text = text.dropLast() }
                 if !text.isEmpty { segments.append(.text(String(text))) }
             case .image(let name, let url):
                 segments.append(.characterImage(name: name, url: url))
