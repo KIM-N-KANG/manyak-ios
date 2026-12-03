@@ -50,6 +50,10 @@ public struct AdditionalInfoScreen: View {
                 } bar: {
                     footer(state)
                 }
+                #if DEBUG
+                    // 아래쪽 화풍 칸을 누르기 도구 없이 캡처하도록 `-debugScrollAtEnd YES`면 끝까지 내려 엽니다.
+                    .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "debugScrollAtEnd") ? .bottom : nil)
+                #endif
                 .funnelHeaderBar {
                     FunnelStepIndicator(current: 2, stepName: CreateText.text("create_step_additional_info"))
                 }
@@ -446,7 +450,7 @@ private struct ArtStyleCell: View {
                         cornerRadius: theme.shapes.card.cornerSize.width + theme.sizes.selectionBorderWidth,
                         style: .continuous
                     )
-                    .strokeBorder(theme.colors.borderSelected, lineWidth: theme.sizes.selectionBorderWidth)
+                    .strokeBorder(theme.colors.borderBrand, lineWidth: theme.sizes.selectionBorderWidth)
                     .opacity(isSelected ? 1 : 0)
                 }
                 .animation(
