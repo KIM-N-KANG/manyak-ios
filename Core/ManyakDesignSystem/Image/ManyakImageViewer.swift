@@ -81,9 +81,6 @@ struct ManyakImageViewer: View {
     @State private var zoom = ImageViewerZoom()
     @State private var pinchStartScale: CGFloat?
     @State private var lastDrag: CGSize = .zero
-    /// 나타난 뒤에만 어두운 모양을 요청합니다. 처음부터 요청하면 확대 전환이 시작되기 전 몇 프레임 동안 아래 화면까지
-    /// 어두운 모양으로 그려졌습니다.
-    @State private var hasAppeared = false
 
     let url: URL
     let onClose: () -> Void
@@ -128,9 +125,9 @@ struct ManyakImageViewer: View {
             .opacity(1 - zoom.dismissProgress)
         }
         .accessibilityAction(.escape, onClose)
-        // 상태 바 글자를 밝게 합니다. 뷰어의 색 토큰은 두 모양에서 같은 값입니다.
-        .preferredColorScheme(hasAppeared ? .dark : nil)
-        .onAppear { hasAppeared = true }
+        // 뷰어 안에서만 어두운 모양으로 그립니다. `preferredColorScheme`은 표시 컨트롤러 전체의 모양을 바꿔 닫히는 동안과
+        // 바로 이어 뜨는 시트까지 어두운 모양이 남았습니다. 상태 바는 시스템이 아래 내용의 밝기에 맞춥니다.
+        .environment(\.colorScheme, .dark)
         .presentationBackground(.clear)
     }
 

@@ -94,6 +94,7 @@
             }
             .task { await openViewerIfRequested() }
             .task { await fillBlocksIfRequested() }
+            .task { await openMenuAfterViewerIfRequested() }
         }
 
         private var room: some View {
@@ -141,6 +142,23 @@
                 }
             }
             store.send(.openImage(url, isCharacter: isCharacter))
+        }
+
+        /// `-debugChatViewerThenMenu <밀리초>`는 뷰어가 열리면(누르기나 `-debugChatImageViewer`) 1.5초 뒤 닫고 그 밀리초 뒤
+        /// 더보기를 열어 뷰어가 닫힌 직후 뜨는 시트를 녹화합니다.
+        private func openMenuAfterViewerIfRequested() async {
+            guard let millis = UserDefaults.standard.string(forKey: "debugChatViewerThenMenu").flatMap(Int.init) else {
+                return
+            }
+            do {
+                while store.state.imageViewerURL == nil { try await Task.sleep(for: .milliseconds(50)) }
+                try await Task.sleep(for: .milliseconds(1500))
+                store.send(.closeImageViewer)
+                try await Task.sleep(for: .milliseconds(millis))
+            } catch {
+                return
+            }
+            store.send(.menu(.open))
         }
     }
 
