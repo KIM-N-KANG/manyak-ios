@@ -105,6 +105,7 @@ struct NotificationSettingsContent: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
+            .buttonStyle(.manyakPressable(Rectangle()))
             .manyakGroupedRow()
         }
     }

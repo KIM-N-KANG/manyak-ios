@@ -156,7 +156,7 @@ extension View {
     fileprivate func plainListRow(_ theme: ManyakTheme) -> some View {
         listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
-            .listRowBackground(theme.colors.surface)
+            .manyakPressableRowBackground(theme.colors.surface, outset: EdgeInsets())
     }
 }
 
@@ -211,7 +211,6 @@ private struct PersonaRow: View {
             .padding(.top, theme.spacing.compact)
             .padding(.trailing, theme.spacing.compact)
         }
-        .background(theme.colors.surface)
         .manyakLongPressOptions(isEnabled: isEnabled, open: onOptions)
     }
 }

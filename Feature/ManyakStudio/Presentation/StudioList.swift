@@ -116,7 +116,7 @@ private struct StudioListRow: ViewModifier {
     func body(content: Content) -> some View {
         content
             .listRowInsets(EdgeInsets())
-            .listRowBackground(theme.colors.surface)
+            .manyakPressableRowBackground(theme.colors.surface, outset: EdgeInsets())
             .listRowSeparator(.hidden)
     }
 }
