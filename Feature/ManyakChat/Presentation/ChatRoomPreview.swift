@@ -26,9 +26,10 @@
     /// 입력 영역은 `-chatPreviewBlocks`, `-chatPreviewGrowBlocks`(아래 설명)와 `-debugChatFocus YES`(첫 입력칸에 초점, 키보드)로 캡처합니다.
     public struct ChatRoomPreview: View {
         @State private var store: ChatRoomStore
+
         private let embedsNavigationStack: Bool
 
-        /// - Parameter embedsNavigationStack: 앱 셸 미리보기가 자기 스택에 쌓을 때는 `false`로 스택을 두지 않습니다.
+        /// 다른 미리보기의 스택에 쌓을 때는 `embedsNavigationStack`을 끕니다.
         public init(embedsNavigationStack: Bool = true) {
             self.embedsNavigationStack = embedsNavigationStack
             let defaults = UserDefaults.standard
@@ -86,16 +87,16 @@
         public var body: some View {
             Group {
                 if embedsNavigationStack {
-                    NavigationStack { screen }
+                    NavigationStack { room }
                 } else {
-                    screen
+                    room
                 }
             }
             .task { await openViewerIfRequested() }
             .task { await fillBlocksIfRequested() }
         }
 
-        private var screen: some View {
+        private var room: some View {
             ChatRoomScreen(store: store) { _ in }
                 // 앱에서는 라우트 화면이 붙이는 왼쪽 제목을 미리보기에도 붙입니다.
                 .toolbarRole(.editor)
@@ -196,7 +197,12 @@
         }
 
         func chatDetail(id: String) async throws(CancellationError) -> DomainResult<ChatDetail> {
-            .success(
+            // `-chatPreviewLoadDelay <밀리초>`는 상세 응답을 늦춰 진입 전환과 불러오기 골격을 캡처합니다.
+            let delay = UserDefaults.standard.integer(forKey: "chatPreviewLoadDelay")
+            if delay > 0 {
+                do { try await Task.sleep(for: .milliseconds(delay)) } catch { throw CancellationError() }
+            }
+            return .success(
                 ChatDetail(
                     id: Self.chatId,
                     storyId: "preview-story",

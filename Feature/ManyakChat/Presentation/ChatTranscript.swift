@@ -31,8 +31,10 @@ struct ChatTranscript: View {
     /// 본문 이미지를 눌렀습니다. 인물 이미지인지 함께 넘깁니다.
     let onOpenImage: (URL, _ isCharacter: Bool) -> Void
     var onSuggestion: (ChatSuggestionIntent) -> Void = { _ in }
-    /// 버튼, 추천과 이미지가 받지 않은 탭입니다.
+    /// 버튼과 이미지가 받지 않은 탭입니다. 키보드를 닫습니다.
     var onEmptyTap: () -> Void = {}
+    /// 방에 들어온 뒤 입력 영역의 글이나 칸을 바꿨습니다. 그 전에는 보이는 높이가 바뀌어도 입력 영역이 자란 것이 아닙니다.
+    var hasEditedComposer = false
 
     @State private var position = ScrollPosition(idType: String.self)
     @State private var pad = ChatAnchorPad()
@@ -107,11 +109,16 @@ struct ChatTranscript: View {
         }
         .overlay(alignment: .bottom) { scrollToBottomButton }
         // 턴이 있으면 끝에서, 없으면 맨 위 프롤로그에서 엽니다. 진행 중 생성이 있으면 앵커가 위치를 다시 정합니다.
-        .defaultScrollAnchor(hasTurns ? .bottom : .top, for: .initialOffset)
-        .task {
+        // 끝은 내용 높이가 아니라 마지막 항목의 ID로 잡습니다. 지연 목록은 그리지 않은 항목 높이를 짐작으로 잡아, 짐작한
+        // 끝으로 옮기면 그려진 항목이 하나도 없는 자리에 멈춰 대화가 빈 화면으로 남았습니다.
+        .onAppear {
             guard !memory.hasSettled else { return }
             memory.hasSettled = true
             memory.isPinnedToEnd = anchor == nil && hasTurns
+            if memory.isPinnedToEnd {
+                showsScrollToBottom = false
+                scrollToEnd()
+            }
         }
     }
 
@@ -185,6 +192,12 @@ struct ChatTranscript: View {
         }
         guard memory.hasSettled else { return }
         let visibleChanged = abs(old.visibleHeight - new.visibleHeight) > 0.5
+        if visibleChanged, memory.isPinnedToEnd, !hasEditedComposer, !position.isPositionedByUser {
+            // 입력 영역을 고치기 전의 높이 변화는 막대와 입력 영역이 처음 자리 잡거나 키보드가 열리는 것이라 끝에 붙여 둡니다.
+            // 보던 자리를 그대로 두면 지연 목록이 짐작한 높이를 고치는 사이 그려진 항목이 없는 자리에 남습니다.
+            scrollToEnd()
+            return
+        }
         if visibleChanged, !memory.isKeyboardMoving {
             // 입력 영역이나 헤더 높이가 바뀌었습니다. 보던 본문을 밀어 올리지 않고 입력 영역이 그 위를 덮습니다. 끝에 붙어
             // 있었어도 같고, 그 뒤로는 끝에 붙여 두지 않습니다. 키보드였다면 바로 뒤에 오는 알림이 키보드 보정으로 바꿉니다.
@@ -203,7 +216,7 @@ struct ChatTranscript: View {
             if position.isPositionedByUser {
                 memory.isPinnedToEnd = false
             } else if new.canScrollDown {
-                position.scrollTo(edge: .bottom)
+                scrollToEnd()
                 return
             }
         }
@@ -225,7 +238,7 @@ struct ChatTranscript: View {
         let staysPinned = change.wasPinned && !memory.isInteracting && !position.isPositionedByUser
         memory.isPinnedToEnd = staysPinned
         if staysPinned, new.canScrollDown {
-            position.scrollTo(edge: .bottom)
+            scrollToEnd()
         } else {
             keyboardMoved(from: change.frame, to: new)
         }
@@ -247,6 +260,14 @@ struct ChatTranscript: View {
         }
     }
 
+    /// 마지막 항목의 아래 끝을 보이는 영역 아래 끝에 둡니다. 끝 빈 공간이 아니라 마지막 항목을 고르는 이유는 지연 목록이
+    /// 고른 항목만 실제 자리에 그리고 그 위 항목은 짐작한 높이로 두기 때문입니다. 빈 공간을 고르면 그 위가 빈 채로 남았고,
+    /// 끝 빈 공간은 아래로 남아 입력 영역 뒤에 놓입니다.
+    private func scrollToEnd() {
+        guard let last = items.last?.id else { return }
+        position.scrollTo(id: last, anchor: .bottom)
+    }
+
     private func updateScrollToBottom(_ frame: ChatScrollFrame) {
         let showsButton = frame.hasContentBelow(pad: padHeight)
         if showsScrollToBottom != showsButton { showsScrollToBottom = showsButton }
@@ -262,7 +283,7 @@ struct ChatTranscript: View {
                     withAnimation(
                         reduceMotion ? nil : .easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000)
                     ) {
-                        position.scrollTo(edge: .bottom)
+                        scrollToEnd()
                     }
                 } label: {
                     Image(ManyakIcon.angleDown)
