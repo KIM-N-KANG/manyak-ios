@@ -129,11 +129,12 @@ struct NotificationSettingsContent: View {
             } else {
                 HStack(spacing: theme.spacing.component) {
                     labels.frame(maxWidth: .infinity, alignment: .leading)
+                    // 불러온 뒤의 시스템 스위치와 같은 크기의 골격입니다.
                     ManyakSkeleton {
-                        ManyakSkeletonBlock()
-                            .frame(width: theme.sizes.control, height: theme.sizes.controlSmall)
+                        Toggle(isOn: .constant(false)) { EmptyView() }
+                            .labelsHidden()
+                            .manyakSkeletonShape(Capsule())
                     }
-                    .fixedSize()
                 }
             }
         }

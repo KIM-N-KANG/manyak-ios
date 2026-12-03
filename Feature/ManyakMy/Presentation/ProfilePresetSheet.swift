@@ -17,8 +17,9 @@ struct ProfilePresetSheet: View {
     let onSelect: (ProfilePreset) -> Void
     let onRetry: () -> Void
 
-    /// 목록을 받기 전에 둘 골격 칸 수입니다. 네 줄을 채웁니다.
-    private static let skeletonCount = 16
+    /// 목록을 받기 전에 둘 골격 칸 수입니다. 서버 프리셋은 격자 최대 높이를 넘게 많아 불러온 뒤 시트가 최대 높이가 되므로
+    /// 골격도 최대 높이를 채우고 넘친 줄은 자릅니다.
+    private static let skeletonCount = 40
     private static let columnCount = 4
 
     var body: some View {
@@ -33,6 +34,8 @@ struct ProfilePresetSheet: View {
                         }
                     }
                 }
+                .frame(height: maxGridHeight > 0 ? maxGridHeight : nil, alignment: .top)
+                .clipped()
             case .failed:
                 ManyakLoadFailedView(message: MyText.presetLoadFailed, retryTitle: MyText.retry, onRetry: onRetry)
             case .ready:

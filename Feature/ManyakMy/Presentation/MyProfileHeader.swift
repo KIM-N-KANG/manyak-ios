@@ -214,7 +214,8 @@ private struct MyProviderChip: View {
     }
 }
 
-/// 받아 둔 프로필이 없는 첫 조회 중입니다. 연동 목록을 추정하지 않고 칩 골격 두 개를 둡니다.
+/// 받아 둔 프로필이 없는 첫 조회 중입니다. 닉네임 줄과 칩은 실제 부품의 크기로 그려 불러온 뒤 같은 자리에 놓입니다.
+/// 회원은 가입한 계정 하나가 늘 연동돼 있어 첫 칩은 연동된 칩, 나머지는 연동 버튼의 폭입니다.
 private struct MyProfileHeaderLoading: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -223,15 +224,20 @@ private struct MyProfileHeaderLoading: View {
             MyProfileAvatar(profile: nil)
             ManyakSkeleton {
                 VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                    ManyakSkeletonBlock()
-                        .frame(width: theme.sizes.control * 2, height: theme.sizes.iconSmall)
-                    HStack(spacing: theme.spacing.inline) {
-                        ForEach(0..<2, id: \.self) { _ in
-                            ManyakSkeletonBlock()
-                                .frame(width: theme.sizes.control * 2, height: theme.sizes.accountChip)
+                    Text(verbatim: "닉네임 자리")
+                        .manyakTextStyle(theme.typography.titleMediumStrong)
+                        .lineLimit(1)
+                    MyChipFlow(spacing: theme.spacing.inline) {
+                        ForEach(AuthProvider.allCases, id: \.self) { provider in
+                            let label =
+                                provider == AuthProvider.allCases.first
+                                ? MyText.providerName(provider) : MyText.linkButton(provider)
+                            MyProviderChip(provider: provider, label: label)
+                                .manyakSkeletonShape(Capsule())
                         }
                     }
                 }
+                .manyakSkeletonPlaceholder()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

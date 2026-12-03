@@ -50,10 +50,22 @@ struct InviteContent: View {
     @ViewBuilder private var myCode: some View {
         switch state.load {
         case .loading where state.invite == nil:
+            // 불러온 카드와 같은 배치에 자리 표시 값을 넣어 카드 높이가 같습니다. 서버는 이번 달 보상 줄을 늘 줍니다.
             ManyakSkeleton {
-                ManyakSkeletonBlock(shape: theme.shapes.card)
-                    .frame(height: theme.sizes.control * 3)
+                VStack(spacing: theme.spacing.component) {
+                    codeLines(code: "AB3XK9QZ", monthlyReward: (0, 10))
+                        .manyakSkeletonPlaceholder()
+                    HStack(spacing: theme.spacing.compact) {
+                        ForEach([MyText.inviteCopyCode, MyText.inviteShare], id: \.self) { title in
+                            ManyakButton(title, fillsWidth: true, fillsHeight: true) {}
+                                .manyakSkeletonShape(theme.shapes.pill)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .padding(theme.spacing.gutter)
+            .background(theme.colors.surfaceRaised, in: theme.shapes.card)
         case .failed where state.invite == nil:
             VStack(spacing: theme.spacing.component) {
                 Text(MyText.inviteCodeLoadFailed)
@@ -67,22 +79,8 @@ struct InviteContent: View {
             .background(theme.colors.surfaceRaised, in: theme.shapes.card)
         default:
             VStack(spacing: theme.spacing.component) {
-                VStack(spacing: theme.spacing.inline) {
-                    Text(MyText.inviteMyCode)
-                        .manyakTextStyle(theme.typography.labelLarge)
-                        .foregroundStyle(theme.colors.textSubtle)
-                    Text(state.code ?? "")
-                        .manyakTextStyle(theme.typography.titleLarge)
-                        .foregroundStyle(theme.colors.text)
-                        .textSelection(.enabled)
-                    if let reward = state.monthlyReward {
-                        Text(MyText.inviteMonthlyReward(reward.count, reward.limit))
-                            .manyakTextStyle(theme.typography.bodySmall)
-                            .foregroundStyle(theme.colors.textSubtle)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
+                codeLines(code: state.code ?? "", monthlyReward: state.monthlyReward)
+                    .accessibilityElement(children: .combine)
                 // 한쪽 문구가 큰 글자에서 두 줄이 되어도 두 버튼 높이를 맞춥니다.
                 HStack(spacing: theme.spacing.compact) {
                     ManyakButton(
@@ -104,6 +102,25 @@ struct InviteContent: View {
             .padding(theme.spacing.gutter)
             .background(theme.colors.surfaceRaised, in: theme.shapes.card)
         }
+    }
+
+    /// 내 코드 이름표, 코드와 이번 달 보상 횟수입니다.
+    private func codeLines(code: String, monthlyReward: (count: Int, limit: Int)?) -> some View {
+        VStack(spacing: theme.spacing.inline) {
+            Text(MyText.inviteMyCode)
+                .manyakTextStyle(theme.typography.labelLarge)
+                .foregroundStyle(theme.colors.textSubtle)
+            Text(code)
+                .manyakTextStyle(theme.typography.titleLarge)
+                .foregroundStyle(theme.colors.text)
+                .textSelection(.enabled)
+            if let reward = monthlyReward {
+                Text(MyText.inviteMonthlyReward(reward.count, reward.limit))
+                    .manyakTextStyle(theme.typography.bodySmall)
+                    .foregroundStyle(theme.colors.textSubtle)
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var redeem: some View {

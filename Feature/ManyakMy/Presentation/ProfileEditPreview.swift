@@ -9,12 +9,19 @@
     ///
     /// 요청은 보내지 않고 정한 결과를 돌려줍니다. 실행 인자 `-profileEditScenario <이름>`으로 상태를 고릅니다.
     /// 이름은 `ProfileEditScenario`의 원시 값입니다. 가장자리 밀기와 화면 어디서나 미는 뒤로가기를 확인하려고
-    /// 실제 내비게이션 스택에 쌓습니다.
+    /// 실제 내비게이션 스택에 쌓습니다. `-profileEditPresetSheet YES`면 연 뒤 프리셋 시트를 띄웁니다. 프리셋은 서버처럼
+    /// 40개이고 `-previewLoadDelay`만큼 늦게 받습니다.
     public struct ProfileEditPreview: View {
         @State private var path: [Int] = []
-        // 쌓는 화면이 처음 만들어질 때 시나리오를 알아야 하므로 `.task`가 아니라 생성할 때 읽습니다.
-        private let scenario =
-            ProfileEditScenario(rawValue: UserDefaults.standard.string(forKey: "profileEditScenario") ?? "") ?? .ready
+        // 시트를 띄우려고 화면 밖에서 Store를 쥡니다. 시나리오는 쌓는 화면이 처음 만들어질 때 알아야 하므로 생성할 때 읽습니다.
+        @State private var store = ProfileEditStore(
+            source: PreviewEditSource(
+                scenario: ProfileEditScenario(
+                    rawValue: UserDefaults.standard.string(forKey: "profileEditScenario") ?? ""
+                ) ?? .ready
+            ),
+            analytics: PreviewEditAnalytics()
+        )
 
         public init() {}
 
@@ -22,18 +29,16 @@
             NavigationStack(path: $path) {
                 ManyakButton(MyText.profileEditTitle) { path.append(0) }
                     .navigationDestination(for: Int.self) { _ in
-                        ProfileEditScreen(
-                            store: ProfileEditStore(
-                                source: PreviewEditSource(scenario: scenario),
-                                analytics: PreviewEditAnalytics()
-                            ),
-                            onClose: { path.removeAll() }
-                        )
+                        ProfileEditScreen(store: store, onClose: { path.removeAll() })
                     }
             }
             .task {
                 if UserDefaults.standard.bool(forKey: "profileEditOpen") {
                     path = [0]
+                }
+                if UserDefaults.standard.bool(forKey: "profileEditPresetSheet") {
+                    try? await Task.sleep(for: .seconds(1))
+                    store.send(.openPresetSheet)
                 }
             }
         }
@@ -86,12 +91,13 @@
 
         func presets() async throws(CancellationError) -> DomainResult<[ProfilePreset]> {
             try? await Task.sleep(for: .milliseconds(400))
+            try await debugPreviewLoadDelay()
             if scenario == .presetsFailed {
                 return .failure(.network)
             }
             return .success(
                 // 이미지는 그려지지 않지만 선택 판정은 주소로 하므로 서로 다른 주소를 둡니다.
-                (1...12).map {
+                (1...40).map {
                     ProfilePreset(
                         key: "프리셋 \($0)",
                         imageURL: URL(string: "https://preview.invalid/\($0).png"),
