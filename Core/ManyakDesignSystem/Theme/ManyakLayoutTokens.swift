@@ -323,6 +323,9 @@ public struct ManyakMotion: Sendable {
     public let nudgeExitMillis: Int
     /// 이보다 빨리 끝나는 로딩은 골격과 진행 표시를 띄우지 않습니다.
     public let progressAppearDelayMillis: Int
+    /// 탭에 들어온 뒤 탭 전용 막대 버튼을 들이기까지 기다리는 시간입니다. 탭의 막대가 다 나타난 뒤에 넣어야 옆 버튼에서
+    /// 갈라져 나옵니다.
+    public let toolbarAccessoryDelayMillis: Int
     /// 로딩 골격이 불투명도 1과 0.5 사이를 한 방향으로 오가는 시간
     public let skeletonPulseMillis: Int
     /// 당겨서 새로고침 표시자를 응답이 빨라도 유지하는 최소 시간
@@ -368,6 +371,7 @@ public struct ManyakMotion: Sendable {
         nudgeCardEnterMillis: 450,
         nudgeExitMillis: 300,
         progressAppearDelayMillis: 300,
+        toolbarAccessoryDelayMillis: 300,
         skeletonPulseMillis: 700,
         refreshMinimumMillis: 300,
         loginBackdropHoldMillis: 4000,
@@ -393,6 +397,12 @@ public struct ManyakMotion: Sendable {
     /// 행을 펼치고 접는 튕김 없는 스프링입니다. 채팅 시작 시트의 행과 접는 입력이 씁니다.
     public var expand: Animation {
         .spring(duration: 0.3, bounce: 0)
+    }
+
+    /// 같은 막대 안에서 버튼이 들고 날 때의 시스템 기본 스프링입니다. 내비게이션 바가 화면을 쌓을 때 버튼 바탕이 이웃
+    /// 바탕에서 갈라지고 합쳐지는 움직임과 같습니다.
+    public var toolbarItemMorph: Animation {
+        .default
     }
 
     /// 천천히 멈추는 감속 곡선입니다. 새로 들어온 요소가 제자리에 내려앉는 느낌을 줍니다. Android, 웹과 같은 곡선입니다.

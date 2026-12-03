@@ -37,9 +37,6 @@ struct ChatSuggestionArea: View {
         .padding(.horizontal, theme.spacing.gutter)
         .padding(.vertical, theme.spacing.passage)
         .disabled(isLocked)
-        // 잠긴 추천을 누른 탭이 대화의 빈 곳 탭으로 넘어가 헤더를 숨기지 않게 여기서 받습니다.
-        .contentShape(Rectangle())
-        .gesture(TapGesture(), including: isLocked ? .all : .subviews)
     }
 
     private func row(_ text: String, position: Int) -> some View {
