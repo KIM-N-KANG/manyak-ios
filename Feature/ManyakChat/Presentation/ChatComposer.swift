@@ -5,7 +5,8 @@ import SwiftUI
 /// 채팅방 아래의 입력 영역입니다. AI 채팅 앱처럼 둥근 입력 상자 하나에 입력과 도구 줄을 함께 담습니다.
 ///
 /// 상자 위쪽은 블럭 입력이면 칸 목록, 일반 입력이면 입력칸입니다. 아래쪽 도구 줄은 두 모드가 같아서 왼쪽에 작성 버튼과
-/// 설정, 오른쪽 끝에 비용과 전송을 둡니다(Android 배치). 입력 영역 바탕은 불투명이라 대화가 비쳐 보이지 않습니다.
+/// 설정, 오른쪽 끝에 비용과 전송을 둡니다(Android 배치). 상자 둘레에는 바탕을 깔지 않아 대화가 헤더처럼 시스템 가장자리
+/// 효과로 흐려지며 입력 영역 뒤로 지나갑니다.
 ///
 /// 입력칸은 화면 안의 글자를 기준으로 그리고 바뀔 때마다 Store에 알립니다. Store가 내용을 통째로 바꾸면(`revision`)
 /// 그때만 Store의 글자를 받아 한글 조합 중인 글자를 덮어쓰지 않습니다. 키보드의 줄바꿈은 줄바꿈이고 전송은 버튼으로만 합니다.
@@ -51,8 +52,6 @@ struct ChatComposer: View {
         .chatInputBox(isFocused: focus != nil)
         .padding(.horizontal, theme.spacing.gutter)
         .padding(.vertical, theme.spacing.compact)
-        // 대화가 입력 영역 뒤로 비치지 않게 화면 아래 끝까지 불투명한 바탕을 깝니다.
-        .background(theme.colors.surface, ignoresSafeAreaEdges: .bottom)
         .onChange(of: endEditingRequest) { focus = nil }
         .onChange(of: focus != nil) { _, editing in onEditingChange(editing) }
         .onChange(of: draft.revision, initial: true) { _, revision in
@@ -80,7 +79,6 @@ struct ChatComposer: View {
                 guard draft.mode == .plain, let sample = UserDefaults.standard.string(forKey: "debugChatSituation")
                 else { return }
                 plainText = sample
-                onIntent(.editPlain(sample))
                 try? await Task.sleep(for: .milliseconds(500))
                 let middle = sample.index(sample.startIndex, offsetBy: sample.count / 2)
                 if !sample.isEmpty { plainSelection = TextSelection(insertionPoint: middle) }
@@ -291,6 +289,8 @@ struct ChatComposer: View {
             }
         }
         .padding(theme.spacing.compact)
+        // 상자 테두리는 안쪽에 그려져 아래 여백을 두께만큼 가리므로 그만큼 더해 위 구분선 쪽과 같은 여백으로 보이게 합니다.
+        .padding(.bottom, theme.sizes.inputBorderWidth)
     }
 
     /// 작성 칩과 설정 버튼의 가로 스크롤 줄입니다. 밀 수 있는 쪽 끝을 흐립니다.

@@ -63,8 +63,8 @@ struct ChatTranscript: View {
         .scrollPosition($position)
         // 메시지 앱처럼 대화를 끌어 내리면 키보드가 손가락을 따라 내려갑니다.
         .scrollDismissesKeyboard(.interactively)
-        // 입력 영역은 불투명 바탕이라 시스템 흐림 대신 바로 위에서 본문을 바탕색으로 서서히 지웁니다.
-        .scrollEdgeEffectHidden(true, for: .bottom)
+        // 위의 헤더처럼 입력 영역 뒤로 지나가는 본문을 시스템 가장자리 효과로 흐립니다.
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
         .contentShape(Rectangle())
         .onTapGesture(perform: onEmptyTap)
         .onScrollGeometryChange(for: ChatScrollFrame.self, of: ChatScrollFrame.init) { old, new in
@@ -105,7 +105,6 @@ struct ChatTranscript: View {
             // 사라진 항목의 높이를 지워 같은 ID로 다시 생기는 진행 블록이 지난 높이를 쓰지 않게 합니다.
             rowHeights = rowHeights.filter { ids.contains($0.key) }
         }
-        .overlay(alignment: .bottom) { bottomFade }
         .overlay(alignment: .bottom) { scrollToBottomButton }
         // 턴이 있으면 끝에서, 없으면 맨 위 프롤로그에서 엽니다. 진행 중 생성이 있으면 앵커가 위치를 다시 정합니다.
         .defaultScrollAnchor(hasTurns ? .bottom : .top, for: .initialOffset)
@@ -251,18 +250,6 @@ struct ChatTranscript: View {
     private func updateScrollToBottom(_ frame: ChatScrollFrame) {
         let showsButton = frame.hasContentBelow(pad: padHeight)
         if showsScrollToBottom != showsButton { showsScrollToBottom = showsButton }
-    }
-
-    /// 입력 영역 바로 위에서 본문을 화면 바탕색으로 지우는 띠입니다. 맨 아래로 이동 버튼은 이 위에 그립니다.
-    private var bottomFade: some View {
-        LinearGradient(
-            colors: [theme.colors.surface.opacity(0), theme.colors.surface],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .frame(height: theme.sizes.edgeFadeWidth)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     private var scrollToBottomButton: some View {
