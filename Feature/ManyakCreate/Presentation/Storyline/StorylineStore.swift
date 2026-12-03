@@ -26,7 +26,9 @@ public enum StorylineIntent: Sendable {
 }
 
 public enum StorylineEvent: Sendable {
-    case generationStarted(hasKeywords: Bool)
+    case generationStarted
+    /// 마지막으로 보낸 요청이 바뀌어 선택한 키워드 수가 바뀌었습니다.
+    case keywordCountChanged(Int)
     case delayHintReached(Int)
     case generated(StorylineGeneration, activeIndex: Int)
     case generationFailed(previous: StorylineGeneration?, activeIndex: Int, keepsRecord: Bool)
@@ -87,7 +89,9 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
     private var saveCount = 0
 
     /// 마지막으로 보낸 요청입니다. 실패 뒤 다시 만들기는 이것을 그대로 다시 보냅니다.
-    private(set) var lastCommand: StorylineGenerationCommand?
+    private(set) var lastCommand: StorylineGenerationCommand? {
+        didSet { dispatch(.keywordCountChanged(lastCommand?.keywordCount ?? 0)) }
+    }
     /// 보여 주는 결과와 그 결과를 만든 요청, 진행입니다. 추가 정보 단계도 같은 진행을 바꾸므로 세션에 하나만 둡니다.
     private var result: StorylineSessionResult? {
         get { sessions.storylines(draftId: draftId) }
@@ -322,7 +326,7 @@ public final class StorylineStore: MviStore<StorylineIntent, StorylineEvent, Sto
 
     private func beginGenerating() {
         isGenerating = true
-        dispatch(.generationStarted(hasKeywords: true))
+        dispatch(.generationStarted)
         let clock = clock
         launch(Work.delayHints, policy: .restart) { output throws(CancellationError) in
             var elapsed = Duration.zero

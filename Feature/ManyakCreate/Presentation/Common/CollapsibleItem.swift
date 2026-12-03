@@ -88,16 +88,24 @@ private struct CollapsibleItemHeader: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: theme.spacing.inline) {
-                CollapsibleHeaderButton(
-                    label: CreateText.text(isExpanded ? "create_section_collapse" : "create_section_expand"),
-                    showsChevron: true,
-                    isExpanded: isExpanded,
-                    action: onToggle
-                )
+                CollapsibleHeaderButton(action: onToggle) {
+                    ExpandToggleLabel(
+                        expandTitle: CreateText.text("create_section_expand"),
+                        collapseTitle: CreateText.text("create_section_collapse"),
+                        isExpanded: isExpanded,
+                        style: theme.typography.labelSmall,
+                        iconSize: theme.sizes.iconTiny
+                    )
+                }
                 if let onDelete {
-                    CollapsibleHeaderButton(label: CreateText.text("create_supporting_delete"), action: onDelete)
-                        .disabled(!isDeleteEnabled)
-                        .accessibilityLabel(CreateText.format("create_supporting_delete_description", title))
+                    CollapsibleHeaderButton(action: onDelete) {
+                        Text(CreateText.text("create_supporting_delete"))
+                            .manyakTextStyle(theme.typography.labelSmall)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                    .disabled(!isDeleteEnabled)
+                    .accessibilityLabel(CreateText.format("create_supporting_delete_description", title))
                 }
             }
         }
@@ -108,33 +116,19 @@ private struct CollapsibleItemHeader: View {
     }
 }
 
-/// 머리 줄의 작은 글자 버튼입니다. 접기는 펼쳐 있으면 위를 향하는 화살표를 붙입니다.
-private struct CollapsibleHeaderButton: View {
+/// 머리 줄의 작은 글자 버튼입니다.
+private struct CollapsibleHeaderButton<Title: View>: View {
     @Environment(\.manyakTheme) private var theme
-    let label: String
-    var showsChevron = false
-    var isExpanded = false
     let action: () -> Void
+    @ViewBuilder let label: Title
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: theme.spacing.inline) {
-                Text(label)
-                    .manyakTextStyle(theme.typography.labelSmall)
-                    .lineLimit(1)
-                    .fixedSize()
-                if showsChevron {
-                    Image(ManyakIcon.chevronDown)
-                        .resizable()
-                        .renderingMode(.template)
-                        .manyakIconFrame(theme.sizes.iconTiny, scaledLike: theme.typography.labelSmall)
-                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
-                }
-            }
-            .foregroundStyle(theme.colors.textSubtle)
-            .padding(.horizontal, theme.spacing.compact)
-            .frame(minHeight: theme.sizes.controlSmall)
-            .contentShape(Rectangle())
+            label
+                .foregroundStyle(theme.colors.textSubtle)
+                .padding(.horizontal, theme.spacing.compact)
+                .frame(minHeight: theme.sizes.controlSmall)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.manyakPressable(theme.shapes.control))
         .frame(minHeight: theme.sizes.minimumTouchTarget)

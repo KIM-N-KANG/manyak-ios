@@ -24,6 +24,5 @@ struct GeneralTabBar: View {
         ) { onSelect(tabs[$0]) }
         .disabled(!isEnabled)
         .padding(.vertical, theme.spacing.compact)
-        .background(theme.colors.surface)
     }
 }

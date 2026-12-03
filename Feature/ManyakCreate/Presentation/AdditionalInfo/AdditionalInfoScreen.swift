@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 간편 제작의 추가 정보 단계입니다. 고른 스토리라인 아래에 추천, 자유 입력, 화풍과 공개 범위를 받습니다.
 ///
-/// 헤더는 시스템 내비게이션 바에 닫기 동작의 뒤로 버튼과 제목을 두고, 비용과 하단 버튼은 시스템 하단 막대에 둡니다. 하단 막대는
+/// 헤더는 시스템 내비게이션 바에 닫기 버튼과 제목을 두고, 비용과 하단 버튼은 시스템 하단 막대에 둡니다. 하단 막대는
 /// 키보드를 따라 올라오지 않고 키보드가 열린 동안 숨습니다.
 public struct AdditionalInfoScreen: View {
     @Environment(\.manyakTheme) private var theme
@@ -45,11 +45,13 @@ public struct AdditionalInfoScreen: View {
                     .manyakAppearsAfterDelay()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .loaded:
-                FunnelStepIndicator(current: 2, stepName: CreateText.text("create_step_additional_info"))
                 ManyakFormScrollView {
                     content(state)
                 } bar: {
                     footer(state)
+                }
+                .funnelHeaderBar {
+                    FunnelStepIndicator(current: 2, stepName: CreateText.text("create_step_additional_info"))
                 }
             }
         }
@@ -113,38 +115,27 @@ public struct AdditionalInfoScreen: View {
     }
 
     private func content(_ state: AdditionalInfoState) -> some View {
-        ScrollViewReader { proxy in
-            VStack(alignment: .leading, spacing: theme.spacing.section) {
-                VStack(alignment: .leading, spacing: theme.spacing.compact) {
-                    Text(CreateText.text("create_additional_title"))
-                        .manyakTextStyle(theme.typography.titleLarge)
-                        .foregroundStyle(theme.colors.text)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(CreateText.text("create_additional_description"))
-                        .manyakTextStyle(theme.typography.bodyLarge)
-                        .foregroundStyle(theme.colors.textSubtle)
-                }
-                SelectedStorylineBox(text: state.storyline, isExpanded: $isStorylineExpanded)
-                if !state.recommendations.isEmpty {
-                    recommendations(state)
-                }
-                inputs(state)
-                ArtStyleSection(state: state) { store.send($0) }
-                visibility(state)
+        VStack(alignment: .leading, spacing: theme.spacing.section) {
+            VStack(alignment: .leading, spacing: theme.spacing.compact) {
+                Text(CreateText.text("create_additional_title"))
+                    .manyakTextStyle(theme.typography.titleLarge)
+                    .foregroundStyle(theme.colors.text)
+                    .accessibilityAddTraits(.isHeader)
+                Text(CreateText.text("create_additional_description"))
+                    .manyakTextStyle(theme.typography.bodyLarge)
+                    .foregroundStyle(theme.colors.textSubtle)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, theme.spacing.gutter)
-            .padding(.bottom, theme.spacing.gutter)
-            .onChange(of: state.inputs.count) { old, new in
-                // 행을 더하면 초점은 그대로 두고 새 행과 추가 버튼이 보이게 스크롤만 옮깁니다.
-                guard new > old else { return }
-                withAnimation { proxy.scrollTo(ScrollTarget.addButton, anchor: .bottom) }
+            SelectedStorylineBox(text: state.storyline, isExpanded: $isStorylineExpanded)
+            if !state.recommendations.isEmpty {
+                recommendations(state)
             }
+            inputs(state)
+            ArtStyleSection(state: state) { store.send($0) }
+            visibility(state)
         }
-    }
-
-    private enum ScrollTarget: Hashable {
-        case addButton
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, theme.spacing.gutter)
+        .padding(.bottom, theme.spacing.gutter)
     }
 
     private func recommendations(_ state: AdditionalInfoState) -> some View {
@@ -172,14 +163,16 @@ public struct AdditionalInfoScreen: View {
                 .accessibilityAddTraits(.isHeader)
             ForEach(Array(state.inputs.enumerated()), id: \.element.id) { position, input in
                 inputRow(input, position: position, state: state)
+                    .manyakFormRevealTarget(input.id)
                     .transition(.opacity)
             }
             KeywordAddButton(label: CreateText.text("create_add_info"), isEnabled: state.canAddInput) {
                 store.send(.addInput)
             }
             .frame(maxWidth: .infinity)
-            .id(ScrollTarget.addButton)
         }
+        // 행을 더하면 초점은 그대로 두고, 새 행이 가렸을 때만 보이게 스크롤합니다.
+        .manyakFormRevealsAddedItem(state.inputs.map(\.id))
         .animation(.easeOut(duration: Double(theme.motion.elementExitMillis) / 1000), value: state.inputs.map(\.id))
     }
 
@@ -279,37 +272,79 @@ public struct AdditionalInfoScreen: View {
 }
 
 /// 고른 스토리라인입니다. 처음에는 한 줄로 접고 길이와 관계없이 더보기와 접기를 늘 둡니다.
+///
+/// 상자 높이는 줄 수를 바꾼 숨긴 본문이 정하고, 보이는 본문은 그 칸에 잘려 드러납니다. 보이는 본문의 줄 수를 같은
+/// 애니메이션에서 바꾸면 옛 글과 새 글이 겹쳐 흐려지므로, 펼 때는 움직이기 전에 전문으로 바꾸고 접을 때는 다 접힌
+/// 뒤에 한 줄 말줄임으로 바꿉니다. 문구 줄은 상자 아래 가장자리에 붙어 함께 움직입니다.
 private struct SelectedStorylineBox: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let text: String
     @Binding var isExpanded: Bool
+    @State private var isCollapsing = false
+    @State private var collapseCount = 0
 
     var body: some View {
         VStack(spacing: theme.spacing.compact) {
             ManyakEmphasizedText(text, style: theme.typography.bodyReading)
-                .foregroundStyle(theme.colors.text)
                 .lineLimit(isExpanded ? nil : 1)
+                .hidden()
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                isExpanded.toggle()
-            } label: {
-                HStack(spacing: theme.spacing.inline) {
-                    Text(CreateText.text(key: isExpanded ? "create_additional_collapse" : "create_additional_expand"))
-                        .manyakTextStyle(theme.typography.bodyMedium)
-                    Image(ManyakIcon.chevronDown)
-                        .resizable()
-                        .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
-                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                .overlay(alignment: .topLeading) {
+                    ManyakEmphasizedText(text, style: theme.typography.bodyReading)
+                        .foregroundStyle(theme.colors.text)
+                        .lineLimit(isExpanded || isCollapsing ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .animation(nil, value: isExpanded || isCollapsing)
                 }
+                .clipped()
+            Button(action: toggle) {
+                ExpandToggleLabel(
+                    expandTitle: CreateText.text("create_additional_expand"),
+                    collapseTitle: CreateText.text("create_additional_collapse"),
+                    isExpanded: isExpanded,
+                    style: theme.typography.bodyMedium,
+                    iconSize: theme.sizes.iconSmall
+                )
                 .foregroundStyle(theme.colors.textSubtle)
+                .padding(.horizontal, theme.spacing.compact)
                 .frame(minHeight: theme.sizes.input)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.manyakPressable(theme.shapes.menuItem))
         }
         .padding(.horizontal, theme.spacing.gutter)
         .padding(.top, theme.spacing.component)
         .background(theme.colors.backgroundNeutral, in: theme.shapes.card)
+        #if DEBUG
+            // 누르기 도구 없이 여닫는 움직임을 녹화하도록 실행 인자 `-debugToggleStoryline YES`면 2초마다 여닫습니다.
+            .task {
+                guard UserDefaults.standard.bool(forKey: "debugToggleStoryline") else { return }
+                for _ in 0..<4 {
+                    try? await Task.sleep(for: .seconds(2))
+                    toggle()
+                }
+            }
+        #endif
+    }
+
+    private func toggle() {
+        guard !reduceMotion else {
+            isExpanded.toggle()
+            return
+        }
+        guard isExpanded else {
+            withAnimation(theme.motion.expand) { isExpanded = true }
+            return
+        }
+        // 접는 도중 다시 펴고 접으면 앞 접기의 완료가 늦게 와도 지금 접기를 끝내지 않게 차례를 셉니다.
+        collapseCount += 1
+        let collapse = collapseCount
+        isCollapsing = true
+        withAnimation(theme.motion.expand) {
+            isExpanded = false
+        } completion: {
+            if collapse == collapseCount { isCollapsing = false }
+        }
     }
 }
 
@@ -427,7 +462,8 @@ private struct ArtStyleCell: View {
     }
 }
 
-/// 하단 막대 맨 위의 스토리 완성 비용입니다. 체험이 남았으면 정가에 취소선을 긋고 0 이프를 보입니다.
+/// 하단 막대 맨 위의 스토리 완성 비용입니다. Android처럼 40pt 높이에 이프 마크, 체험이면 취소선 정가, 금액 순으로 둡니다.
+/// 체험이 남았으면 정가에 취소선을 긋고 0 이프를 보입니다.
 private struct CompletionCostRow: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -448,29 +484,31 @@ private struct CompletionCostRow: View {
             }
             amounts
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, theme.spacing.component)
-        .padding(.vertical, theme.spacing.compact)
+        .frame(maxWidth: .infinity, minHeight: theme.sizes.input, alignment: .leading)
+        .padding(.horizontal, theme.spacing.gutter)
+        .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? theme.spacing.compact : 0)
         .background(theme.colors.backgroundNeutral, in: theme.shapes.control)
         .accessibilityElement(children: .combine)
     }
 
     private var amounts: some View {
-        HStack(spacing: theme.spacing.compact) {
+        let style = theme.typography.bodyMediumStrong
+        return HStack(spacing: theme.spacing.inline) {
+            ManyakCreditMark(sizedLike: style)
             if let cost {
                 if cost.isFree {
                     Text(amount(cost.price))
                         .strikethrough()
                         .manyakTextStyle(theme.typography.bodyMedium)
-                        .foregroundStyle(theme.colors.textSubtlest)
+                        .foregroundStyle(theme.colors.textSubtle)
                         .accessibilityHidden(true)
                 }
                 Text(amount(cost.isFree ? 0 : cost.price))
-                    .manyakTextStyle(theme.typography.labelLarge)
+                    .manyakTextStyle(style)
                     .foregroundStyle(theme.colors.text)
             } else {
                 Text(amount(0))
-                    .manyakTextStyle(theme.typography.labelLarge)
+                    .manyakTextStyle(style)
                     .redacted(reason: .placeholder)
                     .accessibilityHidden(true)
             }
@@ -480,9 +518,6 @@ private struct CompletionCostRow: View {
     }
 
     private func amount(_ value: Int) -> String {
-        CreateText.format(
-            "create_completion_credit_cost_amount",
-            value.formatted(.number.grouping(.automatic).locale(Locale(identifier: "ko_KR")))
-        )
+        CreateText.format("create_completion_credit_cost_amount", ManyakCreditAmount.formatted(value))
     }
 }

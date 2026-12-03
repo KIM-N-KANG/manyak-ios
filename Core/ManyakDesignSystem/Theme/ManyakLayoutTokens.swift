@@ -146,8 +146,6 @@ public struct ManyakSizes: Sendable {
     public let studioCoverWidth: CGFloat
     /// 56pt. 채팅 목록 카드의 표지 폭
     public let chatListCoverWidth: CGFloat
-    /// 제작 단계 표시 막대의 높이입니다.
-    public let stepIndicatorHeight: CGFloat
     /// 제작 방식 카드의 높이 범위입니다. 667pt와 924pt 화면에서 두 카드가 나눠 갖는 높이입니다.
     public let createMethodCardMinHeight: CGFloat
     public let createMethodCardMaxHeight: CGFloat
@@ -254,7 +252,6 @@ public struct ManyakSizes: Sendable {
         mascotAvatar: 48,
         studioCoverWidth: 128,
         chatListCoverWidth: 56,
-        stepIndicatorHeight: 3,
         createMethodCardMinHeight: 289.5,
         createMethodCardMaxHeight: 402,
         keywordSkeletonChipWidths: [64, 80, 56, 72, 64, 88, 56, 72],

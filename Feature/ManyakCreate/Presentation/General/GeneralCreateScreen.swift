@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 일반 제작 폼입니다. 일곱 탭에 스토리 프로필, 설정, 인물, 시작 상황, 주요 사건과 등록 정보를 받아 등록합니다.
 ///
-/// 헤더는 왼쪽에 닫기 동작의 뒤로 버튼과 제목, 오른쪽에 임시 저장을 둡니다. 탭은 내용 위에 고정하고 이전, 다음, 등록하기는 시스템
+/// 헤더는 왼쪽에 닫기 버튼과 제목, 오른쪽에 임시 저장을 둡니다. 탭은 내용 위에 고정하고 이전, 다음, 등록하기는 시스템
 /// 하단 막대에 두며 키보드가 열린 동안 숨깁니다.
 public struct GeneralCreateScreen: View {
     @Environment(\.manyakTheme) private var theme
@@ -41,15 +41,17 @@ public struct GeneralCreateScreen: View {
                     store.send(.retryLoad)
                 }
             case .editing:
-                GeneralTabBar(
-                    selected: state.tab,
-                    errorTabs: state.errorTabs,
-                    isEnabled: state.canChangeTab
-                ) { store.send(.selectTab($0)) }
                 ManyakFormScrollView {
                     content(state)
                 } bar: {
                     footer(state)
+                }
+                .funnelHeaderBar {
+                    GeneralTabBar(
+                        selected: state.tab,
+                        errorTabs: state.errorTabs,
+                        isEnabled: state.canChangeTab
+                    ) { store.send(.selectTab($0)) }
                 }
             }
         }
@@ -141,11 +143,6 @@ public struct GeneralCreateScreen: View {
                     withAnimation { proxy.scrollTo(request.target, anchor: .center) }
                 }
             }
-            .onChange(of: ItemList(state)) { old, new in
-                // 항목을 더하면 초점은 그대로 두고 새 항목이 보이게 스크롤만 옮깁니다.
-                guard new.isSameList(as: old), new.ids.count > old.ids.count, let last = new.ids.last else { return }
-                withAnimation { proxy.scrollTo(last, anchor: .top) }
-            }
         }
     }
 
@@ -190,27 +187,6 @@ public struct GeneralCreateScreen: View {
             }
         }
     }
-}
-
-/// 지금 탭의 반복 항목입니다. 같은 목록에서 수가 늘면 새 항목으로 스크롤합니다.
-private struct ItemList: Equatable {
-    let tab: GeneralTab
-    let startId: String?
-    let ids: [String]
-
-    init(_ state: GeneralCreateState) {
-        tab = state.tab
-        startId = state.tab == .start ? state.selectedStart?.id : nil
-        ids =
-            switch state.tab {
-            case .supporting: state.form.supporting.map(\.id)
-            case .start: state.selectedStart?.endings.map(\.id) ?? []
-            case .events: state.form.mainEvents.map(\.id)
-            default: []
-            }
-    }
-
-    func isSameList(as other: Self) -> Bool { tab == other.tab && startId == other.startId }
 }
 
 /// 폼 위 안내입니다. 결과를 모름, 접수를 남기지 못함, 반려와 실패는 위험 안내로, 수정 검토 중은 중립 안내로 보입니다.

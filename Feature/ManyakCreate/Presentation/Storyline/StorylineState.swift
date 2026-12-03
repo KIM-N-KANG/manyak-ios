@@ -30,8 +30,8 @@ public struct StorylineState: Equatable, Sendable {
     public var ratings: [Int64: StorylineRating] = [:]
     /// 지난 지연 힌트 수입니다. 15초에 하나, 30초에 둘입니다.
     public var delayHints = 0
-    /// 보낸 요청이 있어 선택한 키워드를 보일 수 있습니다.
-    public var hasKeywords = false
+    /// 마지막으로 보낸 요청의 키워드 수입니다. 0보다 크면 선택한 키워드를 보일 수 있습니다.
+    public var keywordCount = 0
     public var keywordsSheet: KeywordsSheet?
     public var draftSave = DraftSaveState()
     /// 결과 없이 실패했지만 서버가 받았을 수 있어 생성 중 기록을 남겼습니다. 다시 열면 복구 조회합니다.
@@ -90,12 +90,13 @@ enum StorylineReducer {
         var state = state
         if state.isLeaving { return state }
         switch event {
-        case .generationStarted(let hasKeywords):
+        case .generationStarted:
             state.phase = .generating
             state.keepsGenerationRecord = false
             state.hasGenerationError = false
             state.delayHints = 0
-            state.hasKeywords = hasKeywords
+        case .keywordCountChanged(let count):
+            state.keywordCount = count
         case .delayHintReached(let count):
             if state.phase == .generating { state.delayHints = count }
         case .generated(let generation, let activeIndex):
@@ -105,7 +106,6 @@ enum StorylineReducer {
             state.hasGenerationError = false
             state.ratings = [:]
             state.delayHints = 0
-            state.hasKeywords = true
             state.keepsGenerationRecord = false
         case .generationFailed(let previous, let activeIndex, let keepsRecord):
             state.keepsGenerationRecord = keepsRecord

@@ -84,6 +84,7 @@ struct StorylineStoreTests {
         #expect(store.state.generation == Fixture.generation)
         #expect(store.state.activeIndex == 0)
         #expect(store.state.canSelect)
+        #expect(store.state.keywordCount == 4)
         #expect(await waitUntil { sessions.storylines?.generation == Fixture.generation })
         let saved = await row()
         #expect(saved?.stage == .storyDraft)
@@ -248,7 +249,7 @@ struct StorylineStoreTests {
         store.send(.appeared)
         #expect(await waitUntil { store.state.hasGenerationError })
         #expect(requests.generated.isEmpty)
-        #expect(store.state.hasKeywords)
+        #expect(store.state.keywordCount == Fixture.command.keywordCount)
         store.send(.showKeywords)
         #expect(await waitUntil { if case .loaded = store.state.keywordsSheet { true } else { false } })
     }
@@ -297,7 +298,7 @@ struct StorylineStoreTests {
         store.send(.appeared)
         store.send(.visibilityChanged(isVisible: true, isForeground: true))
         #expect(await waitUntil { store.state.hasGenerationError })
-        #expect(store.state.hasKeywords)
+        #expect(store.state.keywordCount == Fixture.command.keywordCount)
         #expect(await eventually { await row() == nil })
     }
 
