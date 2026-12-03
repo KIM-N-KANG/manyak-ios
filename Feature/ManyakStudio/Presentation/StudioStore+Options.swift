@@ -1,22 +1,19 @@
 import ManyakAnalytics
 import ManyakCommon
-import ManyakReport
 
-/// 카드 옵션(수정, 신고, 삭제)이 쓰는 의존입니다. 앱 조립이 한 번 만들어 제작 탭 Store에 넘깁니다.
+/// 카드 옵션(수정, 삭제)이 쓰는 의존입니다. 앱 조립이 한 번 만들어 제작 탭 Store에 넘깁니다.
 @MainActor
 public struct StudioOptionServices {
     let deletion: any StoryDeletion
-    let reports: StoryReportSubmitter
 
-    public init(deletion: any StoryDeletion, reports: StoryReportSubmitter) {
+    public init(deletion: any StoryDeletion) {
         self.deletion = deletion
-        self.reports = reports
     }
 }
 
 extension StudioStore {
     func handleCard(_ intent: StudioCardIntent) async {
-        // 삭제와 신고는 State로 판단하므로 앞 입력의 반영을 기다립니다.
+        // 삭제는 State로 판단하므로 앞 입력의 반영을 기다립니다.
         await awaitDispatchedEvents()
         switch intent {
         case .openOptions(let card):
@@ -32,8 +29,6 @@ extension StudioStore {
             delete(card)
         case .cancelDelete:
             dispatch(.card(.deleteConfirmationChanged(nil)))
-        case .report(let intent):
-            report.handle(intent, state: state.report, store: self) { .card(.report($0)) }
         }
     }
 
@@ -45,8 +40,6 @@ extension StudioStore {
         case (.edit, .submission(let submission)):
             analytics.track(.submissionCardClicked(submission, action: "edit"))
             emit(.openSubmission(submissionId: submission.id))
-        case (.report, .story(let story)):
-            report.handle(.open(storyId: story.id), state: state.report, store: self) { .card(.report($0)) }
         case (.delete, _):
             guard state.deletingCardId == nil else { return }
             if case .submission(let submission) = card {
@@ -144,8 +137,6 @@ extension StudioState {
         case .deleteFinished(let card, let removed):
             deletingCardId = nil
             if removed { remove(card) }
-        case .report(let event):
-            report = report.reduced(event)
         }
     }
 

@@ -247,11 +247,16 @@ struct StoryDetailStoreTests {
         #expect(likes.requests.isEmpty)
     }
 
-    @Test("메뉴 항목은 바로 동작하고 소유자가 아니면 수정과 삭제를 하지 않는다")
+    @Test("메뉴 항목은 바로 동작하고 소유자는 신고를, 소유자가 아니면 수정과 삭제를 하지 않는다")
     func optionsForOwnerOnly() async {
+        #expect(StoryDetailOptions.options(isOwner: true).map(\.id) == [.edit, .delete])
+        #expect(StoryDetailOptions.options(isOwner: false).map(\.id) == [.report])
+
         let (store, effects) = await loaded(detail(isOwner: true))
+        store.send(.chooseOption(.report))
         store.send(.chooseOption(.edit))
         #expect(await waitUntil { effects.received == [.openEdit(storyId: "story-1")] })
+        #expect(!store.state.report.isPresented)
 
         let (other, otherEffects) = await loaded(detail(isOwner: false))
         other.send(.chooseOption(.delete))

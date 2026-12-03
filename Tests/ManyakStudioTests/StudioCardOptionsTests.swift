@@ -37,7 +37,7 @@ struct StudioCardOptionsTests {
         analytics.events.filter { $0.name == name }
     }
 
-    @Test("내 스토리 더보기는 옵션 열림을 기록하고 수정하기, 신고하기, 삭제하기 순으로 보인다")
+    @Test("내 스토리 더보기는 옵션 열림을 기록하고 내 스토리라 신고하기 없이 수정하기, 삭제하기 순으로 보인다")
     func storyOptions() async {
         lists.stories = .success([story("s1")])
         let (store, _) = await loadedStore()
@@ -45,7 +45,7 @@ struct StudioCardOptionsTests {
         store.send(.card(.openOptions(card)))
         #expect(await waitUntil { store.state.optionsTarget == card })
         #expect(events("client_storyList_storyOptions_opened").map(\.properties) == [["story_id": .string("s1")]])
-        #expect(card.options == [.edit, .report, .delete])
+        #expect(card.options == [.edit, .delete])
         #expect(card.label(for: .delete) == StudioText.delete)
     }
 
@@ -239,15 +239,7 @@ struct StudioCardOptionsTests {
         #expect(events("client_storyList_submissionCard_clicked").map { $0.properties["action"] } == [.string("edit")])
     }
 
-    @Test("신고하기는 내 스토리의 신고 시트를 연다")
-    func report() async {
-        let (store, _) = makeStore()
-        store.send(.card(.choose(.story(story("s1")), .report)))
-        #expect(await waitUntil { store.state.report.isPresented })
-        #expect(store.state.report.form?.storyId == "s1")
-    }
-
-    @Test("옵션 시트, 삭제 확인, 신고 시트가 떠 있는 동안에는 첫 진입 안내의 완성 중 단계를 받지 않는다")
+    @Test("옵션 시트와 삭제 확인이 떠 있는 동안에는 첫 진입 안내의 완성 중 단계를 받지 않는다")
     func tutorialWaitsForOverlays() async {
         progress.completions = [
             CompletionRequestSummary(requestId: "r1", status: .completing, submittedAt: .now, createdAt: nil)
@@ -265,12 +257,6 @@ struct StudioCardOptionsTests {
         #expect(await waitUntil { store.state.optionsTarget == nil && store.state.pendingDelete == card })
         #expect(store.state.tutorialScreen == nil)
         store.send(.card(.cancelDelete))
-        #expect(await waitUntil { store.state.tutorialScreen == .completing })
-
-        store.send(.card(.choose(card, .report)))
-        #expect(await waitUntil { store.state.report.isPresented })
-        #expect(store.state.tutorialScreen == nil)
-        store.send(.card(.report(.close)))
         #expect(await waitUntil { store.state.tutorialScreen == .completing })
     }
 
