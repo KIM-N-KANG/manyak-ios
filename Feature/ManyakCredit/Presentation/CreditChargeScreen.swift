@@ -110,7 +110,7 @@ struct CreditChargeContent<InviteEntry: View>: View {
         switch state.selectedTab {
         case .freeCharge:
             list.manyakRefreshable { [onRefresh] in await onRefresh(.freeCharge) }
-        case .history where state.history.hasRows:
+        case .history where ManyakCreditHistoryListModel(state.history).showsRows:
             list.manyakRefreshable { [onRefresh] in await onRefresh(.history) }
         case .history:
             list
@@ -179,9 +179,9 @@ private struct PinnedTabsLayout {
     var barTop: CGFloat = 0
     var isPinned = false
 
-    /// 잔액 상자와 세그먼트 아래에 남은 보이는 높이입니다.
+    /// 잔액 상자와 세그먼트 아래에 남은 보이는 높이입니다. 붙은 동안은 보이는 높이에서 막대가 세그먼트 높이를 이미 뺐습니다.
     var remainingHeight: CGFloat {
-        max(0, visibleHeight - balanceHeight - tabsHeight)
+        max(0, visibleHeight - balanceHeight - (isPinned ? 0 : tabsHeight))
     }
 }
 

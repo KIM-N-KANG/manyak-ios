@@ -19,13 +19,6 @@ extension ManyakCreditHistoryListModel {
     }
 }
 
-extension CreditHistoryState {
-    /// 내역 행이 그려진 상태입니다. 충전 화면은 이때만 내역을 당겨서 새로고침합니다.
-    var hasRows: Bool {
-        if case .loaded(let list) = content { !list.items.isEmpty } else { false }
-    }
-}
-
 extension ManyakCreditHistoryListModel.Tail {
     fileprivate init(_ tail: CreditHistoryState.Tail) {
         switch tail {

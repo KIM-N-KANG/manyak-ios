@@ -472,7 +472,7 @@ public struct MyInviteMenuRow: View {
 
     private let layout: MyMenuRow.Layout
 
-    /// 목록 밖에 두는 행입니다. 여백과 눌림을 행이 직접 둡니다.
+    /// 마이 메뉴 목록 밖에 따로 두는 행입니다. 여백과 눌림을 행이 직접 둡니다.
     ///
     /// - Parameter inviteReward: 서버 정책의 초대 보상입니다. 받지 못했으면 `nil`이고 수치 자리에 자리표시를 둡니다.
     public init(inviteReward: Int?, action: @escaping () -> Void) {
