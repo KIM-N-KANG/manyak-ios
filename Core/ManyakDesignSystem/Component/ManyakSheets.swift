@@ -20,7 +20,7 @@ extension View {
     ///   - isLocked: 처리 중처럼 잠깐 닫히면 안 되는 동안 `true`. 끌어내리기, 바깥 탭과 닫기 버튼으로 닫지 못하고
     ///     끌기 표시는 그대로 둡니다.
     ///   - isDismissible: 처음부터 끌어 닫을 수 없는 시트(필수 동의)는 `false`. 끌기 표시도 두지 않습니다.
-    ///   - onClose: 닫기 버튼의 동작입니다. 주 동작이 없는 시트는 끌어내리기로 닫으므로 `nil`입니다.
+    ///   - onClose: 닫기 버튼의 동작입니다. `nil`이면 닫기 버튼 없이 끌어내리기와 바깥 탭으로만 닫습니다.
     public func manyakSheetContent(
         title: String? = nil,
         subtitle: String? = nil,
