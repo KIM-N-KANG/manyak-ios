@@ -130,6 +130,7 @@ private struct PersonaSelect: View {
         .accessibilityValue(selected?.name ?? StoryDetailText.personaDefault)
         .manyakDropdown(
             isPresented: $isPresented,
+            title: StoryDetailText.personaSelect,
             choices: [ManyakChoice(String?.none, label: StoryDetailText.personaDefault)]
                 + personas.map { ManyakChoice(Optional($0.id), label: $0.name) },
             selection: selected?.id,
@@ -158,6 +159,7 @@ private struct StartSettingSelect: View {
         .accessibilityValue(selected.name)
         .manyakDropdown(
             isPresented: $isPresented,
+            title: StoryDetailText.settingSelect,
             choices: settings.map { ManyakChoice($0.id, label: $0.name) },
             selection: selected.id,
             onSelect: onSelect

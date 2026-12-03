@@ -33,9 +33,12 @@ extension View {
     /// 판이 떠 있는 동안 바깥을 누르면 닫히고 뒤 화면은 스크롤되지 않습니다. 선택지를 누르면 바로 `onSelect`를 부르고
     /// 닫습니다. `action` 행은 판이 다 닫힌 뒤 불러 다음 화면이나 시트와 겹치지 않습니다.
     ///
-    /// - Parameter isPresented: 칸을 누르면 `true`로 둡니다. 닫히면 드롭다운이 `false`로 돌립니다.
+    /// - Parameters:
+    ///   - isPresented: 칸을 누르면 `true`로 둡니다. 닫히면 드롭다운이 `false`로 돌립니다.
+    ///   - title: 무엇을 고르는지입니다(보통 칸의 VoiceOver 이름). 덮개가 뒤 칸을 가리므로 VoiceOver는 판을 이 이름으로 읽습니다.
     public func manyakDropdown<Value: Hashable>(
         isPresented: Binding<Bool>,
+        title: String,
         choices: [ManyakChoice<Value>],
         selection: Value,
         onSelect: @escaping (Value) -> Void,
@@ -44,6 +47,7 @@ extension View {
         modifier(
             DropdownPresenter(
                 isPresented: isPresented,
+                title: title,
                 choices: choices,
                 selection: selection,
                 onSelect: onSelect,
@@ -65,6 +69,7 @@ private struct DropdownPresenter<Value: Hashable>: ViewModifier {
     @State private var actionChosen = false
 
     @Binding var isPresented: Bool
+    let title: String
     let choices: [ManyakChoice<Value>]
     let selection: Value
     let onSelect: (Value) -> Void
@@ -84,6 +89,7 @@ private struct DropdownPresenter<Value: Hashable>: ViewModifier {
                 DropdownMenu(
                     anchor: rowAnchor,
                     isShown: isMenuShown,
+                    title: title,
                     choices: choices,
                     selection: selection,
                     action: action.map { (label: $0.label, icon: $0.icon) },
@@ -155,10 +161,14 @@ private struct DropdownPresenter<Value: Hashable>: ViewModifier {
 /// 덮개 안의 판입니다. 칸 아래 공간에 판이 다 들어가면 아래, 아니면 위아래 중 넓은 쪽에 두고 그 공간에 맞춰 줄입니다.
 private struct DropdownMenu<Value: Hashable>: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var naturalSize: CGSize?
+    @State private var wrappedHeight: CGFloat?
 
     let anchor: CGRect
     let isShown: Bool
+    let title: String
     let choices: [ManyakChoice<Value>]
     let selection: Value
     let action: (label: String, icon: ManyakIcon)?
@@ -170,12 +180,13 @@ private struct DropdownMenu<Value: Hashable>: View {
         GeometryReader { proxy in
             // 키보드를 뺀 안전 영역입니다. 판은 이 안에만 둡니다.
             let safe = proxy.frame(in: .global)
+            let measured = naturalSize.map { CGSize(width: $0.width, height: wrappedHeight ?? $0.height) }
             let placement = DropdownPlacement(
                 anchor: anchor,
                 safe: safe,
                 gap: theme.spacing.inline,
                 margin: theme.spacing.gutter,
-                size: naturalSize ?? anchor.size
+                size: measured ?? anchor.size
             )
             ZStack(alignment: .topLeading) {
                 Color.clear
@@ -183,9 +194,10 @@ private struct DropdownMenu<Value: Hashable>: View {
                     .onTapGesture(perform: onDismiss)
                     .accessibilityHidden(true)
                 menu
-                    .frame(width: placement.width, height: naturalSize.map { _ in placement.height })
+                    .frame(width: placement.width, height: measured.map { _ in placement.height })
                     .background {
-                        // 줄이지 않은 판의 크기를 잽니다. 보이지 않고 VoiceOver에도 읽히지 않습니다.
+                        // 줄이지 않은 판의 크기와, 정한 폭에서 긴 선택지가 줄바꿈된 높이를 잽니다. 보이지 않고 VoiceOver에도
+                        // 읽히지 않습니다.
                         menu
                             .fixedSize()
                             .hidden()
@@ -194,13 +206,31 @@ private struct DropdownMenu<Value: Hashable>: View {
                             } action: {
                                 naturalSize = $0
                             }
+                        menu
+                            .frame(width: placement.width)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .hidden()
+                            .onGeometryChange(for: CGFloat.self) {
+                                $0.size.height
+                            } action: {
+                                wrappedHeight = $0
+                            }
                     }
-                    .scaleEffect(isShown ? 1 : 0.94, anchor: placement.isBelow ? .top : .bottom)
-                    .opacity(isShown && naturalSize != nil ? 1 : 0)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(title)
+                    .scaleEffect(
+                        isShown || reduceMotion ? 1 : theme.motion.menuEnterStartScale,
+                        anchor: placement.isBelow ? .top : .bottom
+                    )
+                    .opacity(isShown && measured != nil ? 1 : 0)
+                    // 닫히는 동안 다른 행이 눌려 선택이 두 번 넘어가지 않게 합니다.
+                    .allowsHitTesting(isShown)
                     .offset(x: placement.minX - safe.minX, y: placement.minY - safe.minY)
             }
             .accessibilityAction(.escape, onDismiss)
         }
+        // 글자 크기가 바뀌면 칸이 옮겨 가 판이 엉뚱한 자리에 남으므로 닫습니다.
+        .onChange(of: dynamicTypeSize) { onDismiss() }
         // 행 안에서 열어도 판의 행은 자기 눌림 덮개를 그립니다.
         .environment(\.manyakRowTouchOutset, nil)
         .environment(\.manyakRowFrame, nil)
@@ -226,7 +256,12 @@ private struct DropdownMenu<Value: Hashable>: View {
                 }
                 .frame(maxHeight: theme.sizes.menuMaxHeight)
                 .scrollBounceBehavior(.basedOnSize)
-                .onAppear { proxy.scrollTo(selection, anchor: .center) }
+                // 판이 공간에 맞춰 줄어든 뒤에도 지금 값이 보이게 높이가 정해질 때마다 맞춥니다.
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: { _ in
+                    proxy.scrollTo(selection, anchor: .center)
+                }
             }
             if let action {
                 Rectangle()

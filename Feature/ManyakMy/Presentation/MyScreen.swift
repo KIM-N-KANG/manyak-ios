@@ -209,6 +209,7 @@ struct MyContent: View {
         }
         .manyakDropdown(
             isPresented: $isThemeMenuPresented,
+            title: MyText.theme,
             choices: ThemeMode.allCases.map { ManyakChoice($0, label: MyText.themeMode($0)) },
             selection: state.themeMode,
             onSelect: onSelectTheme

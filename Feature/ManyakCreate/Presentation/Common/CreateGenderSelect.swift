@@ -48,6 +48,7 @@ struct CreateGenderSelect<Value: Hashable>: View {
         .accessibilityValue(isPlaceholder ? "" : text)
         .manyakDropdown(
             isPresented: $isPresented,
+            title: CreateText.text("general_gender"),
             choices: choices,
             selection: selection,
             onSelect: onSelect

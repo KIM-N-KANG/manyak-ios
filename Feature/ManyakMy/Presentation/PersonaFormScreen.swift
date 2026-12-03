@@ -233,6 +233,7 @@ private struct PersonaGenderSelect: View {
         .accessibilityValue(gender.map(MyText.genderName) ?? "")
         .manyakDropdown(
             isPresented: $isPresented,
+            title: MyText.personaGender,
             choices: PersonaGender.allCases.map { ManyakChoice(Optional($0), label: MyText.genderName($0)) },
             selection: gender,
             onSelect: { $0.map(onSelect) }
