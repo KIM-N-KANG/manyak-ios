@@ -273,31 +273,38 @@ public struct AdditionalInfoScreen: View {
 
 /// 고른 스토리라인입니다. 처음에는 한 줄로 접고 길이와 관계없이 더보기와 접기를 늘 둡니다.
 ///
-/// 여닫기는 본문 줄 수, 상자 높이, 문구와 꺾쇠를 한 애니메이션으로 바꿉니다. 시스템 `.plain` 버튼은 누름을 풀 때 자기
-/// 애니메이션으로 문구와 꺾쇠만 따로 움직여 상자보다 늦게 따라오므로 눌림 덮개 버튼을 씁니다.
+/// 상자 높이는 줄 수를 바꾼 숨긴 본문이 정하고, 보이는 본문은 그 칸에 잘려 드러납니다. 보이는 본문의 줄 수를 같은
+/// 애니메이션에서 바꾸면 옛 글과 새 글이 겹쳐 흐려지므로, 펼 때는 움직이기 전에 전문으로 바꾸고 접을 때는 다 접힌
+/// 뒤에 한 줄 말줄임으로 바꿉니다. 문구 줄은 상자 아래 가장자리에 붙어 함께 움직입니다.
 private struct SelectedStorylineBox: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let text: String
     @Binding var isExpanded: Bool
+    @State private var isCollapsing = false
 
     var body: some View {
         VStack(spacing: theme.spacing.compact) {
             ManyakEmphasizedText(text, style: theme.typography.bodyReading)
-                .foregroundStyle(theme.colors.text)
                 .lineLimit(isExpanded ? nil : 1)
+                .hidden()
                 .frame(maxWidth: .infinity, alignment: .leading)
-                // 바뀐 줄 수의 글은 곧바로 다 그려지므로 늘고 주는 칸 밖으로 넘친 줄을 잘라 아래 문구와 겹치지 않게 합니다.
+                .overlay(alignment: .topLeading) {
+                    ManyakEmphasizedText(text, style: theme.typography.bodyReading)
+                        .foregroundStyle(theme.colors.text)
+                        .lineLimit(isExpanded || isCollapsing ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .animation(nil, value: isExpanded || isCollapsing)
+                }
                 .clipped()
             Button(action: toggle) {
-                HStack(spacing: theme.spacing.inline) {
-                    Text(CreateText.text(key: isExpanded ? "create_additional_collapse" : "create_additional_expand"))
-                        .manyakTextStyle(theme.typography.bodyMedium)
-                    Image(ManyakIcon.chevronDown)
-                        .resizable()
-                        .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
-                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
-                }
+                ExpandToggleLabel(
+                    expandTitle: CreateText.text("create_additional_expand"),
+                    collapseTitle: CreateText.text("create_additional_collapse"),
+                    isExpanded: isExpanded,
+                    style: theme.typography.bodyMedium,
+                    iconSize: theme.sizes.iconSmall
+                )
                 .foregroundStyle(theme.colors.textSubtle)
                 .padding(.horizontal, theme.spacing.compact)
                 .frame(minHeight: theme.sizes.input)
@@ -320,7 +327,17 @@ private struct SelectedStorylineBox: View {
     }
 
     private func toggle() {
-        withAnimation(reduceMotion ? nil : theme.motion.expand) { isExpanded.toggle() }
+        let animation = reduceMotion ? nil : theme.motion.expand
+        guard isExpanded else {
+            withAnimation(animation) { isExpanded = true }
+            return
+        }
+        isCollapsing = true
+        withAnimation(animation) {
+            isExpanded = false
+        } completion: {
+            isCollapsing = false
+        }
     }
 }
 
