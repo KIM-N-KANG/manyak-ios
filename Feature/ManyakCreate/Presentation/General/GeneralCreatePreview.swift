@@ -21,6 +21,9 @@
     /// - `resubmission`: 반려된 제출본을 연 상태. 칸 사유와 칸에 붙이지 못한 사유가 있습니다.
     /// - `resubmissionFailed`: 검토를 마치지 못한 제출본을 그 사유의 탭에서 연 상태.
     /// - `edit`, `editPending`, `editRejected`: 기존 스토리 수정, 수정 검토 중, 수정 반려.
+    ///
+    /// `-generalAddItems <수>`를 주면 `supporting`, `start`, `events`에서 2초마다 항목을 하나씩 더해
+    /// 더한 항목을 보이게 하는 스크롤을 녹화합니다.
     public struct GeneralCreatePreview: View {
         private enum Scenario: String {
             case profile, errors, settings, protagonist, supporting, start, events, publish, startErrors
@@ -117,7 +120,20 @@
                     store.send(.selectTab(.publish))
                     store.send(.submit)
                 }
+                for _ in 0..<UserDefaults.standard.integer(forKey: "generalAddItems") {
+                    try? await Task.sleep(for: .seconds(2))
+                    if let intent = Self.addIntent(for: scenario) { store.send(intent) }
+                }
                 await sendPreviewCloseIfRequested { store.send(.close) }
+            }
+        }
+
+        private static func addIntent(for scenario: Scenario) -> GeneralCreateIntent? {
+            switch scenario {
+            case .supporting: .addSupporting
+            case .start: .addStart
+            case .events: .addEvent
+            default: nil
             }
         }
 
