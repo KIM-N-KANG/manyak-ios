@@ -54,9 +54,7 @@ public struct StorylineScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(theme.colors.surface)
-        .safeAreaBar(edge: .bottom, spacing: 0) {
-            if state.phase == .loaded { footer(state) }
-        }
+        .manyakBottomBar(isPresented: state.phase == .loaded) { footer(state) }
         .funnelNavigationBar(
             title: CreateText.text("create_title"),
             draftSave: FunnelDraftSave(status: state.draftSave.status, isEnabled: store.canSaveDraft) {
@@ -133,8 +131,6 @@ public struct StorylineScreen: View {
                 .disabled(!state.canSelect)
             }
         }
-        .padding(.horizontal, theme.spacing.gutter)
-        .padding(.bottom, theme.spacing.gutter)
     }
 }
 

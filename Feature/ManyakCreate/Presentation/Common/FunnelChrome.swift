@@ -175,9 +175,6 @@ struct FunnelFooter: View {
                     .disabled(!isEnabled)
             }
         }
-        .padding(.horizontal, theme.spacing.gutter)
-        .padding(.top, error == nil ? 0 : theme.spacing.compact)
-        .padding(.bottom, theme.spacing.gutter)
     }
 }
 

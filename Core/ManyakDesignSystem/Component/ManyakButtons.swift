@@ -2,8 +2,9 @@ import SwiftUI
 
 /// 채움 버튼입니다. 시스템 버튼 스타일 위에 브랜드 색과 글자 토큰을 입힙니다.
 ///
-/// 주 동작과 파괴 동작은 `.borderedProminent`, 중립은 `.bordered`입니다. 모양, 높이, 눌림과 비활성 바탕은 시스템이
-/// 줍니다. 처리 중에는 누를 수 없고 문구 자리 가운데에 스피너를 두며 버튼 크기, 색과 VoiceOver 이름은 그대로입니다.
+/// 주 동작과 파괴 동작은 `.borderedProminent`, 중립은 `.bordered`입니다. 하단 고정 막대(`manyakBottomBar`)처럼 본문
+/// 위에 떠 있는 자리에서는 같은 색의 Liquid Glass 버튼(`.glassProminent`, `.glass`)입니다. 모양, 높이, 눌림과 비활성
+/// 바탕은 시스템이 줍니다. 처리 중에는 누를 수 없고 문구 자리 가운데에 스피너를 두며 버튼 크기, 색과 VoiceOver 이름은 그대로입니다.
 public struct ManyakButton: View {
     public enum Role: Sendable {
         /// 주 동작. 바탕 brand
@@ -16,6 +17,7 @@ public struct ManyakButton: View {
 
     @Environment(\.manyakTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.manyakButtonMaterial) private var material
     // 시스템 버튼은 큰 글자에서 글자만 키우고 위아래 여백은 거의 그대로라, 늘어난 비율만큼 위아래 여백을 더합니다.
     // 기본 크기에서는 0입니다. 좌우는 더하지 않습니다(나란한 버튼의 문구가 한 글자씩 줄을 바꿉니다).
     @ScaledMetric(relativeTo: .footnote) private var textScale: CGFloat = 1
@@ -110,18 +112,21 @@ public struct ManyakButton: View {
 
     @ViewBuilder
     private func styled(_ button: some View) -> some View {
-        switch role {
-        case .primary, .destructive: button.buttonStyle(.borderedProminent)
-        case .neutral: button.buttonStyle(.bordered)
+        switch (material, role) {
+        case (.solid, .primary), (.solid, .destructive): button.buttonStyle(.borderedProminent)
+        case (.solid, .neutral): button.buttonStyle(.bordered)
+        case (.glass, .primary), (.glass, .destructive): button.buttonStyle(.glassProminent)
+        case (.glass, .neutral): button.buttonStyle(.glass)
         }
     }
 
-    private var tint: Color {
+    private var tint: Color? {
         switch role {
         case .primary: theme.colors.brand
         case .destructive: theme.colors.backgroundDangerBold
         // 시스템 `.bordered`는 바탕을 tint의 옅은 색으로 칠하므로 글자색을 주면 회색 바탕이 됩니다.
-        case .neutral: theme.colors.text
+        // 유리 중립 버튼은 색을 입히지 않은 맑은 유리입니다.
+        case .neutral: material == .glass ? nil : theme.colors.text
         }
     }
 

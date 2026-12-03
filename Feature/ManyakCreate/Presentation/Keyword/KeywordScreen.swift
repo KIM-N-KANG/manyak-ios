@@ -39,9 +39,7 @@ public struct KeywordScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(theme.colors.surface)
-        .safeAreaBar(edge: .bottom, spacing: 0) {
-            if focusedField == nil, state.draftLoad == .ready { footer(state) }
-        }
+        .manyakBottomBar(isPresented: focusedField == nil && state.draftLoad == .ready) { footer(state) }
         .funnelNavigationBar(
             title: CreateText.text("create_title"),
             draftSave: FunnelDraftSave(status: state.draftSave.status, isEnabled: state.canSaveDraft) {

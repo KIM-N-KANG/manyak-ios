@@ -189,8 +189,6 @@ public struct GeneralCreateScreen: View {
                     .disabled(!state.canChangeTab)
             }
         }
-        .padding(.horizontal, theme.spacing.gutter)
-        .padding(.bottom, theme.spacing.gutter)
     }
 }
 

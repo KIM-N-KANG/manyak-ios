@@ -50,8 +50,6 @@ public struct WithdrawalScreen: View {
                 store.send(.submit)
             }
             .disabled(!state.canSubmit)
-            .padding(.horizontal, theme.spacing.gutter)
-            .padding(.vertical, theme.spacing.compact)
         }
         .background(theme.colors.surface)
         .navigationTitle(MyText.withdrawal)
