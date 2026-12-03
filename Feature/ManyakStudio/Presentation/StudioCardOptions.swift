@@ -72,7 +72,7 @@ public enum StudioCard: Equatable, Sendable, Identifiable {
     }
 }
 
-/// 카드 옵션 시트, 길게 누른 메뉴와 밀어서 나오는 동작의 항목입니다.
+/// 카드 옵션 시트와 밀어서 나오는 동작의 항목입니다.
 public enum StudioCardOption: Hashable, Sendable {
     case edit
     case report

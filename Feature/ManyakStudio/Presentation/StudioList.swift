@@ -2,7 +2,7 @@ import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
 
-/// 제작 탭 목록 본문입니다. 카드 모양은 그대로 두고 시스템 목록에 올려 밀어서 삭제와 길게 누른 메뉴를 줍니다.
+/// 제작 탭 목록 본문입니다. 카드 모양은 그대로 두고 시스템 목록에 올려 밀어서 삭제와 길게 눌러 옵션 열기를 줍니다.
 struct StudioListView: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -27,7 +27,7 @@ struct StudioListView: View {
                         onResume: { send(.resumeTapped(draft)) },
                         onOptions: { openOptions(card) }
                     )
-                    .studioCardActions(card, state: state, choose: choose)
+                    .studioCardActions(card, state: state, choose: choose, openOptions: openOptions)
                 }
                 ForEach(state.submissions) { submission in
                     let card = StudioCard.submission(submission)
@@ -37,7 +37,7 @@ struct StudioListView: View {
                         onEdit: { choose(card, .edit) },
                         onOptions: { openOptions(card) }
                     )
-                    .studioCardActions(card, state: state, choose: choose)
+                    .studioCardActions(card, state: state, choose: choose, openOptions: openOptions)
                 }
             }
             if state.storyCount > 0 {
@@ -73,7 +73,7 @@ struct StudioListView: View {
                         )
                     }
                     .manyakImpression(id: story.id) { send(.storyShown(storyId: story.id, position: position)) }
-                    .studioCardActions(card, state: state, choose: choose)
+                    .studioCardActions(card, state: state, choose: choose, openOptions: openOptions)
                 }
             }
             if state.loadFailed && !state.isListLoading {
@@ -99,13 +99,14 @@ extension View {
         modifier(StudioListRow())
     }
 
-    /// 길게 누른 메뉴와 뒤쪽으로 밀면 나오는 삭제입니다. 항목과 순서는 옵션 시트와 같습니다.
+    /// 길게 눌러 여는 옵션 시트와 뒤쪽으로 밀면 나오는 삭제입니다.
     fileprivate func studioCardActions(
         _ card: StudioCard,
         state: StudioState,
-        choose: @escaping (StudioCard, StudioCardOption) -> Void
+        choose: @escaping (StudioCard, StudioCardOption) -> Void,
+        openOptions: @escaping (StudioCard) -> Void
     ) -> some View {
-        modifier(StudioCardActions(card: card, state: state, choose: choose))
+        modifier(StudioCardActions(card: card, state: state, choose: choose, openOptions: openOptions))
     }
 }
 
@@ -126,29 +127,14 @@ private struct StudioCardActions: ViewModifier {
     let card: StudioCard
     let state: StudioState
     let choose: (StudioCard, StudioCardOption) -> Void
+    let openOptions: (StudioCard) -> Void
 
     func body(content: Content) -> some View {
         let isDeleting = state.deletingCardId == card.id
         let anyDeleting = state.deletingCardId != nil
         content
-            // 지우는 중인 카드는 길게 눌러도 메뉴를 열지 않습니다.
-            .contextMenu {
-                ForEach(isDeleting ? [] : card.options, id: \.self) { option in
-                    let button = Button(role: option == .delete ? .destructive : nil) {
-                        choose(card, option)
-                    } label: {
-                        Label {
-                            Text(card.label(for: option))
-                        } icon: {
-                            Image(option.icon)
-                        }
-                    }
-                    .disabled(option == .delete && anyDeleting)
-                    if option == .delete { Section { button } } else { button }
-                }
-            }
-            // 길게 누른 메뉴의 아이콘이 앱 강조색(초록)으로 칠해지지 않게 글자색을 줍니다.
-            .tint(theme.colors.text)
+            // 지우는 중인 카드는 길게 눌러도 옵션을 열지 않습니다.
+            .manyakLongPressOptions(isEnabled: !isDeleting) { openOptions(card) }
             // 확인 알림창을 거치므로 끝까지 밀어 바로 지우지 않습니다. 파괴 역할을 주면 확인 전에 행이 사라져 보입니다.
             // 한 번에 한 카드만 지우므로 지우는 동안에는 밀어도 반응하지 않습니다.
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {

@@ -78,6 +78,10 @@ public struct ManyakColors: Sendable {
     public let backgroundNeutralPressed: Color
     /// 시트처럼 떠 있는 표면 위의 보조 채움. 다크에서 `backgroundNeutral`은 `surfaceRaised`와 같아 묻힙니다.
     public let backgroundNeutralRaised: Color
+    /// 밀어서 나오는 중립 동작(알림함 읽음)처럼 흰 글자와 아이콘을 얹는 진한 회색 채움입니다. 라이트와 다크가 같습니다.
+    public let backgroundNeutralBold: Color
+    /// 고른 칩의 채움. 고른 표시는 브랜드 초록이 아니라 글자색 테두리와 이 회색 채움으로 구분합니다.
+    public let backgroundSelected: Color
     /// 설정 앱처럼 묶음 목록을 까는 화면의 바탕. 묶음 행(`surfaceGroupedRow`)이 바탕과 분명히 갈리도록 한 단계 어둡습니다.
     public let surfaceGrouped: Color
     /// 묶음 목록의 행 바탕. 라이트는 흰색, 다크는 묶음 바탕보다 두 단계 밝습니다.
@@ -116,7 +120,8 @@ public struct ManyakColors: Sendable {
     public let borderInput: Color
     /// 폼 입력창의 옅은 경계. 평소와 포커스 때 같고 시트와 다크 바탕에서도 칸의 끝을 보입니다.
     public let borderInputSubtle: Color
-    public let borderBrand: Color
+    /// 고른 칩, 화풍과 프로필 프리셋의 고른 테두리. 글자색과 같습니다.
+    public let borderSelected: Color
     public let borderDanger: Color
     public let borderWarning: Color
     public let borderInformation: Color
@@ -149,6 +154,8 @@ extension ManyakColors {
         backgroundNeutral: .token(Palette.gray100, Palette.gray900),
         backgroundNeutralPressed: .token(Palette.gray150, Palette.gray750),
         backgroundNeutralRaised: .token(Palette.gray100, Palette.gray850),
+        backgroundNeutralBold: .token(Palette.gray750, Palette.gray750),
+        backgroundSelected: .token(Palette.gray100, Palette.gray850),
         surfaceGrouped: .token(Palette.gray100, Palette.gray950),
         surfaceGroupedRow: .token(Palette.gray0, Palette.gray850),
         backgroundInput: .token(Palette.gray150, Palette.gray800),
@@ -178,7 +185,7 @@ extension ManyakColors {
         borderOverlay: .token(Palette.black, Palette.gray850, lightAlpha: 0),
         borderInput: .token(Palette.gray400, Palette.gray650),
         borderInputSubtle: .token(Palette.black, Palette.white, lightAlpha: 0.1, darkAlpha: 0.14),
-        borderBrand: .token(Palette.green700, Palette.green400),
+        borderSelected: .token(Palette.gray950, Palette.gray50),
         borderDanger: .token(Palette.red700, Palette.red400),
         borderWarning: .token(Palette.amber700, Palette.amber400),
         borderInformation: .token(Palette.blue700, Palette.blue400),

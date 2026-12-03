@@ -261,7 +261,9 @@ private struct KeywordsButton: View {
     }
 }
 
-/// 좋아요와 별로예요 토글입니다. 시스템 테두리 버튼의 원형이고 켜지면 좋아요는 브랜드색, 별로예요는 위험색입니다.
+/// 좋아요와 별로예요 토글입니다. 시스템 채운 원형 버튼이고 꺼지면 중립 바탕, 켜지면 좋아요는 글자색, 별로예요는 위험색 채움입니다.
+///
+/// 켜고 끌 때 버튼 스타일을 바꾸지 않고 채움 색만 바꿔, 같은 버튼으로 남아 VoiceOver 초점과 전환 애니메이션이 유지됩니다.
 private struct RatingButton: View {
     @Environment(\.manyakTheme) private var theme
     let rating: StorylineRating
@@ -273,15 +275,27 @@ private struct RatingButton: View {
             Image(rating == .good ? ManyakIcon.thumbUp : ManyakIcon.thumbDown)
                 .resizable()
                 .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
+                .foregroundStyle(iconColor)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.borderedProminent)
+        .tint(fillColor)
         .buttonBorderShape(.circle)
         .controlSize(.large)
-        .tint(isActive ? (rating == .good ? theme.colors.textBrand : theme.colors.textDanger) : theme.colors.text)
         .accessibilityLabel(
             CreateText.text(key: rating == .good ? "create_storyline_rating_good" : "create_storyline_rating_bad")
         )
         .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    private var fillColor: Color {
+        guard isActive else { return theme.colors.backgroundNeutral }
+        return rating == .good ? theme.colors.text : theme.colors.backgroundDangerBold
+    }
+
+    /// 채운 원 위에서는 시스템 흰색 대신 채움과 대비되는 색을 줍니다. 다크의 글자색 채움은 밝습니다.
+    private var iconColor: Color {
+        guard isActive else { return theme.colors.text }
+        return rating == .good ? theme.colors.surface : theme.colors.textInverse
     }
 }
 
@@ -348,11 +362,11 @@ private struct SelectedKeywordChip: View {
         Text(name)
             .manyakTextStyle(theme.typography.bodyMedium)
             .lineLimit(1)
-            .foregroundStyle(theme.colors.textBrand)
+            .foregroundStyle(theme.colors.text)
             .padding(.horizontal, theme.spacing.controlHorizontal)
             .padding(.vertical, theme.spacing.controlVertical)
             .frame(minHeight: theme.sizes.input)
-            .background(theme.colors.backgroundBrandSubtle, in: Capsule())
-            .overlay { Capsule().strokeBorder(theme.colors.borderBrand, lineWidth: theme.sizes.borderWidth) }
+            .background(theme.colors.backgroundSelected, in: Capsule())
+            .overlay { Capsule().strokeBorder(theme.colors.borderSelected, lineWidth: theme.sizes.borderWidth) }
     }
 }

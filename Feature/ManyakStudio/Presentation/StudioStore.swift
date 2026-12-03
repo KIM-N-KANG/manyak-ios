@@ -24,10 +24,10 @@ public enum StudioIntent: Sendable {
 }
 
 public enum StudioCardIntent: Sendable {
-    /// 더보기로 옵션 시트를 엽니다.
+    /// 더보기나 길게 누르기로 옵션 시트를 엽니다.
     case openOptions(StudioCard)
     case closeOptions
-    /// 옵션 시트, 길게 누른 메뉴, 밀어서 나온 동작이나 제출본 카드의 수정하기 버튼에서 항목을 골랐습니다.
+    /// 옵션 시트, 밀어서 나온 동작이나 제출본 카드의 수정하기 버튼에서 항목을 골랐습니다.
     case choose(StudioCard, StudioCardOption)
     /// 알림창을 연 카드를 넘깁니다. 알림창이 닫히며 보내는 취소보다 늦게 처리돼도 그 카드를 지웁니다.
     case confirmDelete(StudioCard)

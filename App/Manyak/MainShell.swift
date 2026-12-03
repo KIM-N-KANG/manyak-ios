@@ -6,7 +6,6 @@ import SwiftUI
 
 /// 동의를 마친 회원의 루트입니다. 홈, 채팅, 제작, 탐색, 마이 다섯 탭마다 화면 스택을 따로 둡니다.
 struct MainShell: View {
-    @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
     @Environment(\.scenePhase) private var scenePhase
 
@@ -45,8 +44,6 @@ struct MainShell: View {
             ForEach(MainTab.allCases, id: \.self) { tab in
                 Tab(value: tab) {
                     TabStack(tab: tab, router: router, services: services)
-                        // 탭 바의 선택 색이 탭 내용으로 내려가지 않게 시스템 강조색을 다시 textBrand로 둡니다.
-                        .tint(theme.colors.textBrand)
                         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { inset in
                             tabRootBottomInsets[tab] = inset
                         }
@@ -55,8 +52,6 @@ struct MainShell: View {
                 }
             }
         }
-        // 탭 바 선택은 글자 색입니다. 탭 내용은 위에서 textBrand로 되돌립니다.
-        .tint(theme.colors.text)
         .environment(\.manyakExternalEntryArrivals, entryArrivals)
         .background {
             // 처리 결과 알림창과 다른 뷰에 붙여 두 알림창 수정자가 서로 막지 않게 합니다. 둘은 동시에 뜨지 않습니다.
