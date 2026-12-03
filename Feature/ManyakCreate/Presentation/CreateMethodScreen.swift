@@ -129,16 +129,16 @@ private struct SimpleMethodArt: View {
                         let on = picked.contains(genre)
                         Text(genre)
                             .manyakTextStyle(theme.typography.labelSmall)
-                            .foregroundStyle(on ? theme.colors.textBrand : theme.colors.text)
+                            .foregroundStyle(theme.colors.text)
                             .padding(.horizontal, unit * 2.4)
                             .padding(.vertical, unit * 1.4)
                             .background(
-                                on ? theme.colors.backgroundBrandSubtle : theme.colors.surfaceRaised,
+                                on ? theme.colors.backgroundSelected : theme.colors.surfaceRaised,
                                 in: theme.shapes.menuItem
                             )
                             .overlay {
                                 theme.shapes.menuItem.strokeBorder(
-                                    on ? theme.colors.borderBrand : theme.colors.border,
+                                    on ? theme.colors.borderSelected : theme.colors.border,
                                     lineWidth: theme.sizes.borderWidth
                                 )
                             }
