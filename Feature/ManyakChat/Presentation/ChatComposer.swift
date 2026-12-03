@@ -17,6 +17,8 @@ struct ChatComposer: View {
     @State private var blockTexts: [Int: String] = [:]
     @State private var plainText = ""
     @State private var plainSelection: TextSelection?
+    /// 상황 추가가 입력칸에 아직 주지 못한 선택입니다. 새 글자가 입력칸에 들어간 뒤에 줍니다.
+    @State private var pendingSelection: ChatEmphasisInsertion.Result?
     @State private var appliedRevision: Int?
     /// 블럭 목록 내용의 높이입니다. 최대 높이까지만 목록을 키우고 넘치면 목록 안에서 스크롤합니다.
     @State private var blockListHeight: CGFloat = 0
@@ -60,6 +62,21 @@ struct ChatComposer: View {
             blockTexts = Dictionary(uniqueKeysWithValues: draft.blocks.map { ($0.id, $0.text) })
             replacePlainText(draft.plainText)
         }
+        .onChange(of: plainText) { _, text in
+            guard let pending = pendingSelection else { return }
+            // 그사이 글자가 다른 이유로 바뀌었으면 그 선택은 지금 글자 기준이 아닙니다.
+            guard pending.text == text else {
+                pendingSelection = nil
+                return
+            }
+            // 글자와 선택을 한 갱신에 바꾸면 입력칸이 새 글자를 받으며 커서를 끝으로 옮겨 선택이 먹지 않습니다.
+            // 이 갱신이 입력칸에 새 글자를 넣은 뒤인 다음 차례에 선택을 줍니다.
+            DispatchQueue.main.async {
+                guard pendingSelection == pending else { return }
+                pendingSelection = nil
+                if plainText == pending.text { plainSelection = TextSelection(range: pending.selection) }
+            }
+        }
         .onChange(of: draft.blocks.map(\.id)) { _, ids in
             // 지운 칸의 글자를 남기지 않습니다.
             blockTexts = blockTexts.filter { ids.contains($0.key) }
@@ -71,13 +88,16 @@ struct ChatComposer: View {
         #if DEBUG
             // `-debugChatFocus YES`는 화면을 누를 도구 없이 키보드가 올라온 입력 영역을 캡처하도록 첫 입력칸에 초점을 줍니다.
             .task {
-                guard UserDefaults.standard.bool(forKey: "debugChatFocus") else { return }
+                let defaults = UserDefaults.standard
+                let sample = draft.mode == .plain ? defaults.string(forKey: "debugChatSituation") : nil
+                guard defaults.bool(forKey: "debugChatFocus") || sample != nil else { return }
                 try? await Task.sleep(for: .seconds(1))
-                focus = draft.mode == .plain ? .plain : draft.blocks.first.map { .block($0.id) }
+                if defaults.bool(forKey: "debugChatFocus") {
+                    focus = draft.mode == .plain ? .plain : draft.blocks.first.map { .block($0.id) }
+                }
                 // `-debugChatSituation <글자>`는 일반 입력에 그 글자를 넣고 가운데에 커서를 둔 뒤(빈 글자면 커서를
-                // 두지 않음) 상황 추가를 누른 상태를 만듭니다.
-                guard draft.mode == .plain, let sample = UserDefaults.standard.string(forKey: "debugChatSituation")
-                else { return }
+                // 두지 않음) 상황 추가를 누른 상태를 만듭니다. `-debugChatFocus` 없이 주면 초점 없이 누릅니다.
+                guard let sample else { return }
                 plainText = sample
                 try? await Task.sleep(for: .milliseconds(500))
                 let middle = sample.index(sample.startIndex, offsetBy: sample.count / 2)
@@ -134,7 +154,7 @@ struct ChatComposer: View {
     private func blockRow(_ block: ChatInputBlock) -> some View {
         let tint = block.kind == .situation ? theme.colors.textNarration : theme.colors.text
         let label = blockLabel(block).foregroundStyle(isLocked ? theme.colors.textDisabled : tint)
-        let field = ComposerTextField(
+        let field = ChatComposerTextField(
             text: blockBinding(block.id),
             prompt: block.kind == .situation ? ChatText.situationPlaceholder : ChatText.dialoguePlaceholder,
             lineLimit: 4,
@@ -219,7 +239,7 @@ struct ChatComposer: View {
 
     /// 상자 위쪽의 입력칸입니다. 최대 높이까지 자라고 넘치면 칸 안에서 스크롤합니다.
     private var plainField: some View {
-        ComposerTextField(
+        ChatComposerTextField(
             text: Binding(
                 get: { plainText },
                 set: { text in
@@ -257,17 +277,14 @@ struct ChatComposer: View {
     /// 선택한 글자를 `*...*`로 감싸고 감싼 글자를 다시 선택합니다. 선택이 없으면 커서 자리에, 커서를 둔 적이 없으면
     /// 끝에 빈 표기를 넣고 그 사이에 커서를 둡니다. 초점이 없었으면 입력칸에 초점을 줘 바로 이어 쓰게 합니다.
     private func insertSituation() {
-        let inserted = ChatEmphasisInsertion.wrap(plainText, selection: plainSelection)
+        // 앞서 넣은 표기의 선택을 아직 주지 못했으면 그 선택이 지금 글자 기준입니다.
+        let selection = pendingSelection.map { TextSelection(range: $0.selection) } ?? plainSelection
+        let inserted = ChatEmphasisInsertion.wrap(plainText, selection: selection)
+        pendingSelection = inserted
         plainText = inserted.text
         focus = .plain
         onIntent(.editPlain(inserted.text))
         onIntent(.situationInserted)
-        // 글자와 선택을 한 번에 바꾸면 입력칸이 새 글자를 받으며 커서를 끝으로 옮겨 선택이 먹지 않습니다.
-        // 새 글자가 입력칸에 들어간 다음 차례에 선택을 줍니다.
-        Task { @MainActor in
-            guard plainText == inserted.text else { return }
-            plainSelection = TextSelection(range: inserted.selection)
-        }
     }
 
     // MARK: 도구 줄
@@ -377,76 +394,6 @@ struct ChatComposer: View {
         // 추천이 켜져 있으면 추천이 없어도 아이콘을 바꾸지 않고 잠급니다. 아이콘이 오가면 무엇을 누르는지 읽히지 않습니다.
         if !draft.hasInput, randomSendAvailability != nil { return .random }
         return .send
-    }
-}
-
-enum ChatComposerFocus: Hashable {
-    case block(Int)
-    case plain
-}
-
-/// 입력칸입니다. 안내 문구는 큰 글자에서도 잘리지 않게 입력칸 뒤에 여러 줄로 따로 그립니다.
-private struct ComposerTextField: View {
-    @Environment(\.manyakTheme) private var theme
-
-    @Binding var text: String
-    var selection: Binding<TextSelection?>?
-    let prompt: String
-    let lineLimit: Int
-    let tint: Color
-    let isLocked: Bool
-    let focus: FocusState<ChatComposerFocus?>.Binding
-    let focusValue: ChatComposerFocus
-
-    init(
-        text: Binding<String>,
-        selection: Binding<TextSelection?>? = nil,
-        prompt: String,
-        lineLimit: Int,
-        tint: Color,
-        isLocked: Bool,
-        focus: FocusState<ChatComposerFocus?>.Binding,
-        focusValue: ChatComposerFocus
-    ) {
-        _text = text
-        self.selection = selection
-        self.prompt = prompt
-        self.lineLimit = lineLimit
-        self.tint = tint
-        self.isLocked = isLocked
-        self.focus = focus
-        self.focusValue = focusValue
-    }
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            if text.isEmpty {
-                Text(prompt)
-                    .manyakTextStyle(theme.typography.bodyMedium)
-                    .foregroundStyle(theme.colors.textDisabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-            field
-                .lineLimit(1...max(1, lineLimit))
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(isLocked ? theme.colors.textDisabled : tint)
-                .focused(focus, equals: focusValue)
-                .disabled(isLocked)
-                .accessibilityHint(prompt)
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { if !isLocked { focus.wrappedValue = focusValue } }
-    }
-
-    @ViewBuilder
-    private var field: some View {
-        if let selection {
-            TextField("", text: $text, selection: selection, axis: .vertical)
-        } else {
-            TextField("", text: $text, axis: .vertical)
-        }
     }
 }
 
