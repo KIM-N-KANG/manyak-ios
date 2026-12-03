@@ -109,8 +109,8 @@ struct StoryInfoTooltipButton: View {
     }
 }
 
-/// 페르소나 고르기 칸입니다. 누르면 기본 주인공, 내 페르소나 순서의 고르기 시트가 열리고 끝에 "페르소나 생성하기"를
-/// 둡니다. 생성 자체로는 고른 주인공을 바꾸지 않습니다.
+/// 페르소나 고르기 칸입니다. 누르면 칸 아래로 기본 주인공, 내 페르소나 순서의 드롭다운이 내려오고 끝에 구분선과
+/// "페르소나 생성하기"를 둡니다. 생성 자체로는 고른 주인공을 바꾸지 않습니다.
 private struct PersonaSelect: View {
     @State private var isPresented = StartSettingSelectDebug.opens("persona")
 
@@ -123,24 +123,23 @@ private struct PersonaSelect: View {
         Button {
             isPresented = true
         } label: {
-            SelectField(value: selected?.name ?? StoryDetailText.personaDefault)
+            SelectField(value: selected?.name ?? StoryDetailText.personaDefault, isOpen: isPresented)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(StoryDetailText.personaSelect)
         .accessibilityValue(selected?.name ?? StoryDetailText.personaDefault)
-        .manyakChoiceSheet(
+        .manyakDropdown(
             isPresented: $isPresented,
-            title: StoryDetailText.personaSelect,
             choices: [ManyakChoice(String?.none, label: StoryDetailText.personaDefault)]
                 + personas.map { ManyakChoice(Optional($0.id), label: $0.name) },
             selection: selected?.id,
             onSelect: onSelect,
-            action: ManyakSheetAction(StoryDetailText.personaCreate, icon: .add, action: onCreate)
+            action: ManyakChoiceAction(StoryDetailText.personaCreate, icon: .add, action: onCreate)
         )
     }
 }
 
-/// 시작 상황 고르기 칸입니다. 누르면 고르기 시트가 열리고 고른 항목에 체크를 둡니다.
+/// 시작 상황 고르기 칸입니다. 누르면 칸 아래로 드롭다운이 내려오고 고른 항목에 체크를 둡니다.
 private struct StartSettingSelect: View {
     @State private var isPresented = StartSettingSelectDebug.opens("startSetting")
 
@@ -152,14 +151,13 @@ private struct StartSettingSelect: View {
         Button {
             isPresented = true
         } label: {
-            SelectField(value: selected.name)
+            SelectField(value: selected.name, isOpen: isPresented)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(StoryDetailText.settingSelect)
         .accessibilityValue(selected.name)
-        .manyakChoiceSheet(
+        .manyakDropdown(
             isPresented: $isPresented,
-            title: StoryDetailText.settingSelect,
             choices: settings.map { ManyakChoice($0.id, label: $0.name) },
             selection: selected.id,
             onSelect: onSelect
@@ -167,7 +165,7 @@ private struct StartSettingSelect: View {
     }
 }
 
-/// 화면 누르기 도구 없이 고르기 시트를 확인하도록 Debug 빌드에서만 `-storyDetailOpenChoice <persona|startSetting>`로
+/// 화면 누르기 도구 없이 드롭다운을 확인하도록 Debug 빌드에서만 `-storyDetailOpenChoice <persona|startSetting>`로
 /// 처음부터 엽니다.
 private enum StartSettingSelectDebug {
     static func opens(_ name: String) -> Bool {
@@ -205,11 +203,12 @@ struct StoryPassageView: View {
     }
 }
 
-/// 고르기 칸의 모양입니다. 고른 값과 시트가 열린다는 오른쪽 아래 꺾쇠를 둡니다.
+/// 고르기 칸의 모양입니다. 고른 값과 드롭다운이 내려온다는 오른쪽 아래 꺾쇠를 두고, 열려 있으면 꺾쇠를 뒤집습니다.
 private struct SelectField: View {
     @Environment(\.manyakTheme) private var theme
 
     let value: String
+    let isOpen: Bool
 
     var body: some View {
         HStack(spacing: theme.spacing.compact) {
@@ -222,6 +221,7 @@ private struct SelectField: View {
                 .resizable()
                 .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
                 .foregroundStyle(theme.colors.textSubtle)
+                .rotationEffect(.degrees(isOpen ? 180 : 0))
         }
         .padding(.horizontal, theme.spacing.controlHorizontal)
         .padding(.vertical, theme.spacing.controlVertical)
