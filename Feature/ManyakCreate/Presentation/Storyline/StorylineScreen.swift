@@ -164,6 +164,10 @@ private struct StorylineResultView: View {
             .onChange(of: state.activeIndex) {
                 proxy.scrollTo(ScrollTarget.top, anchor: .top)
             }
+            #if DEBUG
+                // 고정 줄 뒤의 스크롤 페이드를 누르기 도구 없이 캡처하도록 `-debugStorylineAtEnd YES`면 끝까지 내려 엽니다.
+                .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "debugStorylineAtEnd") ? .bottom : nil)
+            #endif
         }
     }
 
