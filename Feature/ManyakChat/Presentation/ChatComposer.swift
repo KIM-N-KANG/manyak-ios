@@ -164,7 +164,8 @@ struct ChatComposer: View {
             }
             .padding(.leading, theme.spacing.controlHorizontal)
             .padding(.vertical, theme.spacing.controlVertical)
-            .frame(maxWidth: .infinity, minHeight: theme.sizes.input, alignment: .leading)
+            // 한 줄 칸이 아래 도구 줄(버튼 높이와 위아래 compact)과 같은 높이로 보이게 합니다.
+            .frame(maxWidth: .infinity, minHeight: theme.sizes.control, alignment: .leading)
             ManyakIconButton(
                 .close,
                 accessibilityName: ChatText.removeBlock,
@@ -281,7 +282,8 @@ struct ChatComposer: View {
             : AnyLayout(HStackLayout(spacing: theme.spacing.compact))
         return layout {
             chipScroll
-            HStack(spacing: theme.spacing.compact) {
+            // 비용은 전송에 딸린 정보라 칩 사이보다 좁게 붙입니다.
+            HStack(spacing: theme.spacing.inline) {
                 ChatCostButton(summary: cost)
                 sendButton
             }

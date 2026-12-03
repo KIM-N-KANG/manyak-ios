@@ -71,14 +71,16 @@ struct ChatScrollFrame: Equatable {
         max(-topInset, contentHeight - visibleHeight - topInset)
     }
 
-    /// 아래로 더 내릴 수 있는지입니다. 반올림 차이는 끝으로 봅니다.
-    var canScrollDown: Bool {
-        maxOffsetY - offsetY > 1
-    }
-
     /// 보이는 영역 아래에 빈 공간이 아닌 내용이 남았는지입니다. 맨 아래로 이동 버튼을 보입니다. 반올림 차이는 끝으로 봅니다.
     func hasContentBelow(pad: CGFloat) -> Bool {
         contentHeight - pad - visibleBottom > 1
+    }
+
+    /// 끝 빈 공간 바로 위(마지막 항목 아래 끝)를 보이는 영역 아래 끝에 두는 위치입니다. 내용이 짧으면 맨 위입니다.
+    ///
+    /// `ScrollPosition.scrollTo(y:)`에 넘길 값이라 위 여백을 빼지 않은 좌표입니다.
+    func scrollYAtEnd(pad: CGFloat) -> CGFloat {
+        max(0, contentHeight - pad - visibleHeight)
     }
 
     /// 내용 끝의 빈 공간 가운데 지금 보이는 높이입니다.
