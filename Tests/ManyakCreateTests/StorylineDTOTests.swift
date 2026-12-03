@@ -29,6 +29,21 @@ struct StorylineDTOTests {
         #expect(next["isRegenerated"] as? Bool == true)
     }
 
+    @Test("선택한 키워드 수는 장르와 모든 인물의 고른 태그, 직접 넣은 태그를 더한 값이다")
+    func countsKeywords() {
+        let command = StorylineGenerationCommand(
+            requestId: "r1",
+            genreTagIds: [1, 2],
+            customGenreTags: ["사이버펑크"],
+            protagonist: .init(name: nil, gender: nil, featureTagIds: [101], customTags: ["기억을 잃은", "외톨이"]),
+            supportingCharacters: [
+                .init(name: nil, gender: nil, featureTagIds: [201, 202], customTags: []),
+                .init(name: nil, gender: nil, featureTagIds: [], customTags: ["비밀이 많은"]),
+            ]
+        )
+        #expect(command.keywordCount == 9)
+    }
+
     @Test("복구 조회는 단계와 상태로 결과를 가르고 결과 없는 완료와 모르는 값은 해석 실패다")
     func decodesStatus() throws {
         func status(_ json: String) throws -> CreationRequestStatus? {

@@ -4,7 +4,8 @@ import SwiftUI
 
 /// 간편 제작의 키워드 단계입니다. 장르, 주인공(나), 주변 인물 세 탭에서 키워드를 고르고 스토리라인 생성을 요청합니다.
 ///
-/// 헤더는 왼쪽에 닫기 동작의 뒤로 버튼과 제목, 오른쪽에 임시 저장을 둡니다. 하단 버튼은 시스템 하단 막대에 두고 키보드가 열린 동안 숨깁니다.
+/// 헤더는 왼쪽에 닫기 버튼과 제목, 오른쪽에 임시 저장을 두고 그 아래에 단계 표시와 탭을 고정합니다. 하단 버튼은 시스템 하단 막대에
+/// 두고 키보드가 열린 동안 숨깁니다.
 public struct KeywordScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
@@ -33,13 +34,19 @@ public struct KeywordScreen: View {
                     store.send(.retryLoad)
                 }
             case .ready:
-                FunnelStepIndicator(current: 0, stepName: CreateText.text("create_step_keyword"))
-                content(state)
+                ManyakFormScrollView {
+                    content(state)
+                } bar: {
+                    footer(state)
+                }
+                .funnelHeaderBar {
+                    FunnelStepIndicator(current: 0, stepName: CreateText.text("create_step_keyword"))
+                    KeywordCategoryTabs(state: state) { store.send(.selectCategory($0)) }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(theme.colors.surface)
-        .manyakBottomBar(isPresented: focusedField == nil && state.draftLoad == .ready) { footer(state) }
         .funnelNavigationBar(
             title: CreateText.text("create_title"),
             draftSave: FunnelDraftSave(status: state.draftSave.status, isEnabled: state.canSaveDraft) {
@@ -82,6 +89,13 @@ public struct KeywordScreen: View {
                 try? await Task.sleep(for: .seconds(2))
                 addKeywordTarget = .protagonist
             }
+            // 키보드가 칸을 가리지 않는지 녹화하도록 `-debugFocusLastName <초>`면 그 뒤 마지막 주변 인물 이름 칸에 초점을 둡니다.
+            .task {
+                let delay = UserDefaults.standard.integer(forKey: "debugFocusLastName")
+                guard delay > 0 else { return }
+                try? await Task.sleep(for: .seconds(delay))
+                if let last = store.state.supporting.last { focusedField = .name(.supporting(id: last.id)) }
+            }
         #endif
         .task {
             for await effect in store.effects() {
@@ -96,24 +110,10 @@ public struct KeywordScreen: View {
     }
 
     private func content(_ state: KeywordState) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    title
-                    Section {
-                        categoryContent(state)
-                            .padding(.bottom, theme.spacing.gutter)
-                    } header: {
-                        KeywordCategoryTabs(state: state) { store.send(.selectCategory($0)) }
-                    }
-                }
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .onChange(of: state.supporting.count) { old, new in
-                if new > old, let last = state.supporting.last {
-                    withAnimation { proxy.scrollTo(last.id, anchor: .center) }
-                }
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            title
+            categoryContent(state)
+                .padding(.bottom, theme.spacing.gutter)
         }
     }
 
@@ -194,7 +194,7 @@ public struct KeywordScreen: View {
     }
 }
 
-/// 입력 칸 초점입니다. 키보드가 열린 동안 하단 버튼을 숨기는 데 씁니다.
+/// 입력 칸 초점입니다. 칩을 고르거나 검색을 마치면 키보드를 내리는 데 씁니다.
 enum KeywordField: Hashable {
     case genreSearch
     case name(KeywordTarget)
@@ -210,7 +210,7 @@ extension KeywordTarget: Identifiable {
 }
 
 /// 장르, 주인공, 주변 인물 탭입니다. 시스템 세그먼트 컨트롤이고 필수 탭은 이름 뒤에 `*`를 붙입니다.
-/// 앞 탭을 마치지 않은 칸은 시스템 비활성 모양으로 잠급니다.
+/// 앞 탭을 마치지 않은 칸은 시스템 비활성 모양으로 잠급니다. 헤더 아래 고정 줄에 두어 내용이 그 뒤로 지나갑니다.
 private struct KeywordCategoryTabs: View {
     @Environment(\.manyakTheme) private var theme
     let state: KeywordState
@@ -226,7 +226,6 @@ private struct KeywordCategoryTabs: View {
             horizontalInset: theme.spacing.gutter
         ) { onSelect(categories[$0]) }
         .padding(.vertical, theme.spacing.compact)
-        .background(theme.colors.surface)
     }
 }
 

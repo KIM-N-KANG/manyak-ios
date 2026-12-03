@@ -83,7 +83,7 @@ public struct ManyakColors: Sendable {
     /// 회색 상자(`backgroundNeutral`, `backgroundNeutralRaised`) 안 보조 버튼의 채움. 상자보다 한 단계 밝고
     /// `borderInputSubtle` 테두리와 함께 씁니다. 회색 위에 회색을 겹쳐 진해 보이지 않게 합니다.
     public let backgroundOnNeutral: Color
-    /// 고른 칩의 채움. 고른 표시는 브랜드 초록이 아니라 글자색 테두리와 이 회색 채움으로 구분합니다.
+    /// 드롭다운의 지금 값 행처럼 목록에서 고른 행의 채움입니다. 고른 칩은 브랜드 색(`backgroundBrandSubtle`)입니다.
     public let backgroundSelected: Color
     /// 설정 앱처럼 묶음 목록을 까는 화면의 바탕. 다른 화면과 같은 `surface`입니다.
     public let surfaceGrouped: Color
@@ -123,13 +123,14 @@ public struct ManyakColors: Sendable {
     public let borderInput: Color
     /// 채팅 입력의 경계와 신고 사유 카드의 구분선처럼 시트와 다크 바탕에서도 보여야 하는 옅은 선입니다. 폼 입력창은 키워드 칩과 같은 `border`입니다.
     public let borderInputSubtle: Color
-    /// 고른 칩, 화풍과 프로필 프리셋의 고른 테두리. 글자색과 같습니다.
+    /// 화풍과 프로필 프리셋의 고른 테두리. 글자색과 같습니다.
     public let borderSelected: Color
+    /// 고른 칩의 테두리. `backgroundBrandSubtle` 채움, `textBrand` 글자와 함께 씁니다.
+    public let borderBrand: Color
     public let borderDanger: Color
     public let borderWarning: Color
     public let borderInformation: Color
     public let borderFocused: Color
-    public let stepIndicatorActive: Color
     public let progressIndicator: Color
     /// 카카오 로그인 버튼의 바탕과 글자. 제공자 지침이라 라이트와 다크가 같습니다.
     public let kakaoContainer: Color
@@ -190,11 +191,11 @@ extension ManyakColors {
         borderInput: .token(Palette.gray400, Palette.gray650),
         borderInputSubtle: .token(Palette.black, Palette.white, lightAlpha: 0.1, darkAlpha: 0.14),
         borderSelected: .token(Palette.gray950, Palette.gray50),
+        borderBrand: .token(Palette.green700, Palette.green400),
         borderDanger: .token(Palette.red700, Palette.red400),
         borderWarning: .token(Palette.amber700, Palette.amber400),
         borderInformation: .token(Palette.blue700, Palette.blue400),
         borderFocused: .token(Palette.green700, Palette.green400),
-        stepIndicatorActive: .token(Palette.gray300, Palette.gray650),
         progressIndicator: .token(Palette.gray400, Palette.gray400),
         kakaoContainer: .token(Palette.kakaoYellow, Palette.kakaoYellow),
         kakaoContent: .token(Palette.black, Palette.black, lightAlpha: 0xE6 / 255, darkAlpha: 0xE6 / 255),

@@ -23,6 +23,7 @@
     /// 보조: `-additionalInfoCost free|paid|unknown`(기본 free). `-draftSave saved|saving|conflict|failed`를 주면
     /// 1초 뒤 임시 저장을 눌러 그 결과를 보입니다. 이프 부족 시나리오에서는 대신 `-shortageAction charge|attendance`로
     /// 1초 뒤 시트의 버튼을 누르고, 충전 이동의 저장 결과를 `-draftSave`로 고릅니다. 출석 요청은 끝나지 않습니다.
+    /// `-additionalInfoAddInputs <수>`를 주면 2초 뒤부터 2초마다 입력 행을 하나씩 더해 더한 행을 보이게 하는 스크롤을 녹화합니다.
     public struct AdditionalInfoPreview: View {
         private enum Scenario: String {
             case empty, filled, full, required, reselect, artStylesLoading, artStylesFailed, restore
@@ -131,6 +132,10 @@
                     }
                 } else if UserDefaults.standard.string(forKey: "draftSave") != nil {
                     store.send(.saveDraft)
+                }
+                for _ in 0..<UserDefaults.standard.integer(forKey: "additionalInfoAddInputs") {
+                    try? await Task.sleep(for: .seconds(2))
+                    store.send(.addInput)
                 }
                 await sendPreviewCloseIfRequested { store.send(.close) }
             }

@@ -9,7 +9,6 @@ import SwiftUI
 struct SignupBenefitBadge: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isLifted = false
     @State private var isDimmed = false
 
@@ -65,13 +64,10 @@ struct SignupBenefitBadge: View {
     /// 다른 이프 수치처럼 수치 바로 앞에 이프 마크를 두고 수치만 강조색으로 씁니다.
     private var amount: some View {
         let style = theme.typography.bodyMediumStrong
-        let markSize = style.metrics(for: dynamicTypeSize).size
         let format = Bundle.module.localizedString(forKey: "login_signup_benefit_value", value: nil, table: nil)
         let value = String(format: format, amountText)
         return HStack(spacing: theme.spacing.inline) {
-            Image(ManyakIcon.ifCreditMark)
-                .resizable()
-                .frame(width: markSize, height: markSize)
+            ManyakCreditMark(sizedLike: style)
             Text(value)
                 .manyakTextStyle(style)
                 .foregroundStyle(theme.colors.textBrand)

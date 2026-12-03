@@ -6,7 +6,6 @@ import SwiftUI
 /// 골격과 같은 맥박을 얹습니다. 자리표시는 실제 값이 아니라 VoiceOver가 읽지 않습니다.
 public struct ManyakCreditAmount: View {
     @Environment(\.manyakTheme) private var theme
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let amount: Int?
     private let style: KeyPath<ManyakTypography, ManyakTextStyle>
@@ -25,11 +24,8 @@ public struct ManyakCreditAmount: View {
 
     public var body: some View {
         let textStyle = theme.typography[keyPath: style]
-        let markSide = textStyle.metrics(for: dynamicTypeSize).size
         HStack(spacing: theme.spacing.inline) {
-            Image(ManyakIcon.ifCreditMark)
-                .resizable()
-                .frame(width: markSide, height: markSide)
+            ManyakCreditMark(sizedLike: textStyle)
             if let amount {
                 Text(Self.formatted(amount))
                     .monospacedDigit()
@@ -50,6 +46,28 @@ public struct ManyakCreditAmount: View {
     /// 문구가 한국어 하나뿐이라 기기 지역 설정과 관계없이 한국어 규칙으로 천 단위를 끊습니다.
     public static func formatted(_ amount: Int) -> String {
         amount.formatted(.number.grouping(.automatic).locale(Locale(identifier: "ko_KR")))
+    }
+}
+
+/// 이프 수치 앞에 두는 이프 마크입니다. 곁 글자의 글자 크기와 같은 정사각형이라 글자 크기 설정을 함께 따릅니다.
+///
+/// 원본 색 그대로 그리고, 장식이라 VoiceOver가 읽지 않습니다. 수치와의 간격은 쓰는 쪽이 `inline`으로 둡니다.
+public struct ManyakCreditMark: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private let style: ManyakTextStyle
+
+    /// - Parameter style: 마크 옆 수치의 글자 스타일입니다.
+    public init(sizedLike style: ManyakTextStyle) {
+        self.style = style
+    }
+
+    public var body: some View {
+        let side = style.metrics(for: dynamicTypeSize).size
+        Image(ManyakIcon.ifCreditMark)
+            .resizable()
+            .frame(width: side, height: side)
+            .accessibilityHidden(true)
     }
 }
 

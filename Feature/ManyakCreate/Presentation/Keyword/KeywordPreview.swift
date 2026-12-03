@@ -11,6 +11,8 @@
     /// - `genreMenu`: 장르 검색 메뉴를 연 장르 탭.
     /// - `protagonist`: 장르를 고르고 주인공 탭으로 옮긴 상태.
     /// - `supporting`: 주인공 특징까지 고르고 주변 인물 한 명을 더한 상태.
+    ///
+    /// `-keywordAddSupporting <수>`를 주면 2초마다 주변 인물을 하나씩 더해 더한 항목을 보이게 하는 스크롤을 녹화합니다.
     public struct KeywordPreview: View {
         private enum Scenario: String {
             case genre, genreMenu, protagonist, supporting
@@ -55,6 +57,10 @@
                     store.send(.toggleGenre(1))
                     store.send(.toggleTag(.protagonist, 101))
                     store.send(.selectCategory(.supportingCharacter))
+                    store.send(.addSupporting)
+                }
+                for _ in 0..<UserDefaults.standard.integer(forKey: "keywordAddSupporting") {
+                    try? await Task.sleep(for: .seconds(2))
                     store.send(.addSupporting)
                 }
                 await sendPreviewCloseIfRequested { store.send(.close) }

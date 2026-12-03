@@ -5,7 +5,7 @@ import SwiftUI
 /// 간편 제작의 스토리라인 단계입니다. 생성 중에는 대기 화면을, 결과가 오면 세 스토리라인을 순번 탭으로 보이고
 /// 평가, 다시 만들기, 선택하기를 둡니다.
 ///
-/// 헤더는 시스템 내비게이션 바에 닫기 동작의 뒤로 버튼과 제목을 두고 하단 버튼은 시스템 하단 막대에 둡니다.
+/// 헤더는 시스템 내비게이션 바에 닫기 버튼과 제목을 두고 하단 버튼은 시스템 하단 막대에 둡니다.
 public struct StorylineScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
@@ -32,9 +32,6 @@ public struct StorylineScreen: View {
     public var body: some View {
         let state = store.state
         VStack(spacing: 0) {
-            if state.phase != .restoring, state.phase != .loadFailed {
-                FunnelStepIndicator(current: 1, stepName: CreateText.text("create_step_storyline"))
-            }
             switch state.phase {
             case .restoring:
                 ManyakProgressView()
@@ -50,6 +47,15 @@ public struct StorylineScreen: View {
                 StorylineResultView(state: state, showsKeywordsButton: dynamicTypeSize.isAccessibilitySize) {
                     store.send($0)
                 }
+            }
+        }
+        .funnelHeaderBar {
+            // 생성 중과 결과가 같은 단계 표시를 이어 써서 결과가 와도 다시 채워지지 않습니다.
+            if state.phase != .restoring, state.phase != .loadFailed {
+                FunnelStepIndicator(current: 1, stepName: CreateText.text("create_step_storyline"))
+            }
+            if state.phase == .loaded {
+                StorylineTabs(state: state) { store.send(.selectTab($0)) }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -115,15 +121,16 @@ public struct StorylineScreen: View {
 
     private func footer(_ state: StorylineState) -> some View {
         // 접근성 글자 크기에서는 버튼 문구가 몇 글자씩 꺾이지 않게 세로로 쌓고, 막대가 본문을 덮지 않게
-        // 키워드 보기는 본문 끝으로 옮깁니다.
+        // 키워드 보기는 본문 끝으로 옮깁니다. 키워드 보기는 막대 왼쪽에 둡니다.
         let isAccessibilitySize = dynamicTypeSize.isAccessibilitySize
         let buttons =
             isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: theme.spacing.compact))
             : AnyLayout(HStackLayout(spacing: theme.spacing.compact))
         return VStack(spacing: theme.spacing.compact) {
-            if state.hasKeywords, !isAccessibilitySize {
-                KeywordsButton { store.send(.showKeywords) }
+            if state.keywordCount > 0, !isAccessibilitySize {
+                KeywordsButton(count: state.keywordCount) { store.send(.showKeywords) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             buttons {
                 ManyakButton(CreateText.text("create_cta_regenerate"), role: .neutral, fillsWidth: true) {
@@ -148,19 +155,19 @@ private struct StorylineResultView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                VStack(alignment: .leading, spacing: 0) {
                     title
                         .id(ScrollTarget.top)
-                    Section {
-                        content
-                    } header: {
-                        tabs
-                    }
+                    content
                 }
             }
             .onChange(of: state.activeIndex) {
                 proxy.scrollTo(ScrollTarget.top, anchor: .top)
             }
+            #if DEBUG
+                // 고정 줄 뒤의 스크롤 페이드를 누르기 도구 없이 캡처하도록 `-debugStorylineAtEnd YES`면 끝까지 내려 엽니다.
+                .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "debugStorylineAtEnd") ? .bottom : nil)
+            #endif
         }
     }
 
@@ -180,24 +187,6 @@ private struct StorylineResultView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(theme.spacing.gutter)
-    }
-
-    /// 순번 탭은 시스템 세그먼트 컨트롤입니다. 결과가 없으면 잠긴 세 칸을 둡니다.
-    private var tabs: some View {
-        ManyakSegmentedControl(
-            (0..<state.tabCount).map { ManyakSegment(tabLabel($0)) },
-            selectedIndex: state.activeIndex,
-            horizontalInset: theme.spacing.gutter
-        ) { onIntent(.selectTab($0)) }
-        .disabled(state.storylines.isEmpty)
-        .padding(.vertical, theme.spacing.compact)
-        .background(theme.colors.surface)
-    }
-
-    /// 서버가 기대보다 많이 주면 문구가 없는 탭은 순번으로 둡니다.
-    private func tabLabel(_ index: Int) -> String {
-        index < StorylineState.expectedStorylineCount
-            ? CreateText.text(key: "create_storyline_tab_labels_\(index)") : (index + 1).formatted()
     }
 
     @ViewBuilder
@@ -234,23 +223,51 @@ private struct StorylineResultView: View {
                     .manyakTextStyle(theme.typography.bodyMedium)
                     .foregroundStyle(theme.colors.textSubtle)
             }
-            if showsKeywordsButton, state.hasKeywords {
-                KeywordsButton { onIntent(.showKeywords) }
+            if showsKeywordsButton, state.keywordCount > 0 {
+                KeywordsButton(count: state.keywordCount) { onIntent(.showKeywords) }
             }
         }
         .padding(theme.spacing.gutter)
     }
 }
 
-/// 선택한 키워드 보기 시트를 여는 글자 버튼입니다.
+/// 순번 탭입니다. 시스템 세그먼트 컨트롤이고 결과가 없으면 잠긴 세 칸을 둡니다. 헤더 아래 고정 줄에 둡니다.
+private struct StorylineTabs: View {
+    @Environment(\.manyakTheme) private var theme
+    let state: StorylineState
+    let onSelect: (Int) -> Void
+
+    var body: some View {
+        ManyakSegmentedControl(
+            (0..<state.tabCount).map { ManyakSegment(tabLabel($0)) },
+            selectedIndex: state.activeIndex,
+            horizontalInset: theme.spacing.gutter,
+            onSelect: onSelect
+        )
+        .disabled(state.storylines.isEmpty)
+        .padding(.vertical, theme.spacing.compact)
+    }
+
+    /// 서버가 기대보다 많이 주면 문구가 없는 탭은 순번으로 둡니다.
+    private func tabLabel(_ index: Int) -> String {
+        index < StorylineState.expectedStorylineCount
+            ? CreateText.text(key: "create_storyline_tab_labels_\(index)") : (index + 1).formatted()
+    }
+}
+
+/// 선택한 키워드 보기 시트를 여는 작은 중립 버튼입니다. 고른 키워드 수를 함께 보입니다.
+///
+/// 하단 막대 안에서는 옆 버튼과 같은 Liquid Glass 버튼이라 막대의 한 부품으로 보입니다. 바탕 없는 글자만 두면 막대 위에
+/// 떠 보였습니다.
 private struct KeywordsButton: View {
+    let count: Int
     let action: () -> Void
 
     var body: some View {
-        ManyakTextButton(
-            CreateText.text("create_storyline_view_keywords"),
-            tone: .subtle,
-            fillsWidth: true,
+        ManyakButton(
+            CreateText.format("create_storyline_view_keywords_count", count),
+            role: .neutral,
+            controlSize: .small,
             action: action
         )
     }
@@ -352,7 +369,6 @@ private struct SelectedKeywordChip: View {
         Text(name)
             .manyakTextStyle(theme.typography.bodyMedium)
             .lineLimit(1)
-            .foregroundStyle(theme.colors.text)
             .manyakChip(isSelected: true)
     }
 }
