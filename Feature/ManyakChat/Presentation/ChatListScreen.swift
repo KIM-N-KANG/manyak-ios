@@ -267,7 +267,8 @@ struct ChatListContentView: View {
                         .tint(theme.colors.backgroundDangerBold)
                     }
                 }
-                .manyakFeedRow()
+                // 카드 사이는 위아래 여백으로만 나눕니다.
+                .manyakFeedRow(separator: .hidden)
             }
         }
         .manyakFeedList()
