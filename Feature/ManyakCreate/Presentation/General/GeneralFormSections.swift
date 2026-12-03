@@ -369,8 +369,6 @@ private struct GeneralStartChips: View {
         let text = label(start, index: index)
         let hasError = context.state.errorStarts.contains(start.id)
         let foreground = hasError && !isSelected ? theme.colors.textDanger : theme.colors.text
-        let border =
-            isSelected ? theme.colors.borderSelected : hasError ? theme.colors.borderDanger : theme.colors.border
         return HStack(spacing: theme.spacing.inline) {
             Button {
                 context.send(.selectStart(start.id))
@@ -402,8 +400,7 @@ private struct GeneralStartChips: View {
         .foregroundStyle(foreground)
         .padding(.leading, theme.spacing.controlHorizontal)
         .padding(.trailing, index > 0 ? theme.spacing.compact : theme.spacing.controlHorizontal)
-        .background(isSelected ? theme.colors.backgroundSelected : theme.colors.surfaceRaised, in: theme.shapes.pill)
-        .overlay { theme.shapes.pill.strokeBorder(border, lineWidth: theme.sizes.borderWidth) }
+        .manyakChipSurface(isSelected: isSelected, hasError: hasError)
     }
 }
 

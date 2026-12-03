@@ -178,7 +178,7 @@ struct FunnelFooter: View {
     }
 }
 
-/// 키워드 칩입니다. 선택 변화가 반응이라 눌림 덮개가 없습니다. 상한에 닿으면 고르지 않은 칩을 흐리게 막습니다.
+/// 키워드 칩입니다. 상한에 닿으면 고르지 않은 칩을 흐리게 막습니다.
 /// 한 줄 칩은 캡슐이고, 폭을 채우는 칩(추가 정보 추천)은 문구를 여러 줄로 다 보이도록 둥근 사각형입니다.
 struct KeywordChip: View {
     @Environment(\.manyakTheme) private var theme
@@ -191,35 +191,14 @@ struct KeywordChip: View {
 
     var body: some View {
         Button(action: action) {
-            if fillsWidth {
-                chip(in: theme.shapes.control)
-            } else {
-                chip(in: theme.shapes.pill)
-            }
+            Text(label)
+                .manyakTextStyle(theme.typography.bodyMedium)
+                .lineLimit(fillsWidth ? nil : 1)
+                .multilineTextAlignment(.leading)
+                .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.manyakChip(isSelected: isSelected, fillsWidth: fillsWidth))
         .disabled(!isEnabled)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private func chip(in shape: some InsettableShape) -> some View {
-        Text(label)
-            .manyakTextStyle(theme.typography.bodyMedium)
-            .lineLimit(fillsWidth ? nil : 1)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
-            .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
-            .padding(.horizontal, theme.spacing.controlHorizontal)
-            .padding(.vertical, theme.spacing.controlVertical)
-            .frame(minHeight: theme.sizes.input)
-            .background(isSelected ? theme.colors.backgroundSelected : theme.colors.surfaceRaised, in: shape)
-            .overlay {
-                shape.strokeBorder(
-                    isSelected ? theme.colors.borderSelected : theme.colors.border,
-                    lineWidth: theme.sizes.borderWidth
-                )
-            }
-            .contentShape(shape)
     }
 }
 

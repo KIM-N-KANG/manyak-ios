@@ -77,7 +77,11 @@ public struct StorylineScreen: View {
                 set: { if !$0 { store.send(.dismissKeywords) } }
             )
         ) {
-            SelectedKeywordsSheet(sheet: store.state.keywordsSheet ?? .loading) { store.send(.retryKeywords) }
+            SelectedKeywordsSheet(
+                sheet: store.state.keywordsSheet ?? .loading,
+                onRetry: { store.send(.retryKeywords) },
+                onClose: { store.send(.dismissKeywords) }
+            )
         }
         .createTutorial(store.tutorial, screen: isVisible ? state.tutorialScreen : nil) { store.tutorialGenres }
         .onAppear {
@@ -300,18 +304,13 @@ private struct SelectedKeywordsSheet: View {
     @Environment(\.manyakTheme) private var theme
     let sheet: StorylineState.KeywordsSheet
     let onRetry: () -> Void
+    let onClose: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.section) {
-            VStack(alignment: .leading, spacing: theme.spacing.compact) {
-                Text(CreateText.text("create_selected_keywords_title"))
-                    .manyakTextStyle(theme.typography.titleLarge)
-                    .foregroundStyle(theme.colors.text)
-                    .accessibilityAddTraits(.isHeader)
-                Text(CreateText.text("create_selected_keywords_description"))
-                    .manyakTextStyle(theme.typography.bodyLarge)
-                    .foregroundStyle(theme.colors.textSubtle)
-            }
+            Text(CreateText.text("create_selected_keywords_description"))
+                .manyakTextStyle(theme.typography.bodyLarge)
+                .foregroundStyle(theme.colors.textSubtle)
             switch sheet {
             case .loading:
                 ManyakProgressView()
@@ -336,7 +335,7 @@ private struct SelectedKeywordsSheet: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .manyakSheetContent()
+        .manyakSheetContent(title: CreateText.text("create_selected_keywords_title"), onClose: onClose)
     }
 
     private func label(_ kind: StorylineKeywordGroup.Kind) -> String {
@@ -359,10 +358,6 @@ private struct SelectedKeywordChip: View {
             .manyakTextStyle(theme.typography.bodyMedium)
             .lineLimit(1)
             .foregroundStyle(theme.colors.text)
-            .padding(.horizontal, theme.spacing.controlHorizontal)
-            .padding(.vertical, theme.spacing.controlVertical)
-            .frame(minHeight: theme.sizes.input)
-            .background(theme.colors.backgroundSelected, in: Capsule())
-            .overlay { Capsule().strokeBorder(theme.colors.borderSelected, lineWidth: theme.sizes.borderWidth) }
+            .manyakChip(isSelected: true)
     }
 }

@@ -38,6 +38,9 @@ struct GeneralImageCropView: View {
             .background(theme.colors.imageViewerScrim)
             .navigationTitle(CreateText.text("general_image_crop_title"))
             .navigationBarTitleDisplayMode(.inline)
+            // 하위 화면 헤더처럼 제목을 닫기 버튼 옆 왼쪽에 둡니다. 첫 화면이라 이 역할이 그리는 빈 뒤로 버튼은 숨깁니다.
+            .toolbarRole(.editor)
+            .navigationBarBackButtonHidden(true)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     ManyakToolbarButton(

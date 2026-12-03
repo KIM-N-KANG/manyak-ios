@@ -130,6 +130,14 @@ struct ChatComposerDraftTests {
         // 바꾸기 전 글자의 선택이 지금 글자 밖: 끝
         let longer = "문을 활짝 연다"
         #expect(inserted("문", TextSelection(insertionPoint: longer.endIndex)) == "문** 2..<2")
+        // 공백 없는 한글 가운데의 커서: 입력칸이 읽는 UTF-16 위치도 두 별표 사이
+        let korean = "가나다라"
+        let caret = TextSelection(insertionPoint: korean.index(korean.startIndex, offsetBy: 2))
+        let result = ChatEmphasisInsertion.wrap(korean, selection: caret)
+        #expect(result.text == "가나**다라")
+        #expect(result.selection.lowerBound.utf16Offset(in: result.text) == 3)
+        // 입력칸은 저장된 위치 값을 UTF-16 칸 수로 읽으므로 한글이 든 결과는 UTF-8로 저장되면 안 된다
+        #expect(result.text.utf8.withContiguousStorageIfAvailable { _ in true } == nil)
     }
 
     @Test("지운 칸의 ID는 다시 쓰지 않고 통째로 바꾼 칸도 쓴 적 없는 ID를 받는다")

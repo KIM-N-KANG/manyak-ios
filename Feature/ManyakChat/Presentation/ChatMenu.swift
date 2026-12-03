@@ -79,48 +79,38 @@ struct ChatMenuCreditCard: View {
     }
 }
 
-/// 메뉴의 이프 내역입니다. 화면 높이의 70% 시트에 충전 화면의 내역 탭과 같은 목록을 둡니다.
+/// 메뉴의 이프 내역입니다. 화면 높이의 70%인 공용 시트 껍데기에 충전 화면의 내역 탭과 같은 목록을 둡니다.
 struct ChatCreditHistorySheet: View {
-    @Environment(\.manyakTheme) private var theme
-
     let history: CreditHistoryState
     /// 새로고침을 누를 때마다 늘어 목록을 맨 위에서 다시 그립니다.
     let refreshCount: Int
     let onIntent: (ChatMenuIntent) -> Void
 
     var body: some View {
-        NavigationStack {
-            ManyakCreditHistoryList(
-                ManyakCreditHistoryListModel(history),
-                onRetry: { onIntent(.history(.load)) },
-                onReachEnd: { onIntent(.history(.reachEnd)) },
-                onRetryMore: { onIntent(.history(.retryMore)) }
-            )
-            .id(refreshCount)
-            .navigationTitle(ChatText.creditHistory)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    // 다크의 AccentColor는 글자색보다 어두우므로 막대의 다른 아이콘과 같은 text 색을 직접 줍니다.
-                    Button(role: .close) { onIntent(.closeHistory) }
-                        .tint(theme.colors.text)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    if isRefreshing {
-                        ProgressView()
-                            .accessibilityLabel(ChatText.creditHistoryRefreshing)
-                    } else {
-                        Button(ChatText.creditHistoryRefresh) { onIntent(.history(.refresh)) }
-                            // 앱 글자 스타일을 풀어 시스템 막대 글자로 보입니다. 큰 글자에서 막대 밖으로 밀리지 않습니다.
-                            .font(nil)
-                            .lineHeight(nil)
-                            .tracking(0)
-                            // 첫 조회 중이거나 첫 조회가 실패하면 다시 읽을 목록이 없습니다.
-                            .disabled(!isLoaded)
-                    }
+        ManyakCreditHistoryList(
+            ManyakCreditHistoryListModel(history),
+            onRetry: { onIntent(.history(.load)) },
+            onReachEnd: { onIntent(.history(.reachEnd)) },
+            onRetryMore: { onIntent(.history(.retryMore)) }
+        )
+        .id(refreshCount)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if isRefreshing {
+                    ProgressView()
+                        .accessibilityLabel(ChatText.creditHistoryRefreshing)
+                } else {
+                    Button(ChatText.creditHistoryRefresh) { onIntent(.history(.refresh)) }
+                        // 앱 글자 스타일을 풀어 시스템 막대 글자로 보입니다. 큰 글자에서 막대 밖으로 밀리지 않습니다.
+                        .font(nil)
+                        .lineHeight(nil)
+                        .tracking(0)
+                        // 첫 조회 중이거나 첫 조회가 실패하면 다시 읽을 목록이 없습니다.
+                        .disabled(!isLoaded)
                 }
             }
         }
+        .manyakSheetContent(title: ChatText.creditHistory, ownsScrolling: true) { onIntent(.closeHistory) }
         .presentationDetents([.fraction(0.7)])
     }
 
