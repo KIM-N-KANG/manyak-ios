@@ -276,6 +276,22 @@ struct CreditChargeHistoryTests {
 
         #expect(ManyakCreditHistoryListModel(state) == expected)
     }
+
+    @Test(
+        "당겨서 새로고침을 두는 내역 행 표시는 행이 하나 이상 그려진 목록에서만 켜진다",
+        arguments: [
+            ([], false),
+            ([.loadFailed], false),
+            ([.loaded(.page([], next: nil))], false),
+            ([.loaded(.page([.spend(20)], next: nil))], true),
+            ([.loaded(.page([.spend(20)], next: "c2")), .refreshStarted], true),
+        ] as [([CreditHistoryEvent], Bool)]
+    )
+    func showsRows(events: [CreditHistoryEvent], expected: Bool) {
+        let state = events.reduce(CreditHistoryState()) { $0.reduced($1) }
+
+        #expect(ManyakCreditHistoryListModel(state).showsRows == expected)
+    }
 }
 
 /// 첫 페이지 하나를 받은 목록입니다. 목록 값은 내역 상태만 만들 수 있어 같은 전이로 만듭니다.

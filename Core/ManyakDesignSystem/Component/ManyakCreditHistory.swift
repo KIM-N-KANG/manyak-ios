@@ -37,11 +37,11 @@ public enum ManyakCreditHistoryListModel: Equatable, Sendable {
     }
 }
 
-/// 이프 내역 목록입니다. 골격, 첫 조회 실패, 빈 상태, 행과 다음 페이지 자리를 상태만 보고 그립니다.
+/// 이프 내역 목록입니다. 행은 `ManyakCreditHistoryRows`가 그리고 이 목록은 그것을 피드 목록에 담습니다.
 ///
 /// 당겨서 새로고침은 `onRefresh`를 넘긴 쪽에만 두고, 행이 그려진 상태에만 붙입니다.
 public struct ManyakCreditHistoryList: View {
-    @Environment(\.manyakTheme) private var theme
+    @State private var visibleHeight: CGFloat = 0
 
     private let model: ManyakCreditHistoryListModel
     private let onRetry: () -> Void
@@ -69,6 +69,57 @@ public struct ManyakCreditHistoryList: View {
     }
 
     public var body: some View {
+        let list = List {
+            ManyakCreditHistoryRows(
+                model,
+                stateHeight: visibleHeight,
+                onRetry: onRetry,
+                onReachEnd: onReachEnd,
+                onRetryMore: onRetryMore
+            )
+        }
+        .manyakFeedList()
+        .onScrollGeometryChange(for: CGFloat.self, of: \.manyakVisibleHeight) { _, height in
+            visibleHeight = height
+        }
+        if let onRefresh, model.showsRows {
+            list.manyakRefreshable(action: onRefresh)
+        } else {
+            list
+        }
+    }
+}
+
+/// 이프 내역 목록의 행입니다. 골격, 첫 조회 실패, 빈 상태, 행과 다음 페이지 자리를 상태만 보고 그립니다.
+///
+/// `List` 안에 둡니다. 다른 행 아래에 이어 둘 수 있어 충전 화면은 잔액과 세그먼트 행 아래에 둡니다.
+public struct ManyakCreditHistoryRows: View {
+    private let model: ManyakCreditHistoryListModel
+    private let stateHeight: CGFloat
+    private let onRetry: () -> Void
+    private let onReachEnd: () -> Void
+    private let onRetryMore: () -> Void
+
+    /// - Parameters:
+    ///   - stateHeight: 첫 조회 실패와 빈 상태 안내를 가운데에 둘 높이입니다. 목록에서 이 행들이 쓸 수 있는 남은 높이입니다.
+    ///   - onRetry: 첫 조회 실패 자리의 다시 시도입니다.
+    ///   - onReachEnd: 목록 끝에 닿았습니다. 다음 페이지를 읽을 수 있을 때만 부릅니다.
+    ///   - onRetryMore: 다음 페이지 실패 뒤 목록 아래의 다시 시도입니다.
+    public init(
+        _ model: ManyakCreditHistoryListModel,
+        stateHeight: CGFloat,
+        onRetry: @escaping () -> Void,
+        onReachEnd: @escaping () -> Void,
+        onRetryMore: @escaping () -> Void
+    ) {
+        self.model = model
+        self.stateHeight = stateHeight
+        self.onRetry = onRetry
+        self.onReachEnd = onReachEnd
+        self.onRetryMore = onRetryMore
+    }
+
+    public var body: some View {
         switch model {
         case .loading:
             CreditHistorySkeleton()
@@ -77,24 +128,11 @@ public struct ManyakCreditHistoryList: View {
                 message: String(localized: "credit_history_load_failed", bundle: .module),
                 onRetry: onRetry
             )
+            .manyakStateRow(height: stateHeight)
         case .loaded(let rows, _, _) where rows.isEmpty:
             ManyakContentUnavailableView(String(localized: "credit_history_empty", bundle: .module))
+                .manyakStateRow(height: stateHeight)
         case .loaded(let rows, let tail, let loadsMoreAtEnd):
-            if let onRefresh {
-                rowList(rows, tail: tail, loadsMoreAtEnd: loadsMoreAtEnd)
-                    .manyakRefreshable(action: onRefresh)
-            } else {
-                rowList(rows, tail: tail, loadsMoreAtEnd: loadsMoreAtEnd)
-            }
-        }
-    }
-
-    private func rowList(
-        _ rows: [ManyakCreditHistoryRowModel],
-        tail: ManyakCreditHistoryListModel.Tail,
-        loadsMoreAtEnd: Bool
-    ) -> some View {
-        List {
             // 원장 행에는 고유 식별자가 없습니다. 목록은 뒤에 붙거나 통째로 바뀌기만 해서 순서를 식별자로 씁니다.
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                 let readsMore = loadsMoreAtEnd && index == rows.count - 1
@@ -111,7 +149,13 @@ public struct ManyakCreditHistoryList: View {
                     .manyakFeedRow()
             }
         }
-        .manyakFeedList()
+    }
+}
+
+extension ManyakCreditHistoryListModel {
+    /// 내역 행이 그려진 상태입니다. 당겨서 새로고침은 이 상태에만 둡니다.
+    public var showsRows: Bool {
+        if case .loaded(let rows, _, _) = self { !rows.isEmpty } else { false }
     }
 }
 
@@ -152,7 +196,7 @@ public struct ManyakCreditHistoryRow: View {
     }
 }
 
-/// 첫 페이지를 기다리는 동안의 골격입니다. 실제 목록과 행에 자리 표시 값을 넣어 그려 불러온 뒤 행이 같은 자리에 놓입니다.
+/// 첫 페이지를 기다리는 동안의 골격입니다. 실제 행에 자리 표시 값을 넣어 그려 불러온 뒤 행이 같은 자리에 놓입니다.
 /// 내역은 대부분 대상 스토리가 있는 사용이라 제목 줄이 있는 행으로 둡니다.
 private struct CreditHistorySkeleton: View {
     private static let rowCount = 8
@@ -165,13 +209,12 @@ private struct CreditHistorySkeleton: View {
     )
 
     var body: some View {
-        ManyakSkeleton {
-            List(0..<Self.rowCount, id: \.self) { _ in
+        ForEach(0..<Self.rowCount, id: \.self) { _ in
+            ManyakSkeleton {
                 ManyakCreditHistoryRow(Self.placeholder)
-                    .manyakFeedRow()
+                    .manyakSkeletonPlaceholder()
             }
-            .manyakFeedList()
-            .manyakSkeletonPlaceholder()
+            .manyakFeedRow()
         }
     }
 }

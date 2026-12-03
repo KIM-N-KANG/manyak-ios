@@ -37,16 +37,6 @@ struct FunnelStepIndicator: View {
     }
 }
 
-extension View {
-    /// 제작 화면에서 헤더 아래에 고정하는 줄(단계 표시, 세그먼트)입니다. 시스템 상단 막대(`safeAreaBar`)라 다른 화면의
-    /// 헤더처럼 스크롤한 내용이 헤더와 이 줄 뒤에서 옅게 사라집니다. 스크롤 영역에 붙입니다.
-    func funnelHeaderBar(@ViewBuilder _ bar: () -> some View) -> some View {
-        safeAreaBar(edge: .top, spacing: 0) {
-            VStack(spacing: 0, content: bar)
-        }
-    }
-}
-
 /// 헤더의 임시 저장 버튼입니다.
 struct FunnelDraftSave {
     let status: DraftSaveState.Status

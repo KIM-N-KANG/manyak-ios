@@ -49,7 +49,7 @@ public struct StorylineScreen: View {
                 }
             }
         }
-        .funnelHeaderBar {
+        .manyakTopBar {
             // 생성 중과 결과가 같은 단계 표시를 이어 써서 결과가 와도 다시 채워지지 않습니다.
             if state.phase != .restoring, state.phase != .loadFailed {
                 FunnelStepIndicator(current: 1, stepName: CreateText.text("create_step_storyline"))

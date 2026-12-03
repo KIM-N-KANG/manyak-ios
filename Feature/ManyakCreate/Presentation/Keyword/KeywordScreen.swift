@@ -39,7 +39,7 @@ public struct KeywordScreen: View {
                 } bar: {
                     footer(state)
                 }
-                .funnelHeaderBar {
+                .manyakTopBar {
                     FunnelStepIndicator(current: 0, stepName: CreateText.text("create_step_keyword"))
                     KeywordCategoryTabs(state: state) { store.send(.selectCategory($0)) }
                 }

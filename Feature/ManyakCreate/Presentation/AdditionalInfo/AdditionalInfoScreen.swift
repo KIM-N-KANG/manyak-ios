@@ -54,7 +54,7 @@ public struct AdditionalInfoScreen: View {
                     // 아래쪽 화풍 칸을 누르기 도구 없이 캡처하도록 `-debugScrollAtEnd YES`면 끝까지 내려 엽니다.
                     .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "debugScrollAtEnd") ? .bottom : nil)
                 #endif
-                .funnelHeaderBar {
+                .manyakTopBar {
                     FunnelStepIndicator(current: 2, stepName: CreateText.text("create_step_additional_info"))
                 }
             }

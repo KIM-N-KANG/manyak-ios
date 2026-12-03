@@ -46,7 +46,7 @@ public struct GeneralCreateScreen: View {
                 } bar: {
                     footer(state)
                 }
-                .funnelHeaderBar {
+                .manyakTopBar {
                     GeneralTabBar(
                         selected: state.tab,
                         errorTabs: state.errorTabs,
