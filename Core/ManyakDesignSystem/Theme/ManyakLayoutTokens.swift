@@ -177,12 +177,6 @@ public struct ManyakSizes: Sendable {
     public let floatingBadgeLift: CGFloat
     /// 6pt. 그림 위 제목이 읽히도록 글자 둘레를 화면 바탕색으로 흐리게 감싸는 반경
     public let headlineShadowRadius: CGFloat
-    /// 0.45. 이프 내역 골격의 사유 조각이 행 왼쪽 칸에서 차지하는 폭의 비율
-    public let creditHistoryReasonSkeletonWidthRatio: CGFloat
-    /// 96pt. 이프 내역 골격의 날짜 조각 폭
-    public let creditHistoryDateSkeletonWidth: CGFloat
-    /// 48pt. 이프 내역 골격의 증감량 조각 폭
-    public let creditHistoryAmountSkeletonWidth: CGFloat
     /// 56pt. 마이 프로필 머리글의 원형 이미지
     public let profileAvatar: CGFloat
     /// 24pt. 마이의 연동 계정 칩과 연동 버튼 높이
@@ -209,12 +203,6 @@ public struct ManyakSizes: Sendable {
     public let exploreOriginalTagWidth: CGFloat
     /// 홈 카드 표지 왼쪽 위 ORIGINAL 태그의 폭입니다. 태그 도안의 왼쪽 위 곡률이 카드 표지 곡률과 맞는 폭입니다.
     public let homeOriginalTagWidth: CGFloat
-    /// 홈 골격의 섹션 이름 막대 폭입니다.
-    public let homeSectionTitleSkeletonWidth: CGFloat
-    /// 목록 골격의 글 자리 막대입니다. 제목 줄, 본문 줄 높이와 장르 막대 폭입니다.
-    public let skeletonTitleBar: CGFloat
-    public let skeletonLineBar: CGFloat
-    public let skeletonGenreBarWidth: CGFloat
     /// 지울 수 있는 칩의 x 아이콘과 최근 검색어 칩 글자의 최대 폭입니다.
     public let chipCloseIcon: CGFloat
     public let recentSearchChipTextMaxWidth: CGFloat
@@ -282,9 +270,6 @@ public struct ManyakSizes: Sendable {
         selectMenuElevation: 4,
         floatingBadgeLift: 3,
         headlineShadowRadius: 6,
-        creditHistoryReasonSkeletonWidthRatio: 0.45,
-        creditHistoryDateSkeletonWidth: 96,
-        creditHistoryAmountSkeletonWidth: 48,
         profileAvatar: 56,
         accountChip: 24,
         accountChipDash: 3,
@@ -299,10 +284,6 @@ public struct ManyakSizes: Sendable {
         storyBadgeLarge: 28,
         exploreOriginalTagWidth: 72,
         homeOriginalTagWidth: 78,
-        homeSectionTitleSkeletonWidth: 128,
-        skeletonTitleBar: 16,
-        skeletonLineBar: 12,
-        skeletonGenreBarWidth: 48,
         chipCloseIcon: 14,
         recentSearchChipTextMaxWidth: 192,
         coverBadgeIconCompact: 14,
