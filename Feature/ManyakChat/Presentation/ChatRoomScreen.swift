@@ -17,16 +17,13 @@ public enum ChatRoomDestination: Equatable, Sendable {
 
 /// 채팅방입니다. 헤더는 시스템 내비게이션 바이고 입력 영역은 시스템 하단 막대라 대화가 둘 뒤로 지나갑니다.
 ///
-/// 대화의 빈 곳을 누르면 키보드가 열려 있을 때는 키보드만 닫고, 아니면 내비게이션 바를 숨기거나 보입니다.
+/// 내비게이션 바는 늘 보입니다. 대화의 빈 곳을 누르면 키보드가 열려 있을 때 키보드만 닫습니다.
 public struct ChatRoomScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var store: ChatRoomStore
     /// 키보드 위에 남은 채팅방 높이입니다. 입력 영역은 이 높이의 일부까지만 자라고 넘으면 그 안에서 스크롤합니다.
     @State private var visibleHeight: CGFloat = 0
-    /// 빈 곳을 눌러 내비게이션 바를 숨겼습니다. 방을 열기 전에는 숨기지 않습니다.
-    @State private var headerHidden = false
     /// 입력칸에 초점이 있습니다.
     @State private var isEditing = false
     /// 입력 수정 편집기에 초점이 있습니다.
@@ -79,15 +76,6 @@ public struct ChatRoomScreen: View {
                     }
                 }
             }
-            // 투어 중에는 숨겨 둔 내비게이션 바도 보입니다.
-            .toolbarVisibility(
-                headerHidden && state.content == .room && state.tour == nil ? .hidden : .visible,
-                for: .navigationBar
-            )
-            .animation(
-                reduceMotion ? nil : .easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000),
-                value: headerHidden
-            )
             .sensoryFeedback(.impact(flexibility: .soft), trigger: state.sentCount)
             .sensoryFeedback(.error, trigger: failureCount)
             // 입력 중에 방이 실패로 바뀌면 입력 영역이 초점을 알리지 못한 채 사라집니다.
@@ -391,11 +379,7 @@ public struct ChatRoomScreen: View {
                 onOpenImage: { url, isCharacter in store.send(.openImage(url, isCharacter: isCharacter)) },
                 onSuggestion: { store.send(.suggestion($0)) },
                 onEmptyTap: {
-                    if isEditing || isEditorFocused {
-                        endEditingRequest += 1
-                    } else {
-                        headerHidden.toggle()
-                    }
+                    if isEditing || isEditorFocused { endEditingRequest += 1 }
                 },
                 hasEditedComposer: hasEditedComposer
             )

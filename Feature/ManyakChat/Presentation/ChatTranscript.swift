@@ -31,7 +31,7 @@ struct ChatTranscript: View {
     /// 본문 이미지를 눌렀습니다. 인물 이미지인지 함께 넘깁니다.
     let onOpenImage: (URL, _ isCharacter: Bool) -> Void
     var onSuggestion: (ChatSuggestionIntent) -> Void = { _ in }
-    /// 버튼, 추천과 이미지가 받지 않은 탭입니다.
+    /// 버튼과 이미지가 받지 않은 탭입니다. 키보드를 닫습니다.
     var onEmptyTap: () -> Void = {}
     /// 방에 들어온 뒤 입력 영역의 글이나 칸을 바꿨습니다. 그 전에는 보이는 높이가 바뀌어도 입력 영역이 자란 것이 아닙니다.
     var hasEditedComposer = false
