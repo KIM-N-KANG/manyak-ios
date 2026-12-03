@@ -23,6 +23,10 @@ public struct StoryDetailScreen: View {
     /// 표지 그림을 받지 못한 주소입니다. 받지 못한 표지는 뷰어로 열지 않습니다.
     @State private var failedCoverURL: URL?
     @State private var isOptionsPresented = false
+    /// 시작 시트가 화면에 있습니다. 닫히는 동안에도 참이고 다 내려간 뒤 거짓이 됩니다.
+    @State private var isStartSheetOnScreen = false
+    /// 시작 시트가 다 내려간 뒤 쌓을 채팅방입니다. 시트가 내려가는 동안 채팅방을 쌓으면 두 전환이 겹칩니다.
+    @State private var pendingChatId: String?
     private let onEdit: (String) -> Void
     private let onDeleted: () -> Void
     private let onOpenChat: (String) -> Void
@@ -119,7 +123,17 @@ public struct StoryDetailScreen: View {
                     get: { store.state.isStartSheetPresented },
                     set: { if !$0 { store.send(.closeStartSheet) } }
                 ),
-                content: { StoryStartSheet(state: store.state) { store.send($0) } }
+                onDismiss: {
+                    isStartSheetOnScreen = false
+                    if let chatId = pendingChatId {
+                        pendingChatId = nil
+                        onOpenChat(chatId)
+                    }
+                },
+                content: {
+                    StoryStartSheet(state: store.state) { store.send($0) }
+                        .onAppear { isStartSheetOnScreen = true }
+                }
             )
             .manyakConfirmationAlert(
                 StoryDetailText.deleteTitle,
@@ -154,7 +168,12 @@ public struct StoryDetailScreen: View {
                         toast?.show(StoryDetailText.deleted, length: .short)
                         onDeleted()
                     case .deleteFailed: toast?.show(StoryDetailText.deleteFailed, length: .short)
-                    case .openChat(let chatId): onOpenChat(chatId)
+                    case .openChat(let chatId):
+                        if isStartSheetOnScreen {
+                            pendingChatId = chatId
+                        } else {
+                            onOpenChat(chatId)
+                        }
                     case .openPersonaCreate: onCreatePersona()
                     case .personaLimitReached: toast?.show(StoryDetailText.personaLimitReached, length: .short)
                     case .chatStartFailed: toast?.show(StoryDetailText.startChatFailed, length: .short)
