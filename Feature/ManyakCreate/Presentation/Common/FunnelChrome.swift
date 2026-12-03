@@ -38,28 +38,27 @@ struct FunnelDraftSave {
 }
 
 extension View {
-    /// 간편 제작 화면의 시스템 내비게이션 바입니다. 뒤로 버튼 없이 왼쪽 제목과 오른쪽 임시 저장, 닫기를 둡니다.
-    /// 임시 저장이 없는 화면(재제출, 수정)은 닫기만 둡니다. 버튼의 바탕과 터치 영역은 시스템이 줍니다.
+    /// 제작과 수정 화면의 시스템 내비게이션 바입니다. 왼쪽에 뒤로 버튼과 제목, 오른쪽에 임시 저장을 둡니다.
+    /// 임시 저장이 없는 화면(재제출, 수정)은 오른쪽을 비웁니다. 버튼의 바탕과 터치 영역은 시스템이 줍니다.
+    ///
+    /// 뒤로 버튼은 다른 화면의 시스템 뒤로 버튼과 같은 자리와 모양이지만 누르면 `onClose`로 이탈 확인을 거쳐 제작을
+    /// 닫습니다. 시스템 뒤로 버튼은 누르기를 가로챌 수 없어 숨깁니다.
     func funnelNavigationBar(
         title: String,
         draftSave: FunnelDraftSave?,
         onClose: @escaping () -> Void
     ) -> some View {
         navigationBarBackButtonHidden(true)
-            .createLeadingTitle(title)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    ManyakToolbarBackButton(accessibilityName: CreateText.text("create_close_funnel"), action: onClose)
+                }
+                createTitleItem(title)
                 if let draftSave {
                     ToolbarItem(placement: .topBarTrailing) {
                         FunnelDraftSaveButton(draftSave: draftSave)
                     }
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    ManyakToolbarButton(
-                        .close,
-                        accessibilityName: CreateText.text("create_close_funnel"),
-                        action: onClose
-                    )
                 }
             }
     }
@@ -67,13 +66,7 @@ extension View {
     /// 제작 화면의 막대 제목입니다. 가운데가 아니라 왼쪽에 두고, 시스템 뒤로 버튼이 있으면 그 옆에 둡니다.
     func createLeadingTitle(_ title: String) -> some View {
         toolbarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    CreateBarTitle(title: title)
-                }
-                // 제목은 버튼이 아니라 시스템이 조작 요소에 두르는 바탕을 두지 않습니다.
-                .sharedBackgroundVisibility(.hidden)
-            }
+            .toolbar { createTitleItem(title) }
     }
 
     /// 다른 곳에서 먼저 저장했을 때의 확인입니다. 닫으면 서버 내용을 남기고, 저장하면 지금 입력으로 덮어씁니다.
@@ -99,6 +92,16 @@ extension View {
             action()
         }
     }
+}
+
+/// 막대 왼쪽 제목 항목입니다. 같은 `toolbar` 안에서 뒤로 버튼 다음에 두면 그 옆에 놓입니다.
+@ToolbarContentBuilder
+private func createTitleItem(_ title: String) -> some ToolbarContent {
+    ToolbarItem(placement: .topBarLeading) {
+        CreateBarTitle(title: title)
+    }
+    // 제목은 버튼이 아니라 시스템이 조작 요소에 두르는 바탕을 두지 않습니다.
+    .sharedBackgroundVisibility(.hidden)
 }
 
 /// 막대 왼쪽 제목입니다. 다른 화면의 시스템 막대 제목과 같은 글꼴과 세로 위치가 되도록 앱 글자 스타일을 풀고

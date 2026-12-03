@@ -5,7 +5,7 @@ import SwiftUI
 /// 간편 제작의 스토리라인 단계입니다. 생성 중에는 대기 화면을, 결과가 오면 세 스토리라인을 순번 탭으로 보이고
 /// 평가, 다시 만들기, 선택하기를 둡니다.
 ///
-/// 헤더는 시스템 내비게이션 바에 제목과 닫기를 두고 하단 버튼은 시스템 하단 막대에 둡니다.
+/// 헤더는 시스템 내비게이션 바에 닫기 동작의 뒤로 버튼과 제목을 두고 하단 버튼은 시스템 하단 막대에 둡니다.
 public struct StorylineScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast

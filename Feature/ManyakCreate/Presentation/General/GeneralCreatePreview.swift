@@ -14,7 +14,7 @@
     /// - `errors`: 빈 폼에서 등록을 눌러 첫 오류 탭으로 옮긴 상태.
     /// - `settings`, `protagonist`, `supporting`, `start`, `events`, `publish`: 채운 초안을 이어서 연 그 탭.
     /// - `startErrors`: 두 번째 시작 상황에 오류가 있는 채 등록을 누른 상태.
-    /// - `crop`: 표지 사진을 골라 자르기 덮개가 열린 상태.
+    /// - `crop`: 표지 사진을 골라 자르기 시트가 열린 상태.
     /// - `uploaded`: 표지를 잘라 올린 상태.
     /// - `reviewing`, `uncertain`, `acceptanceFailed`: 등록 뒤 검토 중, 결과를 모름, 기기에 남기지 못함.
     /// - `loadFailed`: 이어서 열 초안을 읽지 못한 상태.
@@ -29,6 +29,9 @@
         }
 
         @State private var store: GeneralCreateStore
+        /// `-generalPushed YES`면 빈 화면 위에 쌓아 열고 닫으면 빼서, 뒤로 버튼과 가장자리 밀기 전환을 녹화합니다.
+        @State private var isOpen = true
+        private let isPushed = UserDefaults.standard.bool(forKey: "generalPushed")
         private let scenario: Scenario
 
         public init() {
@@ -83,7 +86,13 @@
 
         public var body: some View {
             NavigationStack {
-                GeneralCreateScreen(store: store, onClose: {})
+                if isPushed {
+                    Color.clear.navigationDestination(isPresented: $isOpen) {
+                        GeneralCreateScreen(store: store) { isOpen = false }
+                    }
+                } else {
+                    GeneralCreateScreen(store: store, onClose: {})
+                }
             }
             .task {
                 try? await Task.sleep(for: .seconds(1))

@@ -182,7 +182,7 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable, Header:
                     }
                 }
             }
-            .manyakSheetContent(title: title(target), subtitle: kind(target)) { self.target = nil }
+            .manyakSheetContent(title: title(target), subtitle: kind(target), balancesTitle: true) { self.target = nil }
         }
         // 외부 진입으로 다른 화면이 쌓이면 고른 항목을 버리고 닫습니다. 보이지 않는 대상에 동작하지 않게 합니다.
         .manyakOnExternalEntry {

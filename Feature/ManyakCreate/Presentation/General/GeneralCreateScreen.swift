@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 일반 제작 폼입니다. 일곱 탭에 스토리 프로필, 설정, 인물, 시작 상황, 주요 사건과 등록 정보를 받아 등록합니다.
 ///
-/// 헤더는 뒤로 버튼 없이 왼쪽 제목과 임시 저장, 닫기를 둡니다. 탭은 내용 위에 고정하고 이전, 다음, 등록하기는 시스템
+/// 헤더는 왼쪽에 닫기 동작의 뒤로 버튼과 제목, 오른쪽에 임시 저장을 둡니다. 탭은 내용 위에 고정하고 이전, 다음, 등록하기는 시스템
 /// 하단 막대에 두며 키보드가 열린 동안 숨깁니다.
 public struct GeneralCreateScreen: View {
     @Environment(\.manyakTheme) private var theme
@@ -83,7 +83,7 @@ public struct GeneralCreateScreen: View {
         ) {
             store.send(.confirmRemoval)
         }
-        .fullScreenCover(
+        .sheet(
             item: Binding(get: { store.state.cropping }, set: { if $0 == nil { store.send(.cancelCrop) } })
         ) { request in
             GeneralImageCropView(

@@ -235,11 +235,17 @@
 
     /// 공용 시트와 알림창을 누르기 없이 캡처하는 화면입니다. 열자마자 `-sheetScenario`로 고른 것을 띄웁니다.
     /// `credit`은 이프 부족 시트(출석 포함), `creditBusy`는 충전 준비 중, `consent`는 광고성 알림 재질문,
-    /// `deleteAlert`와 `confirmAlert`는 파괴 확인과 일반 확인 알림창입니다.
+    /// `deleteAlert`와 `confirmAlert`는 파괴 확인과 일반 확인 알림창입니다. `options`는 옵션 시트, `confirm`은 확인 버튼이
+    /// 있는 시트이고 제목 길이는 `-sheetTitle long|short`, 부제목은 `-sheetSubtitle YES`로 고릅니다.
     private struct SheetsPreview: View {
         private enum Scenario: String {
-            case credit, creditBusy, consent, deleteAlert, confirmAlert
+            case credit, creditBusy, consent, deleteAlert, confirmAlert, options, confirm
         }
+
+        private static let sheetTitle =
+            UserDefaults.standard.string(forKey: "sheetTitle") == "long"
+            ? "아! 제육이 사라지던 그날의 기합찬 추억이여! 다시 돌아온 취사병의 하루" : "노선도에 없는 역"
+        private static let sheetSubtitle = UserDefaults.standard.bool(forKey: "sheetSubtitle") ? "스토리" : nil
 
         @Environment(\.manyakTheme) private var theme
         @State private var credit = ManyakCreditShortageSheetModel(
@@ -251,6 +257,8 @@
         @State private var isAsking = false
         @State private var isDeleteAlertPresented = false
         @State private var isConfirmAlertPresented = false
+        @State private var isOptionsPresented = false
+        @State private var isConfirmSheetPresented = false
 
         private let scenario =
             UserDefaults.standard.string(forKey: "sheetScenario").flatMap(Scenario.init(rawValue:)) ?? .credit
@@ -286,6 +294,21 @@
                     message: "한 번 연동하면 해제할 수 없어요",
                     confirmLabel: "연동하기"
                 ) {}
+                .manyakOptionsSheet(
+                    isPresented: $isOptionsPresented,
+                    kind: Self.sheetSubtitle,
+                    title: Self.sheetTitle,
+                    options: [ManyakOption(0, label: "신고하기", icon: .alertTriangle, group: .caution)]
+                ) { _ in }
+                .sheet(isPresented: $isConfirmSheetPresented) {
+                    Text(verbatim: "본문")
+                        .foregroundStyle(theme.colors.text)
+                        .manyakSheetContent(
+                            title: Self.sheetTitle,
+                            subtitle: Self.sheetSubtitle,
+                            confirmation: ManyakSheetConfirmation("추가하기") { isConfirmSheetPresented = false }
+                        ) { isConfirmSheetPresented = false }
+                }
                 .task {
                     try? await Task.sleep(for: .seconds(1))
                     switch scenario {
@@ -296,6 +319,8 @@
                     case .consent: isAsking = true
                     case .deleteAlert: isDeleteAlertPresented = true
                     case .confirmAlert: isConfirmAlertPresented = true
+                    case .options: isOptionsPresented = true
+                    case .confirm: isConfirmSheetPresented = true
                     }
                 }
         }

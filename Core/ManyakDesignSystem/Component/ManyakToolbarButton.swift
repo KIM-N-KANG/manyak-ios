@@ -49,6 +49,29 @@ public struct ManyakToolbarButton: View {
     }
 }
 
+/// 시스템 뒤로 버튼을 숨긴 화면이 대신 두는 뒤로 버튼입니다. `ToolbarItem(placement: .topBarLeading)` 안에만 둡니다.
+///
+/// 떠나기 전에 확인을 받아야 하는 화면은 시스템 뒤로 버튼의 누르기를 가로챌 수 없어 이 버튼으로 바꿉니다. 시스템 뒤로 버튼과
+/// 같은 SF Symbols 꺾쇠와 굵기를 쓰고 바탕과 터치 영역은 시스템이 줍니다.
+public struct ManyakToolbarBackButton: View {
+    private let accessibilityName: String
+    private let action: () -> Void
+
+    /// - Parameter accessibilityName: VoiceOver가 읽는 이름입니다. 문구는 쓰는 도메인이 정합니다.
+    public init(accessibilityName: String, action: @escaping () -> Void) {
+        self.accessibilityName = accessibilityName
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Image(systemName: "chevron.backward")
+                .fontWeight(.semibold)
+        }
+        .accessibilityLabel(accessibilityName)
+    }
+}
+
 /// 시스템 내비게이션 바와 툴바에 두는 글자 버튼입니다. `ToolbarItem` 안에만 둡니다.
 ///
 /// 앱 루트가 내려보내는 글자 스타일(번들 글꼴, 고정 행간, 자간)을 풀어 시스템 막대 글자로 보입니다. 앱 행간이 남으면 큰 글자에서
