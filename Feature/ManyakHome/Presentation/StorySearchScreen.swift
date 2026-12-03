@@ -1,6 +1,7 @@
 import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
+import UIKit
 
 /// 스토리 검색 화면입니다. 탐색 탭 스택에 쌓이고 검색창은 뒤로 버튼과 같은 막대 줄에 있습니다.
 ///
@@ -37,30 +38,29 @@ public struct StorySearchScreen: View {
                     StorySearchField(
                         input: $input,
                         isEditing: $isInputFocused,
-                        idealWidth: screenWidth,
+                        // 막대는 오른쪽 버튼이 들고 나도 가운데 항목의 너비를 다시 묻지 않으므로, 닫기 버튼과 함께 원하는 너비를
+                        // 바꿔 다시 재게 합니다. 두 값 모두 남은 자리보다 커서 실제 너비는 남은 자리입니다.
+                        idealWidth: showsClose ? screenWidth : screenWidth + 1,
                         onSubmit: submitInput
                     )
                     .onAppear(perform: focusOnFirstOpen)
                 }
                 if showsClose {
                     ToolbarItem(placement: .topBarTrailing) {
-                        // 검색창 밖의 따로 떨어진 버튼입니다. 글자가 있으면 지우고 입력에 초점을 두며, 비어 있으면 키보드를 내리고 빠집니다.
+                        // 검색창 밖의 따로 떨어진 버튼입니다. 시스템 검색창의 취소처럼 글자를 비우고 키보드를 내립니다.
                         if input.isEmpty {
-                            Button(role: .close) { isInputFocused = false }
+                            Button(role: .close, action: cancelInput)
                                 .tint(theme.colors.text)
                         } else {
-                            Button(role: .close) {
-                                input = ""
-                                isInputFocused = true
-                            }
-                            .tint(theme.colors.text)
-                            .accessibilityLabel(HomeText.searchClear)
+                            Button(role: .close, action: cancelInput)
+                                .tint(theme.colors.text)
+                                .accessibilityLabel(HomeText.searchClear)
                         }
                     }
                 }
             }
-            // 입력 중이거나 검색어가 남아 있으면 닫기를 둡니다. 들고 날 때 다른 막대 버튼처럼 변형합니다.
-            .onChange(of: isInputFocused || !input.isEmpty, initial: true) { _, shows in
+            // 입력하는 동안만 닫기를 둡니다. 들고 날 때 다른 막대 버튼처럼 변형하고 검색창이 그 자리까지 늘고 줄어듭니다.
+            .onChange(of: isInputFocused, initial: true) { _, shows in
                 withAnimation(theme.motion.toolbarItemMorph) { showsClose = shows }
             }
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { screenWidth = $0 }
@@ -159,6 +159,11 @@ public struct StorySearchScreen: View {
         store.send(.submit(trimmed))
     }
 
+    private func cancelInput() {
+        input = ""
+        isInputFocused = false
+    }
+
     private func submitChip(_ term: String) {
         input = term
         isInputFocused = false
@@ -170,8 +175,6 @@ public struct StorySearchScreen: View {
 private struct StorySearchField: View {
     @Environment(\.manyakTheme) private var theme
 
-    // 막대 항목은 화면과 다른 호스트에 그려져 화면의 초점 상태가 닿지 않으므로 초점 상태를 여기에 둡니다.
-    @FocusState private var isFocused: Bool
     @Binding var input: String
     @Binding var isEditing: Bool
     /// 막대는 항목에 너비를 제안하지 않고 원하는 너비를 받은 뒤 남은 자리로 줄입니다. 화면 너비를 원하게 해 남은 자리를 채웁니다.
@@ -186,26 +189,114 @@ private struct StorySearchField: View {
                 .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyLarge)
                 .foregroundStyle(theme.colors.textSubtle)
                 .accessibilityHidden(true)
-            TextField(text: $input, prompt: Text(HomeText.searchPlaceholder)) {
-                Text(HomeText.searchLabel)
-            }
-            .manyakTextStyle(theme.typography.bodyLarge)
-            .foregroundStyle(theme.colors.text)
-            .focused($isFocused)
-            .submitLabel(.search)
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
-            .onSubmit(onSubmit)
+            StorySearchTextField(
+                text: $input,
+                isEditing: $isEditing,
+                style: theme.typography.bodyLarge,
+                textColor: theme.colors.text,
+                placeholderColor: theme.colors.textDisabled,
+                onSubmit: onSubmit
+            )
         }
         .padding(.horizontal, theme.spacing.component)
         .frame(idealWidth: idealWidth, maxWidth: .infinity, minHeight: theme.sizes.minimumTouchTarget)
         // 가운데 막대 항목은 시스템 유리 바탕이 없어 글자만 떠 보이므로 뒤로 버튼과 같은 유리를 직접 둡니다.
         .glassEffect(.regular.interactive(), in: theme.shapes.pill)
-        .onChange(of: isFocused) { _, focused in
-            if isEditing != focused { isEditing = focused }
+    }
+}
+
+/// 막대 항목 안의 SwiftUI 입력창은 `FocusState`로 초점을 주거나 거두어도 키보드가 따르지 않아 UIKit 입력창을 씁니다.
+/// 초점은 `isEditing`과 맞추고, 창에 붙기 전에 초점을 원하면 붙는 순간 줍니다.
+private struct StorySearchTextField: UIViewRepresentable {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    @Binding var text: String
+    @Binding var isEditing: Bool
+    let style: ManyakTextStyle
+    let textColor: Color
+    let placeholderColor: Color
+    let onSubmit: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIView(context: Context) -> FocusingTextField {
+        let field = FocusingTextField()
+        field.delegate = context.coordinator
+        field.returnKeyType = .search
+        field.autocorrectionType = .no
+        field.autocapitalizationType = .none
+        field.spellCheckingType = .no
+        field.accessibilityLabel = HomeText.searchLabel
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.addTarget(context.coordinator, action: #selector(Coordinator.textChanged(_:)), for: .editingChanged)
+        return field
+    }
+
+    func updateUIView(_ field: FocusingTextField, context: Context) {
+        context.coordinator.parent = self
+        let metrics = style.metrics(for: dynamicTypeSize)
+        let font = UIFont(name: style.face.rawValue, size: metrics.size) ?? .systemFont(ofSize: metrics.size)
+        if field.font != font { field.font = font }
+        field.textColor = UIColor(textColor)
+        field.tintColor = UIColor(textColor)
+        field.attributedPlaceholder = NSAttributedString(
+            string: HomeText.searchPlaceholder,
+            attributes: [.font: font, .foregroundColor: UIColor(placeholderColor), .kern: metrics.tracking]
+        )
+        // 조합 중에 글자를 다시 쓰면 한글 조합이 끊기므로 조합이 끝난 뒤에 맞춥니다.
+        if field.text != text, field.markedTextRange == nil { field.text = text }
+        field.wantsFocus = isEditing
+        if isEditing, !field.isFirstResponder {
+            field.focusIfAttached()
+        } else if !isEditing, field.isFirstResponder {
+            field.resignFirstResponder()
         }
-        .onChange(of: isEditing, initial: true) { _, editing in
-            if isFocused != editing { isFocused = editing }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: FocusingTextField, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? uiView.intrinsicContentSize.width, height: uiView.intrinsicContentSize.height)
+    }
+
+    final class FocusingTextField: UITextField {
+        var wantsFocus = false
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if wantsFocus { focusIfAttached() }
+        }
+
+        /// 화면을 쌓는 중에는 창에 붙은 뒤에 초점을 받으므로 다음 차례로 미룹니다.
+        func focusIfAttached() {
+            guard window != nil else { return }
+            Task { @MainActor [weak self] in
+                guard let self, self.wantsFocus, !self.isFirstResponder else { return }
+                self.becomeFirstResponder()
+            }
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: StorySearchTextField?
+
+        @objc func textChanged(_ field: UITextField) {
+            parent?.text = field.text ?? ""
+        }
+
+        func textFieldDidBeginEditing(_ textField: UITextField) {
+            if parent?.isEditing == false { parent?.isEditing = true }
+        }
+
+        func textFieldDidEndEditing(_ textField: UITextField) {
+            if parent?.isEditing == true { parent?.isEditing = false }
+        }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            parent?.onSubmit()
+            return false
         }
     }
 }
