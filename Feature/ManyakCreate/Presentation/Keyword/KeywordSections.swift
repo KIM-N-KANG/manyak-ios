@@ -373,6 +373,7 @@ struct SupportingCharacterList: View {
             .padding(.top, addButtonGap)
             .animation(theme.motion.expand, value: addButtonGap)
         }
+        .collapsibleItemsAnimation(state.collapsed)
     }
 
     /// 펼친 마지막 입력은 아래 여백을 이미 깔고 있어 빈 안내나 접힌 머리 줄 뒤에만 간격을 둡니다.
@@ -387,15 +388,13 @@ struct SupportingCharacterList: View {
         let label =
             item.character.name.trimmingCharacters(in: .whitespaces).isEmpty
             ? CreateText.format("create_supporting_character_label", order) : item.character.name
-        return VStack(alignment: .leading, spacing: 0) {
-            CollapsibleItemHeader(
-                title: label,
-                count: CreateText.format("create_supporting_character_count", order, KeywordState.supportingMax),
-                isExpanded: isExpanded,
-                onToggle: { onIntent(.toggleCollapse(id: item.id)) },
-                onDelete: { onIntent(.removeSupporting(id: item.id)) }
-            )
-            if isExpanded {
+        return CollapsibleItem(
+            title: label,
+            count: CreateText.format("create_supporting_character_count", order, KeywordState.supportingMax),
+            isExpanded: isExpanded,
+            onToggle: { onIntent(.toggleCollapse(id: item.id)) },
+            onDelete: { onIntent(.removeSupporting(id: item.id)) },
+            content: {
                 KeywordCharacterForm(
                     target: .supporting(id: item.id),
                     character: item.character,
@@ -409,10 +408,8 @@ struct SupportingCharacterList: View {
                     onAddKeyword: { onAddKeyword(.supporting(id: item.id)) }
                 )
                 .padding(theme.spacing.gutter)
-                .transition(.opacity.combined(with: .move(edge: .top)))
             }
-        }
-        .animation(theme.motion.expand, value: isExpanded)
+        )
     }
 }
 
