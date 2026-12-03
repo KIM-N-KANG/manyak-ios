@@ -267,15 +267,21 @@ struct ChatTranscript: View {
                 } label: {
                     Image(ManyakIcon.angleDown)
                         .resizable()
-                        .frame(width: theme.sizes.toolbarIcon, height: theme.sizes.toolbarIcon)
+                        .frame(width: theme.sizes.iconSmall, height: theme.sizes.iconSmall)
                         .foregroundStyle(theme.colors.text)
-                        // 유리 바탕이 둘레에 여백을 더해 터치 영역은 44pt를 넘습니다.
+                        // 보이는 원은 입력 영역의 도구 버튼과 같은 크기이고 터치 영역만 44pt로 넓힙니다.
                         .frame(width: theme.sizes.controlSmall, height: theme.sizes.controlSmall)
+                        .glassEffect(.regular.interactive(), in: Circle())
+                        .frame(width: theme.sizes.minimumTouchTarget, height: theme.sizes.minimumTouchTarget)
+                        .contentShape(Circle())
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
+                .buttonStyle(.plain)
                 .accessibilityLabel(ChatText.scrollToBottom)
-                .padding(.bottom, theme.spacing.gutter)
+                // 넓힌 터치 영역만큼 빼서 보이는 원과 입력 상자 사이를 gutter로 둡니다.
+                .padding(
+                    .bottom,
+                    theme.spacing.gutter - (theme.sizes.minimumTouchTarget - theme.sizes.controlSmall) / 2
+                )
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
