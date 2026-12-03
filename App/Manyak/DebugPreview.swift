@@ -123,6 +123,7 @@
                 StudioScreen(
                     store: store,
                     refreshToken: 0,
+                    isSelected: true,
                     onCreate: {},
                     onResume: { _ in },
                     onOpenStory: { _ in },

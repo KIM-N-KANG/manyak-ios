@@ -69,13 +69,14 @@ struct TabRootScreen: View {
                     tutorial: services.createTutorial
                 ),
                 refreshToken: rootReturn,
+                isSelected: isSelected,
                 onCreate: { navigator.push(.createMethod) },
                 onResume: { navigator.pushRoutes($0.resumeRoutes) },
                 onOpenStory: { navigator.push(.storyDetail(storyId: $0)) },
                 onOpenSubmission: { navigator.push(.generalResubmission(submissionId: $0)) },
                 onEditStory: { navigator.push(.storyEdit(storyId: $0)) },
                 onOpenHome: { navigator.switchTab(.home) },
-                // 만들기 버튼이 종 왼쪽에 오도록 제작 화면이 종을 자기 툴바 끝에 둡니다.
+                // 만들기 버튼은 목록 상태에 따라 들고 나므로 제작 화면이 종과 함께 오른쪽 버튼 줄을 붙입니다.
                 notificationButton: {
                     NotificationBellButton(hasUnread: services.notificationUnread.hasUnread) {
                         navigator.push(.notificationInbox)
@@ -116,64 +117,27 @@ struct TabRootScreen: View {
 }
 
 extension View {
-    /// 홈과 채팅 탭 루트 헤더의 오른쪽 끝 종 버튼입니다. 제작은 만들기 버튼 때문에 화면이 종을 직접 둡니다.
-    /// 누르면 이 탭 스택에 알림함을 쌓습니다.
+    /// 홈과 채팅 탭 루트 헤더의 오른쪽 끝 종 버튼입니다. 누르면 이 탭 스택에 알림함을 쌓습니다.
     fileprivate func tabRootTrailingBar(services: AppServices, navigator: TabNavigator, isSelected: Bool) -> some View {
-        tabRootTrailingBar(services: services, navigator: navigator, isSelected: isSelected) { EmptyView() }
+        tabRootTrailingBar(services: services, navigator: navigator, isSelected: isSelected, showsAccessory: false) {
+            EmptyView()
+        }
     }
 
-    /// 종 버튼 왼쪽에 탭 전용 버튼(탐색의 검색)을 더한 헤더입니다.
-    ///
-    /// 종은 모든 탭에서 같은 자리에 있고, 탭 전용 버튼은 그 탭에 들어올 때마다 종 왼쪽에 따로 떠오릅니다. 하위 화면에서
-    /// 루트로 돌아올 때는 이미 떠 있어 다시 나타나지 않습니다.
+    /// 종 버튼 왼쪽에 탭 전용 버튼(탐색의 검색, 제작의 만들기)을 더한 헤더입니다. 탭 전용 버튼은 탭에 들어올 때 종에서
+    /// 갈라져 나옵니다.
     fileprivate func tabRootTrailingBar<Accessory: View>(
         services: AppServices,
         navigator: TabNavigator,
         isSelected: Bool,
+        showsAccessory: Bool = true,
         @ViewBuilder accessory: () -> Accessory
     ) -> some View {
-        modifier(
-            TabRootTrailingBar(
-                hasUnread: services.notificationUnread.hasUnread,
-                isSelected: isSelected,
-                onOpenInbox: { navigator.push(.notificationInbox) },
-                accessory: accessory()
-            )
-        )
-    }
-}
-
-private struct TabRootTrailingBar<Accessory: View>: ViewModifier {
-    @Environment(\.manyakTheme) private var theme
-    /// 탭을 떠날 때 숨겼다가 들어올 때 애니메이션으로 보입니다. 시스템 막대가 유리 바탕을 늘이며 버튼을 들입니다.
-    @State private var showsAccessory = false
-
-    let hasUnread: Bool
-    let isSelected: Bool
-    let onOpenInbox: () -> Void
-    let accessory: Accessory
-
-    func body(content: Content) -> some View {
-        content
-            .toolbar {
-                if Accessory.self != EmptyView.self, showsAccessory {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        accessory
-                    }
-                    // 다른 화면으로 가는 두 아이콘이지만 종이 탭마다 같은 바탕으로 남도록 바탕을 나눕니다.
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    NotificationBellButton(hasUnread: hasUnread, action: onOpenInbox)
-                }
+        manyakTabRootTrailingBar(isSelected: isSelected, showsAccessory: showsAccessory, accessory: accessory) {
+            NotificationBellButton(hasUnread: services.notificationUnread.hasUnread) {
+                navigator.push(.notificationInbox)
             }
-            .onChange(of: isSelected, initial: true) { _, selected in
-                guard selected else {
-                    showsAccessory = false
-                    return
-                }
-                withAnimation(theme.motion.expand) { showsAccessory = true }
-            }
+        }
     }
 }
 
