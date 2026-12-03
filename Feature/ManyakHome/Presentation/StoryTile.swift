@@ -162,6 +162,8 @@ struct StoryTileCaption: View {
     @Environment(\.manyakTheme) private var theme
 
     let story: StorySummary
+    /// 골격 칸에서 장르 배지를 배지 크기의 조각으로 칠합니다.
+    var isSkeleton = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -179,8 +181,16 @@ struct StoryTileCaption: View {
             .manyakTextStyle(theme.typography.bodySmall)
             .foregroundStyle(theme.colors.textOnImageSubtle)
             .padding(.top, theme.spacing.hairline)
-            ManyakGenreBadgeRow(story.genres, scale: .tiny, tone: .onImage)
-                .padding(.top, theme.spacing.dense)
+            Group {
+                if isSkeleton {
+                    ManyakGenreBadgeRow(story.genres, scale: .tiny, tone: .onImage)
+                        .hidden()
+                        .overlay { theme.shapes.pill.fill(theme.colors.borderStrong) }
+                } else {
+                    ManyakGenreBadgeRow(story.genres, scale: .tiny, tone: .onImage)
+                }
+            }
+            .padding(.top, theme.spacing.dense)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding([.horizontal, .bottom], theme.spacing.component)
@@ -188,46 +198,27 @@ struct StoryTileCaption: View {
     }
 }
 
-/// 조회 중 자리를 잡는 칸입니다. 표지와 글 영역을 한 면으로 채우고 면 아래쪽 글 자리에 막대를 둡니다.
-/// 맥박은 쓰는 쪽이 면과 막대에 함께 겁니다.
+/// 조회 중 자리를 잡는 칸입니다. 표지와 글 영역을 한 면으로 채우고, 실제 글 영역을 자리 표시 값으로 그려 글 줄과
+/// 장르 배지 자리에 조각을 둡니다. 맥박은 쓰는 쪽이 면과 조각에 함께 겁니다.
 struct StoryTileSkeleton: View {
     @Environment(\.manyakTheme) private var theme
 
     var body: some View {
         VStack(spacing: 0) {
             Color.clear.aspectRatio(3 / 4, contentMode: .fit)
-            StoryTileCaption(story: Self.placeholder)
-                .hidden()
-                .overlay(alignment: .topLeading) { bars }
+            StoryTileCaption(story: Self.placeholder, isSkeleton: true)
+                .manyakSkeletonPlaceholder(barColor: theme.colors.borderStrong)
                 .padding(.top, -theme.spacing.section)
         }
         .background(theme.colors.border)
         .accessibilityHidden(true)
     }
 
-    private var bars: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                bar.frame(width: width * 0.75, height: theme.sizes.skeletonTitleBar)
-                bar.frame(width: width, height: theme.sizes.skeletonLineBar)
-                bar.frame(width: width * 0.66, height: theme.sizes.skeletonLineBar)
-                bar.frame(width: theme.sizes.skeletonGenreBarWidth, height: theme.sizes.storyBadgeTiny)
-            }
-        }
-        .padding(.horizontal, theme.spacing.component)
-        .padding(.vertical, theme.spacing.hairline)
-    }
-
-    private var bar: some View {
-        theme.shapes.pill.fill(theme.colors.borderStrong)
-    }
-
     private static let placeholder = StorySummary(
         id: "",
-        title: " ",
-        oneLineIntro: " ",
-        genres: [],
+        title: "스토리 제목 자리",
+        oneLineIntro: "스토리를 소개하는 한 줄 소개가 두 줄까지 이어지는 자리입니다",
+        genres: ["장르"],
         thumbnailURL: nil,
         isOriginal: false,
         turnCount: 0,

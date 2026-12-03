@@ -296,9 +296,33 @@ struct StoryOnboardingSkeleton: View {
         .accessibilityLabel(StoryOnboardingText.loading)
     }
 
+    /// 실제 카드와 같은 배치입니다. 표지와 아래 선은 골격 조각, 제목과 두 줄 소개는 자리 표시 값으로 그려 카드 높이가
+    /// 불러온 뒤와 같습니다.
     private var card: some View {
-        ManyakSkeletonBlock(shape: theme.shapes.featureCard)
-            .frame(width: metrics.cardWidth)
-            .padding(.vertical, theme.spacing.section)
+        VStack(alignment: .leading, spacing: 0) {
+            ManyakSkeletonBlock(shape: Rectangle())
+                .aspectRatio(3 / 4, contentMode: .fit)
+            ManyakSkeletonBlock(shape: Rectangle())
+                .frame(height: theme.sizes.borderWidth)
+            VStack(alignment: .leading, spacing: theme.spacing.inline) {
+                Text(verbatim: "스토리 제목")
+                    .manyakTextStyle(theme.typography.bodyLargeStrong)
+                    .lineLimit(1)
+                Text(verbatim: "한 줄 소개의 첫 줄 자리\n둘째 줄 자리")
+                    .manyakTextStyle(theme.typography.bodyMedium)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, theme.spacing.gutter)
+            .padding(.vertical, theme.spacing.controlHorizontal)
+        }
+        .frame(width: metrics.cardWidth)
+        .background(theme.colors.surfaceRaised)
+        .clipShape(theme.shapes.featureCard)
+        .overlay {
+            theme.shapes.featureCard.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth)
+        }
+        .manyakSkeletonPlaceholder()
+        .padding(.vertical, theme.spacing.section)
     }
 }

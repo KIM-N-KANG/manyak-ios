@@ -108,7 +108,8 @@ struct HomeStoryCard: View {
     }
 }
 
-/// 첫 조회의 골격입니다. 섹션 두 개에 실제 줄과 같은 배치의 카드 세 장을 둡니다.
+/// 첫 조회의 골격입니다. 섹션 두 개에 실제 줄과 같은 배치의 카드 세 장을 둡니다. 글은 자리 표시 값으로 그려
+/// 글자 크기가 바뀌어도 불러온 뒤 같은 자리에 놓입니다.
 struct HomeSkeleton: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -119,13 +120,9 @@ struct HomeSkeleton: View {
             VStack(alignment: .leading, spacing: theme.spacing.block) {
                 ForEach(0..<2, id: \.self) { _ in
                     VStack(alignment: .leading, spacing: theme.spacing.component) {
-                        // 막대를 실제 글 줄 높이 가운데에 두어 불러온 뒤 줄이 움직이지 않습니다.
-                        ManyakSkeletonBlock()
-                            .frame(
-                                width: theme.sizes.homeSectionTitleSkeletonWidth,
-                                height: theme.sizes.skeletonTitleBar
-                            )
-                            .frame(height: theme.typography.titleLarge.lineHeight)
+                        Text(verbatim: "섹션 이름 자리")
+                            .manyakTextStyle(theme.typography.titleLarge)
+                            .lineLimit(1)
                             .padding(.horizontal, theme.spacing.gutter)
                         // 실제 줄처럼 두 장과 셋째 카드의 앞 8pt만 보입니다. 넘치는 줄은 가로 스크롤 안에 둡니다.
                         ScrollView(.horizontal) {
@@ -136,11 +133,11 @@ struct HomeSkeleton: View {
                             }
                             .padding(.horizontal, theme.spacing.gutter)
                         }
-                        .scrollDisabled(true)
                         .scrollIndicators(.hidden)
                     }
                 }
             }
+            .manyakSkeletonPlaceholder()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(HomeText.loading)
@@ -151,18 +148,15 @@ struct HomeSkeleton: View {
             ManyakSkeletonBlock(shape: theme.shapes.card)
                 .aspectRatio(3 / 4, contentMode: .fit)
             VStack(alignment: .leading, spacing: 0) {
-                ManyakSkeletonBlock()
-                    .frame(width: cardWidth * 0.75, height: theme.sizes.skeletonTitleBar)
-                    .frame(height: theme.typography.bodyLargeStrong.lineHeight)
-                VStack(alignment: .leading, spacing: 0) {
-                    ManyakSkeletonBlock().frame(height: theme.sizes.skeletonLineBar)
-                        .frame(height: theme.typography.bodyMedium.lineHeight)
-                    ManyakSkeletonBlock().frame(width: cardWidth * 0.66, height: theme.sizes.skeletonLineBar)
-                        .frame(height: theme.typography.bodyMedium.lineHeight)
-                }
-                .padding(.top, theme.spacing.hairline)
-                ManyakSkeletonBlock(shape: theme.shapes.pill)
-                    .frame(width: theme.sizes.skeletonGenreBarWidth, height: theme.sizes.storyBadgeCompact)
+                Text(verbatim: "스토리 제목")
+                    .manyakTextStyle(theme.typography.bodyLargeStrong)
+                    .lineLimit(1)
+                Text(verbatim: "한 줄 소개의 첫 줄 자리\n둘째 줄 자리")
+                    .manyakTextStyle(theme.typography.bodyMedium)
+                    .lineLimit(2)
+                    .padding(.top, theme.spacing.hairline)
+                ManyakGenreBadge("장르", scale: .compact)
+                    .manyakSkeletonShape(theme.shapes.pill)
                     .padding(.top, theme.spacing.compact)
             }
             .padding(.horizontal, theme.spacing.inline)

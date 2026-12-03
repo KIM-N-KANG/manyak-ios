@@ -92,36 +92,39 @@ struct StoryDetailMeta: View {
     }
 }
 
-/// 첫 조회의 골격입니다. 본문과 같은 순서로 표지, 제목, 소개, 장르와 구획 하나를 둡니다.
+/// 첫 조회의 골격입니다. 본문과 같은 배치로 표지, 아래 선, 제목, 한 줄 소개와 장르 뱃지 자리를 둡니다.
+/// 글은 자리 표시 값으로 그려 불러온 뒤 같은 자리에 놓입니다.
 struct StoryDetailSkeleton: View {
     @Environment(\.manyakTheme) private var theme
 
     var body: some View {
         ManyakSkeleton {
-            VStack(alignment: .leading, spacing: theme.spacing.block) {
+            VStack(alignment: .leading, spacing: 0) {
                 ManyakSkeletonBlock(shape: Rectangle())
                     .aspectRatio(3 / 4, contentMode: .fit)
-                VStack(alignment: .leading, spacing: theme.spacing.compact) {
-                    bar(widthRatio: 0.6, height: theme.sizes.skeletonTitleBar)
-                    bar(widthRatio: 0.9, height: theme.sizes.skeletonLineBar)
+                // 표지 아래 선 자리입니다. 표지 골격과 이어 칠합니다.
+                ManyakSkeletonBlock(shape: Rectangle())
+                    .frame(height: theme.sizes.borderWidth)
+                VStack(alignment: .leading, spacing: theme.spacing.component) {
+                    VStack(alignment: .leading, spacing: theme.spacing.compact) {
+                        Text(verbatim: "스토리 제목 자리")
+                            .manyakTextStyle(theme.typography.headlineSmall)
+                        Text(verbatim: "한 줄 소개가 들어가는 자리입니다")
+                            .manyakTextStyle(theme.typography.bodyLarge)
+                    }
                     HStack(spacing: theme.spacing.inline) {
-                        ForEach(0..<3, id: \.self) { _ in
-                            ManyakSkeletonBlock()
-                                .frame(width: theme.sizes.skeletonGenreBarWidth, height: theme.sizes.storyBadgeLarge)
+                        ForEach(0..<2, id: \.self) { _ in
+                            ManyakGenreBadge("장르", scale: .large)
+                                .manyakSkeletonShape(theme.shapes.pill)
                         }
                     }
                 }
                 .padding(.horizontal, theme.spacing.gutter)
+                .padding(.top, theme.spacing.gutter)
+                .manyakSkeletonPlaceholder()
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea(edges: .top)
-    }
-
-    private func bar(widthRatio: CGFloat, height: CGFloat) -> some View {
-        GeometryReader { proxy in
-            ManyakSkeletonBlock().frame(width: proxy.size.width * widthRatio, height: height)
-        }
-        .frame(height: height)
     }
 }
