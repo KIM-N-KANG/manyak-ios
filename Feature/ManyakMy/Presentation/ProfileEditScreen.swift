@@ -40,14 +40,7 @@ public struct ProfileEditScreen: View {
         .toolbar {
             if state.blocksSystemBack {
                 ToolbarItem(placement: .topBarLeading) {
-                    // 시스템 내비게이션 바 안의 버튼이라 시스템 뒤로 버튼과 같은 SF Symbols 아이콘을 씁니다.
-                    Button {
-                        store.send(.back)
-                    } label: {
-                        Image(systemName: "chevron.backward")
-                            .fontWeight(.semibold)
-                    }
-                    .accessibilityLabel(MyText.back)
+                    ManyakToolbarBackButton(accessibilityName: MyText.back) { store.send(.back) }
                 }
             }
         }

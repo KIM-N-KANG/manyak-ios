@@ -29,6 +29,9 @@
         }
 
         @State private var store: GeneralCreateStore
+        /// `-generalPushed YES`면 빈 화면 위에 쌓아 열고 닫으면 빼서, 뒤로 버튼과 가장자리 밀기 전환을 녹화합니다.
+        @State private var isOpen = true
+        private let isPushed = UserDefaults.standard.bool(forKey: "generalPushed")
         private let scenario: Scenario
 
         public init() {
@@ -83,7 +86,13 @@
 
         public var body: some View {
             NavigationStack {
-                GeneralCreateScreen(store: store, onClose: {})
+                if isPushed {
+                    Color.clear.navigationDestination(isPresented: $isOpen) {
+                        GeneralCreateScreen(store: store) { isOpen = false }
+                    }
+                } else {
+                    GeneralCreateScreen(store: store, onClose: {})
+                }
             }
             .task {
                 try? await Task.sleep(for: .seconds(1))
