@@ -70,6 +70,9 @@ struct LegalDocumentCover: View {
     var body: some View {
         NavigationStack {
             LegalDocumentScreen(document: document, links: links, analytics: analytics)
+                // 하위 화면 헤더처럼 제목을 닫기 버튼 옆 왼쪽에 둡니다. 첫 화면이라 이 역할이 그리는 빈 뒤로 버튼은 숨깁니다.
+                .toolbarRole(.editor)
+                .navigationBarBackButtonHidden(true)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         // 다크의 AccentColor는 글자색보다 어두우므로 막대의 다른 아이콘과 같은 text 색을 직접 줍니다.
