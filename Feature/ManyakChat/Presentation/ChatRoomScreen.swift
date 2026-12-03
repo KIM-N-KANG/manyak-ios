@@ -372,9 +372,7 @@ public struct ChatRoomScreen: View {
     private func content(_ state: ChatRoomState) -> some View {
         switch state.content {
         case .loading:
-            ManyakProgressView()
-                .manyakAppearsAfterDelay()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ChatRoomSkeleton()
         case .failed:
             ManyakLoadFailedView(message: ChatText.loadError) { store.send(.retry) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -424,6 +422,42 @@ public struct ChatRoomScreen: View {
                 .environment(\.chatTourTargets, tourTargets)
             }
         }
+    }
+}
+
+/// 방을 불러오는 동안의 골격입니다. 진입 전환 동안 빈 화면 대신 본문 문단 자리를 보입니다.
+private struct ChatRoomSkeleton: View {
+    @Environment(\.manyakTheme) private var theme
+
+    /// 문단마다 줄 너비 비율입니다. 마지막 줄을 짧게 두어 문단처럼 보입니다.
+    private static let paragraphs: [[CGFloat]] = [
+        [1, 0.92, 0.96, 0.55],
+        [0.94, 1, 0.7],
+        [1, 0.88, 0.97, 0.4],
+    ]
+
+    var body: some View {
+        ManyakSkeleton {
+            VStack(alignment: .leading, spacing: theme.spacing.passage) {
+                ForEach(Self.paragraphs.indices, id: \.self) { index in
+                    VStack(alignment: .leading, spacing: theme.spacing.compact) {
+                        ForEach(Self.paragraphs[index].indices, id: \.self) { line in
+                            bar(widthRatio: Self.paragraphs[index][line])
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, theme.spacing.gutter)
+            .padding(.vertical, theme.spacing.passage)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func bar(widthRatio: CGFloat) -> some View {
+        GeometryReader { proxy in
+            ManyakSkeletonBlock().frame(width: proxy.size.width * widthRatio, height: theme.sizes.skeletonLineBar)
+        }
+        .frame(height: theme.sizes.skeletonLineBar)
     }
 }
 
