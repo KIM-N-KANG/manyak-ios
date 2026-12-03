@@ -63,22 +63,14 @@ struct StoryReportSheet: View {
                 .foregroundStyle(theme.colors.textSubtle)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, theme.spacing.block)
-            // iOS의 하나 고르기인 체크 표시 목록입니다. 시스템 목록의 묶음처럼 둥근 카드에 담고 행 사이에 구분선을 둡니다.
-            VStack(spacing: 0) {
-                ForEach(Array(StoryReportReason.allCases.enumerated()), id: \.element) { index, reason in
-                    if index > 0 {
-                        // border는 다크에서 카드 바탕과 같은 색이라 보이지 않아 입력창의 옅은 경계 색을 씁니다.
-                        theme.colors.borderInputSubtle
-                            .frame(height: theme.sizes.borderWidth)
-                            .padding(.leading, theme.spacing.gutter)
-                    }
+            // iOS의 하나 고르기인 체크 표시 목록입니다. 시스템 목록의 묶음처럼 둥근 상자에 담고 행 사이에 구분선을 둡니다.
+            ManyakGroupedBox {
+                ForEach(StoryReportReason.allCases, id: \.self) { reason in
                     StoryReportReasonRow(reason: reason, isSelected: form.reason == reason) {
                         send(.selectReason(reason))
                     }
                 }
             }
-            .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.control)
-            .clipShape(theme.shapes.control)
             .disabled(form.isSending)
             .padding(.bottom, theme.spacing.section)
             StoryReportDetailField(
@@ -87,29 +79,22 @@ struct StoryReportSheet: View {
                 isEnabled: !form.isSending
             ) { send(.changeDetail($0)) }
         }
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                if form.isSending {
-                    ManyakProgressView(controlSize: .regular)
-                } else {
-                    // 체크 표시는 시스템 확인 버튼 그대로 두고 읽는 이름만 신고하기로 둡니다.
-                    // 신고는 되돌릴 수 없는 확인이라 위험 색으로 칠합니다.
-                    Button(role: .confirm) { send(.submit) }
-                        .accessibilityLabel(String(localized: "story_report_submit", bundle: .module))
-                        .tint(theme.colors.backgroundDangerBold)
-                        .disabled(!canSubmit)
-                }
-            }
-        }
         .manyakSheetContent(
             title: String(localized: "story_report_title", bundle: .module),
-            isLocked: form.isSending
+            isLocked: form.isSending,
+            // 신고는 되돌릴 수 없는 확인이라 위험 색으로 칠합니다.
+            confirmation: ManyakSheetConfirmation(
+                String(localized: "story_report_submit", bundle: .module),
+                isEnabled: canSubmit,
+                isInProgress: form.isSending,
+                isDestructive: true
+            ) { send(.submit) }
         ) { send(.close) }
         .onAppear { send(.sheetAppeared) }
     }
 }
 
-/// 사유 하나의 행입니다. 행 전체를 눌러 고르고 고른 행 끝의 체크가 반응을 맡습니다.
+/// 사유 하나의 행입니다. 행 전체를 눌러 고르고 고른 행 끝에 체크를 둡니다.
 private struct StoryReportReasonRow: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
@@ -138,7 +123,7 @@ private struct StoryReportReasonRow: View {
             .frame(minHeight: theme.sizes.minimumTouchTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.manyakPressable(Rectangle()))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
