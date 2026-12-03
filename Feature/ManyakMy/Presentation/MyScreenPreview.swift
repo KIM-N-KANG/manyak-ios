@@ -11,6 +11,7 @@
     ///
     /// 요청은 보내지 않고 정한 결과를 돌려줍니다. 실행 인자 `-myScenario <이름>`으로 상태를 고릅니다.
     /// 이름은 `MyScenario`의 원시 값입니다. 머리글과 하위 화면 이동은 셸과 라우터가 생긴 뒤 붙습니다.
+    /// 프로필은 `-previewLoadDelay`만큼 늦게 받습니다.
     public struct MyScreenPreview: View {
         @State private var store: MyStore?
         @State private var scenario = MyScenario.googleOnly
@@ -87,6 +88,7 @@
                 lastRefreshFailed = true
                 return .failure(.network)
             default:
+                try await debugPreviewLoadDelay()
                 let profile = Self.profile(for: scenario)
                 self.profile = profile
                 return .success(profile)

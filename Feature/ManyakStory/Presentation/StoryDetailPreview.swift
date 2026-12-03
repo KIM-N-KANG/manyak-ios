@@ -17,7 +17,8 @@ import SwiftUI
             + "cca6358a-0ef3-4709-88d1-100b9faeeca8/01-프롤로그1-막차의빈자리_378b6ed5.webp]]\n\n객실 안은 조용했다."
 
         func storyDetail(id: String) async throws(CancellationError) -> DomainResult<StoryDetail> {
-            .success(
+            try await debugPreviewLoadDelay()
+            return .success(
                 StoryDetail(
                     id: id,
                     title: "미리보기 스토리",
@@ -97,7 +98,7 @@ import SwiftUI
     /// 스토리 상세 확인용 화면입니다. 서버 없이 앞 화면 위에 쌓인 상세를 띄웁니다. 출시 빌드에는 들어가지 않습니다.
     ///
     /// `-storyPreviewCover YES`면 dev CDN 표지를, `-storyPreviewOwner NO`면 남의 스토리(좋아요 버튼 있음)를,
-    /// `-storyPreviewLiked YES`면 좋아요를 누른 상태를 보입니다. 앱이 `chat`을 넘기면 시작한 채팅방을 같은 스택에 쌓습니다.
+    /// `-storyPreviewLiked YES`면 좋아요를 누른 상태를 보입니다. 상세는 `-previewLoadDelay`만큼 늦게 받습니다. 앱이 `chat`을 넘기면 시작한 채팅방을 같은 스택에 쌓습니다.
     public struct StoryDetailPreviewScreen<Chat: View>: View {
         @State private var path = ["preview"]
         private let chat: (String) -> Chat
