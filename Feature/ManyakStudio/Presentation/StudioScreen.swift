@@ -6,11 +6,11 @@ import SwiftUI
 
 /// 제작 탭 루트입니다. "진행 중"(만들던 스토리와 검수 제출본)과 "내 스토리"(완성 요청과 완성된 스토리) 두 구역을 둡니다.
 ///
-/// 탭 루트 헤더는 앱이 붙입니다. 종 버튼은 앱이 넘기고 이 화면이 다른 탭과 같은 오른쪽 버튼 줄로 둡니다. 만들기 글자
-/// 버튼은 목록 상태에 따라 들고 나므로 탭 전용 버튼 자리에 두고, 탭에 들어올 때 다른 탭의 전용 버튼처럼 종에서 갈라져
-/// 나옵니다. `refreshToken`이 바뀌면 보이는지와 관계없이 목록을 바로 다시 읽습니다.
+/// 탭 루트 헤더와 오른쪽 버튼 줄은 앱이 다른 탭과 같은 방식으로 붙입니다. 만들기 글자 버튼(`StudioCreateButton`)과
+/// 그 버튼을 둘지(`StudioStore.showsCreateButton`)는 이 타깃이 정하고 앱이 탭 전용 버튼 자리에 둡니다.
+/// `refreshToken`이 바뀌면 보이는지와 관계없이 목록을 바로 다시 읽습니다.
 /// 카드의 더보기와 길게 누르기는 옵션 시트이고 카드를 왼쪽으로 밀면 삭제하기(검토 중 제출본은 등록 취소)가 나옵니다.
-public struct StudioScreen<NotificationButton: View>: View {
+public struct StudioScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
     @Environment(\.scenePhase) private var scenePhase
@@ -20,52 +20,39 @@ public struct StudioScreen<NotificationButton: View>: View {
     /// 알림창이 닫히는 동안에도 마지막 문구를 둡니다.
     @State private var confirmation: StudioDeleteConfirmation?
     private let refreshToken: Int
-    private let isSelected: Bool
     private let onCreate: () -> Void
     private let onResume: (CreationDraftSummary) -> Void
     private let onOpenStory: (String) -> Void
     private let onOpenSubmission: (String) -> Void
     private let onEditStory: (String) -> Void
     private let onOpenHome: () -> Void
-    private let notificationButton: NotificationButton
 
     /// - Parameters:
-    ///   - isSelected: 탭 바에서 제작 탭을 고른 상태인지입니다. 만들기 버튼이 탭에 들어올 때 나타나게 합니다.
     ///   - onOpenHome: 첫 진입 안내의 "오리지널 스토리 보기"입니다. 탭 바에서 홈을 고른 것처럼 홈 탭으로 갑니다.
     public init(
         store: StudioStore,
         refreshToken: Int,
-        isSelected: Bool,
         onCreate: @escaping () -> Void,
         onResume: @escaping (CreationDraftSummary) -> Void,
         onOpenStory: @escaping (String) -> Void,
         onOpenSubmission: @escaping (String) -> Void,
         onEditStory: @escaping (String) -> Void,
-        onOpenHome: @escaping () -> Void,
-        @ViewBuilder notificationButton: () -> NotificationButton
+        onOpenHome: @escaping () -> Void
     ) {
         _store = State(wrappedValue: store)
         self.refreshToken = refreshToken
-        self.isSelected = isSelected
         self.onCreate = onCreate
         self.onResume = onResume
         self.onOpenStory = onOpenStory
         self.onOpenSubmission = onOpenSubmission
         self.onEditStory = onEditStory
         self.onOpenHome = onOpenHome
-        self.notificationButton = notificationButton()
     }
 
     public var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(theme.colors.surface)
-            .manyakTabRootTrailingBar(isSelected: isSelected, showsAccessory: store.state.showsCreateButton) {
-                ManyakToolbarTextButton(StudioText.createStoryShort) { store.send(.createTapped) }
-                    .accessibilityLabel(StudioText.createStory)
-            } trailing: {
-                notificationButton
-            }
             .modifier(StudioCardOverlays(store: store, optionsTarget: $optionsTarget, confirmation: $confirmation))
             // 조건이 바뀌면 작업이 취소되어 기다리던 단계를 열지 않습니다.
             .task(id: store.state.tutorialScreen) { await store.tutorial.drive(screen: store.state.tutorialScreen) }
@@ -135,6 +122,26 @@ public struct StudioScreen<NotificationButton: View>: View {
             .manyakRefreshable { [store] in await pullToRefresh(store) }
         }
     }
+}
+
+/// 제작 탭 헤더의 만들기 글자 버튼입니다. 앱이 헤더 오른쪽 끝의 알림 버튼 왼쪽에 따로 두고, 목록 상태로 들고 나는지는
+/// `StudioStore.showsCreateButton`을 따릅니다.
+public struct StudioCreateButton: View {
+    private let store: StudioStore
+
+    public init(store: StudioStore) {
+        self.store = store
+    }
+
+    public var body: some View {
+        ManyakToolbarTextButton(StudioText.createStoryShort) { store.send(.createTapped) }
+            .accessibilityLabel(StudioText.createStory)
+    }
+}
+
+extension StudioStore {
+    /// 헤더에 만들기 버튼을 둘지입니다. 기기 진행이 있으면 서버 목록 오류에도 두고, 그 밖의 첫 조회와 오류에는 숨깁니다.
+    public var showsCreateButton: Bool { state.showsCreateButton }
 }
 
 /// 옵션 시트, 삭제 확인 알림창과 신고 시트입니다.

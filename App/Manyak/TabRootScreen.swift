@@ -56,34 +56,14 @@ struct TabRootScreen: View {
             .tabRootHeader(.chat)
             .tabRootTrailingBar(services: services, navigator: navigator, isSelected: isSelected)
         case .studio:
-            StudioScreen(
-                store: StudioStore(
-                    lists: services.studioLists,
-                    progress: services.creationProgress,
-                    options: StudioOptionServices(
-                        deletion: StoryDeletionAPI(client: services.authorizedClient),
-                        reports: services.reportSubmitter
-                    ),
-                    analytics: services.analytics,
-                    clock: services.clock,
-                    tutorial: services.createTutorial
-                ),
+            // 만들기 버튼은 제작 목록 상태로 들고 나므로 Store를 쥔 경로가 다른 탭과 같은 오른쪽 버튼 줄을 붙입니다.
+            StudioRoute(
+                store: studioStore,
+                services: services,
+                navigator: navigator,
                 refreshToken: rootReturn,
-                isSelected: isSelected,
-                onCreate: { navigator.push(.createMethod) },
-                onResume: { navigator.pushRoutes($0.resumeRoutes) },
-                onOpenStory: { navigator.push(.storyDetail(storyId: $0)) },
-                onOpenSubmission: { navigator.push(.generalResubmission(submissionId: $0)) },
-                onEditStory: { navigator.push(.storyEdit(storyId: $0)) },
-                onOpenHome: { navigator.switchTab(.home) },
-                // 만들기 버튼은 목록 상태에 따라 들고 나므로 제작 화면이 종과 함께 오른쪽 버튼 줄을 붙입니다.
-                notificationButton: {
-                    NotificationBellButton(hasUnread: services.notificationUnread.hasUnread) {
-                        navigator.push(.notificationInbox)
-                    }
-                }
+                isSelected: isSelected
             )
-            .tabRootHeader(.studio)
         case .explore:
             ExploreScreen(
                 store: ExploreStore(pages: services.storyLists, analytics: services.analytics, clock: services.clock),
@@ -124,8 +104,8 @@ extension View {
         }
     }
 
-    /// 종 버튼 왼쪽에 탭 전용 버튼(탐색의 검색, 제작의 만들기)을 더한 헤더입니다. 탭 전용 버튼은 탭에 들어올 때 종에서
-    /// 갈라져 나옵니다.
+    /// 종 버튼 왼쪽에 탭 전용 버튼(탐색의 검색, 제작의 만들기)을 더한 헤더입니다. 탭 전용 버튼은 모두 이 한 경로로 붙고
+    /// 탭에 들어올 때 종에서 갈라져 나옵니다.
     fileprivate func tabRootTrailingBar<Accessory: View>(
         services: AppServices,
         navigator: TabNavigator,
@@ -137,6 +117,65 @@ extension View {
             NotificationBellButton(hasUnread: services.notificationUnread.hasUnread) {
                 navigator.push(.notificationInbox)
             }
+        }
+    }
+}
+
+extension TabRootScreen {
+    private var studioStore: StudioStore {
+        #if DEBUG
+            // `-debugShell YES -studioScenario list`처럼 주면 서버 대신 확인용 목록으로 탭 전환을 녹화합니다.
+            if UserDefaults.standard.string(forKey: "studioScenario") != nil { return StudioPreview.makeStore() }
+        #endif
+        return StudioStore(
+            lists: services.studioLists,
+            progress: services.creationProgress,
+            options: StudioOptionServices(
+                deletion: StoryDeletionAPI(client: services.authorizedClient),
+                reports: services.reportSubmitter
+            ),
+            analytics: services.analytics,
+            clock: services.clock,
+            tutorial: services.createTutorial
+        )
+    }
+}
+
+/// 제작 탭 루트입니다. 헤더의 만들기 버튼이 목록 상태를 따르므로 Store를 여기서 쥐고 화면과 헤더가 함께 씁니다.
+private struct StudioRoute: View {
+    @State private var store: StudioStore
+    let services: AppServices
+    let navigator: TabNavigator
+    let refreshToken: Int
+    let isSelected: Bool
+
+    init(store: StudioStore, services: AppServices, navigator: TabNavigator, refreshToken: Int, isSelected: Bool) {
+        _store = State(wrappedValue: store)
+        self.services = services
+        self.navigator = navigator
+        self.refreshToken = refreshToken
+        self.isSelected = isSelected
+    }
+
+    var body: some View {
+        StudioScreen(
+            store: store,
+            refreshToken: refreshToken,
+            onCreate: { navigator.push(.createMethod) },
+            onResume: { navigator.pushRoutes($0.resumeRoutes) },
+            onOpenStory: { navigator.push(.storyDetail(storyId: $0)) },
+            onOpenSubmission: { navigator.push(.generalResubmission(submissionId: $0)) },
+            onEditStory: { navigator.push(.storyEdit(storyId: $0)) },
+            onOpenHome: { navigator.switchTab(.home) }
+        )
+        .tabRootHeader(.studio)
+        .tabRootTrailingBar(
+            services: services,
+            navigator: navigator,
+            isSelected: isSelected,
+            showsAccessory: store.showsCreateButton
+        ) {
+            StudioCreateButton(store: store)
         }
     }
 }

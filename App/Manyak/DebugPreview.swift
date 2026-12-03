@@ -123,16 +123,19 @@
                 StudioScreen(
                     store: store,
                     refreshToken: 0,
-                    isSelected: true,
                     onCreate: {},
                     onResume: { _ in },
                     onOpenStory: { _ in },
                     onOpenSubmission: { _ in },
                     onEditStory: { _ in },
-                    onOpenHome: {},
-                    notificationButton: { NotificationBellButton(hasUnread: false) {} }
+                    onOpenHome: {}
                 )
                 .tabRootHeader(.studio)
+                .manyakTabRootTrailingBar(isSelected: true, showsAccessory: store.showsCreateButton) {
+                    StudioCreateButton(store: store)
+                } trailing: {
+                    NotificationBellButton(hasUnread: false) {}
+                }
             }
         }
     }
