@@ -39,7 +39,7 @@ struct ChatGenerationBlock: View {
     }
 }
 
-/// 첫 조각 전의 대기 모양입니다. 실시간 이미지를 끄면 "다음 내용 준비 중" 반짝임, 켜면 4:3 장면 자리와 그 아래 순환 문구입니다.
+/// 첫 조각 전의 대기 모양입니다. 실시간 이미지를 끄면 "다음 내용 준비 중" 반짝임, 켜면 순환 문구와 그 아래 4:3 장면 자리입니다.
 struct ChatWaitingPlaceholder: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -48,13 +48,14 @@ struct ChatWaitingPlaceholder: View {
     var body: some View {
         Group {
             if realtimeImage {
-                // 장면 자리를 맨 위에 두어 이미지로 시작하는 응답이 같은 자리에서 대기를 바꾸고, 응답이 끝난 뒤와 이미지 위
-                // 간격이 같습니다. 순환 문구는 자리 아래에 둡니다.
+                // 순환 문구는 본문 한 줄, 장면 자리는 그 뒤 이미지 조각과 같은 글자, 간격으로 둡니다. 글자로 시작하는 응답의
+                // 첫 줄이 문구 자리에 그대로 들어오고, 끝난 응답의 글자와 이미지 사이 간격이 대기 때와 같습니다.
                 VStack(alignment: .leading, spacing: theme.spacing.passage) {
+                    ChatCyclingPhrases()
                     ManyakSkeletonBlock(shape: theme.shapes.overlay)
                         .aspectRatio(4 / 3, contentMode: .fit)
                         .manyakSkeletonPulse()
-                    ChatCyclingPhrases()
+                        .padding(.top, theme.spacing.passage)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(ChatText.sceneStatus)
@@ -77,9 +78,13 @@ struct ChatCyclingPhrases: View {
 
     var body: some View {
         let phrases = ChatText.scenePhrases
-        // 바뀌는 동안 두 문구가 같은 자리에 겹쳐 높이가 출렁이지 않게 합니다.
-        ZStack(alignment: .leading) {
-            ChatShimmerText(phrases[index % phrases.count], style: theme.typography.bodyMedium)
+        // 바뀌는 동안 두 문구가 같은 자리에 겹쳐 높이가 출렁이지 않게 합니다. 큰 글자에서 줄바꿈되는 문구가 있어도 아래
+        // 장면 자리가 움직이지 않게 가장 긴 문구 높이를 숨긴 글자로 잡습니다.
+        ZStack(alignment: .topLeading) {
+            ForEach(phrases.indices, id: \.self) { index in
+                Text(phrases[index]).manyakTextStyle(theme.typography.bodyReading).hidden()
+            }
+            ChatShimmerText(phrases[index % phrases.count], style: theme.typography.bodyReading)
                 .id(index)
                 // 나가는 문구는 바로 지워 두 문구가 겹쳐 보이지 않게 합니다.
                 .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .identity))

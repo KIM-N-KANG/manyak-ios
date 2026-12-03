@@ -123,9 +123,7 @@ public struct ManyakColors: Sendable {
     public let borderInput: Color
     /// 채팅 입력의 경계와 신고 사유 카드의 구분선처럼 시트와 다크 바탕에서도 보여야 하는 옅은 선입니다. 폼 입력창은 키워드 칩과 같은 `border`입니다.
     public let borderInputSubtle: Color
-    /// 화풍과 프로필 프리셋의 고른 테두리. 글자색과 같습니다.
-    public let borderSelected: Color
-    /// 고른 칩의 테두리. `backgroundBrandSubtle` 채움, `textBrand` 글자와 함께 씁니다.
+    /// 고른 칩, 화풍과 프로필 프리셋의 고른 테두리. 칩은 `backgroundBrandSubtle` 채움, `textBrand` 글자와 함께 씁니다.
     public let borderBrand: Color
     public let borderDanger: Color
     public let borderWarning: Color
@@ -190,7 +188,6 @@ extension ManyakColors {
         borderOverlay: .token(Palette.black, Palette.gray850, lightAlpha: 0),
         borderInput: .token(Palette.gray400, Palette.gray650),
         borderInputSubtle: .token(Palette.black, Palette.white, lightAlpha: 0.1, darkAlpha: 0.14),
-        borderSelected: .token(Palette.gray950, Palette.gray50),
         borderBrand: .token(Palette.green700, Palette.green400),
         borderDanger: .token(Palette.red700, Palette.red400),
         borderWarning: .token(Palette.amber700, Palette.amber400),
