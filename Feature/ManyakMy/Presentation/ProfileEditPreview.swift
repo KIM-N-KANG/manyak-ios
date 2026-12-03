@@ -9,7 +9,7 @@
     ///
     /// 요청은 보내지 않고 정한 결과를 돌려줍니다. 실행 인자 `-profileEditScenario <이름>`으로 상태를 고릅니다.
     /// 이름은 `ProfileEditScenario`의 원시 값입니다. 가장자리 밀기와 화면 어디서나 미는 뒤로가기를 확인하려고
-    /// 실제 내비게이션 스택에 쌓습니다. `-profileEditPresetSheet YES`면 연 뒤 프리셋 시트를 띄웁니다. 프리셋은 서버처럼
+    /// 실제 내비게이션 스택에 쌓습니다. `-profileEditPresetSheet YES`면 연 뒤 프리셋 시트를 띄우고 `-profileEditPresetPick <순번>`이면 그 칸을 고른 뒤 다시 엽니다. 프리셋은 서버처럼
     /// 40개이고 `-previewLoadDelay`만큼 늦게 받습니다.
     public struct ProfileEditPreview: View {
         @State private var path: [Int] = []
@@ -39,6 +39,17 @@
                 if UserDefaults.standard.bool(forKey: "profileEditPresetSheet") {
                     try? await Task.sleep(for: .seconds(1))
                     store.send(.openPresetSheet)
+                    // `-profileEditPresetPick <순번>`이면 그 칸을 고르고, 고르면 닫히는 시트를 다시 열어 고른 표시를 보입니다.
+                    let pick = UserDefaults.standard.integer(forKey: "profileEditPresetPick")
+                    if pick > 0 {
+                        try? await Task.sleep(for: .seconds(1))
+                        let presets = store.state.presets
+                        if presets.indices.contains(pick - 1) {
+                            store.send(.selectPreset(presets[pick - 1]))
+                            try? await Task.sleep(for: .seconds(1))
+                            store.send(.openPresetSheet)
+                        }
+                    }
                 }
             }
         }
