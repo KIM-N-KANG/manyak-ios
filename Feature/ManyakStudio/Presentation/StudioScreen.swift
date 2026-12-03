@@ -143,7 +143,7 @@ extension StudioStore {
     public var showsCreateButton: Bool { state.showsCreateButton }
 }
 
-/// 옵션 시트, 삭제 확인 알림창과 신고 시트입니다.
+/// 옵션 시트와 삭제 확인 알림창입니다.
 private struct StudioCardOverlays: ViewModifier {
     let store: StudioStore
     @Binding var optionsTarget: StudioCard?
@@ -154,14 +154,14 @@ private struct StudioCardOverlays: ViewModifier {
         // 알림창이 처음 뜨는 갱신에서도 지금 카드의 문구를 쓰고, 닫히는 동안에는 마지막 문구를 둡니다.
         let shown = state.pendingDelete.map(StudioDeleteConfirmation.init) ?? confirmation
         content
-            // 고른 항목은 시트가 다 닫힌 뒤 처리하므로 삭제 확인 알림창이나 신고 시트와 겹치지 않습니다.
+            // 고른 항목은 시트가 다 닫힌 뒤 처리하므로 삭제 확인 알림창과 겹치지 않습니다.
             .manyakOptionsSheet(
                 for: $optionsTarget,
                 kind: { $0.kind },
                 title: { $0.title },
                 options: { $0.sheetOptions(isDeleting: store.state.deletingCardId != nil) },
                 // 시트가 다 닫힌 뒤에 Store의 대상을 비웁니다. 닫히는 동안 첫 진입 안내가 열리지 않고,
-                // 고른 항목의 알림창이나 신고 시트가 먼저 Store에 들어가 그 사이에도 안내 조건이 생기지 않습니다.
+                // 고른 항목의 알림창이 먼저 Store에 들어가 그 사이에도 안내 조건이 생기지 않습니다.
                 onDismiss: { if store.state.optionsTarget != nil { store.send(.card(.closeOptions)) } },
                 onChoose: { card, option in store.send(.card(.choose(card, option))) }
             )
