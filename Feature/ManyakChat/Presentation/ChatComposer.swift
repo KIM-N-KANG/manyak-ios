@@ -17,8 +17,6 @@ struct ChatComposer: View {
     @State private var blockTexts: [Int: String] = [:]
     @State private var plainText = ""
     @State private var plainSelection: TextSelection?
-    /// 상황 추가가 입력칸에 아직 주지 못한 선택입니다. 새 글자가 입력칸에 들어간 뒤에 줍니다.
-    @State private var pendingSelection: ChatEmphasisInsertion.Result?
     @State private var appliedRevision: Int?
     /// 블럭 목록 내용의 높이입니다. 최대 높이까지만 목록을 키우고 넘치면 목록 안에서 스크롤합니다.
     @State private var blockListHeight: CGFloat = 0
@@ -61,21 +59,6 @@ struct ChatComposer: View {
             appliedRevision = revision
             blockTexts = Dictionary(uniqueKeysWithValues: draft.blocks.map { ($0.id, $0.text) })
             replacePlainText(draft.plainText)
-        }
-        .onChange(of: plainText) { _, text in
-            guard let pending = pendingSelection else { return }
-            // 그사이 글자가 다른 이유로 바뀌었으면 그 선택은 지금 글자 기준이 아닙니다.
-            guard pending.text == text else {
-                pendingSelection = nil
-                return
-            }
-            // 글자와 선택을 한 갱신에 바꾸면 입력칸이 새 글자를 받으며 커서를 끝으로 옮겨 선택이 먹지 않습니다.
-            // 이 갱신이 입력칸에 새 글자를 넣은 뒤인 다음 차례에 선택을 줍니다.
-            DispatchQueue.main.async {
-                guard pendingSelection == pending else { return }
-                pendingSelection = nil
-                if plainText == pending.text { plainSelection = TextSelection(range: pending.selection) }
-            }
         }
         .onChange(of: draft.blocks.map(\.id)) { _, ids in
             // 지운 칸의 글자를 남기지 않습니다.
@@ -277,11 +260,9 @@ struct ChatComposer: View {
     /// 선택한 글자를 `*...*`로 감싸고 감싼 글자를 다시 선택합니다. 선택이 없으면 커서 자리에, 커서를 둔 적이 없으면
     /// 끝에 빈 표기를 넣고 그 사이에 커서를 둡니다. 초점이 없었으면 입력칸에 초점을 줘 바로 이어 쓰게 합니다.
     private func insertSituation() {
-        // 앞서 넣은 표기의 선택을 아직 주지 못했으면 그 선택이 지금 글자 기준입니다.
-        let selection = pendingSelection.map { TextSelection(range: $0.selection) } ?? plainSelection
-        let inserted = ChatEmphasisInsertion.wrap(plainText, selection: selection)
-        pendingSelection = inserted
+        let inserted = ChatEmphasisInsertion.wrap(plainText, selection: plainSelection)
         plainText = inserted.text
+        plainSelection = TextSelection(range: inserted.selection)
         focus = .plain
         onIntent(.editPlain(inserted.text))
         onIntent(.situationInserted)
