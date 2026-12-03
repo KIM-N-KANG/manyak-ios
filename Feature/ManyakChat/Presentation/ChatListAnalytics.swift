@@ -24,7 +24,7 @@ extension AnalyticsEvent {
 }
 
 extension AnalyticsEvent {
-    /// 더보기로 카드 옵션 시트를 열었습니다. 길게 누른 컨텍스트 메뉴는 열림을 알 수 없어 보내지 않습니다.
+    /// 더보기나 길게 누르기로 카드 옵션 시트를 열었습니다.
     static func chatListOptionsOpened(chatId: String) -> AnalyticsEvent {
         AnalyticsEvent("client_chatList_chatOptions_opened", ["chat_id": .string(chatId)])
     }

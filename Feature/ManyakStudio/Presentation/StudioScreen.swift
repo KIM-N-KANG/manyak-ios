@@ -7,7 +7,7 @@ import SwiftUI
 /// 제작 탭 루트입니다. "진행 중"(만들던 스토리와 검수 제출본)과 "내 스토리"(완성 요청과 완성된 스토리) 두 구역을 둡니다.
 ///
 /// 탭 루트 헤더와 종 버튼은 앱이 붙이고, 이 화면은 그 오른쪽에 막대 글자 버튼 만들기를 둡니다. `refreshToken`이 바뀌면 보이는지와 관계없이 목록을 바로 다시 읽습니다.
-/// 카드의 더보기는 옵션 시트, 길게 누르기는 같은 항목의 컨텍스트 메뉴이고 카드를 왼쪽으로 밀면 삭제하기(검토 중 제출본은 등록 취소)가 나옵니다.
+/// 카드의 더보기와 길게 누르기는 옵션 시트이고 카드를 왼쪽으로 밀면 삭제하기(검토 중 제출본은 등록 취소)가 나옵니다.
 public struct StudioScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast

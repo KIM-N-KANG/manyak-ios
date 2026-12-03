@@ -5,7 +5,7 @@ import SwiftUI
 
 /// 채팅 탭 루트의 채팅 목록입니다. 탭 루트 헤더와 종 버튼은 앱이 붙입니다.
 ///
-/// 카드의 더보기는 옵션 시트, 길게 누르기는 같은 항목의 컨텍스트 메뉴이고 카드를 왼쪽으로 밀면 삭제하기가 나옵니다.
+/// 카드의 더보기와 길게 누르기는 옵션 시트이고 카드를 왼쪽으로 밀면 삭제하기가 나옵니다.
 public struct ChatListScreen: View {
     @Environment(\.manyakToast) private var toast
     @State private var store: ChatListStore
@@ -118,7 +118,7 @@ public struct ChatListScreen: View {
     }
 }
 
-/// 카드 옵션 시트와 컨텍스트 메뉴의 항목입니다. 공유, 신고(참조 스토리가 있을 때), 삭제 순입니다.
+/// 카드 옵션 시트의 항목입니다. 공유, 신고(참조 스토리가 있을 때), 삭제 순입니다.
 enum ChatListCardOption: Hashable {
     case share
     case report

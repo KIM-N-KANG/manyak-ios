@@ -5,7 +5,7 @@ import SwiftUI
 
 /// 페르소나 관리 목록입니다. 응답 순서로 이름과 특징 요약을 두고, 행을 누르면 펼치며 옵션 시트에서 수정과 삭제를 합니다.
 ///
-/// 더보기는 옵션 시트, 길게 누르기는 같은 항목의 컨텍스트 메뉴이고 행을 왼쪽으로 밀면 삭제하기가 나옵니다.
+/// 더보기와 길게 누르기는 옵션 시트이고 행을 왼쪽으로 밀면 삭제하기가 나옵니다.
 /// 추가와 수정은 `onNavigate`로 경로만 넘깁니다. 목록은 들어올 때마다 다시 읽습니다.
 public struct PersonaListScreen: View {
     @Environment(\.manyakToast) private var toast
