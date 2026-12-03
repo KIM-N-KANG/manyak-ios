@@ -420,8 +420,10 @@ struct KeywordChipSkeleton: View {
         ManyakSkeleton {
             ManyakFlowLayout(horizontalSpacing: theme.spacing.compact, verticalSpacing: theme.spacing.compact) {
                 ForEach(Array(theme.sizes.keywordSkeletonChipWidths.enumerated()), id: \.offset) { _, width in
-                    ManyakSkeletonBlock(shape: theme.shapes.pill)
-                        .frame(width: width, height: theme.sizes.input)
+                    // 높이는 실제 칩을 따라 글자 크기가 바뀌어도 불러온 칩과 같습니다.
+                    KeywordChip(label: " ", isSelected: false, isEnabled: false) {}
+                        .frame(width: width)
+                        .manyakSkeletonShape(theme.shapes.pill)
                 }
             }
         }
