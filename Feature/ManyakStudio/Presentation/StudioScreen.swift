@@ -96,11 +96,7 @@ public struct StudioScreen: View {
             // 골격 카드가 화면보다 길어도 헤더 아래에서 시작하도록 스크롤 안에 둡니다. 밖에 두면 넘친 높이만큼
             // 위아래로 밀려 상태 막대 밑까지 올라갑니다.
             ScrollView {
-                ManyakSkeleton {
-                    VStack(spacing: 0) {
-                        ForEach(0..<5, id: \.self) { _ in StudioSkeletonCard() }
-                    }
-                }
+                StudioSkeletonSection(showsHeader: true)
             }
             .scrollDisabled(true)
             .accessibilityElement()
