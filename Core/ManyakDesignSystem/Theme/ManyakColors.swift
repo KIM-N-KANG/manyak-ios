@@ -116,7 +116,7 @@ public struct ManyakColors: Sendable {
     /// 바탕과 같은 색으로 떠 있는 안내 카드의 경계. 딤 위에서 카드가 묻히는 다크에만 보입니다.
     public let borderOverlay: Color
     public let borderInput: Color
-    /// 채팅 입력의 옅은 경계. 시트와 다크 바탕에서도 칸의 끝을 보입니다. 폼 입력창은 키워드 칩과 같은 `border`입니다.
+    /// 채팅 입력의 경계와 신고 사유 카드의 구분선처럼 시트와 다크 바탕에서도 보여야 하는 옅은 선입니다. 폼 입력창은 키워드 칩과 같은 `border`입니다.
     public let borderInputSubtle: Color
     /// 고른 칩, 화풍과 프로필 프리셋의 고른 테두리. 글자색과 같습니다.
     public let borderSelected: Color

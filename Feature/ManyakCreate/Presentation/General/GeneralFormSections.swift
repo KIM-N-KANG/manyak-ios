@@ -112,6 +112,7 @@ struct GeneralCollapsibleItem<Content: View>: View {
                 onDelete: removal.map { item in { context.send(.remove(item)) } },
                 isDeleteEnabled: context.isEnabled
             )
+            // 탭 입력 전체에 두른 좌우 gutter(`GeneralCreateScreen`)만큼 늘립니다.
             .padding(.horizontal, -theme.spacing.gutter)
             if isExpanded {
                 VStack(alignment: .leading, spacing: theme.spacing.section) {
@@ -166,6 +167,10 @@ struct GeneralSupportingSection: View {
             ) { context.send(.addSupporting) }
             .frame(maxWidth: .infinity)
             .padding(.top, context.addButtonGap(after: form.supporting.last?.id, theme.spacing.gutter))
+            .animation(
+                theme.motion.expand,
+                value: context.addButtonGap(after: form.supporting.last?.id, theme.spacing.gutter)
+            )
         }
     }
 
@@ -291,6 +296,10 @@ struct GeneralStartSection: View {
             ) { context.send(.addEnding(startId: start.id)) }
             .frame(maxWidth: .infinity)
             .padding(.top, context.addButtonGap(after: start.endings.last?.id, theme.spacing.gutter))
+            .animation(
+                theme.motion.expand,
+                value: context.addButtonGap(after: start.endings.last?.id, theme.spacing.gutter)
+            )
         }
     }
 
@@ -427,6 +436,7 @@ struct GeneralEventsSection: View {
             ) { context.send(.addEvent) }
             .frame(maxWidth: .infinity)
             .padding(.top, context.addButtonGap(after: events.last?.id, theme.spacing.gutter))
+            .animation(theme.motion.expand, value: context.addButtonGap(after: events.last?.id, theme.spacing.gutter))
         }
     }
 
