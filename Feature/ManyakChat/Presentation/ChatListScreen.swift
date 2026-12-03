@@ -233,24 +233,8 @@ struct ChatListContentView: View {
                     onOptions: { actions.options(chat) }
                 )
                 .manyakImpression(id: chat.id) { actions.shown(chat, position) }
-                // 지우는 중인 카드는 길게 눌러도 메뉴를 열지 않습니다.
-                .contextMenu {
-                    ForEach(isDeleting ? [] : ChatListCardOption.items(for: chat), id: \.self) { item in
-                        let button = Button(role: item == .delete ? .destructive : nil) {
-                            actions.choose(chat, item)
-                        } label: {
-                            Label {
-                                Text(item.label)
-                            } icon: {
-                                Image(item.icon)
-                            }
-                        }
-                        .disabled(item.isDisabled(isSharing: state.isSharing, isDeleting: anyDeleting))
-                        if item == .delete { Section { button } } else { button }
-                    }
-                }
-                // 길게 누른 메뉴의 아이콘이 앱 강조색(초록)으로 칠해지지 않게 글자색을 줍니다.
-                .tint(theme.colors.text)
+                // 지우는 중인 카드는 길게 눌러도 옵션을 열지 않습니다.
+                .manyakLongPressOptions(isEnabled: !isDeleting) { actions.options(chat) }
                 // 확인 알림창을 거치므로 끝까지 밀어 바로 지우지 않습니다. 파괴 역할을 주면 확인 전에 행이 사라져 보입니다.
                 // 한 번에 한 카드만 지우므로 지우는 동안에는 밀어도 반응하지 않습니다.
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {

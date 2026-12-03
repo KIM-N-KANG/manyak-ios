@@ -29,7 +29,6 @@ public struct PersonaListScreen: View {
                 if expanded.contains(id) { expanded.remove(id) } else { expanded.insert(id) }
             },
             onOptions: { optionsTarget = $0 },
-            onEdit: { store.send(.edit($0)) },
             onDelete: { store.send(.requestDelete($0)) },
             onAdd: { store.send(.add) },
             onRetry: { store.send(.retry) }
@@ -92,7 +91,6 @@ struct PersonaListContentView: View {
     let expanded: Set<String>
     let onToggle: (String) -> Void
     let onOptions: (Persona) -> Void
-    let onEdit: (Persona) -> Void
     let onDelete: (Persona) -> Void
     let onAdd: () -> Void
     let onRetry: () -> Void
@@ -119,9 +117,7 @@ struct PersonaListContentView: View {
                             persona: persona,
                             isExpanded: expanded.contains(persona.id),
                             onToggle: { onToggle(persona.id) },
-                            onOptions: { onOptions(persona) },
-                            onEdit: { onEdit(persona) },
-                            onDelete: { onDelete(persona) }
+                            onOptions: { onOptions(persona) }
                         )
                         // 삭제 요청 중에는 다른 행의 수정과 삭제를 막습니다.
                         .disabled(state.isDeleting)
@@ -165,7 +161,7 @@ extension View {
 }
 
 /// 굵은 이름과 특징 요약 최대 두 줄입니다. 누르면 이름 전체와 특징 원문 전체를 펼칩니다.
-/// 오른쪽 더보기는 옵션 시트를 열고 길게 누른 컨텍스트 메뉴는 같은 항목입니다.
+/// 오른쪽 더보기와 행 길게 누르기는 같은 옵션 시트를 엽니다.
 private struct PersonaRow: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
@@ -174,8 +170,6 @@ private struct PersonaRow: View {
     let isExpanded: Bool
     let onToggle: () -> Void
     let onOptions: () -> Void
-    let onEdit: () -> Void
-    let onDelete: () -> Void
 
     private var profile: PersonaProfile {
         PersonaDescription.parse(persona.description)
@@ -218,26 +212,7 @@ private struct PersonaRow: View {
             .padding(.trailing, theme.spacing.compact)
         }
         .background(theme.colors.surface)
-        // 길게 누르기는 시스템 컨텍스트 메뉴입니다. 아이콘이 앱 강조색(초록)으로 칠해지지 않게 글자색을 줍니다.
-        .contextMenu {
-            Button(action: onEdit) {
-                Label {
-                    Text(MyText.personaEditAction)
-                } icon: {
-                    Image(ManyakIcon.edit)
-                }
-            }
-            Section {
-                Button(role: .destructive, action: onDelete) {
-                    Label {
-                        Text(MyText.personaDeleteAction)
-                    } icon: {
-                        Image(ManyakIcon.delete)
-                    }
-                }
-            }
-        }
-        .tint(theme.colors.text)
+        .manyakLongPressOptions(isEnabled: isEnabled, open: onOptions)
     }
 }
 
