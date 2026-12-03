@@ -261,7 +261,9 @@ private struct KeywordsButton: View {
     }
 }
 
-/// 좋아요와 별로예요 토글입니다. 시스템 테두리 버튼의 원형이고 켜지면 채운 원입니다. 좋아요는 글자색, 별로예요는 위험색입니다.
+/// 좋아요와 별로예요 토글입니다. 시스템 채운 원형 버튼이고 꺼지면 중립 바탕, 켜지면 좋아요는 글자색, 별로예요는 위험색 채움입니다.
+///
+/// 켜고 끌 때 버튼 스타일을 바꾸지 않고 채움 색만 바꿔, 같은 버튼으로 남아 VoiceOver 초점과 전환 애니메이션이 유지됩니다.
 private struct RatingButton: View {
     @Environment(\.manyakTheme) private var theme
     let rating: StorylineRating
@@ -269,17 +271,14 @@ private struct RatingButton: View {
     let action: () -> Void
 
     var body: some View {
-        Group {
-            if isActive {
-                button
-                    .buttonStyle(.borderedProminent)
-                    .tint(rating == .good ? theme.colors.text : theme.colors.backgroundDangerBold)
-            } else {
-                button
-                    .buttonStyle(.bordered)
-                    .tint(theme.colors.text)
-            }
+        Button(action: action) {
+            Image(rating == .good ? ManyakIcon.thumbUp : ManyakIcon.thumbDown)
+                .resizable()
+                .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
+                .foregroundStyle(iconColor)
         }
+        .buttonStyle(.borderedProminent)
+        .tint(fillColor)
         .buttonBorderShape(.circle)
         .controlSize(.large)
         .accessibilityLabel(
@@ -288,13 +287,9 @@ private struct RatingButton: View {
         .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
-    private var button: some View {
-        Button(action: action) {
-            Image(rating == .good ? ManyakIcon.thumbUp : ManyakIcon.thumbDown)
-                .resizable()
-                .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
-                .foregroundStyle(iconColor)
-        }
+    private var fillColor: Color {
+        guard isActive else { return theme.colors.backgroundNeutral }
+        return rating == .good ? theme.colors.text : theme.colors.backgroundDangerBold
     }
 
     /// 채운 원 위에서는 시스템 흰색 대신 채움과 대비되는 색을 줍니다. 다크의 글자색 채움은 밝습니다.
