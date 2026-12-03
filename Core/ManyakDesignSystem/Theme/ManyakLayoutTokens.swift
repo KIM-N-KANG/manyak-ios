@@ -360,6 +360,8 @@ public struct ManyakMotion: Sendable {
     /// 제작 안내 대화창이 커지며 나타나는 시간과 시작 배율입니다.
     public let dialogEnterMillis: Int
     public let dialogEnterStartScale: CGFloat
+    /// 하나 고르기 드롭다운 판이 칸에 붙은 쪽 끝에서 커지며 나타나기 시작하는 배율입니다.
+    public let menuEnterStartScale: CGFloat
     /// 제작 대기의 순환 문구와 글자 위를 지나는 밝은 띠의 한 주기입니다.
     public let shimmerCycleMillis: Int
     /// 채팅 응답 대기 문구가 다음 문구로 넘어가는 간격입니다.
@@ -399,6 +401,7 @@ public struct ManyakMotion: Sendable {
         tileSwapStartScale: 0.96,
         dialogEnterMillis: 250,
         dialogEnterStartScale: 0.95,
+        menuEnterStartScale: 0.94,
         shimmerCycleMillis: 4000,
         cyclingPhraseMillis: 4000,
         writingShimmerMillis: 2000,

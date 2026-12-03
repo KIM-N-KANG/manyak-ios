@@ -51,32 +51,6 @@ extension Array {
     }
 }
 
-/// 하나 고르기 시트의 선택지 하나입니다.
-public struct ManyakChoice<Value: Hashable>: Identifiable {
-    public let value: Value
-    public let label: String
-
-    public var id: Value { value }
-
-    public init(_ value: Value, label: String) {
-        self.value = value
-        self.label = label
-    }
-}
-
-/// 하나 고르기 시트의 선택지 아래에 두는 동작 행입니다(예: 페르소나 생성하기). 고른 값을 바꾸지 않습니다.
-public struct ManyakSheetAction {
-    public let label: String
-    public let icon: ManyakIcon
-    public let action: () -> Void
-
-    public init(_ label: String, icon: ManyakIcon, action: @escaping () -> Void) {
-        self.label = label
-        self.icon = icon
-        self.action = action
-    }
-}
-
 extension View {
     /// 더보기를 누르면 여는 옵션 시트입니다. 공용 시트 막대에 제목과 종류, 닫기 버튼을 두고 안에 아이콘 행을 둡니다.
     /// 행은 묶음(`ManyakOptionGroup`)마다 둥근 상자에 담습니다.
@@ -165,34 +139,6 @@ extension View {
             )
         )
     }
-
-    /// 값 하나를 고르는 시트입니다. 원래 행은 그대로 두고 시트에 선택지를 보이며 지금 값 끝에 체크를 둡니다.
-    ///
-    /// 선택지를 누르면 바로 `onSelect`를 부르고 시트를 닫습니다. `action` 행은 시트가 다 닫힌 뒤 부릅니다.
-    ///
-    /// - Parameters:
-    ///   - selection: 지금 고른 값입니다. 같은 값의 선택지 끝에 체크를 둡니다.
-    ///   - action: 선택지 상자 아래 따로 둔 상자의 동작 행입니다. 고른 값을 바꾸지 않고, 다른 화면이나 시트를 열어도
-    ///     겹치지 않게 시트가 다 닫힌 뒤 부릅니다.
-    public func manyakChoiceSheet<Value: Hashable>(
-        isPresented: Binding<Bool>,
-        title: String,
-        choices: [ManyakChoice<Value>],
-        selection: Value,
-        onSelect: @escaping (Value) -> Void,
-        action: ManyakSheetAction? = nil
-    ) -> some View {
-        modifier(
-            ChoiceSheetPresenter(
-                isPresented: isPresented,
-                title: title,
-                choices: choices,
-                selection: selection,
-                onSelect: onSelect,
-                action: action
-            )
-        )
-    }
 }
 
 private struct SheetToken: Identifiable {
@@ -259,57 +205,7 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable, Header:
     }
 }
 
-private struct ChoiceSheetPresenter<Value: Hashable>: ViewModifier {
-    @State private var actionChosen = false
-
-    @Binding var isPresented: Bool
-    let title: String
-    let choices: [ManyakChoice<Value>]
-    let selection: Value
-    let onSelect: (Value) -> Void
-    let action: ManyakSheetAction?
-
-    func body(content: Content) -> some View {
-        content.sheet(isPresented: $isPresented, onDismiss: finish) {
-            ManyakSheetBody {
-                ManyakGroupedBox {
-                    ForEach(choices) { choice in
-                        ManyakSheetRow(
-                            choice.label,
-                            tone: .standard,
-                            isSelected: choice.value == selection
-                        ) {
-                            onSelect(choice.value)
-                            isPresented = false
-                        }
-                    }
-                }
-                if let action {
-                    ManyakGroupedBox {
-                        ManyakSheetRow(action.label, icon: action.icon, tone: .subtle) {
-                            actionChosen = true
-                            isPresented = false
-                        }
-                    }
-                }
-            }
-            .manyakSheetContent(title: title, balancesTitle: true) { isPresented = false }
-        }
-        // 외부 진입으로 다른 화면이 쌓이면 동작 행 선택을 버리고 닫습니다.
-        .manyakOnExternalEntry {
-            actionChosen = false
-            isPresented = false
-        }
-    }
-
-    private func finish() {
-        guard actionChosen else { return }
-        actionChosen = false
-        action?.action()
-    }
-}
-
-/// 옵션 시트와 고르기 시트의 내용입니다. 머리 내용(있으면)과 행 상자들 순입니다. 제목, 종류와 닫기 버튼은 공용 시트 막대가
+/// 옵션 시트의 내용입니다. 머리 내용(있으면)과 행 상자들 순입니다. 제목, 종류와 닫기 버튼은 공용 시트 막대가
 /// 그립니다.
 private struct ManyakSheetBody<Header: View, Rows: View>: View {
     @Environment(\.manyakTheme) private var theme
@@ -322,10 +218,6 @@ private struct ManyakSheetBody<Header: View, Rows: View>: View {
         self.rows = rows()
     }
 
-    init(@ViewBuilder rows: () -> Rows) where Header == EmptyView {
-        self.init(header: { EmptyView() }, rows: rows)
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.gutter) {
             header
@@ -336,12 +228,11 @@ private struct ManyakSheetBody<Header: View, Rows: View>: View {
     }
 }
 
-/// 상자 안 시트 행 하나입니다. 왼쪽 아이콘(있으면), 글자, 고른 행이면 끝에 체크입니다. 모두 같은 글자색입니다.
+/// 상자 안 시트 행 하나입니다. 왼쪽 아이콘(있으면)과 글자이고 둘 다 같은 글자색입니다.
 private struct ManyakSheetRow: View {
     enum Tone {
         case standard
         case danger
-        case subtle
     }
 
     @Environment(\.manyakTheme) private var theme
@@ -350,20 +241,17 @@ private struct ManyakSheetRow: View {
     private let label: String
     private let icon: ManyakIcon?
     private let tone: Tone
-    private let isSelected: Bool
     private let action: () -> Void
 
     init(
         _ label: String,
         icon: ManyakIcon? = nil,
         tone: Tone,
-        isSelected: Bool = false,
         action: @escaping () -> Void
     ) {
         self.label = label
         self.icon = icon
         self.tone = tone
-        self.isSelected = isSelected
         self.action = action
     }
 
@@ -372,7 +260,6 @@ private struct ManyakSheetRow: View {
         return switch tone {
         case .standard: theme.colors.text
         case .danger: theme.colors.textDanger
-        case .subtle: theme.colors.textSubtle
         }
     }
 
@@ -389,12 +276,6 @@ private struct ManyakSheetRow: View {
                     .manyakTextStyle(theme.typography.bodyLarge)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if isSelected {
-                    Image(ManyakIcon.check)
-                        .resizable()
-                        .renderingMode(.template)
-                        .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
-                }
             }
             .foregroundStyle(color)
             .padding(.horizontal, theme.spacing.gutter)
@@ -402,6 +283,5 @@ private struct ManyakSheetRow: View {
             .frame(minHeight: theme.sizes.control)
         }
         .buttonStyle(.manyakPressable(Rectangle()))
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

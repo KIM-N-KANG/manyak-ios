@@ -1,7 +1,7 @@
 import ManyakDesignSystem
 import SwiftUI
 
-/// 이름 칸 옆의 성별 고르기입니다. 누르면 하나 고르기 시트를 열고 지금 값에 체크를 둡니다.
+/// 이름 칸 옆의 성별 고르기입니다. 누르면 칸 아래로 드롭다운이 내려오고 지금 값에 체크를 둡니다.
 ///
 /// 옆 이름 입력창과 같은 캡슐, 바탕과 경계입니다. 폭은 줄이 3:2로 나눠 주고 넘치는 글자는 말줄임합니다.
 struct CreateGenderSelect<Value: Hashable>: View {
@@ -35,6 +35,7 @@ struct CreateGenderSelect<Value: Hashable>: View {
                     .renderingMode(.template)
                     .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
                     .foregroundStyle(theme.colors.textSubtle)
+                    .rotationEffect(.degrees(isPresented ? 180 : 0))
             }
             .padding(.horizontal, theme.spacing.controlHorizontal)
             // 줄의 높이를 채워 옆 이름 입력창과 높이를 맞춥니다. 줄에 세로 `fixedSize`를 함께 둡니다.
@@ -45,7 +46,7 @@ struct CreateGenderSelect<Value: Hashable>: View {
         .disabled(!isEnabled)
         .accessibilityLabel(CreateText.text("general_gender"))
         .accessibilityValue(isPlaceholder ? "" : text)
-        .manyakChoiceSheet(
+        .manyakDropdown(
             isPresented: $isPresented,
             title: CreateText.text("general_gender"),
             choices: choices,

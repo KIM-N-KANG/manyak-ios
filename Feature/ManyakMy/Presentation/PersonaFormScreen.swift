@@ -195,7 +195,7 @@ struct PersonaFormContent: View {
     }
 }
 
-/// 성별 고르기입니다. 누르면 "남성", "여성" 고르기 시트를 열고 고른 값에 체크를 둡니다. 고르지 않았으면 "성별"을
+/// 성별 고르기입니다. 누르면 칸 아래로 "남성", "여성" 드롭다운이 내려오고 고른 값에 체크를 둡니다. 고르지 않았으면 "성별"을
 /// 자리 표시로 둡니다. 고르지 않은 상태는 선택지로 두지 않아 한 번 고르면 다시 비울 수 없습니다.
 private struct PersonaGenderSelect: View {
     @Environment(\.manyakTheme) private var theme
@@ -219,6 +219,7 @@ private struct PersonaGenderSelect: View {
                     .renderingMode(.template)
                     .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
                     .foregroundStyle(theme.colors.textSubtle)
+                    .rotationEffect(.degrees(isPresented ? 180 : 0))
             }
             .padding(.horizontal, theme.spacing.controlHorizontal)
             .padding(.vertical, theme.spacing.controlVertical)
@@ -230,7 +231,7 @@ private struct PersonaGenderSelect: View {
         .disabled(!isEnabled)
         .accessibilityLabel(MyText.personaGender)
         .accessibilityValue(gender.map(MyText.genderName) ?? "")
-        .manyakChoiceSheet(
+        .manyakDropdown(
             isPresented: $isPresented,
             title: MyText.personaGender,
             choices: PersonaGender.allCases.map { ManyakChoice(Optional($0), label: MyText.genderName($0)) },
