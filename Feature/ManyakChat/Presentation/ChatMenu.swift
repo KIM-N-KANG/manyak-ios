@@ -59,24 +59,13 @@ struct ChatMenuCreditCard: View {
     let onChoose: (ChatMenuItem) -> Void
 
     var body: some View {
-        ChatAdaptiveStack(spacing: theme.spacing.component) {
-            VStack(alignment: .leading, spacing: theme.spacing.inline) {
-                Text(ChatText.creditLabel)
-                    .manyakTextStyle(theme.typography.bodyMedium)
-                    .foregroundStyle(theme.colors.textSubtle)
-                ManyakCreditAmount(balance, style: \.titleMediumStrong)
-            }
-            .accessibilityElement(children: .combine)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // 상자 안 버튼이라 상자보다 밝은 보조 버튼과 주 동작을 작은 캡슐로 둡니다.
-            HStack(spacing: theme.spacing.compact) {
-                ManyakInsetButton(ChatText.creditHistoryButton, role: .neutral) { onChoose(.history) }
-                    .accessibilityLabel(ChatText.creditHistory)
-                ManyakInsetButton(ChatText.creditChargeButton) { onChoose(.charge) }
-                    .accessibilityLabel(ChatText.creditCharge)
-            }
+        // 상자 안 버튼이라 상자보다 밝은 보조 버튼과 주 동작을 작은 캡슐로 둡니다.
+        ManyakCreditSummary(balance: balance) {
+            ManyakInsetButton(ChatText.creditHistoryButton, role: .neutral) { onChoose(.history) }
+                .accessibilityLabel(ChatText.creditHistory)
+            ManyakInsetButton(ChatText.creditChargeButton) { onChoose(.charge) }
+                .accessibilityLabel(ChatText.creditCharge)
         }
-        .padding(theme.spacing.gutter)
         // 아래 항목 묶음 상자와 같은 바탕과 모서리로 둡니다.
         .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.control)
     }

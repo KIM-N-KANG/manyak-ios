@@ -771,17 +771,6 @@
         }
       }
     },
-    "chat_room_menu_credit_label": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "내 이프"
-          }
-        }
-      }
-    },
     "chat_room_new_chat": {
       "extractionState": "manual",
       "localizations": {

@@ -90,7 +90,6 @@ enum ChatText {
     // MARK: 메뉴
 
     /// 메뉴 잔액 카드의 머리글과 버튼입니다. 버튼은 짧은 문구라 VoiceOver에는 creditHistory, creditCharge를 읽힙니다.
-    static var creditLabel: String { String(localized: "chat_room_menu_credit_label", bundle: .module) }
     static var creditHistoryButton: String {
         String(localized: "chat_room_menu_credit_history_button", bundle: .module)
     }
