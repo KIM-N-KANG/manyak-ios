@@ -37,6 +37,8 @@ public struct ChatRoomScreen: View {
     @State private var failureCount = 0
     /// 공유 시트에 넘길 글입니다. 공유 시트가 닫히면 비웁니다.
     @State private var shareMessage: ChatShareMessage?
+    /// 막대의 모델 버튼입니다. 방이 열려 모델이 정해지면 메뉴 버튼에서 갈라져 나오도록 따로 둡니다.
+    @State private var barModel: ChatModel?
     /// 투어가 가리키는 입력 영역 버튼의 자리입니다.
     @State private var tourTargets = ChatTourTargets()
     /// 투어 덮개의 표시입니다. Store의 투어를 따라가되 덮개가 시트처럼 올라오지 않게 모션 없이 바꿉니다.
@@ -60,21 +62,24 @@ public struct ChatRoomScreen: View {
             .background(theme.colors.surface)
             .navigationTitle(state.title ?? "")
             .navigationBarTitleDisplayMode(.inline)
+            .onChange(of: state.content == .room ? state.selectedModel : nil, initial: true) { _, model in
+                withAnimation(theme.motion.toolbarItemMorph) { barModel = model }
+            }
+            // 메뉴는 방을 열기 전에도 두어 화면이 쌓일 때 막대가 뒤로 버튼과 함께 변형하며 들입니다. 모델 이름은 방을 연 뒤에
+            // 메뉴 버튼에서 갈라져 나옵니다.
             .toolbar {
-                if state.content == .room {
-                    if let model = state.selectedModel {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ChatModelButton(name: model.name) { store.send(.settings(.openResponse)) }
-                                .disabled(state.menu.isDeleting)
-                        }
-                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                    }
+                if let model = barModel {
                     ToolbarItem(placement: .topBarTrailing) {
-                        ManyakToolbarButton(.moreHorizontal, accessibilityName: ChatText.menu) {
-                            store.send(.menu(.open))
-                        }
-                        .disabled(state.menu.isDeleting)
+                        ChatModelButton(name: model.name) { store.send(.settings(.openResponse)) }
+                            .disabled(state.menu.isDeleting)
                     }
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    ManyakToolbarButton(.moreHorizontal, accessibilityName: ChatText.menu) {
+                        store.send(.menu(.open))
+                    }
+                    .disabled(state.content != .room || state.menu.isDeleting)
                 }
             }
             // 투어 중에는 숨겨 둔 내비게이션 바도 보입니다.
