@@ -36,16 +36,15 @@ private struct FeedRow: ViewModifier {
     let separator: Visibility
 
     func body(content: Content) -> some View {
+        let insets = EdgeInsets(
+            top: theme.spacing.component,
+            leading: theme.spacing.gutter,
+            bottom: theme.spacing.component,
+            trailing: theme.spacing.gutter
+        )
         content
-            .listRowInsets(
-                EdgeInsets(
-                    top: theme.spacing.component,
-                    leading: theme.spacing.gutter,
-                    bottom: theme.spacing.component,
-                    trailing: theme.spacing.gutter
-                )
-            )
-            .listRowBackground(theme.colors.feedSurface(isSheetContent: isSheetContent))
+            .listRowInsets(insets)
+            .manyakPressableRowBackground(theme.colors.feedSurface(isSheetContent: isSheetContent), outset: insets)
             .listRowSeparator(separator)
     }
 }

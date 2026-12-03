@@ -230,8 +230,10 @@ struct MySection<Rows: View>: View {
 
     var body: some View {
         Section {
-            rows
-                .manyakGroupedRow()
+            // 행마다 붙여야 누른 행만 어두워집니다.
+            ForEach(subviews: rows) { row in
+                row.manyakGroupedRow()
+            }
         } header: {
             Text(title)
                 .manyakTextStyle(theme.typography.labelLarge)
@@ -244,7 +246,8 @@ struct MySection<Rows: View>: View {
 /// 마이 메뉴 행입니다. 왼쪽 20pt 아이콘, 12pt 뒤 라벨, 오른쪽 16pt 꺾쇠입니다.
 ///
 /// `action`이 없으면 버전 정보처럼 값만 보이는 행입니다. 처리 중이면 꺾쇠 자리에 스피너를 두고 누를 수 없습니다.
-/// 목록 행(`listRow`)은 여백, 높이와 눌림을 시스템 목록이 주고, 목록 밖(`standalone`)에서는 행이 직접 둡니다.
+/// 목록 행(`listRow`)은 여백과 높이를 시스템 목록이 주고, 목록 밖(`standalone`)에서는 행이 직접 둡니다. 눌림은 둘 다
+/// `manyakPressable`입니다.
 struct MyMenuRow: View {
     enum Tone {
         case standard
@@ -318,12 +321,9 @@ struct MyMenuRow: View {
     @ViewBuilder
     private func button(_ action: @escaping () -> Void) -> some View {
         switch layout {
-        case .standalone:
+        case .standalone, .listRow:
             Button(action: action) { laidOut }
                 .buttonStyle(.manyakPressable(Rectangle()))
-        case .listRow:
-            // 기본 스타일이라 시스템 목록이 행 전체의 눌림을 줍니다.
-            Button(action: action) { laidOut }
         }
     }
 

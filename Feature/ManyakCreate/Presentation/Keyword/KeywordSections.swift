@@ -491,15 +491,9 @@ struct AddKeywordSheet: View {
                     .foregroundStyle(theme.colors.textDanger)
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button(role: .confirm, action: submit)
-                    .accessibilityLabel(CreateText.text("create_dialog_add"))
-                    .tint(theme.colors.text)
-            }
-        }
         .manyakSheetContent(
-            title: CreateText.format("create_add_keyword_dialog_title", KeywordText.tabLabel(category))
+            title: CreateText.format("create_add_keyword_dialog_title", KeywordText.tabLabel(category)),
+            confirmation: ManyakSheetConfirmation(CreateText.text("create_dialog_add"), action: submit)
         ) { dismiss() }
         .onAppear { isFocused = true }
     }

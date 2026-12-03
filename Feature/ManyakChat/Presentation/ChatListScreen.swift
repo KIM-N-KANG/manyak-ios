@@ -160,7 +160,8 @@ enum ChatListCardOption: Hashable {
                 label: item.label,
                 icon: item.icon,
                 isDestructive: item == .delete,
-                isDisabled: item.isDisabled(isSharing: isSharing, isDeleting: isDeleting)
+                isDisabled: item.isDisabled(isSharing: isSharing, isDeleting: isDeleting),
+                group: item == .share ? .standard : .caution
             )
         }
     }
@@ -278,7 +279,6 @@ struct ChatListCard: View {
     var body: some View {
         // 접근성 글자 크기에서는 제목과 미리보기를 줄이지 않고 카드를 늘립니다.
         let lineLimit = dynamicTypeSize.isAccessibilitySize ? nil : 1
-        // 기본 스타일이라 시스템 목록이 행 전체의 눌림을 줍니다.
         Button(action: onTap) {
             ChatListCardLayout {
                 ChatListCover(url: chat.thumbnailURL)
@@ -306,6 +306,7 @@ struct ChatListCard: View {
             }
             .contentShape(Rectangle())
         }
+        .buttonStyle(.manyakPressable(Rectangle()))
         .accessibilityElement(children: .combine)
         .overlay(alignment: .topTrailing) {
             Group {
