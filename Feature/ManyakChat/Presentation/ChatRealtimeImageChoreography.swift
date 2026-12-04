@@ -1,4 +1,5 @@
 import Foundation
+import ManyakDesignSystem
 
 // 채팅 실시간 이미지를 기다리는 동안 마스코트가 연기하는 안무입니다. 처음 한 번 화가 베레모를 쓰고 붓을 집어 든
 // 뒤, 4:3 가로 도화지에 밤 창가에서 달을 보는 인물 한 장을 밑그림, 밑칠, 인물, 마무리 순서로 천천히 그립니다.
@@ -56,8 +57,8 @@ enum ChatRealtimeImageChoreography {
     static let stageHeight = 3.0 / 4.0
     static let mascotSize = 0.15
     static let floor = stageHeight - 0.07
-    static let mascotHalfWidth = mascotSize * StageMascotShape.widthRatio / 2
-    static let mascotHeight = mascotSize * StageMascotShape.heightRatio
+    static let mascotHalfWidth = mascotSize * MascotDrawing.widthRatio / 2
+    static let mascotHeight = mascotSize * MascotDrawing.heightRatio
 
     static let home = StagePoint(x: 0.2, y: floor)
     /// 붓을 집기 전 바닥에 누운 붓의 쥔 자리입니다. 붓털이 오른쪽을 향합니다.
@@ -81,12 +82,14 @@ enum ChatRealtimeImageChoreography {
         scaleY: Double = 1,
         brush: Double = 0
     ) -> StagePoint {
-        StageMascotShape.brushTipOffset(
-            size: mascotSize,
-            rotation: rotation,
-            scaleX: scaleX,
-            scaleY: scaleY,
-            brush: brush
+        StagePoint(
+            MascotDrawing.brushTipOffset(
+                size: mascotSize,
+                rotation: rotation,
+                scaleX: scaleX,
+                scaleY: scaleY,
+                brush: brush
+            )
         )
     }
 
@@ -346,11 +349,11 @@ extension ChatRealtimeImageChoreography {
             let brush = lean * direction.x * envelope
             let target = onPaper(stroke.at(fraction))
             let offset = brushTipOffset(rotation: rotation, brush: brush)
-            return StagePose(
+            return MascotPose(
                 x: target.x - offset.x,
                 y: target.y - offset.y,
                 rotation: rotation,
-                look: StagePoint(x: 0.7, y: 0.6),
+                look: CGPoint(x: 0.7, y: 0.6),
                 brush: brush,
                 press: press * envelope
             )
@@ -371,13 +374,13 @@ extension ChatRealtimeImageChoreography {
     private static func exhale(_ millis: Int) -> StageMove {
         StageMove(millis) { fraction in
             let sink = StageCurve.smooth(fraction / 0.7)
-            return StagePose(
+            return MascotPose(
                 x: home.x,
                 y: home.y,
                 scaleX: 1 + 0.1 * sink,
                 scaleY: 1 - 0.13 * sink,
                 rotation: -3 * sin(.pi * fraction),
-                look: StagePoint(x: -0.4, y: 0.2),
+                look: CGPoint(x: -0.4, y: 0.2),
                 eyes: .smile,
                 brush: -140 * StageCurve.smooth(fraction / 0.3) * (1 - StageCurve.smooth((fraction - 0.7) / 0.3))
             )
@@ -388,7 +391,7 @@ extension ChatRealtimeImageChoreography {
     private static func perk(_ millis: Int) -> StageMove {
         StageMove(millis) { fraction in
             let back = StageCurve.easeOutBack(fraction)
-            return StagePose(
+            return MascotPose(
                 x: home.x,
                 y: home.y,
                 scaleX: 1.1 - 0.1 * back,
@@ -403,12 +406,12 @@ extension ChatRealtimeImageChoreography {
     private static func ponder(_ millis: Int) -> StageMove {
         StageMove(millis) { fraction in
             let sway = sin(2 * .pi * fraction)
-            return StagePose(
+            return MascotPose(
                 x: home.x,
                 y: home.y,
                 scaleY: 1 + 0.015 * sin(4 * .pi * fraction),
                 rotation: sway > 0 ? -8 * sway : -3 * sway,
-                look: StagePoint(x: 0.6 + 0.3 * sway, y: -0.9)
+                look: CGPoint(x: 0.6 + 0.3 * sway, y: -0.9)
             )
         }
     }
@@ -418,12 +421,12 @@ extension ChatRealtimeImageChoreography {
         StageMove(millis) { fraction in
             let dip = sin(.pi * fraction)
             let swish = sin(4 * .pi * fraction) * dip
-            return StagePose(
+            return MascotPose(
                 x: home.x,
                 y: home.y,
                 scaleX: 1 + (rinseScaleX - 1) * dip,
                 scaleY: 1 - (1 - rinseScaleY) * dip,
-                look: StagePoint(x: 0.9, y: 0.9),
+                look: CGPoint(x: 0.9, y: 0.9),
                 brush: rinseBrush * dip + 6 * swish
             )
         }
@@ -443,12 +446,12 @@ extension ChatRealtimeImageChoreography {
     private static func admire(_ millis: Int) -> StageMove {
         StageMove(millis) { fraction in
             let lift = sin(.pi * fraction)
-            return StagePose(
+            return MascotPose(
                 x: home.x,
                 y: home.y,
                 scaleX: 1 - 0.04 * lift,
                 scaleY: 1 + 0.06 * lift,
-                look: StagePoint(x: 0.7, y: -0.8),
+                look: CGPoint(x: 0.7, y: -0.8),
                 eyes: .sparkle,
                 brush: -150 * StageCurve.smooth(fraction / 0.3) * (1 - StageCurve.smooth((fraction - 0.75) / 0.25))
             )
