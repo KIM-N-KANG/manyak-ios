@@ -151,10 +151,14 @@ private struct SheetContent: ViewModifier {
         .interactiveDismissDisabled(isLocked || !isDismissible)
     }
 
-    /// 묶음 목록은 스스로 스크롤하므로 감싸지 않고 목록 내용 높이를 잽니다. 목록이 주는 위아래 여백을 그대로 씁니다.
+    /// 묶음 목록은 스스로 스크롤하므로 감싸지 않고 목록 내용 높이를 잽니다. 목록이 첫 묶음 위와 마지막 묶음 아래에 주는
+    /// 기본 여백(화면용으로 약 35pt) 대신 다른 시트 본문(`fittedBody`)과 같은 위아래 여백을 둡니다. 묶음 사이 간격은
+    /// 목록 그대로입니다.
     private func fittedList(_ list: some View) -> some View {
         bar(
             list
+                .contentMargins(.top, topPadding, for: .scrollContent)
+                .contentMargins(.bottom, theme.spacing.gutter, for: .scrollContent)
                 .scrollBounceBehavior(.basedOnSize)
                 .onScrollGeometryChange(for: CGFloat.self) { [hasBar] geometry in
                     geometry.contentSize.height + (hasBar ? geometry.contentInsets.top : 0)
