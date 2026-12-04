@@ -81,7 +81,7 @@ private struct RealtimeImageScene {
             pose,
             in: context,
             unit: unit,
-            size: Choreography.mascotSize,
+            mascotSize: Choreography.mascotSize,
             floor: Choreography.floor,
             color: Color(palette.ink.withOpacity(shadow))
         )

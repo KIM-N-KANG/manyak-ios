@@ -5,8 +5,8 @@ import SwiftUI
 /// 주 동작과 파괴 동작은 `.borderedProminent`, 중립은 `.bordered`입니다. 하단 고정 막대(`manyakBottomBar`)처럼 본문
 /// 위에 떠 있는 자리에서는 같은 색의 Liquid Glass 버튼(`.glassProminent`, `.glass`)입니다. 모양, 높이와 눌림은
 /// 시스템이 줍니다. 비활성 바탕은 유리 버튼만 시스템이 주고, 채움 버튼은 역할과 상관없이 불투명한 backgroundDisabled
-/// 바탕에 textSubtlest 문구입니다. 처리 중에는 누를 수 없고 문구 자리 가운데에 스피너를 두며 버튼 크기, 색과
-/// VoiceOver 이름은 그대로입니다.
+/// 바탕에 textSubtlest 문구입니다. 처리 중에는 비활성이 함께 걸려 있어도 누를 수 없을 뿐 역할 바탕을 유지하고, 문구
+/// 자리 가운데에 스피너를 두며 버튼 크기, 색과 VoiceOver 이름은 그대로입니다.
 public struct ManyakButton: View {
     public enum Role: Sendable {
         /// 주 동작. 바탕 brand
@@ -61,8 +61,8 @@ public struct ManyakButton: View {
     public var body: some View {
         styled(
             Button(role: buttonRole) {
-                // 처리 중에는 비활성 모양 대신 같은 바탕에서 스피너를 보이므로 `disabled` 대신 여기서 막습니다.
-                guard !isInProgress else { return }
+                // 처리 중과 칠한 비활성은 시스템 버튼을 활성으로 두고 그리므로 `disabled` 대신 여기서 막습니다.
+                guard isEnabled, !isInProgress else { return }
                 action()
             } label: {
                 content
@@ -80,7 +80,7 @@ public struct ManyakButton: View {
         )
         // 시스템 채움 버튼의 비활성 바탕은 반투명이라 유리 시트 위에서는 뒤 화면 색이 비치고 글자가 묻힙니다. 시스템
         // 버튼 모양은 그대로 두고 활성 모양에 불투명한 backgroundDisabled를 칠하며, 누르기는 아래에서 막습니다.
-        .environment(\.isEnabled, isEnabled || paintsDisabled)
+        .environment(\.isEnabled, !looksDisabled || paintsDisabled)
         .tint(paintsDisabled ? theme.colors.backgroundDisabled : tint)
         .controlSize(controlSize)
         .allowsHitTesting(!isInProgress && !paintsDisabled)
@@ -111,11 +111,14 @@ public struct ManyakButton: View {
         .foregroundStyle(contentStyle)
     }
 
+    /// 비활성 모양으로 보이는지입니다. 처리 중에는 비활성이 함께 걸려 있어도 역할 바탕 위 스피너를 보입니다.
+    private var looksDisabled: Bool { !isEnabled && !isInProgress }
+
     /// 채움 버튼이 비활성이라 바탕을 직접 칠하는지입니다. 유리 버튼의 비활성은 시스템 모양 그대로 둡니다.
-    private var paintsDisabled: Bool { !isEnabled && material == .solid }
+    private var paintsDisabled: Bool { looksDisabled && material == .solid }
 
     private var contentStyle: Color {
-        if isEnabled { return theme.colors[keyPath: contentColor] }
+        if !looksDisabled { return theme.colors[keyPath: contentColor] }
         // 칠한 비활성 바탕 위 문구는 흐리되 무슨 버튼인지 읽혀야 하므로 textDisabled(3:1 미만) 대신 textSubtlest입니다.
         return paintsDisabled ? theme.colors.textSubtlest : theme.colors.textDisabled
     }
@@ -127,9 +130,9 @@ public struct ManyakButton: View {
     @ViewBuilder
     private func styled(_ button: some View) -> some View {
         switch (material, role) {
-        // 중립 버튼의 `.bordered`는 tint를 옅게 깔아 칠한 비활성 바탕도 비치므로 채움 모양으로 칠합니다.
-        case (.solid, _) where paintsDisabled: button.buttonStyle(.borderedProminent)
         case (.solid, .primary), (.solid, .destructive): button.buttonStyle(.borderedProminent)
+        // 중립 버튼의 `.bordered`는 tint를 옅게 깔아 칠한 비활성 바탕도 비치므로 채움 모양으로 칠합니다.
+        case (.solid, .neutral) where paintsDisabled: button.buttonStyle(.borderedProminent)
         case (.solid, .neutral): button.buttonStyle(.bordered)
         case (.glass, .primary), (.glass, .destructive): button.buttonStyle(.glassProminent)
         case (.glass, .neutral): button.buttonStyle(.glass)

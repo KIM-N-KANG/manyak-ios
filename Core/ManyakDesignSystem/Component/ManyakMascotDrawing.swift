@@ -204,12 +204,12 @@ extension MascotDrawing {
     public static let brushGrip = CGPoint(x: 64, y: 38)
     public static let brushTilt = -38.0
     /// 쥔 자리에서 붓털 끝과 자루 끝까지의 길이입니다.
-    public static let brushTipLength = 16.0
-    public static let brushHandleLength = 18.0
+    static let brushTipLength = 16.0
+    static let brushHandleLength = 18.0
 
     /// 몸에 붙여 든 소품의 한 점이 발끝 가운데에서 얼마나 떨어져 있는지입니다. 그리기의 변환(발을 붙잡은 찌그러뜨림,
     /// 몸 가운데 축 회전)과 같은 순서로 계산합니다. `size`는 viewport 한 변의 길이이고 결과도 같은 단위입니다.
-    public static func pointOffset(
+    static func pointOffset(
         _ at: CGPoint,
         rotation: Double,
         scaleX: Double,
@@ -240,19 +240,19 @@ extension MascotDrawing {
     }
 
     // swiftlint:disable function_parameter_count
-    /// 바닥에 깔리는 그림자입니다. 발끝이 `floor`보다 높이 뜰수록 작고 옅어집니다. 자리와 크기는 무대 단위이고
-    /// `unit`을 곱해 점으로 바꿉니다.
+    /// 바닥에 깔리는 그림자입니다. 발끝이 `floor`보다 높이 뜰수록 작고 옅어집니다. 자리, `mascotSize`와 `floor`는
+    /// 무대 단위이고 `unit`을 곱해 점으로 바꿉니다.
     public static func drawShadow(
         _ pose: MascotPose,
         in context: GraphicsContext,
         unit: Double,
-        size: Double,
+        mascotSize: Double,
         floor: Double,
         color: Color
     ) {
         let height = min(max((floor - pose.y) / 0.9, 0), 1)
-        let width = size * 0.62 * (1 - 0.5 * height) * pose.scaleX * unit
-        let depth = 0.1 * size * unit
+        let width = mascotSize * 0.62 * (1 - 0.5 * height) * pose.scaleX * unit
+        let depth = 0.1 * mascotSize * unit
         let rect = CGRect(x: pose.x * unit - width / 2, y: floor * unit - depth / 2, width: width, height: depth)
         context.fill(Path(ellipseIn: rect), with: .color(color.opacity(0.16 * (1 - 0.7 * height))))
     }

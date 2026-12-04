@@ -227,7 +227,7 @@ struct StagePainter {
                 pose,
                 in: context,
                 unit: unit,
-                size: CompletingStage.mascotSize,
+                mascotSize: CompletingStage.mascotSize,
                 floor: CompletingStage.floor,
                 color: Color(palette.brand)
             )
