@@ -6,9 +6,17 @@
     /// 알림함 확인용 화면입니다. 서버 없이 첫 페이지를 받는 중인 알림함을 하위 화면 막대와 함께 띄웁니다.
     /// `-inboxScenario list`면 안 읽은 알림 세 건을 받은 목록이고 `-previewLoadDelay`만큼 늦게 받습니다.
     /// `long`이면 같은 알림을 스무 건 받아 목록을 스크롤해 볼 수 있습니다.
+    /// `activityAfterNews`면 소식 세 건을 받은 뒤 활동으로 바꿔 활동 스무 건을 받습니다. 소식은 맨 위에 둔 채 활동 목록만
+    /// 골격에서 목록으로 바뀌는 경로라, `-previewLoadDelay`와 함께 열어 활동을 스크롤하면 막대 받침이 보여야 합니다.
     /// 출시 빌드에는 들어가지 않습니다.
     public struct InboxPreview: View {
         @State private var path = [0]
+        @State private var store = InboxStore(
+            requests: Self.requests,
+            counter: NotificationUnreadCounter(requests: Self.requests),
+            analytics: PreviewAnalytics(),
+            clock: SystemClock()
+        )
 
         public init() {}
 
@@ -16,33 +24,37 @@
             NavigationStack(path: $path) {
                 Color.clear
                     .navigationDestination(for: Int.self) { _ in
-                        InboxScreen(
-                            store: InboxStore(
-                                requests: Self.requests,
-                                counter: NotificationUnreadCounter(requests: Self.requests),
-                                analytics: PreviewAnalytics(),
-                                clock: SystemClock()
-                            ),
-                            onNavigate: { _ in },
-                            onOpenSettings: {}
-                        )
-                        .toolbarRole(.editor)
+                        InboxScreen(store: store, onNavigate: { _ in }, onOpenSettings: {})
+                            .toolbarRole(.editor)
                     }
+            }
+            .task {
+                guard Self.scenario == "activityAfterNews" else { return }
+                // 소식을 다 받은 뒤 활동을 처음 열어, 활동 목록이 골격에서 목록으로 바뀌는 경로를 지나게 합니다.
+                for await loaded in Observations({ store.state.page(.news).load == .loaded }) where loaded {
+                    break
+                }
+                store.send(.select(.activity))
             }
         }
 
+        private static var scenario: String? {
+            UserDefaults.standard.string(forKey: "inboxScenario")
+        }
+
         private static var requests: any InboxRequesting {
-            switch UserDefaults.standard.string(forKey: "inboxScenario") {
-            case "list": ListedInbox(count: 3)
-            case "long": ListedInbox(count: 20)
+            switch scenario {
+            case "list": ListedInbox(counts: [.news: 3, .activity: 3])
+            case "long": ListedInbox(counts: [.news: 20, .activity: 20])
+            case "activityAfterNews": ListedInbox(counts: [.news: 3, .activity: 20])
             default: PendingInbox()
             }
         }
     }
 
-    /// 안 읽은 알림 `count`건을 바로 돌려주는 알림함 요청입니다. 읽음 요청은 성공합니다.
+    /// 분류마다 안 읽은 알림 `counts`건을 바로 돌려주는 알림함 요청입니다. 읽음 요청은 성공합니다.
     private struct ListedInbox: InboxRequesting {
-        let count: Int
+        let counts: [NotificationCategory: Int]
 
         func page(
             _ category: NotificationCategory,
@@ -50,7 +62,7 @@
         ) async throws(CancellationError) -> DomainResult<InboxPage> {
             try await debugPreviewLoadDelay()
             let titles = ["새 스토리가 공개됐어요", "이벤트 안내", "점검 안내"]
-            let items = (0..<count).map { index in
+            let items = (0..<(counts[category] ?? 0)).map { index in
                 InboxNotification(
                     id: "\(category.rawValue)-\(index)",
                     category: category,
