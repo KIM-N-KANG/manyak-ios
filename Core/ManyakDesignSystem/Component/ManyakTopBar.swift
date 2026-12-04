@@ -15,6 +15,7 @@ extension View {
 }
 
 /// 줄 뒤를 가리는 바탕입니다. 쉬는 상태에서는 줄 뒤에 내용이 없어 화면 바탕과 구별되지 않습니다.
+/// 누름을 받아 가려진 행이 줄의 빈 곳으로 눌리지 않게 합니다.
 ///
 /// 시스템 `hard` 가장자리 효과는 띠 아래에 경계선과 잘린 글자를 남기고, 띠 아래로 번지는 바탕은 맨 위에서도 첫 행을 흐리게 해
 /// 띠 안에서만 칠합니다. 위아래 투명한 부분은 띠가 낮으면 함께 줄어 높이가 0인 줄에는 아무것도 그리지 않습니다.
@@ -30,7 +31,6 @@ private struct TopBarBacking: View {
             LinearGradient(colors: [surface, surface.opacity(0)], startPoint: .top, endPoint: .bottom)
                 .frame(maxHeight: theme.sizes.topBarFadeOut)
         }
-        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
