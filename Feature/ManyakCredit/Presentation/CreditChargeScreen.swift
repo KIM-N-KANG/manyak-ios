@@ -307,8 +307,8 @@ private struct FreeChargeRows<InviteEntry: View>: View {
         .manyakPlainRow()
         // 초대 줄은 마이 메뉴와 같은 행을 출석 상자와 같은 회색 상자에 담습니다. 눌림은 상자 모서리 안에서만 그립니다.
         inviteEntry
-            .background(theme.colors.backgroundNeutral)
-            .clipShape(theme.shapes.card)
+            .background(theme.colors.surfaceGroupedRow)
+            .clipShape(theme.shapes.groupedRow)
             .padding(.horizontal, theme.spacing.gutter)
             .padding(.bottom, theme.spacing.screenBottom)
             .manyakPlainRow()
@@ -333,7 +333,7 @@ private struct AttendanceCard: View {
         }
         .padding(theme.spacing.gutter)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(theme.colors.backgroundNeutral, in: theme.shapes.card)
+        .background(theme.colors.surfaceGroupedRow, in: theme.shapes.groupedRow)
     }
 
     private static func label(_ button: AttendanceButton) -> String {

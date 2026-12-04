@@ -63,6 +63,7 @@ struct ChatTurnEditor: View {
                 ManyakButton(ChatText.editSubmit, controlSize: .regular) { onIntent(.submitEdit) }
                     .disabled(!canSubmit)
             }
+            .manyakOnNeutralBox()
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, theme.spacing.gutter)

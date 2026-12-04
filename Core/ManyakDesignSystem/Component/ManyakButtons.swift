@@ -4,22 +4,24 @@ import SwiftUI
 ///
 /// 주 동작과 파괴 동작은 `.borderedProminent`, 중립은 `.bordered`입니다. 하단 고정 막대(`manyakBottomBar`)처럼 본문
 /// 위에 떠 있는 자리에서는 같은 색의 Liquid Glass 버튼(`.glassProminent`, `.glass`)입니다. 모양, 높이와 눌림은
-/// 시스템이 줍니다. 비활성 바탕은 유리 버튼만 시스템이 주고, 채움 버튼은 역할과 상관없이 불투명한 backgroundDisabled
-/// 바탕에 textSubtlest 문구입니다. 처리 중에는 비활성이 함께 걸려 있어도 누를 수 없을 뿐 역할 바탕을 유지하고, 문구
-/// 자리 가운데에 스피너를 두며 버튼 크기, 색과 VoiceOver 이름은 그대로입니다.
+/// 시스템이 줍니다. 비활성은 재질과 역할에 상관없이 불투명한 backgroundDisabled 채움 바탕에 textSubtlest 문구입니다.
+/// 처리 중에는 비활성이 함께 걸려 있어도 누를 수 없을 뿐 역할 바탕을 유지하고, 문구 자리 가운데에 스피너를 두며 버튼
+/// 크기, 색과 VoiceOver 이름은 그대로입니다. 회색 상자(`manyakOnNeutralBox()`) 안의 중립 버튼은 상자보다 밝은
+/// backgroundOnNeutral 바탕에 borderInputSubtle 테두리입니다.
 public struct ManyakButton: View {
     public enum Role: Sendable {
         /// 주 동작. 바탕 brand
         case primary
         /// 무언가를 잃는 동작. 바탕 backgroundDangerBold
         case destructive
-        /// 실패 자리의 다시 시도와 보조 동작. 시스템 회색 바탕에 text 글자
+        /// 실패 자리의 다시 시도와 보조 동작. 시스템 회색 바탕에 text 글자. 회색 상자 안에서는 상자보다 밝은 바탕
         case neutral
     }
 
     @Environment(\.manyakTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.manyakButtonMaterial) private var material
+    @Environment(\.manyakIsOnNeutralBox) private var isOnNeutralBox
     // 시스템 버튼은 큰 글자에서 글자만 키우고 위아래 여백은 거의 그대로라, 늘어난 비율만큼 위아래 여백을 더합니다.
     // 기본 크기에서는 0입니다. 좌우는 더하지 않습니다(나란한 버튼의 문구가 한 글자씩 줄을 바꿉니다).
     @ScaledMetric(relativeTo: .footnote) private var textScale: CGFloat = 1
@@ -78,12 +80,26 @@ public struct ManyakButton: View {
                     .manyakMinimumTouchTarget()
             }
         )
-        // 시스템 채움 버튼의 비활성 바탕은 반투명이라 유리 시트 위에서는 뒤 화면 색이 비치고 글자가 묻힙니다. 시스템
-        // 버튼 모양은 그대로 두고 활성 모양에 불투명한 backgroundDisabled를 칠하며, 누르기는 아래에서 막습니다.
-        .environment(\.isEnabled, !looksDisabled || paintsDisabled)
-        .tint(paintsDisabled ? theme.colors.backgroundDisabled : tint)
+        .overlay {
+            if raisesOnNeutral {
+                Capsule().strokeBorder(theme.colors.borderInputSubtle, lineWidth: theme.sizes.borderWidth)
+                    .allowsHitTesting(false)
+            }
+        }
+        // 시스템 비활성 바탕은 반투명이라 유리 시트나 하단 유리 막대 위에서는 뒤 화면 색이 비치고 글자가 묻힙니다.
+        // 시스템 채움 버튼의 활성 모양에 불투명한 backgroundDisabled를 칠하며, 누르기는 아래에서 막습니다.
+        .environment(\.isEnabled, true)
+        .tint(looksDisabled ? theme.colors.backgroundDisabled : tint)
+        // 테두리를 바탕과 같은 모양에 맞춥니다.
+        .buttonBorderShape(raisesOnNeutral ? .capsule : .automatic)
         .controlSize(controlSize)
-        .allowsHitTesting(!isInProgress && !paintsDisabled)
+        .allowsHitTesting(!blocksTouches)
+        // 하단 막대처럼 본문이 뒤로 지나가는 자리에서 막은 누름이 뒤 본문으로 새지 않게 받아 버립니다.
+        .overlay {
+            if blocksTouches {
+                Color.clear.contentShape(.rect).onTapGesture {}
+            }
+        }
         // 보이는 바탕은 그대로 두고 VoiceOver에는 비활성과 처리 중을 비활성으로 알립니다.
         .accessibilityRepresentation {
             Button(label, role: buttonRole, action: action)
@@ -114,13 +130,15 @@ public struct ManyakButton: View {
     /// 비활성 모양으로 보이는지입니다. 처리 중에는 비활성이 함께 걸려 있어도 역할 바탕 위 스피너를 보입니다.
     private var looksDisabled: Bool { !isEnabled && !isInProgress }
 
-    /// 채움 버튼이 비활성이라 바탕을 직접 칠하는지입니다. 유리 버튼의 비활성은 시스템 모양 그대로 둡니다.
-    private var paintsDisabled: Bool { looksDisabled && material == .solid }
+    /// 처리 중이거나 칠한 비활성이라 시스템 버튼에 누름을 주지 않는지입니다.
+    private var blocksTouches: Bool { isInProgress || looksDisabled }
+
+    /// 회색 상자 안의 활성 중립 채움 버튼이라 상자보다 밝은 바탕을 칠하는지입니다.
+    private var raisesOnNeutral: Bool { isOnNeutralBox && role == .neutral && material == .solid && !looksDisabled }
 
     private var contentStyle: Color {
-        if !looksDisabled { return theme.colors[keyPath: contentColor] }
         // 칠한 비활성 바탕 위 문구는 흐리되 무슨 버튼인지 읽혀야 하므로 textDisabled(3:1 미만) 대신 textSubtlest입니다.
-        return paintsDisabled ? theme.colors.textSubtlest : theme.colors.textDisabled
+        looksDisabled ? theme.colors.textSubtlest : theme.colors[keyPath: contentColor]
     }
 
     private var isSmall: Bool { controlSize == .small || controlSize == .mini }
@@ -130,9 +148,12 @@ public struct ManyakButton: View {
     @ViewBuilder
     private func styled(_ button: some View) -> some View {
         switch (material, role) {
-        case (.solid, .primary), (.solid, .destructive): button.buttonStyle(.borderedProminent)
-        // 중립 버튼의 `.bordered`는 tint를 옅게 깔아 칠한 비활성 바탕도 비치므로 채움 모양으로 칠합니다.
-        case (.solid, .neutral) where paintsDisabled: button.buttonStyle(.borderedProminent)
+        // 비활성은 재질과 역할에 상관없이 같은 채움 모양입니다. 중립 버튼의 `.bordered`는 tint를 옅게 깔아 칠한 바탕도
+        // 비치고, 유리 버튼은 칠한 바탕을 유리로 덮으므로 채움 모양으로 칠합니다. 채움 주 동작이 켜지고 꺼질 때 버튼을
+        // 새로 만들지 않도록 한 분기에 둡니다.
+        case (.solid, .primary), (.solid, .destructive),
+            (_, _) where looksDisabled || raisesOnNeutral:
+            button.buttonStyle(.borderedProminent)
         case (.solid, .neutral): button.buttonStyle(.bordered)
         case (.glass, .primary), (.glass, .destructive): button.buttonStyle(.glassProminent)
         case (.glass, .neutral): button.buttonStyle(.glass)
@@ -145,6 +166,7 @@ public struct ManyakButton: View {
         case .destructive: theme.colors.backgroundDangerBold
         // 시스템 `.bordered`는 바탕을 tint의 옅은 색으로 칠하므로 글자색을 주면 회색 바탕이 됩니다.
         // 유리 중립 버튼은 색을 입히지 않은 맑은 유리입니다.
+        case .neutral where raisesOnNeutral: theme.colors.backgroundOnNeutral
         case .neutral: material == .glass ? nil : theme.colors.text
         }
     }
@@ -214,7 +236,8 @@ public struct ManyakInsetButton: View {
     }
 
     private var foreground: Color {
-        guard isEnabled else { return theme.colors.textDisabled }
+        // 채움 버튼의 비활성과 같은 문구 색입니다.
+        guard isEnabled else { return theme.colors.textSubtlest }
         return switch role {
         case .primary: theme.colors.textInverse
         case .neutral: theme.colors.text
@@ -338,4 +361,17 @@ public struct ManyakCardMoreIcon: View {
             .resizable()
             .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLargeStrong)
     }
+}
+
+extension View {
+    /// 회색 상자(backgroundNeutral, surfaceGroupedRow) 안의 내용에 붙입니다. 안의 중립 `ManyakButton`이 상자와 같은 회색
+    /// 대신 상자보다 밝은 backgroundOnNeutral 바탕과 borderInputSubtle 테두리로 그려져 상자와 구분됩니다.
+    /// `ManyakInsetButton`의 보조 동작과 같은 색 규칙입니다.
+    public func manyakOnNeutralBox() -> some View {
+        environment(\.manyakIsOnNeutralBox, true)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var manyakIsOnNeutralBox = false
 }

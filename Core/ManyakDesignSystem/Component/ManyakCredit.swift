@@ -93,7 +93,7 @@ public struct ManyakCreditBalanceCard: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(theme.spacing.gutter)
-        .background(theme.colors.backgroundNeutral, in: theme.shapes.card)
+        .background(theme.colors.surfaceGroupedRow, in: theme.shapes.groupedRow)
         .accessibilityElement(children: .combine)
     }
 }
