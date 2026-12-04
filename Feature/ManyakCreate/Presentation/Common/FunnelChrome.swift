@@ -215,39 +215,6 @@ struct KeywordChip: View {
     }
 }
 
-/// "키워드 추가", "인물 추가" 버튼입니다. 키워드 칩과 같은 캡슐에 채움과 `+` 아이콘을 둡니다.
-struct KeywordAddButton: View {
-    @Environment(\.manyakTheme) private var theme
-
-    let label: String
-    let isEnabled: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: theme.spacing.inline) {
-                Image(ManyakIcon.add)
-                    .resizable()
-                    .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
-                Text(label)
-                    .manyakTextStyle(theme.typography.bodyMedium)
-                    .lineLimit(1)
-            }
-            .foregroundStyle(isEnabled ? theme.colors.text : theme.colors.textDisabled)
-            .padding(.horizontal, theme.spacing.controlHorizontal)
-            .padding(.vertical, theme.spacing.controlVertical)
-            .frame(minHeight: theme.sizes.input)
-            .background(theme.colors.backgroundNeutral, in: theme.shapes.pill)
-            .overlay {
-                theme.shapes.pill.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth)
-            }
-            .contentShape(theme.shapes.pill)
-        }
-        .buttonStyle(.manyakPressable(theme.shapes.pill))
-        .disabled(!isEnabled)
-    }
-}
-
 /// 입력 묶음 제목입니다. 필수면 뒤에 위험색 `*`를 붙입니다.
 struct KeywordSectionLabel: View {
     @Environment(\.manyakTheme) private var theme

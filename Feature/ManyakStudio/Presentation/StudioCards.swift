@@ -180,13 +180,12 @@ struct StudioCompletionCard: View {
 
     private func row(title: String, description: String, completing: Bool) -> some View {
         StudioCardRow {
-            ManyakStoryCoverPlaceholder()
-                .overlay(alignment: .bottom) {
-                    if completing {
-                        ManyakProgressView(controlSize: .small)
-                            .padding(.bottom, theme.spacing.gutter)
-                    }
-                }
+            if completing {
+                StoryCompletingStage()
+                    .background(theme.colors.backgroundNeutral)
+            } else {
+                ManyakStoryCoverPlaceholder()
+            }
         } top: {
             Text(title)
                 .manyakTextStyle(theme.typography.bodyLargeStrong)

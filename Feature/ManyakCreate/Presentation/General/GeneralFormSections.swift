@@ -157,8 +157,8 @@ struct GeneralSupportingSection: View {
                     fields(character, index: index)
                 }
             }
-            KeywordAddButton(
-                label: CreateText.text("create_add_character"),
+            ManyakAddButton(
+                CreateText.text("create_add_character"),
                 isEnabled: context.isEnabled && form.supporting.count < GeneralStoryForm.supportingMax
             ) { context.send(.addSupporting) }
             .frame(maxWidth: .infinity)
@@ -288,8 +288,8 @@ struct GeneralStartSection: View {
                     endingFields(ending, startId: start.id)
                 }
             }
-            KeywordAddButton(
-                label: CreateText.text("general_add_ending"),
+            ManyakAddButton(
+                CreateText.text("general_add_ending"),
                 isEnabled: context.isEnabled && start.endings.count < GeneralStoryForm.endingMax
             ) { context.send(.addEnding(startId: start.id)) }
             .frame(maxWidth: .infinity)
@@ -348,8 +348,8 @@ private struct GeneralStartChips: View {
                 ForEach(Array(state.form.startSettings.enumerated()), id: \.element.id) { index, start in
                     chip(start, index: index, isSelected: start.id == state.selectedStart?.id)
                 }
-                KeywordAddButton(
-                    label: CreateText.text("general_add"),
+                ManyakAddButton(
+                    CreateText.text("general_add"),
                     isEnabled: context.isEnabled && state.form.startSettings.count < GeneralStoryForm.startMax
                 ) { context.send(.addStart) }
             }
@@ -425,8 +425,8 @@ struct GeneralEventsSection: View {
                     fields(event)
                 }
             }
-            KeywordAddButton(
-                label: CreateText.text("general_add_event"),
+            ManyakAddButton(
+                CreateText.text("general_add_event"),
                 isEnabled: context.isEnabled && events.count < GeneralStoryForm.eventMax
             ) { context.send(.addEvent) }
             .frame(maxWidth: .infinity)

@@ -9,7 +9,7 @@ struct MascotTalkTests {
         let first = MascotTalk.pose(at: 0)
         #expect(first.x == MascotTalk.home.x)
         #expect(first.y == MascotTalk.home.y)
-        #expect(first.rotationDegrees == 0)
+        #expect(first.rotation == 0)
         #expect(first.eyes == .round)
         #expect(MascotTalk.pose(at: MascotTalk.cycleMillis) == first)
         #expect(MascotTalk.pose(at: 2_700) == MascotTalk.pose(at: 2_700 + MascotTalk.cycleMillis * 3))
@@ -20,7 +20,7 @@ struct MascotTalkTests {
         let poses = stride(from: 0, to: MascotTalk.cycleMillis, by: 10).map(MascotTalk.pose(at:))
         let lowest = MascotTalk.home.y - MascotTalk.hop
         #expect(poses.allSatisfy { $0.y >= lowest - 1e-9 && $0.y <= MascotTalk.home.y + 1e-9 })
-        #expect(poses.allSatisfy { abs($0.rotationDegrees) <= 3 + 1e-9 })
+        #expect(poses.allSatisfy { abs($0.rotation) <= 3 + 1e-9 })
         #expect(MascotTalk.pose(at: 1_800 + 900 + 100).eyes == .smile)
         #expect(MascotTalk.pose(at: 1_800 + 100).look == .zero)
     }

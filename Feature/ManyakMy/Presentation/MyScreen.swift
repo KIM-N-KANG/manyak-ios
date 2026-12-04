@@ -97,7 +97,6 @@ public struct MyScreen: View {
 /// 이프 카드와 메뉴는 묶음 행입니다.
 struct MyContent: View {
     @Environment(\.manyakTheme) private var theme
-    @State private var isThemeMenuPresented = Self.debugOpensThemeMenu
 
     let state: MyState
     let hasNewNotice: Bool
@@ -141,7 +140,9 @@ struct MyContent: View {
                 ManyakGroupedSection(MyText.sectionEvent) {
                     MyInviteMenuRow(inviteReward: state.inputs.inviteReward, layout: .listRow) { onNavigate(.invite) }
                 }
-                ManyakGroupedSection(MyText.sectionDisplay, row: themeRow)
+                ManyakGroupedSection(MyText.sectionDisplay) {
+                    themeRow
+                }
                 ManyakGroupedSection(MyText.sectionNotification) {
                     MyMenuRow(MyText.notificationSettings, icon: .bell) { onNavigate(.notificationSettings) }
                     MyMenuRow(
@@ -187,32 +188,24 @@ struct MyContent: View {
         .contentMargins(.top, 0, for: .scrollContent)
     }
 
-    /// 화면 누르기 도구 없이 테마 드롭다운을 확인하도록 Debug 빌드에서만 `-myOpenThemeMenu YES`로 처음부터 엽니다.
-    private static var debugOpensThemeMenu: Bool {
-        #if DEBUG
-            UserDefaults.standard.bool(forKey: "myOpenThemeMenu")
-        #else
-            false
-        #endif
-    }
-
-    /// 행을 누르면 행 바로 아래로 세 값의 드롭다운이 내려오고 지금 값에 체크가 붙습니다. 행은 그대로 보입니다.
+    /// 행을 누르면 세 값의 시스템 메뉴가 열리고 지금 값에 체크가 붙습니다.
     private var themeRow: some View {
-        MyMenuRow(
+        ManyakMenuPicker(
             MyText.theme,
-            icon: themeIcon,
-            trailingText: MyText.themeMode(state.themeMode),
-            trailing: .expand
-        ) {
-            isThemeMenuPresented = true
-        }
-        .manyakDropdown(
-            isPresented: $isThemeMenuPresented,
-            title: MyText.theme,
             choices: ThemeMode.allCases.map { ManyakChoice($0, label: MyText.themeMode($0)) },
             selection: state.themeMode,
             onSelect: onSelectTheme
-        )
+        ) {
+            MyMenuRow(
+                MyText.theme,
+                icon: themeIcon,
+                trailingText: MyText.themeMode(state.themeMode),
+                trailing: .expand
+            )
+        }
+        // 다른 행처럼 행 여백까지 누르는 영역으로 받고 누르는 동안 행 바탕에 눌림을 덮습니다.
+        .menuStyle(.button)
+        .buttonStyle(.manyakPressable(Rectangle()))
     }
 }
 
@@ -230,7 +223,7 @@ struct MyMenuRow: View {
     enum Trailing {
         /// 다른 화면으로 가는 꺾쇠입니다. 누를 수 있는 행에만 보입니다.
         case chevron
-        /// 행 아래에 드롭다운을 내리는 위아래 꺾쇠입니다.
+        /// 시스템 메뉴로 값을 고르는 위아래 꺾쇠입니다.
         case expand
         case none
     }
