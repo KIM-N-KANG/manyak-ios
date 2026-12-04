@@ -103,6 +103,11 @@ public struct ManyakColors: Sendable {
     public let tourScrim: Color
     /// 기능 카드 아래의 옅은 그림자입니다. 다크에서는 바탕이 어두워 더 진하게 둡니다.
     public let featureCardShadow: Color
+    /// 제작 방식 그림에서 회색 판 위로 뜬 앱 시트의 그림자와 가장자리 선, 손가락 표시의 그림자입니다. 웹, Android와 같은
+    /// 검은색 투명도입니다.
+    public let methodArtShadow: Color
+    public let methodArtEdge: Color
+    public let methodArtTouchShadow: Color
     public let backgroundBrandBold: Color
     public let backgroundBrandBoldPressed: Color
     public let backgroundBrandSubtle: Color
@@ -168,6 +173,9 @@ extension ManyakColors {
         textOnImageLight: .token(Palette.black, Palette.black),
         tourScrim: .token(Palette.black, Palette.black, lightAlpha: 0.5, darkAlpha: 0.5),
         featureCardShadow: .token(Palette.black, Palette.black, lightAlpha: 0.12, darkAlpha: 0.3),
+        methodArtShadow: .token(Palette.black, Palette.black, lightAlpha: 0.08, darkAlpha: 0.08),
+        methodArtEdge: .token(Palette.black, Palette.black, lightAlpha: 0.04, darkAlpha: 0.04),
+        methodArtTouchShadow: .token(Palette.black, Palette.black, lightAlpha: 0.12, darkAlpha: 0.12),
         backgroundBrandBold: .token(Palette.green800, Palette.green800),
         backgroundBrandBoldPressed: .token(Palette.green900, Palette.green900),
         backgroundBrandSubtle: .token(Palette.green50, Palette.green950),

@@ -47,6 +47,7 @@
         case studio
         case keyword
         case general
+        case createMethod
         case creditCharge
         case home
         case onboarding
@@ -95,6 +96,11 @@
             case .keyword: KeywordPreview()
             // 상태는 `-generalScenario`로 고릅니다.
             case .general: GeneralCreatePreview()
+            // 제작 방식 선택의 움직이는 장면을 봅니다. 고르면 아무 데도 가지 않습니다.
+            case .createMethod:
+                NavigationStack {
+                    CreateMethodScreen(analytics: PreviewAnalytics(), onSelectSimple: {}, onSelectGeneral: {})
+                }
             // 상태는 `-creditChargeScenario`로 고릅니다.
             case .creditCharge: CreditChargePreview()
             // 아래 넷은 응답을 `-previewLoadDelay`만큼 늦춰 로딩 골격과 내용으로 바뀌는 순간을 봅니다.
