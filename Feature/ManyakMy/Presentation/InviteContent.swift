@@ -20,7 +20,7 @@ struct InviteContent: View {
         ManyakFormScrollView {
             VStack(alignment: .leading, spacing: theme.spacing.block) {
                 headline
-                myCode
+                myCode.manyakOnNeutralBox()
                 redeem
                 guide
             }
