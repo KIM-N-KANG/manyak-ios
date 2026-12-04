@@ -216,12 +216,12 @@ private enum PersonaOption {
     case delete
 }
 
-/// 마지막 행이나 빈 안내 아래 가운데의 "페르소나 추가" 보조 버튼입니다.
+/// 마지막 행이나 빈 안내 아래 가운데의 "페르소나 추가" 보조 버튼입니다. 스토리 제작의 키워드 추가와 같은 버튼입니다.
 private struct PersonaAddButton: View {
     let action: () -> Void
 
     var body: some View {
-        ManyakButton(MyText.personaAdd, icon: .add, role: .neutral, controlSize: .regular, action: action)
+        ManyakAddButton(MyText.personaAdd, action: action)
             .frame(maxWidth: .infinity)
     }
 }

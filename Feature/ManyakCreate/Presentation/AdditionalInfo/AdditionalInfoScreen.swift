@@ -170,7 +170,7 @@ public struct AdditionalInfoScreen: View {
                     .manyakFormRevealTarget(input.id)
                     .transition(.opacity)
             }
-            KeywordAddButton(label: CreateText.text("create_add_info"), isEnabled: state.canAddInput) {
+            ManyakAddButton(CreateText.text("create_add_info"), isEnabled: state.canAddInput) {
                 store.send(.addInput)
             }
             .frame(maxWidth: .infinity)

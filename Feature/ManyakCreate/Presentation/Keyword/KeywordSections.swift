@@ -294,7 +294,7 @@ struct KeywordCharacterForm: View {
                         onIntent(.toggleCustom(target, index: index))
                     }
                 }
-                KeywordAddButton(label: CreateText.text("create_add_keyword"), isEnabled: !atCap, action: onAddKeyword)
+                ManyakAddButton(CreateText.text("create_add_keyword"), isEnabled: !atCap, action: onAddKeyword)
             }
         }
     }
@@ -367,8 +367,8 @@ struct SupportingCharacterList: View {
                     .padding(.top, theme.spacing.gutter)
                     .padding(.horizontal, theme.spacing.gutter)
             }
-            KeywordAddButton(
-                label: CreateText.text("create_add_character"),
+            ManyakAddButton(
+                CreateText.text("create_add_character"),
                 isEnabled: state.supporting.count < KeywordState.supportingMax
             ) { onIntent(.addSupporting) }
             .frame(maxWidth: .infinity)
