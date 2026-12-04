@@ -25,6 +25,7 @@ struct FunnelBarCapsule<Content: View>: View {
             }
             .buttonStyle(.plain)
             .glassEffect(.regular.interactive(), in: theme.shapes.pill)
+            .manyakMinimumTouchTarget()
         } else {
             surface
                 .glassEffect(.regular, in: theme.shapes.pill)

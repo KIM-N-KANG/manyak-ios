@@ -146,17 +146,17 @@ struct SimpleArtTimeline: Sendable {
     /// 동작 줄이기에서 멈추는 장면입니다. 첫 스토리라인을 다 쓴 스토리라인 단계입니다.
     private(set) var stillMillis = 0.0
 
-    init(picks: [Int], chipCount: Int, tabCount: Int, wordCounts: [Int]) {
+    init(picks: [Int], chipCount: Int, tabCount: Int) {
         chipOn = Array(repeating: ArtTrack(0), count: chipCount)
         chipScale = Array(repeating: ArtTrack(1), count: chipCount)
         tabOn = (0..<tabCount).map { ArtTrack($0 == 0 ? 1 : 0) }
-        var time = pickKeywords(picks, wordCounts: wordCounts, from: 0)
+        var time = pickKeywords(picks, from: 0)
         stillMillis = time - 100
         time = switchStoryline(from: time)
         loopMillis = rest(from: time)
     }
 
-    private mutating func pickKeywords(_ picks: [Int], wordCounts: [Int], from start: Double) -> Double {
+    private mutating func pickKeywords(_ picks: [Int], from start: Double) -> Double {
         var time = start
         if let first = picks.first { moves.append(TouchMove(start: time, target: .chip(first), millis: 0)) }
         touchAlpha.go(1, at: time, millis: 300, .easeOut)

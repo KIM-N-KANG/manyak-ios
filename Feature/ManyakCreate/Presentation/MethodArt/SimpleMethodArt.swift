@@ -17,8 +17,7 @@ struct SimpleMethodArt: View {
         timeline = SimpleArtTimeline(
             picks: picked.compactMap(genres.firstIndex(of:)),
             chipCount: genres.count,
-            tabCount: tabs.count,
-            wordCounts: storylines.map { $0.split(separator: " ").count }
+            tabCount: tabs.count
         )
     }
 

@@ -204,6 +204,9 @@ struct MyContent: View {
                 trailing: .expand
             )
         }
+        // 다른 행처럼 행 여백까지 누르는 영역으로 받고 누르는 동안 행 바탕에 눌림을 덮습니다.
+        .menuStyle(.button)
+        .buttonStyle(.manyakPressable(Rectangle()))
     }
 }
 

@@ -144,6 +144,7 @@ public struct ManyakSelectField<Value: Hashable>: View {
             .manyakInputSurface(theme.shapes.pill, hasError: hasError)
             .contentShape(theme.shapes.pill)
         }
+        .manyakMinimumTouchTarget()
         .disabled(!isEnabled)
     }
 

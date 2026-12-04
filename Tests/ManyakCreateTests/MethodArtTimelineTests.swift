@@ -4,7 +4,7 @@ import Testing
 @testable import ManyakCreate
 
 struct MethodArtTimelineTests {
-    private let simple = SimpleArtTimeline(picks: [0, 2, 5], chipCount: 6, tabCount: 3, wordCounts: [11, 12])
+    private let simple = SimpleArtTimeline(picks: [0, 2, 5], chipCount: 6, tabCount: 3)
 
     @Test("간편 제작 한 바퀴는 Android 박자를 이은 10,820ms다") func simpleLoop() {
         #expect(simple.loopMillis == 10_820)
