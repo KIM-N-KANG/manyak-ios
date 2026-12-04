@@ -150,7 +150,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "010-8126-6089"
+            "value": "0507-1356-6089"
           }
         }
       }
@@ -514,6 +514,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "누적 턴 수 %@"
+          }
+        }
+      }
+    },
+    "options_group_manage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리"
           }
         }
       }

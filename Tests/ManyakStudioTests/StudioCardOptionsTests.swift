@@ -47,6 +47,8 @@ struct StudioCardOptionsTests {
         #expect(events("client_storyList_storyOptions_opened").map(\.properties) == [["story_id": .string("s1")]])
         #expect(card.options == [.edit, .delete])
         #expect(card.label(for: .delete) == StudioText.delete)
+        // 수정하기와 삭제하기는 한 묶음입니다.
+        #expect(card.sheetOptions(isDeleting: false).map(\.group.title) == ["관리", "관리"])
     }
 
     @Test("만들던 스토리와 제출본의 옵션 열기는 스토리 옵션 열림을 기록하지 않는다")

@@ -40,7 +40,8 @@ public enum StudioCard: Equatable, Sendable, Identifiable {
         return false
     }
 
-    /// 카드 종류와 상태별 항목입니다. 수정하기, 삭제 순이고 삭제는 맨 아래입니다. 모두 내 카드라 신고하기를 두지 않습니다.
+    /// 카드 종류와 상태별 항목입니다. 수정하기, 삭제 순으로 "관리" 한 묶음에 두고 삭제는 맨 아래입니다. 모두 내 카드라
+    /// 신고하기를 두지 않습니다.
     var options: [StudioCardOption] {
         switch self {
         case .draft: [.delete]
@@ -63,9 +64,9 @@ public enum StudioCard: Equatable, Sendable, Identifiable {
                 option,
                 label: label(for: option),
                 icon: option.icon,
+                group: .manage,
                 isDestructive: option == .delete,
-                isDisabled: option == .delete && isDeleting,
-                group: option == .edit ? .standard : .caution
+                isDisabled: option == .delete && isDeleting
             )
         }
     }

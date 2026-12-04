@@ -105,6 +105,8 @@ enum ChatText {
         String(localized: "chat_room_menu_credit_history_refreshing", bundle: .module)
     }
     static var newChat: String { String(localized: "chat_room_new_chat", bundle: .module) }
+    /// 채팅 메뉴와 채팅 카드 옵션 시트에서 새 채팅, 공유를 담는 묶음의 제목입니다.
+    static var optionsGroupChat: String { String(localized: "chat_options_group_chat", bundle: .module) }
     static var newChatFailed: String { String(localized: "chat_room_new_chat_failed", bundle: .module) }
     static var share: String { String(localized: "chat_room_share", bundle: .module) }
     static var shareFailed: String { String(localized: "chat_room_share_failed", bundle: .module) }

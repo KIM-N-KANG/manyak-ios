@@ -25,26 +25,42 @@ enum ChatMenuItem: Hashable {
         }
     }
 
-    /// 새 채팅과 공유, 신고와 삭제 두 상자 순입니다. 요청 중인 항목은 진행 표시 대신 비활성으로 둡니다.
+    /// "채팅" 묶음(새 채팅, 공유)과 "관리" 묶음(신고, 삭제) 순입니다. 요청 중인 항목은 진행 표시 대신 비활성으로 둡니다.
     ///
     /// - Parameters:
     ///   - hasStory: 참조 스토리가 있을 때만 새 채팅과 신고를 둡니다.
     ///   - isForking: 포크한 방이 쌓이는 중에는 방을 바꾸는 새 채팅과 삭제를 막습니다.
     static func options(hasStory: Bool, menu: ChatMenuState, isForking: Bool) -> [ManyakOption<ChatMenuItem>] {
         let changesRoom = menu.isStartingNewChat || isForking
+        let chat = ManyakOptionGroup(ChatText.optionsGroupChat)
         var options: [ManyakOption<ChatMenuItem>] = []
         if hasStory {
-            options.append(ManyakOption(.newChat, label: ChatText.newChat, icon: .commentPlus, isDisabled: changesRoom))
-        }
-        options.append(ManyakOption(.share, label: ChatText.share, icon: .share, isDisabled: menu.isSharing))
-        if hasStory {
-            // 신고는 삭제와 같이 다른 사람에게 알리거나 되돌리기 어려운 동작이라 삭제와 한 상자에 둡니다.
             options.append(
-                ManyakOption(.report, label: StoryReportLabels.action, icon: .alertTriangle, group: .caution)
+                ManyakOption(
+                    .newChat,
+                    label: ChatText.newChat,
+                    icon: .commentPlus,
+                    group: chat,
+                    isDisabled: changesRoom
+                )
             )
         }
         options.append(
-            ManyakOption(.delete, label: ChatText.delete, icon: .delete, isDestructive: true, isDisabled: changesRoom)
+            ManyakOption(.share, label: ChatText.share, icon: .share, group: chat, isDisabled: menu.isSharing)
+        )
+        if hasStory {
+            // 신고는 삭제와 같이 다른 사람에게 알리거나 되돌리기 어려운 동작이라 삭제와 한 묶음에 둡니다.
+            options.append(ManyakOption(.report, label: StoryReportLabels.action, icon: .alertTriangle, group: .manage))
+        }
+        options.append(
+            ManyakOption(
+                .delete,
+                label: ChatText.delete,
+                icon: .delete,
+                group: .manage,
+                isDestructive: true,
+                isDisabled: changesRoom
+            )
         )
         return options
     }
@@ -52,22 +68,19 @@ enum ChatMenuItem: Hashable {
 
 /// 채팅 메뉴 시트 머리의 잔액 카드입니다. 내역과 충전 버튼을 두고 접근성 크기에서는 버튼을 잔액 아래로 내립니다.
 struct ChatMenuCreditCard: View {
-    @Environment(\.manyakTheme) private var theme
-
     /// 모르면 숫자 자리에 자리표시를 둡니다. 0으로 바꿔 보이지 않습니다.
     let balance: Int?
     let onChoose: (ChatMenuItem) -> Void
 
     var body: some View {
-        // 상자 안 버튼이라 상자보다 밝은 보조 버튼과 주 동작을 작은 캡슐로 둡니다.
+        // 상자 안 버튼이라 상자보다 밝은 보조 버튼과 주 동작을 작은 캡슐로 둡니다. 상자는 옵션 시트의 묶음 목록이 마이 탭의
+        // 잔액 상자와 같은 묶음 행으로 그립니다.
         ManyakCreditSummary(balance: balance) {
             ManyakInsetButton(ChatText.creditHistoryButton, role: .neutral) { onChoose(.history) }
                 .accessibilityLabel(ChatText.creditHistory)
             ManyakInsetButton(ChatText.creditChargeButton) { onChoose(.charge) }
                 .accessibilityLabel(ChatText.creditCharge)
         }
-        // 아래 항목 묶음 상자와 같은 바탕과 모서리로 둡니다.
-        .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.control)
     }
 }
 

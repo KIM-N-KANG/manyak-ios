@@ -4,11 +4,11 @@ import Testing
 
 @Suite("옵션 시트 묶음 상자")
 struct ManyakOptionGroupTests {
-    @Test("묶음을 주지 않으면 파괴 항목은 caution, 나머지는 standard다")
-    func defaultGroup() {
-        #expect(ManyakOption(1, label: "수정", icon: .edit).group == .standard)
-        #expect(ManyakOption(2, label: "삭제", icon: .delete, isDestructive: true).group == .caution)
-        #expect(ManyakOption(3, label: "신고", icon: .alertTriangle, group: .caution).group == .caution)
+    @Test("같이 쓰는 관리 묶음의 제목은 관리이고 제목이 같은 묶음은 같은 묶음이다")
+    func manageGroup() {
+        #expect(ManyakOptionGroup.manage.title == "관리")
+        #expect(ManyakOptionGroup("관리") == .manage)
+        #expect(ManyakOptionGroup("채팅") != .manage)
     }
 
     @Test(
