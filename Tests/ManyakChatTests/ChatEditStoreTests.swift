@@ -155,6 +155,53 @@ struct ChatEditStoreTests {
         #expect(effects.received.isEmpty)
     }
 
+    // MARK: 아래 입력 영역
+
+    @Test("편집기를 열면 입력 영역을 숨기고 취소하면 다시 보인다")
+    func composerReturnsOnCancel() async {
+        let (store, _) = await opened()
+        #expect(!store.state.isEditorOpen)
+        store.send(.turn(.edit(turnId: 2)))
+        #expect(await waitUntil { store.state.isEditorOpen })
+        store.send(.turn(.cancelEdit))
+        #expect(await waitUntil { !store.state.isEditorOpen })
+    }
+
+    @Test("고친 입력을 보내면 응답을 만드는 동안과 끝난 뒤 모두 입력 영역이 보인다")
+    func composerReturnsWhileAndAfterEditStream() async {
+        let (store, _) = await opened()
+        await submit(store)
+        // 확인 창이 떠 있는 동안은 아직 고치는 중입니다.
+        #expect(store.state.isEditorOpen)
+        store.send(.turn(.confirm(.edit(turnId: 1, userInput: "고친 입력", laterTurnCount: 2))))
+        #expect(await waitUntil { streams.calls.waitingCount == 1 && store.state.isGenerating })
+        #expect(!store.state.isEditorOpen)
+        await streams.emit(.started(generationId: "g"))
+        await streams.emit(.token("새로 쓰던"))
+        await store.awaitDispatchedEvents()
+        #expect(!store.state.isEditorOpen)
+        streams.calls.resolve(.success(.completed))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [edited(4)])))
+        #expect(await waitUntil { !store.state.isGenerating })
+        #expect(!store.state.isEditorOpen)
+    }
+
+    @Test("수정 응답이 실패하면 편집기가 고치던 입력으로 돌아와 입력 영역은 다시 숨는다")
+    func editorReturnsOnFailure() async {
+        let (store, effects) = await opened()
+        await confirmEdit(store)
+        #expect(!store.state.isEditorOpen)
+        streams.calls.resolve(.success(.failed))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(Self.threeTurns))
+        #expect(await waitUntil { effects.received == [.streamFailed] })
+        await store.awaitDispatchedEvents()
+        #expect(store.state.isEditorOpen)
+        store.send(.turn(.cancelEdit))
+        #expect(await waitUntil { !store.state.isEditorOpen })
+    }
+
     @Test("명시적 실패는 숨긴 턴과 고치던 입력을 되살리고 실패를 알린다")
     func failureRestoresEditor() async {
         let (store, effects) = await opened()

@@ -97,7 +97,7 @@ public struct ChatRoomScreen: View {
                 if !isRoom { (isEditing, isEditorFocused, hasEditedComposer) = (false, false, false) }
             }
             // 고치는 동안 입력 영역이 초점을 알리지 못한 채 사라집니다.
-            .onChange(of: state.editing != nil) { _, isEditingTurn in
+            .onChange(of: state.isEditorOpen) { _, isEditingTurn in
                 if isEditingTurn { isEditing = false }
             }
             .onAppear { store.send(.appeared) }
@@ -424,10 +424,10 @@ public struct ChatRoomScreen: View {
             // 모드 바꾸기처럼 입력 영역 밖에서 바뀐 입력도 사용자가 바꾼 것입니다.
             .onChange(of: state.composer) { hasEditedComposer = true }
             .safeAreaBar(edge: .bottom, spacing: 0) {
-                // 보낸 입력을 고치는 동안은 편집기가 입력을 받으므로 아래 입력 영역을 내려 숨기고, 끝내면 다시 올립니다.
+                // 보낸 입력을 고치는 동안은 편집기가 입력을 받으므로 아래 입력 영역을 내려 숨기고, 취소하거나 보내면 다시 올립니다.
                 // 입력 영역의 글은 Store가 가지고 있어 다시 나타나도 그대로입니다.
                 VStack(spacing: 0) {
-                    if state.editing == nil {
+                    if !state.isEditorOpen {
                         ChatComposer(
                             draft: state.composer,
                             isLocked: state.isGenerating,
@@ -458,7 +458,7 @@ public struct ChatRoomScreen: View {
                         )
                     }
                 }
-                .animation(composerMotion(isShowing: state.editing == nil), value: state.editing == nil)
+                .animation(composerMotion(isShowing: !state.isEditorOpen), value: state.isEditorOpen)
             }
             // 불러온 대화와 입력 영역은 진행 표시가 다 사라진 뒤 함께 나타납니다.
             .transition(
