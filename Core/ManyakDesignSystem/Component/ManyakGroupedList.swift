@@ -23,12 +23,14 @@ extension View {
 
 private struct GroupedList: ViewModifier {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.manyakIsSheetContent) private var isSheetContent
 
     func body(content: Content) -> some View {
         content
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .background(theme.colors.surfaceGrouped)
+            // 시트 안에서는 묶음 바탕을 칠하지 않고 시스템 시트 바탕을 그대로 둡니다.
+            .background(isSheetContent ? Color.clear : theme.colors.surfaceGrouped)
     }
 }
 
@@ -51,43 +53,126 @@ private struct GroupedRow: ViewModifier {
 
 private struct GroupedBareRow: ViewModifier {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.manyakIsSheetContent) private var isSheetContent
 
     func body(content: Content) -> some View {
         content
             .listRowInsets(EdgeInsets())
-            .listRowBackground(theme.colors.surfaceGrouped)
+            .listRowBackground(isSheetContent ? Color.clear : theme.colors.surfaceGrouped)
             .listRowSeparator(.hidden)
     }
 }
 
-/// 시트처럼 떠 있는 표면 위에서 행을 둥근 상자 하나로 묶습니다. 마이 탭 묶음 목록의 상자와 같은 모양을 목록 밖에서 씁니다.
-///
-/// 행은 `content`에 차례로 두고 상자가 행 사이에 구분선을 넣습니다. 행 버튼은 `.buttonStyle(.manyakPressable(Rectangle()))`로
-/// 누르면 상자 모서리 안에서 그 행만 어두워집니다. 성격이 다른 행(일반 동작과 신고, 삭제)은 상자를 나눠 `spacing`을 둡니다.
-public struct ManyakGroupedBox<Content: View>: View {
+/// 묶음 목록의 묶음 하나입니다. 위에 묶음 제목을 두고 행마다 묶음 행 바탕(`manyakGroupedRow()`)을 붙입니다.
+/// 마이 탭과 옵션 시트가 같은 묶음을 씁니다.
+public struct ManyakGroupedSection<Rows: View>: View {
     @Environment(\.manyakTheme) private var theme
 
-    private let content: Content
+    private let title: String?
+    private let rows: Rows
+    private let isSingleRow: Bool
 
-    public init(@ViewBuilder content: () -> Content) {
-        self.content = content()
+    /// - Parameter title: 묶음 제목입니다. `nil`이면 제목 없이 상자만 둡니다(예: 잔액 상자).
+    public init(_ title: String?, @ViewBuilder rows: () -> Rows) {
+        self.title = title
+        self.rows = rows()
+        isSingleRow = false
+    }
+
+    /// 행 하나의 묶음입니다. 행에 바로 붙여 행 안 드롭다운이 행 바탕 상자 아래에 판을 붙이게 합니다.
+    /// `ForEach(subviews:)`로 꺼낸 행에는 그 뒤에 붙인 환경 값이 행 안쪽까지 내려가지 않습니다.
+    public init(_ title: String?, row: Rows) {
+        self.title = title
+        self.rows = row
+        isSingleRow = true
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            Group(subviews: content) { rows in
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    if index > 0 {
-                        // border는 다크에서 상자 바탕과 같은 색이라 보이지 않아 입력창의 옅은 경계 색을 씁니다.
-                        theme.colors.borderInputSubtle
-                            .frame(height: theme.sizes.borderWidth)
-                            .padding(.leading, theme.spacing.gutter)
-                    }
-                    row
+        Section {
+            if isSingleRow {
+                rows.manyakGroupedRow()
+            } else {
+                // 행마다 붙여야 누른 행만 어두워집니다.
+                ForEach(subviews: rows) { row in
+                    row.manyakGroupedRow()
                 }
             }
+        } header: {
+            if let title {
+                ManyakGroupedSectionHeader(title)
+            }
         }
-        .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.control)
-        .clipShape(theme.shapes.control)
+    }
+}
+
+/// 묶음 목록의 묶음 제목입니다. 묶음 상자 없이 제목만 필요한 묶음(예: 입력칸)의 `Section` 머리글에 씁니다.
+public struct ManyakGroupedSectionHeader: View {
+    @Environment(\.manyakTheme) private var theme
+
+    private let title: String
+
+    public init(_ title: String) {
+        self.title = title
+    }
+
+    public var body: some View {
+        Text(title)
+            .manyakTextStyle(theme.typography.labelLarge)
+            .foregroundStyle(theme.colors.textSubtle)
+            .textCase(nil)
+    }
+}
+
+/// 묶음 목록의 동작 행입니다. 왼쪽 아이콘과 라벨이고 둘 다 같은 글자색입니다. 여백과 높이는 시스템 목록이 줍니다.
+///
+/// 마이 메뉴 행과 같은 아이콘 크기, 간격, 글자 스타일이고 구분선은 라벨 시작에서 시작합니다. 파괴 동작은 textDanger,
+/// 비활성 행은 textDisabled로 그리고 누를 수 없습니다.
+public struct ManyakGroupedActionRow: View {
+    public enum Tone: Sendable {
+        case standard
+        case danger
+    }
+
+    @Environment(\.manyakTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+
+    private let label: String
+    private let icon: ManyakIcon
+    private let tone: Tone
+    private let action: () -> Void
+
+    public init(_ label: String, icon: ManyakIcon, tone: Tone = .standard, action: @escaping () -> Void) {
+        self.label = label
+        self.icon = icon
+        self.tone = tone
+        self.action = action
+    }
+
+    private var color: Color {
+        guard isEnabled else { return theme.colors.textDisabled }
+        return switch tone {
+        case .standard: theme.colors.text
+        case .danger: theme.colors.textDanger
+        }
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            HStack(spacing: theme.spacing.component) {
+                Image(icon)
+                    .resizable()
+                    .renderingMode(.template)
+                    .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
+                Text(label)
+                    .manyakTextStyle(theme.typography.bodyLarge)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // 구분선이 아이콘 아래가 아니라 라벨 시작에서 시작하게 합니다.
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            }
+            .foregroundStyle(color)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.manyakPressable(Rectangle()))
     }
 }

@@ -251,6 +251,8 @@ struct StoryDetailStoreTests {
     func optionsForOwnerOnly() async {
         #expect(StoryDetailOptions.options(isOwner: true).map(\.id) == [.edit, .delete])
         #expect(StoryDetailOptions.options(isOwner: false).map(\.id) == [.report])
+        // 수정하기와 삭제하기는 한 묶음입니다.
+        #expect(StoryDetailOptions.options(isOwner: true).map(\.group.title) == ["관리", "관리"])
 
         let (store, effects) = await loaded(detail(isOwner: true))
         store.send(.chooseOption(.report))

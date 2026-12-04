@@ -416,7 +416,7 @@
                     isPresented: $isOptionsPresented,
                     kind: Self.sheetSubtitle,
                     title: Self.sheetTitle,
-                    options: [ManyakOption(0, label: "신고하기", icon: .alertTriangle, group: .caution)]
+                    options: [ManyakOption(0, label: "신고하기", icon: .alertTriangle, group: .manage)]
                 ) { _ in }
                 .sheet(isPresented: $isConfirmSheetPresented) {
                     Text(verbatim: "본문")

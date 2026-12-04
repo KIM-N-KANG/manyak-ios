@@ -1,11 +1,20 @@
 import SwiftUI
 
-/// 옵션 시트 항목의 묶음입니다. 이어진 같은 묶음의 항목을 둥근 상자 하나에 담습니다.
-public enum ManyakOptionGroup: Hashable, Sendable {
-    /// 수정, 공유, 새 채팅 같은 일반 동작
-    case standard
-    /// 신고, 삭제처럼 되돌리기 어렵거나 다른 사람에게 알리는 동작
-    case caution
+/// 옵션 시트 항목의 묶음입니다. 이어진 같은 묶음의 항목을 제목 붙은 묶음 상자 하나에 담습니다.
+///
+/// 묶음 제목은 마이 탭 묶음 제목처럼 짧은 명사입니다. 여러 화면이 같이 쓰는 묶음은 여기 두고, 한 화면만 쓰는 묶음은
+/// 그 화면이 제목을 넘겨 만듭니다.
+public struct ManyakOptionGroup: Hashable, Sendable {
+    public let title: String
+
+    public init(_ title: String) {
+        self.title = title
+    }
+
+    /// 수정, 삭제, 신고처럼 대상을 고치거나 없애거나 알리는 동작의 묶음("관리")입니다. 파괴 항목은 쓰는 쪽이 맨 아래에 둡니다.
+    public static var manage: Self {
+        Self(String(localized: "options_group_manage", bundle: .module))
+    }
 }
 
 /// 옵션 시트의 항목 하나입니다. 아이콘과 글자는 본문 글자색이고 파괴 항목은 둘 다 textDanger입니다.
@@ -14,27 +23,27 @@ public struct ManyakOption<ID: Hashable>: Identifiable {
     public let id: ID
     public let label: String
     public let icon: ManyakIcon
+    public let group: ManyakOptionGroup
     public let isDestructive: Bool
     public let isDisabled: Bool
-    public let group: ManyakOptionGroup
 
     /// - Parameters:
+    ///   - group: 담을 묶음입니다. 이어진 같은 묶음끼리 한 상자에 담고 상자 위에 묶음 제목을 둡니다.
     ///   - isDisabled: 요청이 진행 중인 항목처럼 지금 누를 수 없으면 `true`입니다.
-    ///   - group: 담을 상자입니다. 주지 않으면 파괴 항목은 `caution`, 나머지는 `standard`입니다.
     public init(
         _ id: ID,
         label: String,
         icon: ManyakIcon,
+        group: ManyakOptionGroup,
         isDestructive: Bool = false,
-        isDisabled: Bool = false,
-        group: ManyakOptionGroup? = nil
+        isDisabled: Bool = false
     ) {
         self.id = id
         self.label = label
         self.icon = icon
+        self.group = group
         self.isDestructive = isDestructive
         self.isDisabled = isDisabled
-        self.group = group ?? (isDestructive ? .caution : .standard)
     }
 }
 
@@ -53,7 +62,7 @@ extension Array {
 
 extension View {
     /// 더보기를 누르면 여는 옵션 시트입니다. 공용 시트 막대에 제목과 종류, 닫기 버튼을 두고 안에 아이콘 행을 둡니다.
-    /// 행은 묶음(`ManyakOptionGroup`)마다 둥근 상자에 담습니다.
+    /// 행은 마이 탭과 같은 묶음 목록(`ManyakGroupedSection`)으로 묶음(`ManyakOptionGroup`)마다 제목 붙은 상자에 담습니다.
     ///
     /// 항목을 누르면 시트를 닫고, 시트가 다 닫힌 뒤 `onChoose`를 부릅니다. 그래서 고른 항목이 확인 알림창이나
     /// 다른 시트를 띄워도 겹치지 않고, 쓰는 쪽은 열림 상태 하나만 가지면 됩니다. 항목은 `options` 순서대로 그리므로
@@ -77,7 +86,8 @@ extension View {
         )
     }
 
-    /// 제목과 항목 사이에 머리 내용을 두는 옵션 시트입니다(예: 잔액과 충전 버튼).
+    /// 제목과 항목 사이에 머리 내용을 두는 옵션 시트입니다(예: 잔액과 충전 버튼). 머리 내용은 제목 없는 묶음 상자
+    /// 하나에 안쪽 여백 없이 담기므로 안쪽 여백은 내용이 둡니다(마이 탭의 잔액 상자와 같습니다).
     ///
     /// 머리 내용의 버튼은 받은 `choose`로 항목 ID를 고릅니다. 항목 행처럼 시트를 닫고 다 닫힌 뒤 `onChoose`로 옵니다.
     public func manyakOptionsSheet<ID: Hashable, Header: View>(
@@ -163,14 +173,21 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable, Header:
 
     func body(content: Content) -> some View {
         content.sheet(item: $target, onDismiss: finish) { target in
-            ManyakSheetBody {
-                header(target) { id in choose(id, for: target) }
-            } rows: {
+            List {
+                Group(subviews: header(target) { id in choose(id, for: target) }) { headerViews in
+                    if !headerViews.isEmpty {
+                        ManyakGroupedSection(nil) {
+                            ForEach(headerViews) { view in
+                                view.listRowInsets(EdgeInsets())
+                            }
+                        }
+                    }
+                }
                 let runs = options(target).manyakGroupedRuns(by: \.group)
                 ForEach(runs.indices, id: \.self) { index in
-                    ManyakGroupedBox {
+                    ManyakGroupedSection(runs[index][0].group.title) {
                         ForEach(runs[index]) { option in
-                            ManyakSheetRow(
+                            ManyakGroupedActionRow(
                                 option.label,
                                 icon: option.icon,
                                 tone: option.isDestructive ? .danger : .standard
@@ -182,7 +199,14 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable, Header:
                     }
                 }
             }
-            .manyakSheetContent(title: title(target), subtitle: kind(target), balancesTitle: true) { self.target = nil }
+            .manyakGroupedList()
+            .manyakSheetContent(
+                title: title(target),
+                subtitle: kind(target),
+                ownsScrolling: true,
+                fitsContent: true,
+                balancesTitle: true
+            ) { self.target = nil }
         }
         // 외부 진입으로 다른 화면이 쌓이면 고른 항목을 버리고 닫습니다. 보이지 않는 대상에 동작하지 않게 합니다.
         .manyakOnExternalEntry {
@@ -202,86 +226,5 @@ private struct OptionsSheetPresenter<Target: Identifiable, ID: Hashable, Header:
             onChoose(chosen.target, chosen.id)
         }
         onDismiss()
-    }
-}
-
-/// 옵션 시트의 내용입니다. 머리 내용(있으면)과 행 상자들 순입니다. 제목, 종류와 닫기 버튼은 공용 시트 막대가
-/// 그립니다.
-private struct ManyakSheetBody<Header: View, Rows: View>: View {
-    @Environment(\.manyakTheme) private var theme
-
-    let header: Header
-    let rows: Rows
-
-    init(@ViewBuilder header: () -> Header, @ViewBuilder rows: () -> Rows) {
-        self.header = header()
-        self.rows = rows()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.gutter) {
-            header
-            VStack(spacing: theme.spacing.gutter) {
-                rows
-            }
-        }
-    }
-}
-
-/// 상자 안 시트 행 하나입니다. 왼쪽 아이콘(있으면)과 글자이고 둘 다 같은 글자색입니다.
-private struct ManyakSheetRow: View {
-    enum Tone {
-        case standard
-        case danger
-    }
-
-    @Environment(\.manyakTheme) private var theme
-    @Environment(\.isEnabled) private var isEnabled
-
-    private let label: String
-    private let icon: ManyakIcon?
-    private let tone: Tone
-    private let action: () -> Void
-
-    init(
-        _ label: String,
-        icon: ManyakIcon? = nil,
-        tone: Tone,
-        action: @escaping () -> Void
-    ) {
-        self.label = label
-        self.icon = icon
-        self.tone = tone
-        self.action = action
-    }
-
-    private var color: Color {
-        guard isEnabled else { return theme.colors.textDisabled }
-        return switch tone {
-        case .standard: theme.colors.text
-        case .danger: theme.colors.textDanger
-        }
-    }
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: theme.spacing.component) {
-                if let icon {
-                    Image(icon)
-                        .resizable()
-                        .renderingMode(.template)
-                        .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
-                }
-                Text(label)
-                    .manyakTextStyle(theme.typography.bodyLarge)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .foregroundStyle(color)
-            .padding(.horizontal, theme.spacing.gutter)
-            .padding(.vertical, theme.spacing.compact)
-            .frame(minHeight: theme.sizes.control)
-        }
-        .buttonStyle(.manyakPressable(Rectangle()))
     }
 }

@@ -130,20 +130,19 @@ struct MyContent: View {
                 }
                 // 프로필 머리와 이프 묶음은 한 덩어리로 보이게 사이를 좁힙니다.
                 .listSectionSpacing(.compact)
-                Section {
+                // 옵션 시트의 잔액 상자와 같은 제목 없는 묶음입니다. 안쪽 여백은 잔액 상자가 둡니다.
+                ManyakGroupedSection(nil) {
                     MyCreditCard(balance: state.profile?.creditBalance, onCharge: onCharge)
-                        // 안쪽 여백은 잔액 상자가 둡니다.
                         .listRowInsets(EdgeInsets())
-                        .manyakGroupedRow()
                 }
-                MySection(MyText.sectionPersona) {
+                ManyakGroupedSection(MyText.sectionPersona) {
                     MyMenuRow(MyText.personaManage, icon: .personalCard) { onNavigate(.personaList) }
                 }
-                MySection(MyText.sectionEvent) {
+                ManyakGroupedSection(MyText.sectionEvent) {
                     MyInviteMenuRow(inviteReward: state.inputs.inviteReward, layout: .listRow) { onNavigate(.invite) }
                 }
-                MySection(MyText.sectionDisplay, row: themeRow)
-                MySection(MyText.sectionNotification) {
+                ManyakGroupedSection(MyText.sectionDisplay, row: themeRow)
+                ManyakGroupedSection(MyText.sectionNotification) {
                     MyMenuRow(MyText.notificationSettings, icon: .bell) { onNavigate(.notificationSettings) }
                     MyMenuRow(
                         MyText.notices,
@@ -151,7 +150,7 @@ struct MyContent: View {
                         badge: hasNewNotice ? MyText.noticeNewBadge : nil
                     ) { onNavigate(.noticeList) }
                 }
-                MySection(MyText.sectionEtc) {
+                ManyakGroupedSection(MyText.sectionEtc) {
                     MyMenuRow(MyText.feedback, icon: .mailbox) { onNavigate(.feedback) }
                     MyMenuRow(MyText.openSourceLicense, icon: .bookOpen) { onNavigate(.openSourceLicenses) }
                     MyMenuRow(
@@ -160,7 +159,7 @@ struct MyContent: View {
                         trailingText: state.appVersion ?? MyText.appVersionUnknown
                     )
                 }
-                MySection(MyText.sectionAccount) {
+                ManyakGroupedSection(MyText.sectionAccount) {
                     MyMenuRow(
                         MyText.logout,
                         icon: .logout,
@@ -214,47 +213,6 @@ struct MyContent: View {
             selection: state.themeMode,
             onSelect: onSelectTheme
         )
-    }
-}
-
-/// 섹션 제목과 메뉴 행 묶음입니다. 제목은 시스템 목록의 섹션 머리글입니다.
-struct MySection<Rows: View>: View {
-    @Environment(\.manyakTheme) private var theme
-
-    private let title: String
-    private let rows: Rows
-    private let isSingleRow: Bool
-
-    init(_ title: String, @ViewBuilder rows: () -> Rows) {
-        self.title = title
-        self.rows = rows()
-        isSingleRow = false
-    }
-
-    /// 행 하나의 묶음입니다. 행에 바로 붙여 행 안 드롭다운이 행 바탕 상자 아래에 판을 붙이게 합니다.
-    /// `ForEach(subviews:)`로 꺼낸 행에는 그 뒤에 붙인 환경 값이 행 안쪽까지 내려가지 않습니다.
-    init(_ title: String, row: Rows) {
-        self.title = title
-        self.rows = row
-        isSingleRow = true
-    }
-
-    var body: some View {
-        Section {
-            if isSingleRow {
-                rows.manyakGroupedRow()
-            } else {
-                // 행마다 붙여야 누른 행만 어두워집니다.
-                ForEach(subviews: rows) { row in
-                    row.manyakGroupedRow()
-                }
-            }
-        } header: {
-            Text(title)
-                .manyakTextStyle(theme.typography.labelLarge)
-                .foregroundStyle(theme.colors.textSubtle)
-                .textCase(nil)
-        }
     }
 }
 

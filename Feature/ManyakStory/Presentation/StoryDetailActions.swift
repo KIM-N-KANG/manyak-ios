@@ -30,15 +30,15 @@ struct StoryLikeButton: View {
     }
 }
 
-/// 상세 더보기 옵션입니다. 소유자에게는 수정하기와 삭제하기를, 아니면 신고하기만 둡니다. 삭제는 맨 아래입니다.
+/// 상세 더보기 옵션입니다. 소유자에게는 수정하기와 삭제하기를, 아니면 신고하기만 "관리" 묶음에 둡니다. 삭제는 맨 아래입니다.
 enum StoryDetailOptions {
     static func options(isOwner: Bool) -> [ManyakOption<StoryDetailOption>] {
         guard isOwner else {
-            return [ManyakOption(.report, label: StoryReportLabels.action, icon: .alertTriangle, group: .caution)]
+            return [ManyakOption(.report, label: StoryReportLabels.action, icon: .alertTriangle, group: .manage)]
         }
         return [
-            ManyakOption(.edit, label: StoryDetailText.edit, icon: .edit),
-            ManyakOption(.delete, label: StoryDetailText.delete, icon: .delete, isDestructive: true),
+            ManyakOption(.edit, label: StoryDetailText.edit, icon: .edit, group: .manage),
+            ManyakOption(.delete, label: StoryDetailText.delete, icon: .delete, group: .manage, isDestructive: true),
         ]
     }
 }

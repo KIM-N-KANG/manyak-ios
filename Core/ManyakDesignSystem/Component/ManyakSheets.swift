@@ -32,8 +32,7 @@ public struct ManyakSheetConfirmation {
 extension View {
     /// 시스템 시트의 내용에 붙입니다. 앱의 모든 아래 시트가 같은 껍데기를 씁니다.
     ///
-    /// 바탕은 불투명한 surfaceRaised이고 모서리, 끌기 표시와 전환은 시스템을 따릅니다. 유리 바탕은 아래 화면의
-    /// 그림과 채움 버튼 색이 비쳐 시트마다 다르게 보였습니다.
+    /// 바탕, 재질, 모서리, 끌기 표시와 전환은 시스템 기본 시트 그대로이고 앱이 칠하지 않습니다.
     /// 높이 단계는 하나이고 내용 높이에 맞춥니다. 내용이 화면을 넘으면 큰 단계에서 본문만 스크롤합니다.
     /// 행을 펼치는 것처럼 내용 높이가 바뀌면 시트 높이도 시스템 애니메이션으로 따라갑니다.
     /// 좌우 여백은 sheetGutter, 아래 여백은 gutter이고 아래는 홈 표시기 위입니다.
@@ -45,11 +44,12 @@ extension View {
     /// - Parameters:
     ///   - title: 시트 위쪽 막대의 제목입니다. 본문에 제목을 따로 그리지 않습니다.
     ///   - subtitle: 제목 아래 작은 글자입니다. 옵션 시트의 대상 종류(예: "스토리")를 둡니다.
-    ///   - isLocked: 처리 중처럼 잠깐 닫히면 안 되는 동안 `true`. 끌어내리기, 바깥 탭과 닫기 버튼으로 닫지 못하고
-    ///     끌기 표시는 그대로 둡니다.
-    ///   - isDismissible: 처음부터 끌어 닫을 수 없는 시트(필수 동의)는 `false`. 끌기 표시도 두지 않습니다.
-    ///   - ownsScrolling: 페이지를 이어 읽는 목록처럼 내용이 스스로 스크롤하면 `true`. 시트가 내용을 스크롤로 감싸지
-    ///     않고 높이 단계도 정하지 않습니다(따로 주지 않으면 큰 단계). 목록의 바탕과 행 바탕도 시트 바탕을 따릅니다.
+    ///   - isLocked: 처리 중처럼 잠깐 닫히면 안 되는 동안 `true`. 끌어내리기, 바깥 탭과 닫기 버튼으로 닫지 못합니다.
+    ///   - isDismissible: 처음부터 끌어 닫을 수 없는 시트(필수 동의)는 `false`.
+    ///   - ownsScrolling: 내용이 스스로 스크롤하면(`List`) `true`. 시트가 내용을 스크롤로 감싸지 않고, 목록의 바탕과
+    ///     행 바탕은 칠하지 않고 시스템 시트 바탕을 따릅니다.
+    ///   - fitsContent: 스스로 스크롤하는 내용도 시트 높이를 내용 높이에 맞추면 `true`(옵션 시트처럼 짧은 묶음 목록).
+    ///     `false`면 높이 단계를 정하지 않습니다(따로 주지 않으면 큰 단계). 감싸는 내용은 늘 내용 높이에 맞춥니다.
     ///   - confirmation: 오른쪽 위 확인 버튼입니다. 입력을 받아 확정하는 시트(키워드 추가, 신고)만 둡니다.
     ///   - balancesTitle: 제목이 길 수 있는 시트(대상 이름을 제목으로 쓰는 옵션 시트)는 `true`. 닫기나 확인이
     ///     한쪽에만 있으면 반대쪽에 같은 폭의 빈 자리를 두어 긴 제목도 가운데에서 한 줄로 말줄임합니다. 내용이 막대에
@@ -61,6 +61,7 @@ extension View {
         isLocked: Bool = false,
         isDismissible: Bool = true,
         ownsScrolling: Bool = false,
+        fitsContent: Bool = false,
         confirmation: ManyakSheetConfirmation? = nil,
         balancesTitle: Bool = false,
         onClose: (() -> Void)? = nil
@@ -72,6 +73,7 @@ extension View {
                 isLocked: isLocked,
                 isDismissible: isDismissible,
                 ownsScrolling: ownsScrolling,
+                fitsContent: fitsContent,
                 confirmation: confirmation,
                 balancesTitle: balancesTitle,
                 onClose: onClose
@@ -127,6 +129,7 @@ private struct SheetContent: ViewModifier {
     let isLocked: Bool
     let isDismissible: Bool
     let ownsScrolling: Bool
+    let fitsContent: Bool
     let confirmation: ManyakSheetConfirmation?
     let balancesTitle: Bool
     let onClose: (() -> Void)?
@@ -136,13 +139,30 @@ private struct SheetContent: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        if ownsScrolling {
-            bar(content.environment(\.manyakIsSheetContent, true))
-                .modifier(SheetPresentation(isLocked: isLocked, isDismissible: isDismissible))
-        } else {
-            fittedBody(content)
-                .modifier(SheetPresentation(isLocked: isLocked, isDismissible: isDismissible))
+        Group {
+            if !ownsScrolling {
+                fittedBody(content)
+            } else if fitsContent {
+                fittedList(content.environment(\.manyakIsSheetContent, true))
+            } else {
+                bar(content.environment(\.manyakIsSheetContent, true))
+            }
         }
+        .interactiveDismissDisabled(isLocked || !isDismissible)
+    }
+
+    /// 묶음 목록은 스스로 스크롤하므로 감싸지 않고 목록 내용 높이를 잽니다. 목록이 주는 위아래 여백을 그대로 씁니다.
+    private func fittedList(_ list: some View) -> some View {
+        bar(
+            list
+                .scrollBounceBehavior(.basedOnSize)
+                .onScrollGeometryChange(for: CGFloat.self) { [hasBar] geometry in
+                    geometry.contentSize.height + (hasBar ? geometry.contentInsets.top : 0)
+                } action: { _, height in
+                    contentHeight = height
+                }
+        )
+        .background(SheetHeightDriver(height: contentHeight))
     }
 
     private func fittedBody(_ content: Content) -> some View {
@@ -166,9 +186,8 @@ private struct SheetContent: ViewModifier {
     }
 
     private var topPadding: CGFloat {
-        // 막대가 끌기 표시 자리를 함께 쓰므로 막대 아래는 붙여 둡니다. 막대가 없으면 끌기 표시만큼 띄웁니다.
-        if hasBar { return theme.spacing.inline }
-        return isDismissible ? theme.spacing.section : theme.spacing.gutter
+        // 막대 아래는 붙여 둡니다. 막대가 없으면 시트의 둥근 모서리에서 띄웁니다.
+        hasBar ? theme.spacing.inline : theme.spacing.section
     }
 
     @ViewBuilder
@@ -238,22 +257,9 @@ private struct SheetContent: ViewModifier {
     }
 }
 
-private struct SheetPresentation: ViewModifier {
-    @Environment(\.manyakTheme) private var theme
-
-    let isLocked: Bool
-    let isDismissible: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .presentationBackground(theme.colors.surfaceRaised)
-            .presentationDragIndicator(isDismissible ? .visible : .hidden)
-            .interactiveDismissDisabled(isLocked || !isDismissible)
-    }
-}
-
 extension EnvironmentValues {
-    /// 스스로 스크롤하는 내용(`ownsScrolling`)을 담은 시트 껍데기 안이면 `true`. 피드 목록이 화면 바탕 대신 시트 바탕을 씁니다.
+    /// 스스로 스크롤하는 내용(`ownsScrolling`)을 담은 시트 껍데기 안이면 `true`. 목록이 화면 바탕을 칠하지 않고
+    /// 시스템 시트 바탕을 그대로 둡니다.
     @Entry var manyakIsSheetContent = false
 }
 

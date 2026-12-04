@@ -40,11 +40,12 @@ public struct PersonaListScreen: View {
             title: \.name,
             options: { _ in
                 [
-                    ManyakOption(PersonaOption.edit, label: MyText.personaEditAction, icon: .edit),
+                    ManyakOption(PersonaOption.edit, label: MyText.personaEditAction, icon: .edit, group: .manage),
                     ManyakOption(
                         PersonaOption.delete,
                         label: MyText.personaDeleteAction,
                         icon: .delete,
+                        group: .manage,
                         isDestructive: true
                     ),
                 ]
