@@ -223,7 +223,7 @@ struct KeywordCharacterForm: View {
             let row =
                 dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.compact))
-                : AnyLayout(NameGenderRow(spacing: theme.spacing.compact))
+                : AnyLayout(ManyakNameGenderRow(spacing: theme.spacing.compact))
             row {
                 KeywordNameField(
                     name: character.name,
@@ -232,15 +232,14 @@ struct KeywordCharacterForm: View {
                     focusedField: focusedField,
                     field: .name(target)
                 ) { onIntent(.changeName(target, $0)) }
-                CreateGenderSelect(
+                ManyakSelectField(
+                    CreateText.text("general_gender"),
                     choices: ([nil] + CharacterGender.allCases.map(Optional.some)).map {
                         ManyakChoice($0, label: KeywordText.gender($0))
                     },
                     selection: character.gender,
                     text: KeywordText.gender(character.gender),
-                    isPlaceholder: character.gender == nil,
-                    hasError: false,
-                    isEnabled: true
+                    isPlaceholder: character.gender == nil
                 ) { onIntent(.changeGender(target, $0)) }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -294,7 +293,7 @@ struct KeywordCharacterForm: View {
                         onIntent(.toggleCustom(target, index: index))
                     }
                 }
-                KeywordAddButton(label: CreateText.text("create_add_keyword"), isEnabled: !atCap, action: onAddKeyword)
+                ManyakAddButton(CreateText.text("create_add_keyword"), isEnabled: !atCap, action: onAddKeyword)
             }
         }
     }
@@ -367,8 +366,8 @@ struct SupportingCharacterList: View {
                     .padding(.top, theme.spacing.gutter)
                     .padding(.horizontal, theme.spacing.gutter)
             }
-            KeywordAddButton(
-                label: CreateText.text("create_add_character"),
+            ManyakAddButton(
+                CreateText.text("create_add_character"),
                 isEnabled: state.supporting.count < KeywordState.supportingMax
             ) { onIntent(.addSupporting) }
             .frame(maxWidth: .infinity)

@@ -107,12 +107,13 @@ struct GeneralBasicInfo: View {
         let row =
             dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.compact))
-            : AnyLayout(NameGenderRow(spacing: theme.spacing.compact))
+            : AnyLayout(ManyakNameGenderRow(spacing: theme.spacing.compact))
         VStack(alignment: .leading, spacing: theme.spacing.compact) {
             KeywordSectionLabel(text: CreateText.text("general_basic_info"), isRequired: true)
             row {
                 GeneralTextInput(context: context, target: nameTarget, placeholder: placeholder, showsFrame: false)
-                CreateGenderSelect(
+                ManyakSelectField(
+                    CreateText.text("general_gender"),
                     choices: CharacterGender.allCases.map { ManyakChoice(Optional($0), label: GeneralText.gender($0)) },
                     selection: character.gender,
                     text: character.gender.map(GeneralText.gender) ?? CreateText.text("general_gender"),

@@ -83,8 +83,6 @@ public struct ManyakColors: Sendable {
     /// 회색 상자(`backgroundNeutral`, `backgroundNeutralRaised`) 안 보조 버튼의 채움. 상자보다 한 단계 밝고
     /// `borderInputSubtle` 테두리와 함께 씁니다. 회색 위에 회색을 겹쳐 진해 보이지 않게 합니다.
     public let backgroundOnNeutral: Color
-    /// 드롭다운의 지금 값 행처럼 목록에서 고른 행의 채움입니다. 고른 칩은 브랜드 색(`backgroundBrandSubtle`)입니다.
-    public let backgroundSelected: Color
     /// 설정 앱처럼 묶음 목록을 까는 화면의 바탕. 다른 화면과 같은 `surface`입니다.
     public let surfaceGrouped: Color
     /// 묶음 목록의 행 바탕. 이프 충전의 잔액 상자 같은 회색 상자(`backgroundNeutral`)와 같은 색입니다.
@@ -105,6 +103,11 @@ public struct ManyakColors: Sendable {
     public let tourScrim: Color
     /// 기능 카드 아래의 옅은 그림자입니다. 다크에서는 바탕이 어두워 더 진하게 둡니다.
     public let featureCardShadow: Color
+    /// 제작 방식 그림에서 회색 판 위로 뜬 앱 시트의 그림자와 가장자리 선, 손가락 표시의 그림자입니다. 웹, Android와 같은
+    /// 검은색 투명도입니다.
+    public let methodArtShadow: Color
+    public let methodArtEdge: Color
+    public let methodArtTouchShadow: Color
     public let backgroundBrandBold: Color
     public let backgroundBrandBoldPressed: Color
     public let backgroundBrandSubtle: Color
@@ -116,8 +119,6 @@ public struct ManyakColors: Sendable {
     public let backgroundDisabled: Color
     public let border: Color
     public let borderStrong: Color
-    /// 드롭다운처럼 카드 위에 떠 있는 판의 테두리. 다크에서는 판과 뒤 카드가 같은 바탕이라 경계가 보이게 더 밝습니다.
-    public let borderFloating: Color
     /// 바탕과 같은 색으로 떠 있는 안내 카드의 경계. 딤 위에서 카드가 묻히는 다크에만 보입니다.
     public let borderOverlay: Color
     public let borderInput: Color
@@ -158,7 +159,6 @@ extension ManyakColors {
         backgroundNeutralRaised: .token(Palette.gray100, Palette.gray850),
         backgroundNeutralBold: .token(Palette.gray750, Palette.gray750),
         backgroundOnNeutral: .token(Palette.gray0, Palette.gray800),
-        backgroundSelected: .token(Palette.gray100, Palette.gray850),
         surfaceGrouped: .token(Palette.gray50, Palette.gray950),
         surfaceGroupedRow: .token(Palette.gray100, Palette.gray900),
         // 라이트는 순백 위에서 gray100 근처가 되는 검정 6%, 다크는 한 단계 밝아지는 정도가 비슷한 흰색 8%
@@ -173,6 +173,9 @@ extension ManyakColors {
         textOnImageLight: .token(Palette.black, Palette.black),
         tourScrim: .token(Palette.black, Palette.black, lightAlpha: 0.5, darkAlpha: 0.5),
         featureCardShadow: .token(Palette.black, Palette.black, lightAlpha: 0.12, darkAlpha: 0.3),
+        methodArtShadow: .token(Palette.black, Palette.black, lightAlpha: 0.08, darkAlpha: 0.08),
+        methodArtEdge: .token(Palette.black, Palette.black, lightAlpha: 0.04, darkAlpha: 0.04),
+        methodArtTouchShadow: .token(Palette.black, Palette.black, lightAlpha: 0.12, darkAlpha: 0.12),
         backgroundBrandBold: .token(Palette.green800, Palette.green800),
         backgroundBrandBoldPressed: .token(Palette.green900, Palette.green900),
         backgroundBrandSubtle: .token(Palette.green50, Palette.green950),
@@ -184,7 +187,6 @@ extension ManyakColors {
         backgroundDisabled: .token(Palette.gray150, Palette.gray800),
         border: .token(Palette.gray150, Palette.gray850),
         borderStrong: .token(Palette.gray250, Palette.gray800),
-        borderFloating: .token(Palette.gray150, Palette.gray750),
         borderOverlay: .token(Palette.black, Palette.gray850, lightAlpha: 0),
         borderInput: .token(Palette.gray400, Palette.gray650),
         borderInputSubtle: .token(Palette.black, Palette.white, lightAlpha: 0.1, darkAlpha: 0.14),

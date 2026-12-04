@@ -170,7 +170,7 @@ public struct AdditionalInfoScreen: View {
                     .manyakFormRevealTarget(input.id)
                     .transition(.opacity)
             }
-            KeywordAddButton(label: CreateText.text("create_add_info"), isEnabled: state.canAddInput) {
+            ManyakAddButton(CreateText.text("create_add_info"), isEnabled: state.canAddInput) {
                 store.send(.addInput)
             }
             .frame(maxWidth: .infinity)
@@ -466,7 +466,7 @@ private struct ArtStyleCell: View {
     }
 }
 
-/// 하단 막대 맨 위의 스토리 완성 비용입니다. Android처럼 40pt 높이에 이프 마크, 체험이면 취소선 정가, 금액 순으로 둡니다.
+/// 하단 막대 맨 위의 스토리 완성 비용입니다. 유리 캡슐에 이프 마크, 체험이면 취소선 정가, 금액 순으로 둡니다.
 /// 체험이 남았으면 정가에 취소선을 긋고 0 이프를 보입니다.
 private struct CompletionCostRow: View {
     @Environment(\.manyakTheme) private var theme
@@ -479,19 +479,18 @@ private struct CompletionCostRow: View {
             dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.inline))
             : AnyLayout(HStackLayout(spacing: theme.spacing.compact))
-        layout {
-            Text(CreateText.text("create_completion_credit_cost_label"))
-                .manyakTextStyle(theme.typography.bodyMedium)
-                .foregroundStyle(theme.colors.textSubtle)
-            if !dynamicTypeSize.isAccessibilitySize {
-                Spacer(minLength: theme.spacing.compact)
+        FunnelBarCapsule {
+            layout {
+                Text(CreateText.text("create_completion_credit_cost_label"))
+                    .manyakTextStyle(theme.typography.bodyMedium)
+                    .foregroundStyle(theme.colors.textSubtle)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Spacer(minLength: theme.spacing.compact)
+                }
+                amounts
             }
-            amounts
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, minHeight: theme.sizes.input, alignment: .leading)
-        .padding(.horizontal, theme.spacing.gutter)
-        .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? theme.spacing.compact : 0)
-        .background(theme.colors.backgroundNeutral, in: theme.shapes.control)
         .accessibilityElement(children: .combine)
     }
 

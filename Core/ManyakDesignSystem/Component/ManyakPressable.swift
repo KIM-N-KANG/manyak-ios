@@ -64,14 +64,6 @@ struct RowPressedKey: PreferenceKey {
 extension EnvironmentValues {
     /// 목록 행 안이면 행 여백입니다. 버튼은 누르는 영역을 이만큼 넓히고 눌림 덮개는 행 바탕이 그립니다.
     @Entry var manyakRowTouchOutset: EdgeInsets?
-    /// 목록 행 안이면 행 바탕의 창 좌표입니다. 행 안 드롭다운이 행 상자 바로 아래에 판을 붙일 때 씁니다.
-    @Entry var manyakRowFrame: RowFrame?
-}
-
-/// 행 바탕이 자기 창 좌표를 적어 두는 곳입니다. 행 바탕(`listRowBackground`)과 행 내용은 서로의 크기를 알 수 없어
-/// 바탕이 재고 내용이 읽습니다.
-@MainActor @Observable final class RowFrame {
-    var frame: CGRect = .zero
 }
 
 extension View {
@@ -108,7 +100,6 @@ extension View {
 private struct PressableRowBackground: ViewModifier {
     @Environment(\.manyakTheme) private var theme
     @State private var isPressed = false
-    @State private var rowFrame = RowFrame()
 
     let color: Color
     let outset: EdgeInsets
@@ -116,18 +107,12 @@ private struct PressableRowBackground: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.manyakRowTouchOutset, outset)
-            .environment(\.manyakRowFrame, rowFrame)
             .onPreferenceChange(RowPressedKey.self) { isPressed = $0 }
             .listRowBackground(
                 color.overlay {
                     if isPressed {
                         theme.colors.overlayPressed
                     }
-                }
-                .onGeometryChange(for: CGRect.self) {
-                    $0.frame(in: .global)
-                } action: {
-                    rowFrame.frame = $0
                 }
             )
     }

@@ -140,20 +140,15 @@ struct PersonaFormContent: View {
                 .foregroundStyle(theme.colors.text)
                 .accessibilityAddTraits(.isHeader)
             // 접근성 글자 크기에서는 이름 칸이 좁아지지 않게 성별을 아래 줄로 내립니다.
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: theme.spacing.compact) {
-                    nameField
-                    genderField
-                }
-            } else {
-                HStack(alignment: .top, spacing: theme.spacing.compact) {
-                    nameField
-                    genderField
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-                // 성별 칸을 이름 칸과 같은 높이로 맞춥니다.
-                .fixedSize(horizontal: false, vertical: true)
+            let row =
+                dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.compact))
+                : AnyLayout(ManyakNameGenderRow(spacing: theme.spacing.compact))
+            row {
+                nameField
+                genderField
             }
+            .fixedSize(horizontal: false, vertical: true)
             Text(basicInfoMessage)
                 .manyakTextStyle(theme.typography.bodySmall)
                 .foregroundStyle(basicInfoError ? theme.colors.textDanger : theme.colors.textSubtle)
@@ -176,12 +171,16 @@ struct PersonaFormContent: View {
     }
 
     private var genderField: some View {
-        PersonaGenderSelect(
-            gender: state.gender,
+        // 고르지 않은 상태는 선택지로 두지 않아 한 번 고르면 다시 비울 수 없습니다.
+        ManyakSelectField(
+            MyText.personaGender,
+            choices: PersonaGender.allCases.map { ManyakChoice(Optional($0), label: MyText.genderName($0)) },
+            selection: state.gender,
+            text: state.gender.map(MyText.genderName) ?? MyText.personaGender,
+            isPlaceholder: state.gender == nil,
             hasError: state.errors.gender,
-            isEnabled: !state.isSubmitting,
-            onSelect: onGender
-        )
+            isEnabled: !state.isSubmitting
+        ) { $0.map(onGender) }
     }
 
     private var basicInfoError: Bool {
@@ -192,51 +191,5 @@ struct PersonaFormContent: View {
         if state.errors.name { return MyText.personaErrorName }
         if state.errors.gender { return MyText.personaErrorGender }
         return MyText.personaBasicInfoHint
-    }
-}
-
-/// 성별 고르기입니다. 누르면 칸 아래로 "남성", "여성" 드롭다운이 내려오고 고른 값에 체크를 둡니다. 고르지 않았으면 "성별"을
-/// 자리 표시로 둡니다. 고르지 않은 상태는 선택지로 두지 않아 한 번 고르면 다시 비울 수 없습니다.
-private struct PersonaGenderSelect: View {
-    @Environment(\.manyakTheme) private var theme
-    @State private var isPresented = false
-
-    let gender: PersonaGender?
-    let hasError: Bool
-    let isEnabled: Bool
-    let onSelect: (PersonaGender) -> Void
-
-    var body: some View {
-        Button {
-            isPresented = true
-        } label: {
-            HStack(spacing: theme.spacing.inline) {
-                Text(gender.map(MyText.genderName) ?? MyText.personaGender)
-                    .manyakTextStyle(theme.typography.bodyMedium)
-                    .foregroundStyle(gender == nil ? theme.colors.textSubtle : theme.colors.text)
-                Image(ManyakIcon.chevronDown)
-                    .resizable()
-                    .renderingMode(.template)
-                    .manyakIconFrame(theme.sizes.iconSmall, scaledLike: theme.typography.bodyMedium)
-                    .foregroundStyle(theme.colors.textSubtle)
-                    .rotationEffect(.degrees(isPresented ? 180 : 0))
-            }
-            .padding(.horizontal, theme.spacing.controlHorizontal)
-            .padding(.vertical, theme.spacing.controlVertical)
-            .frame(minHeight: theme.sizes.input, maxHeight: .infinity)
-            .manyakInputSurface(theme.shapes.pill, hasError: hasError)
-        }
-        .buttonStyle(.plain)
-        .manyakMinimumTouchTarget()
-        .disabled(!isEnabled)
-        .accessibilityLabel(MyText.personaGender)
-        .accessibilityValue(gender.map(MyText.genderName) ?? "")
-        .manyakDropdown(
-            isPresented: $isPresented,
-            title: MyText.personaGender,
-            choices: PersonaGender.allCases.map { ManyakChoice(Optional($0), label: MyText.genderName($0)) },
-            selection: gender,
-            onSelect: { $0.map(onSelect) }
-        )
     }
 }
