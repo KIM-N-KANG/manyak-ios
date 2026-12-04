@@ -225,7 +225,7 @@ private func typingPose(_ millis: Double) -> MascotPose {
 
 /// 바로 선 마스코트의 붓털 끝이 캔버스 격자 `at`에 닿는 발끝 자리입니다.
 private func brushAt(_ at: CGPoint) -> CGPoint {
-    CompletingProps.onCanvas(at) - brushTipOffset(size: CompletingStage.mascotSize)
+    CompletingProps.onCanvas(at) - MascotDrawing.brushTipOffset(size: CompletingStage.mascotSize)
 }
 
 private func tip(_ path: BrushPath, end: Bool = false) -> CGPoint { brushAt(path.at(end ? 1 : 0)) }

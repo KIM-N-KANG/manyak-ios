@@ -191,3 +191,150 @@ public enum MascotDrawing {
         return path
     }()
 }
+
+// MARK: - 몸에 붙인 소품
+
+/// 마스코트가 몸에 붙여 드는 화가 소품의 자리와 모양입니다. 자리와 길이는 64단위 심벌 viewport 좌표이고 웹, Android와
+/// 같은 값입니다. 소품을 언제 어떻게 움직일지는 무대마다 정합니다.
+extension MascotDrawing {
+    /// 베레모가 얹히는 자리와 기울기입니다.
+    public static let hatAnchor = CGPoint(x: 30, y: 5.5)
+    public static let hatTilt = -12.0
+    /// 몸 오른쪽에 쥔 붓의 쥔 자리와 붓털이 향하는 회전(0은 바로 아래)입니다.
+    public static let brushGrip = CGPoint(x: 64, y: 38)
+    public static let brushTilt = -38.0
+    /// 쥔 자리에서 붓털 끝과 자루 끝까지의 길이입니다.
+    static let brushTipLength = 16.0
+    static let brushHandleLength = 18.0
+
+    /// 몸에 붙여 든 소품의 한 점이 발끝 가운데에서 얼마나 떨어져 있는지입니다. 그리기의 변환(발을 붙잡은 찌그러뜨림,
+    /// 몸 가운데 축 회전)과 같은 순서로 계산합니다. `size`는 viewport 한 변의 길이이고 결과도 같은 단위입니다.
+    static func pointOffset(
+        _ at: CGPoint,
+        rotation: Double,
+        scaleX: Double,
+        scaleY: Double,
+        size: Double
+    ) -> CGPoint {
+        let cell = size / viewport
+        let middle = (center - bottom) * cell
+        let x = (at.x - center) * cell * scaleX
+        let y = (at.y - bottom) * cell * scaleY - middle
+        let radians = rotation * .pi / 180
+        return CGPoint(x: x * cos(radians) - y * sin(radians), y: middle + x * sin(radians) + y * cos(radians))
+    }
+
+    /// 붓털 끝이 발끝 가운데에서 얼마나 떨어져 있는지입니다. 쥔 자리는 몸과 함께 찌그러지고 돌지만 붓은 찌그러지지
+    /// 않고 몸 회전과 `brush`만큼 돕니다.
+    public static func brushTipOffset(
+        size: Double,
+        rotation: Double = 0,
+        scaleX: Double = 1,
+        scaleY: Double = 1,
+        brush: Double = 0
+    ) -> CGPoint {
+        let grip = pointOffset(brushGrip, rotation: rotation, scaleX: scaleX, scaleY: scaleY, size: size)
+        let radians = (brushTilt + rotation + brush) * .pi / 180
+        let length = brushTipLength * size / viewport
+        return CGPoint(x: grip.x - sin(radians) * length, y: grip.y + cos(radians) * length)
+    }
+
+    // swiftlint:disable function_parameter_count
+    /// 바닥에 깔리는 그림자입니다. 발끝이 `floor`보다 높이 뜰수록 작고 옅어집니다. 자리, `mascotSize`와 `floor`는
+    /// 무대 단위이고 `unit`을 곱해 점으로 바꿉니다.
+    public static func drawShadow(
+        _ pose: MascotPose,
+        in context: GraphicsContext,
+        unit: Double,
+        mascotSize: Double,
+        floor: Double,
+        color: Color
+    ) {
+        let height = min(max((floor - pose.y) / 0.9, 0), 1)
+        let width = mascotSize * 0.62 * (1 - 0.5 * height) * pose.scaleX * unit
+        let depth = 0.1 * mascotSize * unit
+        let rect = CGRect(x: pose.x * unit - width / 2, y: floor * unit - depth / 2, width: width, height: depth)
+        context.fill(Path(ellipseIn: rect), with: .color(color.opacity(0.16 * (1 - 0.7 * height))))
+    }
+    // swiftlint:enable function_parameter_count
+
+    /// 살짝 한쪽으로 처진 화가 베레모입니다. 꼭지와 띠를 달고, viewport 단위로 옮긴 좌표계에 얹힐 자리를 원점으로
+    /// 그립니다. 색은 무대마다 바탕과 갈리게 정합니다.
+    public static func drawBeret(in context: GraphicsContext, felt: Color, band: Color) {
+        var hat = Path()
+        hat.move(to: CGPoint(x: -17, y: 1.5))
+        hat.addCurve(
+            to: CGPoint(x: 2, y: -10.5),
+            control1: CGPoint(x: -19.5, y: -6),
+            control2: CGPoint(x: -8, y: -10.5)
+        )
+        hat.addCurve(
+            to: CGPoint(x: 17.5, y: 0.5),
+            control1: CGPoint(x: 12, y: -10.5),
+            control2: CGPoint(x: 20.5, y: -6)
+        )
+        hat.addCurve(to: CGPoint(x: -17, y: 1.5), control1: CGPoint(x: 15, y: 3.6), control2: CGPoint(x: -13, y: 4.6))
+        hat.closeSubpath()
+        context.fill(hat, with: .color(felt))
+        var ribbon = Path()
+        ribbon.move(to: CGPoint(x: -15.5, y: 2))
+        ribbon.addQuadCurve(to: CGPoint(x: 16, y: 1), control: CGPoint(x: 0, y: 5))
+        context.stroke(ribbon, with: .color(band), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+        stroke(from: CGPoint(x: 1, y: -10), to: CGPoint(x: 2.4, y: -14), width: 2.8, color: felt, in: context)
+    }
+
+    /// 붓입니다. viewport 단위로 옮긴 좌표계에 쥔 자리를 원점으로 붓털 끝이 아래(+y)로 가게 그립니다. 위로 자루, 쥔
+    /// 자리 아래로 쇠테, 그 아래로 물감 묻은 붓털이 뾰족하게 모입니다. 누르면 붓털이 넓게 퍼지고, 휘면 붓털 배가
+    /// 옆으로 휩니다. 붓털 끝 자리는 누름과 휨에 상관없이 그대로라 붓털 끝으로 긋는 계산과 어긋나지 않습니다.
+    ///
+    /// - Parameters:
+    ///   - handle: 자루와 붓털 테두리 색입니다.
+    ///   - ferrule: 쇠테 색입니다.
+    ///   - press: 0...1 누름입니다.
+    ///   - bend: -1...1 휨입니다. 양수면 붓털 배가 +x 쪽으로 휩니다.
+    public static func drawBrush(
+        in context: GraphicsContext,
+        handle: Color,
+        ferrule: Color,
+        paint: Color,
+        press: Double = 0,
+        bend: Double = 0
+    ) {
+        let handleTop = CGPoint(x: 0, y: -brushHandleLength)
+        stroke(from: handleTop, to: CGPoint(x: 0, y: -2), width: 4, color: handle, in: context)
+        stroke(from: CGPoint(x: 0, y: -2), to: CGPoint(x: 0, y: 4), width: 5.2, color: ferrule, in: context)
+        let half = 2.8 + 2.4 * press
+        let belly = 4.4 + 3.4 * press
+        let sway = 2.5 * bend
+        var bristles = Path()
+        bristles.move(to: CGPoint(x: -half, y: 4))
+        bristles.addCurve(
+            to: CGPoint(x: 0, y: brushTipLength),
+            control1: CGPoint(x: -belly + sway, y: 8.5),
+            control2: CGPoint(x: -2 - 1.6 * press + sway, y: 12.5)
+        )
+        bristles.addCurve(
+            to: CGPoint(x: half, y: 4),
+            control1: CGPoint(x: 2 + 1.6 * press + sway, y: 12.5),
+            control2: CGPoint(x: belly + sway, y: 8.5)
+        )
+        bristles.closeSubpath()
+        context.fill(bristles, with: .color(paint))
+        context.stroke(bristles, with: .color(handle), lineWidth: 0.8)
+    }
+
+    private static func stroke(from: CGPoint, to: CGPoint, width: Double, color: Color, in context: GraphicsContext) {
+        var path = Path()
+        path.move(to: from)
+        path.addLine(to: to)
+        context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
+    }
+}
+
+extension MascotPose {
+    /// 마스코트 몸의 한 점(심벌 viewport 좌표)이 무대 어디에 있는지입니다. `size`는 무대 단위의 마스코트 크기입니다.
+    public func point(on at: CGPoint, size: Double) -> CGPoint {
+        let offset = MascotDrawing.pointOffset(at, rotation: rotation, scaleX: scaleX, scaleY: scaleY, size: size)
+        return CGPoint(x: x + offset.x, y: y + offset.y)
+    }
+}

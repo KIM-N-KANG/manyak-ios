@@ -77,18 +77,20 @@ private struct RealtimeImageScene {
         let shadow = StageCurve.clamp(
             (Choreography.paperLeft - 0.01 - (pose.x + Choreography.mascotHalfWidth)) / 0.05
         )
-        context.drawStageShadow(
+        MascotDrawing.drawShadow(
             pose,
+            in: context,
             unit: unit,
             mascotSize: Choreography.mascotSize,
             floor: Choreography.floor,
-            color: palette.ink.withOpacity(shadow)
+            color: Color(palette.ink.withOpacity(shadow))
         )
-        context.drawStageMascot(
+        MascotDrawing.draw(
             pose,
-            feet: StagePoint(x: pose.x, y: pose.y).scaled(unit),
+            in: context,
+            feet: CGPoint(x: pose.x * unit, y: pose.y * unit),
             size: Choreography.mascotSize * unit,
-            color: palette.brand,
+            color: Color(palette.brand),
             eyeOpenness: StageCurve.blinkOpenness(millis) * (1 - 0.9 * pose.squint)
         )
         drawGear(act, actMillis: actMillis, pose: pose)
@@ -131,7 +133,7 @@ private struct RealtimeImageScene {
     /// 무대의 `at` 자리로 옮겨 `angle`만큼 돌리고 심벌 viewport 단위로 늘린 뒤 그립니다. 마스코트가 든 소품을 몸과
     /// 같은 크기로 그릴 때 씁니다.
     private func inViewport(at: StagePoint, angle: Double, scaleX: Double, _ draw: (GraphicsContext) -> Void) {
-        let cell = Choreography.mascotSize * unit / StageMascotShape.viewport
+        let cell = Choreography.mascotSize * unit / MascotDrawing.viewport
         var viewport = context
         viewport.translateBy(x: at.x * unit, y: at.y * unit)
         viewport.rotate(by: .degrees(angle))
@@ -255,21 +257,25 @@ private struct RealtimeImageScene {
     /// 화가 베레모와 붓입니다. 준비 막에서 베레모는 하늘에서 흔들리며 떨어져 머리에 얹히고, 바닥에 누운 붓은 점프에
     /// 맞춰 한 바퀴 돌며 손에 들어옵니다. 그 뒤로 붓은 몸을 따라 기울고, 자세의 붓 회전만큼 쥔 자리를 축으로 더
     /// 돌며, 누르면 붓털이 퍼지고 끌리면 휩니다.
-    private func drawGear(_ act: ChatRealtimeImageAct, actMillis: Int, pose: StagePose) {
+    private func drawGear(_ act: ChatRealtimeImageAct, actMillis: Int, pose: MascotPose) {
         let size = Choreography.mascotSize
         let gearingUp = act == .gearUp
         let fall = gearingUp ? Choreography.cueProgress(.hat, actMillis: actMillis) : 1
-        let hat = pose.onBody(StageMascotShape.hatAnchor, mascotSize: size)
+        let hat = StagePoint(pose.point(on: MascotDrawing.hatAnchor, size: size))
         inViewport(
             at: StagePoint(x: hat.x, y: hat.y - 0.62 * (1 - fall * fall)),
-            angle: StageMascotShape.hatTilt + pose.rotation + 22 * sin(fall * .pi * 2.5) * (1 - fall),
+            angle: MascotDrawing.hatTilt + pose.rotation + 22 * sin(fall * .pi * 2.5) * (1 - fall),
             scaleX: pose.scaleX
         ) { hatContext in
-            hatContext.drawBeret(palette)
+            MascotDrawing.drawBeret(
+                in: hatContext,
+                felt: Color(palette.pencil),
+                band: Color(palette.pencil.mixed(with: palette.shade, 0.35))
+            )
         }
 
-        let held = pose.onBody(StageMascotShape.brushGrip, mascotSize: size)
-        let heldAngle = StageMascotShape.brushTilt + pose.rotation + pose.brush
+        let held = StagePoint(pose.point(on: MascotDrawing.brushGrip, size: size))
+        let heldAngle = MascotDrawing.brushTilt + pose.rotation + pose.brush
         let catchMillis = Double(Choreography.cueMillis(.brush)) * Choreography.brushCatch
         let flight =
             gearingUp
@@ -282,17 +288,24 @@ private struct RealtimeImageScene {
         let color = paint(Choreography.paint(act, actMillis: actMillis))
         let bristleBend = bend(pose.brush)
         inViewport(at: grip, angle: angle, scaleX: 1) { brushContext in
-            brushContext.drawBrush(palette, paint: color, press: pose.press, bend: bristleBend)
+            MascotDrawing.drawBrush(
+                in: brushContext,
+                handle: Color(palette.pencil),
+                ferrule: Color(palette.ink),
+                paint: Color(color),
+                press: pose.press,
+                bend: bristleBend
+            )
         }
     }
 
     /// 소품을 몸에 붙여 그릴 때 쓰는 몸 가운데입니다.
-    private func center(of pose: StagePose) -> StagePoint {
+    private func center(of pose: MascotPose) -> StagePoint {
         StagePoint(x: pose.x, y: pose.y - Choreography.mascotHeight * pose.scaleY * 0.55)
     }
 
     /// 지그재그로 쓸어 칠하는 동안 마스코트 뒤로 짧은 속도 선이 따라붙습니다.
-    private func drawSpeedLines(actMillis: Int, pose: StagePose) {
+    private func drawSpeedLines(actMillis: Int, pose: MascotPose) {
         let progress = Choreography.cueProgress(.night, actMillis: actMillis)
         guard progress > 0.04 && progress < 0.96 else { return }
         let along = Choreography.night.at(progress) - Choreography.night.at(progress - 0.06)
@@ -352,7 +365,7 @@ private struct RealtimeImageScene {
     }
 
     /// 휴 하고 안도하는 동안 머리 옆으로 땀방울이 흘러 떨어지고, 반대쪽으로 입김이 물결치며 흩어집니다.
-    private func drawRelief(actMillis: Int, pose: StagePose) {
+    private func drawRelief(actMillis: Int, pose: MascotPose) {
         let elapsed = actMillis - Choreography.cueStart(.exhale)
         let halfWidth = Choreography.mascotHalfWidth * pose.scaleX
         if (41..<760).contains(elapsed) {
@@ -378,7 +391,7 @@ private struct RealtimeImageScene {
         fillCircle(StagePoint(x: x - width * 1.45, y: y - 0.03), radius: 0.0028, color: breath)
     }
 
-    private func drawSweat(elapsed: Double, pose: StagePose, halfWidth: Double) {
+    private func drawSweat(elapsed: Double, pose: MascotPose, halfWidth: Double) {
         let top = pose.y - Choreography.mascotHeight * pose.scaleY
         let appear = StageCurve.easeOutBack(StageCurve.clamp((elapsed - 40) / 160))
         let slide = 0.02 * StageCurve.smooth((elapsed - 120) / 380)
