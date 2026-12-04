@@ -66,7 +66,8 @@ private func pullToRefresh(_ store: CreditChargeStore, tab: CreditChargeTab) asy
 /// 상태만으로 그리는 충전 화면 본문입니다.
 ///
 /// 잔액 상자, 세그먼트와 고른 탭의 내용을 한 목록에 둡니다. 잔액 상자가 헤더 뒤로 올라가 세그먼트가 헤더 바로 아래에 닿으면
-/// 세그먼트를 상단 막대로 옮겨 그 자리에 붙입니다. 그동안 스크롤한 내용은 헤더와 세그먼트를 받친 막대 뒤로 들어갑니다.
+/// 세그먼트를 상단 막대로 옮겨 그 자리에 붙입니다. 붙은 동안 스크롤한 내용은 헤더와 세그먼트를 받친 막대 뒤로 들어가고,
+/// 막대 아래 구분선도 붙는 순간부터 보입니다.
 /// 세그먼트는 한 번에 한 곳에만 그리고, 탭을 바꾸면 목록을 새로 그려 맨 위에서 시작합니다.
 ///
 /// 잔액 숫자가 헤더 뒤로 들어가는 만큼 헤더 오른쪽에 같은 잔액이 나타나, 큰 제목이 막대 제목으로 들어가는 것처럼 이어집니다.
@@ -107,7 +108,8 @@ struct CreditChargeContent<InviteEntry: View>: View {
             } action: { _, progress in
                 headerBalance.progress = progress
             }
-            .manyakTopBar {
+            // 잔액 상자가 헤더 뒤로 올라가는 동안은 다른 화면 헤더처럼 옅어지고, 세그먼트가 붙어야 막대를 받칩니다.
+            .manyakTopBar(isBacked: layout.isPinned) {
                 // 막대 위 끝(헤더 아래 끝)입니다. 세그먼트 자리가 여기에 닿으면 붙입니다.
                 Color.clear
                     .frame(height: 0)
@@ -233,7 +235,7 @@ final class HeaderBalanceReveal {
     /// 그사이는 스크롤 위치를 그대로 따라 두 잔액이 함께 또렷한 순간이 없습니다.
     ///
     /// 숫자 줄(`lineHeight`)의 위아래 4분의 1은 글자 밖 여백이라 줄 위 끝이 아니라 글자 위 끝이 닿을 때 시작하고,
-    /// 글자 아래 끝이 닿기 전에 마칩니다. 헤더 뒤로 들어간 글자는 막대에 가려 흐리게만 보입니다.
+    /// 글자 아래 끝이 닿기 전에 마칩니다. 헤더 뒤로 들어간 글자는 헤더 가장자리 효과로 옅어집니다.
     nonisolated static func progress(amountBottom: CGFloat, barTop: CGFloat, lineHeight: CGFloat) -> Double {
         let start = barTop + lineHeight * 0.75
         let span = lineHeight * 0.5
