@@ -102,6 +102,11 @@ public struct ManyakSizes: Sendable {
     public let controlSmall: CGFloat
     /// 40pt. 화면 안 탭으로 쓰는 세그먼트 컨트롤의 높이. 시스템 기본(32pt)보다 조금 높여 입력창과 맞춥니다.
     public let segmentedControl: CGFloat
+    /// 8pt. 헤더 아래 고정 줄(`manyakTopBar`)의 가림이 위 끝에서 투명에서 불투명으로 바뀌는 길이. 줄의 위 여백과 같습니다.
+    public let topBarFadeIn: CGFloat
+    /// 8pt. 헤더 아래 고정 줄의 가림이 아래 끝에서 불투명에서 투명으로 바뀌는 길이. 줄의 아래 여백과 같아 글자가 세그먼트에
+    /// 겹치기 전에 다 가려집니다.
+    public let topBarFadeOut: CGFloat
     /// 28pt. 제목 줄 높이 안에 드는 원형 보조 버튼
     public let controlTiny: CGFloat
     /// 12pt. 작은 보조 버튼 안 12pt 라벨 옆 아이콘
@@ -230,6 +235,8 @@ public struct ManyakSizes: Sendable {
         controlInset: 36,
         controlSmall: 32,
         segmentedControl: 40,
+        topBarFadeIn: 8,
+        topBarFadeOut: 8,
         controlTiny: 28,
         iconTiny: 12,
         iconSmall: 16,
