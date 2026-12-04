@@ -66,6 +66,9 @@ public struct ManyakShapes: Sendable {
     public let card: RoundedRectangle
     /// 26pt. 앱이 그리는 떠 있는 판
     public let overlay: RoundedRectangle
+    /// 26pt. 묶음 목록 밖에서 묶음 행 바탕(`surfaceGroupedRow`)을 까는 상자. 시스템 묶음 목록(insetGrouped)의 행 상자와
+    /// 같은 모서리라 마이 탭의 묶음과 나란히 보아도 같은 상자로 읽힙니다.
+    public let groupedRow: RoundedRectangle
     /// 22pt. 여러 줄 입력창. 한 줄 입력창은 `pill`(캡슐)이고 여러 줄은 캡슐이 될 수 없어 큰 둥근 사각형으로 둡니다.
     public let textArea: RoundedRectangle
     /// 30pt. 화면의 주인공으로 크게 놓이는 카드
@@ -80,6 +83,7 @@ public struct ManyakShapes: Sendable {
         dialog: RoundedRectangle(cornerRadius: 20),
         card: RoundedRectangle(cornerRadius: 22),
         overlay: RoundedRectangle(cornerRadius: 26),
+        groupedRow: RoundedRectangle(cornerRadius: 26),
         textArea: RoundedRectangle(cornerRadius: 22),
         featureCard: RoundedRectangle(cornerRadius: 30),
         pill: Capsule()

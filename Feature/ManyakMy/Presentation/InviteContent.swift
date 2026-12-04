@@ -65,7 +65,7 @@ struct InviteContent: View {
                 }
             }
             .padding(theme.spacing.gutter)
-            .background(theme.colors.surfaceRaised, in: theme.shapes.card)
+            .background(theme.colors.surfaceGroupedRow, in: theme.shapes.groupedRow)
         case .failed where state.invite == nil:
             VStack(spacing: theme.spacing.component) {
                 Text(MyText.inviteCodeLoadFailed)
@@ -76,7 +76,7 @@ struct InviteContent: View {
             }
             .frame(maxWidth: .infinity)
             .padding(theme.spacing.gutter)
-            .background(theme.colors.surfaceRaised, in: theme.shapes.card)
+            .background(theme.colors.surfaceGroupedRow, in: theme.shapes.groupedRow)
         default:
             VStack(spacing: theme.spacing.component) {
                 codeLines(code: state.code ?? "", monthlyReward: state.monthlyReward)
@@ -100,7 +100,7 @@ struct InviteContent: View {
                 .disabled(state.code == nil)
             }
             .padding(theme.spacing.gutter)
-            .background(theme.colors.surfaceRaised, in: theme.shapes.card)
+            .background(theme.colors.surfaceGroupedRow, in: theme.shapes.groupedRow)
         }
     }
 
