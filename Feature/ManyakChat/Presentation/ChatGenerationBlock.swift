@@ -115,7 +115,11 @@ struct ChatCyclingPhrases: View {
             )
         }
         .task(id: reduceMotion) {
-            guard !reduceMotion else { return }
+            guard !reduceMotion else {
+                index = 0
+                changedAt = nil
+                return
+            }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(motion.cyclingPhraseMillis))
                 guard !Task.isCancelled else { return }
@@ -161,6 +165,9 @@ private struct ChatLetterCascade: TextRenderer {
 }
 
 /// 문구 앞의 점 세 개입니다. 점마다 늦게 떠올랐다 내려오며 떠오를수록 진해집니다. 동작 줄이기에서는 멈춥니다.
+///
+/// 점 크기와 떠오르는 높이는 Android 채팅 대기와 같이 칸 높이의 비율(반지름 1/10, 높이 3/10)이고 곡선도 Android 값입니다.
+/// 제작 대기의 점(`phraseDot`)과는 Android에서도 다른 컴포넌트입니다.
 private struct ChatLoadingDots: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -233,11 +240,13 @@ struct ChatWritingShimmer: View {
                     cycleMillis: theme.motion.writingShimmerMillis
                 )
             )
+            .accessibilityElement(children: .ignore)
     }
 }
 
 /// 글자를 `base` 색으로 칠하고 그 위로 20도 기운 `highlight` 띠가 받은 폭 밖에서 반대쪽 밖까지 한 주기에 한 번 지나갑니다.
-/// 띠는 글자가 있는 곳에만 남습니다. 동작 줄이기에서는 띠 없이 `base` 색으로 멈춥니다.
+/// 띠 그라디언트를 글자 모양으로 오려 내 띠 색의 투명도도 글자에 그대로 남습니다. 글자가 바뀔 때 한 줄 위아래로 벗어나도
+/// 오려 내도록 위아래로 넉넉히 그립니다. 동작 줄이기에서는 띠 없이 `base` 색으로 멈춥니다.
 private struct ChatTextShimmer: ViewModifier {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -250,10 +259,13 @@ private struct ChatTextShimmer: ViewModifier {
     private static let tilt = 0.364
 
     func body(content: Content) -> some View {
-        content
-            .foregroundStyle(base)
-            .overlay {
-                if !reduceMotion {
+        if reduceMotion {
+            content.foregroundStyle(base)
+        } else {
+            let bleed = theme.spacing.section
+            content
+                .hidden()
+                .overlay {
                     TimelineView(.animation) { timeline in
                         let cycle = Double(cycleMillis) / 1000
                         let progress =
@@ -262,11 +274,11 @@ private struct ChatTextShimmer: ViewModifier {
                             band(progress: progress, size: proxy.size)
                         }
                     }
-                    .blendMode(.sourceAtop)
+                    .padding(.vertical, -bleed)
+                    .mask { content.padding(.vertical, bleed) }
                     .allowsHitTesting(false)
                 }
-            }
-            .compositingGroup()
+        }
     }
 
     private func band(progress: Double, size: CGSize) -> some View {

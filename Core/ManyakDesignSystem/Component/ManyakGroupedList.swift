@@ -127,8 +127,8 @@ public struct ManyakGroupedSectionHeader: View {
 ///
 /// 마이 메뉴 행과 같은 아이콘 크기, 간격, 글자 스타일이고 구분선은 라벨 시작에서 시작합니다. 파괴 동작은 textDanger,
 /// 비활성 행은 textDisabled로 그리고 누를 수 없습니다.
-public struct ManyakGroupedActionRow: View {
-    public enum Tone: Sendable {
+struct ManyakGroupedActionRow: View {
+    enum Tone: Sendable {
         case standard
         case danger
     }
@@ -141,7 +141,7 @@ public struct ManyakGroupedActionRow: View {
     private let tone: Tone
     private let action: () -> Void
 
-    public init(_ label: String, icon: ManyakIcon, tone: Tone = .standard, action: @escaping () -> Void) {
+    init(_ label: String, icon: ManyakIcon, tone: Tone = .standard, action: @escaping () -> Void) {
         self.label = label
         self.icon = icon
         self.tone = tone
@@ -156,7 +156,7 @@ public struct ManyakGroupedActionRow: View {
         }
     }
 
-    public var body: some View {
+    var body: some View {
         Button(action: action) {
             HStack(spacing: theme.spacing.component) {
                 Image(icon)

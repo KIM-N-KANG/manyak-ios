@@ -11,12 +11,15 @@ struct StagePalette {
     let paper: Color.Resolved
     let ink: Color.Resolved
     let pencil: Color.Resolved
+    /// 바탕과 밝기가 반대인 색입니다. 라이트에서 검정 쪽, 다크에서 흰색 쪽이라 섞으면 테마마다 바탕과 갈립니다.
+    let shade: Color.Resolved
 
     init(_ colors: ManyakColors, in environment: EnvironmentValues) {
         brand = colors.brand.resolve(in: environment)
         paper = colors.surfaceRaised.resolve(in: environment)
         ink = colors.borderStrong.resolve(in: environment)
         pencil = colors.textSubtlest.resolve(in: environment)
+        shade = colors.text.resolve(in: environment)
     }
 }
 
@@ -223,10 +226,7 @@ extension GraphicsContext {
     /// 살짝 한쪽으로 처진 화가 베레모를 무대에서 튀지 않게 연필 회색으로 그립니다. 꼭지와 띠를 달고, 심벌 viewport
     /// 단위로 얹힐 자리를 원점으로 그립니다. 띠는 바탕 밝기의 반대쪽으로 섞어 테마마다 바탕과 갈리게 합니다.
     func drawBeret(_ palette: StagePalette) {
-        let paper = palette.paper
-        let shade: Color.Resolved =
-            paper.red + paper.green + paper.blue > 1.5
-            ? Color.Resolved(red: 0, green: 0, blue: 0) : Color.Resolved(red: 1, green: 1, blue: 1)
+        let shade = palette.shade
         let felt = palette.pencil
         var hat = Path()
         hat.move(to: CGPoint(x: -17, y: 1.5))
