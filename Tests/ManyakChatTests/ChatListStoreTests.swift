@@ -314,6 +314,15 @@ struct ChatListOptionsTests {
         #expect(sharing.last?.isDestructive == true)
         let deleting = ChatListCardOption.options(for: chatSummary("a"), isSharing: false, isDeleting: true)
         #expect(deleting.map(\.isDisabled) == [false, false, true])
+        // 공유는 채팅 묶음, 신고와 삭제는 관리 묶음입니다.
+        #expect(deleting.map(\.group.title) == ["채팅", "관리", "관리"])
+    }
+
+    @Test("채팅 메뉴는 새 채팅과 공유를 채팅 묶음, 신고와 삭제를 관리 묶음에 둔다")
+    func menuGroups() {
+        let options = ChatMenuItem.options(hasStory: true, menu: ChatMenuState(), isForking: false)
+        #expect(options.map(\.id) == [.newChat, .share, .report, .delete])
+        #expect(options.map(\.group.title) == ["채팅", "채팅", "관리", "관리"])
     }
 
     @Test("공유 발급 중에 목록을 떠나면 발급을 버리고 공유 시트를 띄우지 않는다")

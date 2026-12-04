@@ -331,6 +331,17 @@
         }
       }
     },
+    "chat_options_group_chat": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅"
+          }
+        }
+      }
+    },
     "chat_realtime_image_nudge_confirm": {
       "extractionState": "manual",
       "localizations": {

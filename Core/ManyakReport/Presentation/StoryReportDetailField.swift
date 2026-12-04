@@ -2,7 +2,7 @@ import ManyakDesignSystem
 import SwiftUI
 import UIKit
 
-/// 신고 상세 입력창과 글자 수입니다.
+/// 신고 상세 입력창과 글자 수입니다. 이름표는 담는 목록의 묶음 머리글이 그리고 여기서는 읽는 이름으로만 씁니다.
 ///
 /// 상한 자르기의 정본은 신고 상태의 `reduce`지만 상태는 Store를 거쳐 늦게 돌아옵니다.
 /// 입력창은 자기가 보낸 값의 늦은 반영으로 글자를 되돌리지 않고, 조합 중에는 상태 값으로 덮어쓰지 않습니다.
@@ -19,56 +19,50 @@ struct StoryReportDetailField: View {
 
     var body: some View {
         let label = String(localized: "story_report_detail_label", bundle: .module)
-        VStack(alignment: .leading, spacing: theme.spacing.compact) {
-            Text(label)
-                .manyakTextStyle(theme.typography.labelLarge)
-                .foregroundStyle(theme.colors.text)
-                .accessibilityHidden(true)
-            VStack(alignment: .trailing, spacing: theme.spacing.inline) {
-                // 자리 표시 문구도 같은 칸에 두어 큰 글자에서 여러 줄이 되어도 잘리지 않게 합니다.
-                ZStack(alignment: .topLeading) {
-                    if detail.isEmpty {
-                        Text(String(localized: "story_report_detail_placeholder", bundle: .module))
-                            .manyakTextStyle(theme.typography.bodyMedium)
-                            .foregroundStyle(theme.colors.textSubtlest)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityHidden(true)
-                    }
-                    DetailTextView(
-                        text: detail,
-                        style: theme.typography.bodyMedium,
-                        textColor: theme.colors.text,
-                        isEditable: isEnabled,
-                        accessibilityName: label,
-                        focusRequest: focusRequest,
-                        isFocused: $isFocused,
-                        onChange: onChange
-                    )
+        VStack(alignment: .trailing, spacing: theme.spacing.inline) {
+            // 자리 표시 문구도 같은 칸에 두어 큰 글자에서 여러 줄이 되어도 잘리지 않게 합니다.
+            ZStack(alignment: .topLeading) {
+                if detail.isEmpty {
+                    Text(String(localized: "story_report_detail_placeholder", bundle: .module))
+                        .manyakTextStyle(theme.typography.bodyMedium)
+                        .foregroundStyle(theme.colors.textSubtlest)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityHidden(true)
                 }
-                Text(
-                    String(
-                        format: String(localized: "input_counter", bundle: .module),
-                        detailLength,
-                        StoryReportDetail.maxLength
-                    )
-                )
-                .manyakTextStyle(theme.typography.bodySmall)
-                .foregroundStyle(theme.colors.textSubtle)
-            }
-            .padding(.horizontal, theme.spacing.controlHorizontal)
-            .padding(.vertical, theme.spacing.controlVertical)
-            .background(theme.colors.surfaceRaised, in: theme.shapes.control)
-            .overlay {
-                theme.shapes.control.strokeBorder(
-                    isFocused ? theme.colors.borderInput : theme.colors.border,
-                    lineWidth: theme.sizes.inputBorderWidth
+                DetailTextView(
+                    text: detail,
+                    style: theme.typography.bodyMedium,
+                    textColor: theme.colors.text,
+                    isEditable: isEnabled,
+                    accessibilityName: label,
+                    focusRequest: focusRequest,
+                    isFocused: $isFocused,
+                    onChange: onChange
                 )
             }
-            .contentShape(theme.shapes.control)
-            // 한 줄 높이의 입력창 바깥 여백을 눌러도 입력을 시작합니다.
-            .onTapGesture {
-                if isEnabled { focusRequest += 1 }
-            }
+            Text(
+                String(
+                    format: String(localized: "input_counter", bundle: .module),
+                    detailLength,
+                    StoryReportDetail.maxLength
+                )
+            )
+            .manyakTextStyle(theme.typography.bodySmall)
+            .foregroundStyle(theme.colors.textSubtle)
+        }
+        .padding(.horizontal, theme.spacing.controlHorizontal)
+        .padding(.vertical, theme.spacing.controlVertical)
+        .background(theme.colors.surfaceRaised, in: theme.shapes.control)
+        .overlay {
+            theme.shapes.control.strokeBorder(
+                isFocused ? theme.colors.borderInput : theme.colors.border,
+                lineWidth: theme.sizes.inputBorderWidth
+            )
+        }
+        .contentShape(theme.shapes.control)
+        // 한 줄 높이의 입력창 바깥 여백을 눌러도 입력을 시작합니다.
+        .onTapGesture {
+            if isEnabled { focusRequest += 1 }
         }
     }
 }

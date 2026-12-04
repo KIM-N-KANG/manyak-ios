@@ -159,9 +159,9 @@ enum ChatListCardOption: Hashable {
                 item,
                 label: item.label,
                 icon: item.icon,
+                group: item == .share ? ManyakOptionGroup(ChatText.optionsGroupChat) : .manage,
                 isDestructive: item == .delete,
-                isDisabled: item.isDisabled(isSharing: isSharing, isDeleting: isDeleting),
-                group: item == .share ? .standard : .caution
+                isDisabled: item.isDisabled(isSharing: isSharing, isDeleting: isDeleting)
             )
         }
     }

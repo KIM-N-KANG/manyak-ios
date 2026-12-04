@@ -57,31 +57,44 @@ struct StoryReportSheet: View {
     let send: (StoryReportIntent) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(String(localized: "story_report_description", bundle: .module))
-                .manyakTextStyle(theme.typography.bodyLarge)
-                .foregroundStyle(theme.colors.textSubtle)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, theme.spacing.block)
-            // iOS의 하나 고르기인 체크 표시 목록입니다. 시스템 목록의 묶음처럼 둥근 상자에 담고 행 사이에 구분선을 둡니다.
-            ManyakGroupedBox {
+        // 옵션 시트, 마이 탭과 같은 묶음 목록입니다. 설명은 사유 묶음의 머리글, 상세 입력은 묶음 상자 없이 자기 입력칸으로
+        // 둡니다. 목록 행은 묶음 모서리로 잘리므로 글자를 행 가장자리에 두지 않습니다.
+        List {
+            // iOS의 하나 고르기인 체크 표시 목록입니다.
+            Section {
                 ForEach(StoryReportReason.allCases, id: \.self) { reason in
                     StoryReportReasonRow(reason: reason, isSelected: form.reason == reason) {
                         send(.selectReason(reason))
                     }
+                    .manyakGroupedRow()
                 }
+            } header: {
+                Text(String(localized: "story_report_description", bundle: .module))
+                    .manyakTextStyle(theme.typography.bodyLarge)
+                    .foregroundStyle(theme.colors.textSubtle)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textCase(nil)
             }
             .disabled(form.isSending)
-            .padding(.bottom, theme.spacing.section)
-            StoryReportDetailField(
-                detail: form.detail,
-                detailLength: form.detailLength,
-                isEnabled: !form.isSending
-            ) { send(.changeDetail($0)) }
+            Section {
+                StoryReportDetailField(
+                    detail: form.detail,
+                    detailLength: form.detailLength,
+                    isEnabled: !form.isSending
+                ) { send(.changeDetail($0)) }
+                .manyakGroupedBareRow()
+            } header: {
+                ManyakGroupedSectionHeader(String(localized: "story_report_detail_label", bundle: .module))
+                    .accessibilityHidden(true)
+            }
         }
+        .manyakGroupedList()
+        .listSectionSpacing(.compact)
         .manyakSheetContent(
             title: String(localized: "story_report_title", bundle: .module),
             isLocked: form.isSending,
+            ownsScrolling: true,
+            fitsContent: true,
             // 신고는 되돌릴 수 없는 확인이라 위험 색으로 칠합니다.
             confirmation: ManyakSheetConfirmation(
                 String(localized: "story_report_submit", bundle: .module),
@@ -94,7 +107,7 @@ struct StoryReportSheet: View {
     }
 }
 
-/// 사유 하나의 행입니다. 행 전체를 눌러 고르고 고른 행 끝에 체크를 둡니다.
+/// 사유 하나의 행입니다. 행 전체를 눌러 고르고 고른 행 끝에 체크를 둡니다. 여백과 높이는 묶음 목록이 줍니다.
 private struct StoryReportReasonRow: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
@@ -118,9 +131,6 @@ private struct StoryReportReasonRow: View {
                         .accessibilityHidden(true)
                 }
             }
-            .padding(.horizontal, theme.spacing.gutter)
-            .padding(.vertical, theme.spacing.compact)
-            .frame(minHeight: theme.sizes.minimumTouchTarget)
             .contentShape(Rectangle())
         }
         .buttonStyle(.manyakPressable(Rectangle()))

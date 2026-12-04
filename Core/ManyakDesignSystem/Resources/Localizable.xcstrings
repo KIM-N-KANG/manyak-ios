@@ -517,6 +517,17 @@
           }
         }
       }
+    },
+    "options_group_manage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

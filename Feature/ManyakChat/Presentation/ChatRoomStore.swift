@@ -147,6 +147,12 @@ public struct ChatRoomState: Equatable, Sendable {
     var pendingTurnConfirmation: ChatTurnConfirmation?
     /// 사용자 입력을 그 자리에서 고치는 중인 턴입니다. 수정이 끝나 대상 턴이 상세에서 사라질 때만 비웁니다.
     var editing: ChatTurnEditing?
+    /// 편집기가 화면에 있습니다. 고친 입력을 보내 그 턴 자리에서 응답을 만드는 동안은 편집기 대신 진행 블록이 있으므로
+    /// 아래 입력 영역을 다시 보입니다. 실패와 거절로 편집이 남으면 편집기가 돌아와 입력 영역은 다시 숨습니다.
+    var isEditorOpen: Bool {
+        guard let editing else { return false }
+        return generation?.kind != .edit(turnId: editing.turnId)
+    }
     /// 포크 요청 중입니다. 포크 버튼만 잠급니다.
     var isForking = false
     /// 시작한 생성의 수입니다. 앞 생성이 끝나자마자 같은 자리에서 다음 생성을 이어받아도 새 생성으로 알아봅니다.

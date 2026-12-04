@@ -66,7 +66,8 @@ private struct FeedRow: ViewModifier {
 }
 
 extension ManyakColors {
+    /// 시트 안에서는 칠하지 않고 시스템 시트 바탕을 그대로 둡니다.
     fileprivate func feedSurface(isSheetContent: Bool) -> Color {
-        isSheetContent ? surfaceRaised : surface
+        isSheetContent ? .clear : surface
     }
 }
