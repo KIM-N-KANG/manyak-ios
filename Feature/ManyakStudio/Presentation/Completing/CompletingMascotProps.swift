@@ -17,25 +17,25 @@ extension StagePainter {
             // 던지는 순간의 자리에서 출발해 마스코트보다 빠르게 솟구치며 돕니다.
             let tossed = Double(sinceToss) / 1000
             let from = StoryCompleting.moment(at: millis - sinceToss).pose
-            let hat = onBody(from, hatAnchor)
-            let grip = onBody(from, brushGrip)
+            let hat = onBody(from, MascotDrawing.hatAnchor)
+            let grip = onBody(from, MascotDrawing.brushGrip)
             let hatAt = CGPoint(x: hat.x - 0.25 * tossed, y: hat.y - 2.2 * tossed + tossed * tossed)
-            inViewport(hatAt, angle: hatTilt - 540 * tossed) { $0.beret() }
+            inViewport(hatAt, angle: MascotDrawing.hatTilt - 540 * tossed) { $0.beret() }
             let brushAt = CGPoint(x: grip.x + 0.3 * tossed, y: grip.y - 2.6 * tossed + 1.2 * tossed * tossed)
-            inViewport(brushAt, angle: brushTilt - 720 * tossed) { $0.brush(paint) }
+            inViewport(brushAt, angle: MascotDrawing.brushTilt - 720 * tossed) { $0.brush(paint) }
             return
         }
 
         let fall = StoryCompleting.cueProgress(.hat, actMillis)
-        let hat = onBody(pose, hatAnchor)
+        let hat = onBody(pose, MascotDrawing.hatAnchor)
         inViewport(
             CGPoint(x: hat.x, y: hat.y - 1.2 * (1 - fall * fall)),
-            angle: hatTilt + pose.rotation + 22 * sin(fall * .pi * 2.5) * (1 - fall),
+            angle: MascotDrawing.hatTilt + pose.rotation + 22 * sin(fall * .pi * 2.5) * (1 - fall),
             scaleX: pose.scaleX
         ) { $0.beret() }
 
-        let held = onBody(pose, brushGrip)
-        let heldAngle = brushTilt + pose.rotation
+        let held = onBody(pose, MascotDrawing.brushGrip)
+        let heldAngle = MascotDrawing.brushTilt + pose.rotation
         let catchMillis = Double(StoryCompleting.cueMillis(.brush)) * CompletingProps.brushCatch
         let flight = clamp(Double(actMillis - StoryCompleting.cueStart(.brush)) / catchMillis)
         if flight >= 1 {
@@ -179,59 +179,25 @@ extension StagePainter {
         fill(polygon([1.8, -8, -3.6, 1.2, -0.2, 1.2, -1.8, 8, 3.8, -1.6, 0.3, -1.6]), palette.paper)
     }
 
-    /// 살짝 한쪽으로 처진 화가 베레모입니다. 얹힐 자리를 원점으로 그립니다. 브랜드 색을 바탕 밝기의 반대쪽으로 섞어
-    /// 테마마다 바탕과 갈리게 합니다.
+    /// 베레모입니다. 브랜드 색을 바탕 밝기의 반대쪽으로 섞어 테마마다 바탕과 갈리게 합니다.
     private func beret() {
         let paperColor = palette.paper
         let isLight = paperColor.red + paperColor.green + paperColor.blue > 1.5
         let shade = Color.Resolved(red: isLight ? 0 : 1, green: isLight ? 0 : 1, blue: isLight ? 0 : 1)
-        let felt = mix(palette.brand, shade, 0.45)
-        var cap = Path()
-        cap.move(to: CGPoint(x: -17, y: 1.5))
-        cap.addCurve(
-            to: CGPoint(x: 2, y: -10.5),
-            control1: CGPoint(x: -19.5, y: -6),
-            control2: CGPoint(x: -8, y: -10.5)
+        MascotDrawing.drawBeret(
+            in: context,
+            felt: Color(mix(palette.brand, shade, 0.45)),
+            band: Color(mix(palette.brand, shade, 0.65))
         )
-        cap.addCurve(
-            to: CGPoint(x: 17.5, y: 0.5),
-            control1: CGPoint(x: 12, y: -10.5),
-            control2: CGPoint(x: 20.5, y: -6)
-        )
-        cap.addCurve(to: CGPoint(x: -17, y: 1.5), control1: CGPoint(x: 15, y: 3.6), control2: CGPoint(x: -13, y: 4.6))
-        cap.closeSubpath()
-        fill(cap, felt)
-        var band = Path()
-        band.move(to: CGPoint(x: -15.5, y: 2))
-        band.addQuadCurve(to: CGPoint(x: 16, y: 1), control: CGPoint(x: 0, y: 5))
-        context.stroke(
-            band,
-            with: .color(Color(mix(palette.brand, shade, 0.65))),
-            style: StrokeStyle(lineWidth: 2.2, lineCap: .round)
-        )
-        line(CGPoint(x: 1, y: -10), CGPoint(x: 2.4, y: -14), width: 2.8, color: felt)
     }
 
-    /// 붓입니다. 쥔 자리를 원점으로 붓털 끝이 아래(+y)로 가게 그립니다. 위로 자루, 쥔 자리 아래로 쇠테, 그 아래로 물감
-    /// 묻은 붓털이 뾰족하게 모입니다.
     private func brush(_ paint: Color.Resolved) {
-        line(CGPoint(x: 0, y: -brushHandleLength), CGPoint(x: 0, y: -2), width: 4, color: palette.pencil)
-        line(CGPoint(x: 0, y: -2), CGPoint(x: 0, y: 4), width: 5.2, color: palette.ink)
-        var bristles = Path()
-        bristles.move(to: CGPoint(x: -2.8, y: 4))
-        bristles.addCurve(
-            to: CGPoint(x: 0, y: brushTipLength),
-            control1: CGPoint(x: -4.4, y: 8.5),
-            control2: CGPoint(x: -2, y: 12.5)
+        MascotDrawing.drawBrush(
+            in: context,
+            handle: Color(palette.pencil),
+            ferrule: Color(palette.ink),
+            paint: Color(paint)
         )
-        bristles.addCurve(
-            to: CGPoint(x: 2.8, y: 4),
-            control1: CGPoint(x: 2, y: 12.5),
-            control2: CGPoint(x: 4.4, y: 8.5)
-        )
-        bristles.closeSubpath()
-        fill(bristles, paint)
-        stroke(bristles, palette.pencil, width: 0.8)
     }
 }
 

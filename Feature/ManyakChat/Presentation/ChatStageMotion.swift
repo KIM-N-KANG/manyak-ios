@@ -1,4 +1,5 @@
 import Foundation
+import ManyakDesignSystem
 
 // 실시간 이미지 무대의 마스코트 안무 재료입니다. 자세, 낱동작, 막을 이어 붙여 시간에서 자세를 계산하는 순수
 // 함수만 둡니다. 동작 곡선의 계수는 웹, Android와 같은 값입니다.
@@ -9,6 +10,15 @@ struct StagePoint: Equatable, Sendable {
     var y: Double
 
     static let zero = StagePoint(x: 0, y: 0)
+
+    init(x: Double, y: Double) {
+        self.x = x
+        self.y = y
+    }
+
+    init(_ point: CGPoint) {
+        self.init(x: point.x, y: point.y)
+    }
 
     var length: Double { (x * x + y * y).squareRoot() }
 
@@ -35,30 +45,6 @@ struct StagePoint: Equatable, Sendable {
     static prefix func - (point: StagePoint) -> StagePoint {
         StagePoint(x: -point.x, y: -point.y)
     }
-}
-
-/// 눈 모양입니다. 웃는 눈은 `^ ^`, 반짝이는 눈은 네 갈래 별입니다.
-enum StageEyes: Sendable {
-    case round
-    case smile
-    case sparkle
-}
-
-/// 마스코트 한 프레임의 자세입니다. `x`, `y`는 발끝 가운데입니다.
-struct StagePose: Equatable, Sendable {
-    var x: Double
-    var y: Double
-    var scaleX: Double = 1
-    var scaleY: Double = 1
-    var rotation: Double = 0
-    var look: StagePoint = .zero
-    /// 0은 뜬 눈, 1은 지그시 감은 눈입니다.
-    var squint: Double = 0
-    var eyes: StageEyes = .round
-    /// 쥔 붓을 몸 기준으로 더 돌린 각도(도)입니다.
-    var brush: Double = 0
-    /// 붓털을 누른 정도입니다. 0은 뾰족한 붓털, 1은 눌려 넓게 퍼진 붓털입니다.
-    var press: Double = 0
 }
 
 enum StageCurve {
@@ -92,67 +78,6 @@ enum StageCurve {
 
     static func radians(_ degrees: Double) -> Double {
         degrees * .pi / 180
-    }
-}
-
-/// 마스코트 심벌의 모양 값과 몸에 든 화가 소품의 자리입니다. 자리와 길이는 64단위 심벌 viewport 좌표입니다.
-enum StageMascotShape {
-    static let viewport = 64.0
-    static let center = 32.0
-    /// 심벌 선의 아래 끝(56 + 선 두께의 절반)입니다.
-    static let bottom = 59.8
-    static let widthRatio = (55.8 - 8.2) / 64
-    static let heightRatio = (59.8 - 4.2) / 64
-
-    static let hatAnchor = StagePoint(x: 30, y: 5.5)
-    static let hatTilt = -12.0
-    static let brushGrip = StagePoint(x: 64, y: 38)
-    /// 붓털이 향하는 회전입니다. 0은 바로 아래입니다.
-    static let brushTilt = -38.0
-    static let brushTipLength = 16.0
-    static let brushHandleLength = 18.0
-
-    /// 몸에 붙여 든 소품의 한 점이 발끝 가운데에서 얼마나 떨어져 있는지입니다. 그리기의 변환(발을 붙잡은 찌그러뜨림,
-    /// 몸 가운데 축 회전)과 같은 순서로 계산합니다.
-    static func pointOffset(
-        _ at: StagePoint,
-        rotation: Double,
-        scaleX: Double,
-        scaleY: Double,
-        size: Double
-    ) -> StagePoint {
-        let cell = size / viewport
-        let middle = (center - bottom) * cell
-        let x = (at.x - center) * cell * scaleX
-        let y = (at.y - bottom) * cell * scaleY - middle
-        let radians = StageCurve.radians(rotation)
-        return StagePoint(
-            x: x * cos(radians) - y * sin(radians),
-            y: middle + x * sin(radians) + y * cos(radians)
-        )
-    }
-
-    /// 붓털 끝이 발끝 가운데에서 얼마나 떨어져 있는지입니다. 쥔 자리는 몸과 함께 찌그러지고 돌지만 붓은 찌그러지지
-    /// 않고 몸 회전과 `brush`만큼 돕니다.
-    static func brushTipOffset(
-        size: Double,
-        rotation: Double = 0,
-        scaleX: Double = 1,
-        scaleY: Double = 1,
-        brush: Double = 0
-    ) -> StagePoint {
-        let grip = pointOffset(brushGrip, rotation: rotation, scaleX: scaleX, scaleY: scaleY, size: size)
-        let radians = StageCurve.radians(brushTilt + rotation + brush)
-        let length = brushTipLength * size / viewport
-        return grip + StagePoint(x: -sin(radians) * length, y: cos(radians) * length)
-    }
-}
-
-extension StagePose {
-    /// 마스코트 몸의 한 점(심벌 viewport 좌표)이 무대 어디에 있는지입니다.
-    func onBody(_ at: StagePoint, mascotSize: Double) -> StagePoint {
-        StagePoint(x: x, y: y)
-            + StageMascotShape.pointOffset(at, rotation: rotation, scaleX: scaleX, scaleY: scaleY, size: mascotSize)
     }
 }
 
@@ -269,9 +194,9 @@ struct StageBrushPath: Sendable {
 struct StageMove: Sendable {
     let millis: Int
     var cue: ChatRealtimeImageCue?
-    let pose: @Sendable (Double) -> StagePose
+    let pose: @Sendable (Double) -> MascotPose
 
-    init(_ millis: Int, cue: ChatRealtimeImageCue? = nil, pose: @escaping @Sendable (Double) -> StagePose) {
+    init(_ millis: Int, cue: ChatRealtimeImageCue? = nil, pose: @escaping @Sendable (Double) -> MascotPose) {
         self.millis = millis
         self.cue = cue
         self.pose = pose
@@ -282,7 +207,7 @@ struct StageMove: Sendable {
     }
 
     /// 동작 내내 `eyes` 눈 모양을 씁니다.
-    func eyes(_ eyes: StageEyes) -> StageMove {
+    func eyes(_ eyes: MascotEyes) -> StageMove {
         let pose = pose
         return StageMove(millis, cue: cue) { fraction in
             var next = pose(fraction)
@@ -306,7 +231,7 @@ extension StageMove {
     /// 제자리에서 숨 쉬듯 살짝 오르내립니다.
     static func stand(_ millis: Int, at: StagePoint, look: StagePoint = .zero) -> StageMove {
         StageMove(millis) { fraction in
-            StagePose(x: at.x, y: at.y, scaleY: 1 + 0.015 * sin(2 * .pi * fraction), look: look)
+            MascotPose(x: at.x, y: at.y, scaleY: 1 + 0.015 * sin(2 * .pi * fraction), look: look.cgPoint)
         }
     }
 
@@ -319,12 +244,12 @@ extension StageMove {
             let index = min(Int(position), keys.count - 2)
             let shift = StageCurve.smooth((position - Double(index) - 0.6) / 0.4)
             let breath = sin(2 * .pi * fraction * breaths)
-            return StagePose(
+            return MascotPose(
                 x: at.x,
                 y: at.y,
                 scaleX: 1 - 0.01 * breath,
                 scaleY: 1 + 0.02 * breath,
-                look: keys[index] + (keys[index + 1] - keys[index]) * shift
+                look: (keys[index] + (keys[index + 1] - keys[index]) * shift).cgPoint
             )
         }
     }
@@ -333,12 +258,12 @@ extension StageMove {
     static func crouch(_ millis: Int, at: StagePoint, depth: Double = 1, look: StagePoint = .zero) -> StageMove {
         StageMove(millis) { fraction in
             let squash = sin(.pi * fraction) * depth
-            return StagePose(
+            return MascotPose(
                 x: at.x,
                 y: at.y,
                 scaleX: 1 + 0.16 * squash,
                 scaleY: 1 - 0.2 * squash,
-                look: look,
+                look: look.cgPoint,
                 squint: 0.33 * squash
             )
         }
@@ -355,12 +280,12 @@ extension StageMove {
                 * (fraction * fraction)
             let velocity = (control - from) * (2 * (1 - fraction)) + (to - control) * (2 * fraction)
             let stretch = fastest > 0 ? 0.08 * abs(velocity.y) / fastest : 0
-            return StagePose(
+            return MascotPose(
                 x: position.x,
                 y: position.y,
                 scaleX: 1 - stretch * 0.6,
                 scaleY: 1 + stretch,
-                look: StagePoint(x: StageCurve.sign(to.x - from.x) * 0.8, y: StageCurve.sign(velocity.y) * 0.6)
+                look: CGPoint(x: StageCurve.sign(to.x - from.x) * 0.8, y: StageCurve.sign(velocity.y) * 0.6)
             )
         }
     }
@@ -377,7 +302,7 @@ struct StageAct: Sendable {
 struct StageMoment: Sendable {
     let act: ChatRealtimeImageAct
     let actMillis: Int
-    let pose: StagePose
+    let pose: MascotPose
 }
 
 /// 막을 차례로 이어 한 바퀴 안무를 만듭니다. 시각으로 막과 자세를 찾고, 소품이 동작에 맞춰 바뀌는 cue의 시작과

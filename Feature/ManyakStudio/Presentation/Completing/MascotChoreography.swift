@@ -164,40 +164,6 @@ func leap<C: Hashable & Sendable>(_ millis: Int, from: CGPoint, to: CGPoint, lif
     }
 }
 
-/// 마스코트가 몸에 붙여 든 소품의 한 점(심벌 viewport 좌표)이 발끝 가운데에서 얼마나 떨어져 있는지입니다. 그리기의
-/// 변환(발을 붙잡은 찌그러뜨림, 몸 가운데 축 회전)과 같은 순서로 계산합니다.
-func mascotPointOffset(_ at: CGPoint, rotation: Double, scaleX: Double, scaleY: Double, size: Double) -> CGPoint {
-    let cell = size / MascotDrawing.viewport
-    let center = (MascotDrawing.center - MascotDrawing.bottom) * cell
-    let x = (at.x - MascotDrawing.center) * cell * scaleX
-    let y = (at.y - MascotDrawing.bottom) * cell * scaleY - center
-    let radians = rotation * .pi / 180
-    return CGPoint(x: x * cos(radians) - y * sin(radians), y: center + x * sin(radians) + y * cos(radians))
-}
-
-// 화가 소품입니다. 베레모가 얹히는 자리와 기울기, 몸 오른쪽에 쥔 붓의 쥔 자리와 붓털이 향하는 회전(0은 바로 아래),
-// 쥔 자리에서 붓털 끝과 자루 끝까지의 길이입니다. 자리와 길이는 심벌 viewport 좌표입니다.
-let hatAnchor = CGPoint(x: 30, y: 5.5)
-let hatTilt = -12.0
-let brushGrip = CGPoint(x: 64, y: 38)
-let brushTilt = -38.0
-let brushTipLength = 16.0
-let brushHandleLength = 18.0
-
-/// 붓털 끝이 발끝 가운데에서 얼마나 떨어져 있는지입니다. 쥔 자리는 몸과 함께 찌그러지고 돌지만 붓은 찌그러지지 않습니다.
-func brushTipOffset(
-    size: Double,
-    rotation: Double = 0,
-    scaleX: Double = 1,
-    scaleY: Double = 1,
-    brush: Double = 0
-) -> CGPoint {
-    let grip = mascotPointOffset(brushGrip, rotation: rotation, scaleX: scaleX, scaleY: scaleY, size: size)
-    let radians = (brushTilt + rotation + brush) * .pi / 180
-    let length = brushTipLength * size / MascotDrawing.viewport
-    return grip + CGPoint(x: -sin(radians) * length, y: cos(radians) * length)
-}
-
 /// 격자 좌표 꺾은선과 누적 길이입니다. 곡선은 잘게 나눠 길이에 고르게 따라갈 수 있게 합니다.
 struct BrushPath: Sendable {
     let points: [CGPoint]
@@ -318,7 +284,7 @@ func paintAlong<C: Hashable & Sendable>(
         let envelope = min(1, progress / 0.08, (1 - progress) / 0.08)
         let rotation = 12 * direction.x * envelope
         let target = toStage(stroke.at(progress))
-        let offset = brushTipOffset(size: size, rotation: rotation)
+        let offset = MascotDrawing.brushTipOffset(size: size, rotation: rotation)
         return MascotPose(
             x: target.x - offset.x,
             y: target.y - offset.y,

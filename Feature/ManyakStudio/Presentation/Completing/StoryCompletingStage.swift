@@ -209,21 +209,6 @@ struct StagePainter {
         fill(path, faded(palette.ink, 0.25))
     }
 
-    /// 바닥에 깔리는 그림자입니다. 높이 뜰수록 작고 옅어집니다.
-    func shadow(_ pose: MascotPose) {
-        let size = CompletingStage.mascotSize
-        let height = clamp((CompletingStage.floor - pose.y) / 0.9)
-        let width = size * 0.62 * (1 - 0.5 * height) * pose.scaleX * unit
-        let depth = 0.1 * size * unit
-        let rect = CGRect(
-            x: pose.x * unit - width / 2,
-            y: CompletingStage.floor * unit - depth / 2,
-            width: width,
-            height: depth
-        )
-        fill(Path(ellipseIn: rect), faded(palette.brand, 0.16 * (1 - 0.7 * height)))
-    }
-
     // MARK: 장면
 
     func drawScene(millis: Int) {
@@ -237,7 +222,16 @@ struct StagePainter {
         default: break
         }
         // 칩을 밟고 있을 때는 바닥 그림자가 허공에 뜬 것처럼 보여 두지 않습니다.
-        if moment.act != .keywords { shadow(pose) }
+        if moment.act != .keywords {
+            MascotDrawing.drawShadow(
+                pose,
+                in: context,
+                unit: unit,
+                mascotSize: CompletingStage.mascotSize,
+                floor: CompletingStage.floor,
+                color: Color(palette.brand)
+            )
+        }
         MascotDrawing.draw(
             pose,
             in: context,
@@ -255,14 +249,7 @@ struct StagePainter {
 
 /// 마스코트 몸의 한 점(심벌 viewport 좌표)이 무대 어디에 있는지입니다.
 func onBody(_ pose: MascotPose, _ at: CGPoint) -> CGPoint {
-    CGPoint(x: pose.x, y: pose.y)
-        + mascotPointOffset(
-            at,
-            rotation: pose.rotation,
-            scaleX: pose.scaleX,
-            scaleY: pose.scaleY,
-            size: CompletingStage.mascotSize
-        )
+    pose.point(on: at, size: CompletingStage.mascotSize)
 }
 
 func rect(_ left: Double, _ top: Double, _ right: Double, _ bottom: Double) -> CGRect {
