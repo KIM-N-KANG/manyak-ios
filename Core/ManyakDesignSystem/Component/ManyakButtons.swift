@@ -14,7 +14,7 @@ public struct ManyakButton: View {
         case primary
         /// 무언가를 잃는 동작. 바탕 backgroundDangerBold
         case destructive
-        /// 실패 자리의 다시 시도와 보조 동작. 시스템 회색 바탕에 text 글자
+        /// 실패 자리의 다시 시도와 보조 동작. 시스템 회색 바탕에 text 글자. 회색 상자 안에서는 상자보다 밝은 바탕
         case neutral
     }
 
@@ -93,7 +93,13 @@ public struct ManyakButton: View {
         // 테두리를 바탕과 같은 모양에 맞춥니다.
         .buttonBorderShape(raisesOnNeutral ? .capsule : .automatic)
         .controlSize(controlSize)
-        .allowsHitTesting(!isInProgress && !looksDisabled)
+        .allowsHitTesting(!blocksTouches)
+        // 하단 막대처럼 본문이 뒤로 지나가는 자리에서 막은 누름이 뒤 본문으로 새지 않게 받아 버립니다.
+        .overlay {
+            if blocksTouches {
+                Color.clear.contentShape(.rect).onTapGesture {}
+            }
+        }
         // 보이는 바탕은 그대로 두고 VoiceOver에는 비활성과 처리 중을 비활성으로 알립니다.
         .accessibilityRepresentation {
             Button(label, role: buttonRole, action: action)
@@ -124,6 +130,9 @@ public struct ManyakButton: View {
     /// 비활성 모양으로 보이는지입니다. 처리 중에는 비활성이 함께 걸려 있어도 역할 바탕 위 스피너를 보입니다.
     private var looksDisabled: Bool { !isEnabled && !isInProgress }
 
+    /// 처리 중이거나 칠한 비활성이라 시스템 버튼에 누름을 주지 않는지입니다.
+    private var blocksTouches: Bool { isInProgress || looksDisabled }
+
     /// 회색 상자 안의 활성 중립 채움 버튼이라 상자보다 밝은 바탕을 칠하는지입니다.
     private var raisesOnNeutral: Bool { isOnNeutralBox && role == .neutral && material == .solid && !looksDisabled }
 
@@ -140,9 +149,11 @@ public struct ManyakButton: View {
     private func styled(_ button: some View) -> some View {
         switch (material, role) {
         // 비활성은 재질과 역할에 상관없이 같은 채움 모양입니다. 중립 버튼의 `.bordered`는 tint를 옅게 깔아 칠한 바탕도
-        // 비치고, 유리 버튼은 칠한 바탕을 유리로 덮으므로 채움 모양으로 칠합니다.
-        case _ where looksDisabled || raisesOnNeutral: button.buttonStyle(.borderedProminent)
-        case (.solid, .primary), (.solid, .destructive): button.buttonStyle(.borderedProminent)
+        // 비치고, 유리 버튼은 칠한 바탕을 유리로 덮으므로 채움 모양으로 칠합니다. 채움 주 동작이 켜지고 꺼질 때 버튼을
+        // 새로 만들지 않도록 한 분기에 둡니다.
+        case (.solid, .primary), (.solid, .destructive),
+            (_, _) where looksDisabled || raisesOnNeutral:
+            button.buttonStyle(.borderedProminent)
         case (.solid, .neutral): button.buttonStyle(.bordered)
         case (.glass, .primary), (.glass, .destructive): button.buttonStyle(.glassProminent)
         case (.glass, .neutral): button.buttonStyle(.glass)
