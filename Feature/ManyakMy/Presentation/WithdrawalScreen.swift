@@ -92,8 +92,8 @@ private struct WithdrawalCheckRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(theme.spacing.component)
-            .background(theme.colors.surfaceRaised, in: theme.shapes.card)
-            .contentShape(theme.shapes.card)
+            .background(theme.colors.surfaceGroupedRow, in: theme.shapes.groupedRow)
+            .contentShape(theme.shapes.groupedRow)
         }
         .buttonStyle(UnhighlightedButtonStyle())
         // 직접 그린 토글이라 VoiceOver에는 시스템 토글로 켜짐과 꺼짐을 알립니다.

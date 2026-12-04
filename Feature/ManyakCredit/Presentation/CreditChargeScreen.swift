@@ -66,11 +66,17 @@ private func pullToRefresh(_ store: CreditChargeStore, tab: CreditChargeTab) asy
 /// 상태만으로 그리는 충전 화면 본문입니다.
 ///
 /// 잔액 상자, 세그먼트와 고른 탭의 내용을 한 목록에 둡니다. 잔액 상자가 헤더 뒤로 올라가 세그먼트가 헤더 바로 아래에 닿으면
-/// 세그먼트를 상단 막대로 옮겨 그 자리에 붙입니다. 그동안 스크롤한 내용은 헤더와 세그먼트 뒤에서 옅게 사라집니다.
+/// 세그먼트를 상단 막대로 옮겨 그 자리에 붙입니다. 붙은 동안 스크롤한 내용은 헤더와 세그먼트를 받친 막대 뒤로 들어가고,
+/// 막대 아래 구분선도 붙는 순간부터 보입니다.
 /// 세그먼트는 한 번에 한 곳에만 그리고, 탭을 바꾸면 목록을 새로 그려 맨 위에서 시작합니다.
+///
+/// 잔액 숫자가 헤더 뒤로 들어가는 만큼 헤더 오른쪽에 같은 잔액이 나타나, 큰 제목이 막대 제목으로 들어가는 것처럼 이어집니다.
 struct CreditChargeContent<InviteEntry: View>: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var layout = PinnedTabsLayout()
+    /// 목록 전체를 스크롤마다 다시 그리지 않도록 헤더 잔액만 읽는 값을 따로 둡니다.
+    @State private var headerBalance = HeaderBalanceReveal()
 
     let state: CreditChargeState
     let onSelectTab: (CreditChargeTab) -> Void
@@ -89,7 +95,21 @@ struct CreditChargeContent<InviteEntry: View>: View {
             .onScrollGeometryChange(for: CGFloat.self, of: \.manyakVisibleHeight) { _, height in
                 layout.visibleHeight = height
             }
-            .manyakTopBar {
+            // 빠르게 넘겨 상자 행이 목록에서 빠져도 이어지도록 상자 자리가 아니라 스크롤 위치로 셉니다.
+            .onScrollGeometryChange(for: Double.self) {
+                [amountRestBottom = layout.amountRestBottom(inset: theme.spacing.gutter), lineHeight = amountLineHeight]
+                in
+                guard let amountRestBottom else { return 0 }
+                return HeaderBalanceReveal.progress(
+                    amountBottom: amountRestBottom - ($0.contentOffset.y + $0.contentInsets.top),
+                    barTop: 0,
+                    lineHeight: lineHeight
+                )
+            } action: { _, progress in
+                headerBalance.progress = progress
+            }
+            // 잔액 상자가 헤더 뒤로 올라가는 동안은 다른 화면 헤더처럼 옅어지고, 세그먼트가 붙어야 막대를 받칩니다.
+            .manyakTopBar(isBacked: layout.isPinned) {
                 // 막대 위 끝(헤더 아래 끝)입니다. 세그먼트 자리가 여기에 닿으면 붙입니다.
                 Color.clear
                     .frame(height: 0)
@@ -101,6 +121,13 @@ struct CreditChargeContent<InviteEntry: View>: View {
                 if layout.isPinned { tabs }
             }
             .background(theme.colors.surface)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    HeaderBalance(balance: state.balance, reveal: headerBalance)
+                }
+                // 누를 수 없는 표시라 시스템이 조작 요소에 두르는 바탕을 두지 않습니다.
+                .sharedBackgroundVisibility(.hidden)
+            }
     }
 
     /// 자정이 지나 출석이 초기화됐는데 버튼이 "출석 완료"로 남았을 때 화면을 떠나지 않고 맞추도록 무료 충전은 늘 당겨서
@@ -138,6 +165,8 @@ struct CreditChargeContent<InviteEntry: View>: View {
         } action: {
             layout.isPinned = $0
         }
+        // 목록 안에서만 잔액 상자와 띄웁니다. 막대에 붙으면 다른 화면의 고정 줄처럼 헤더 아래 간격이 세그먼트 여백뿐입니다.
+        .padding(.top, theme.spacing.compact)
         .manyakPlainRow()
         switch state.selectedTab {
         case .freeCharge:
@@ -151,12 +180,17 @@ struct CreditChargeContent<InviteEntry: View>: View {
             // 목록이 행마다 셀을 만들도록 행을 감싸는 뷰 없이 바로 둡니다.
             ManyakCreditHistoryRows(
                 ManyakCreditHistoryListModel(state.history),
-                stateHeight: layout.remainingHeight,
+                stateHeight: layout.remainingHeight(tabsGap: theme.spacing.compact),
                 onRetry: onRetryHistory,
                 onReachEnd: onReachHistoryEnd,
                 onRetryMore: onRetryHistoryMore
             )
         }
+    }
+
+    /// 상자의 잔액 숫자 한 줄 높이입니다. 숫자가 이만큼 헤더 뒤로 들어가는 동안 헤더 잔액이 나타납니다.
+    private var amountLineHeight: CGFloat {
+        theme.typography.headlineSmall.metrics(for: dynamicTypeSize).lineHeight
     }
 
     private var tabs: some View {
@@ -166,8 +200,7 @@ struct CreditChargeContent<InviteEntry: View>: View {
             onSelectTab(tab)
         }
         .padding(.horizontal, theme.spacing.gutter)
-        .padding(.top, theme.spacing.gutter)
-        .padding(.bottom, theme.spacing.compact)
+        .padding(.vertical, theme.spacing.compact)
     }
 }
 
@@ -180,8 +213,54 @@ private struct PinnedTabsLayout {
     var isPinned = false
 
     /// 잔액 상자와 세그먼트 아래에 남은 보이는 높이입니다. 붙은 동안은 보이는 높이에서 막대가 세그먼트 높이를 이미 뺐습니다.
-    var remainingHeight: CGFloat {
-        max(0, visibleHeight - balanceHeight - (isPinned ? 0 : tabsHeight))
+    /// `tabsGap`은 목록 안에서 상자와 세그먼트 사이에 두는 간격입니다.
+    func remainingHeight(tabsGap: CGFloat) -> CGFloat {
+        max(0, visibleHeight - balanceHeight - tabsGap - (isPinned ? 0 : tabsHeight))
+    }
+
+    /// 맨 위에서 잔액 숫자 아래 끝이 헤더 아래 끝보다 얼마나 아래에 있는지입니다. 상자를 아직 재지 않았으면 `nil`입니다.
+    /// 상자 높이는 위 여백을 포함하고, 숫자는 상자 안쪽 여백(`inset`)만큼 상자 아래 끝보다 위에 있습니다.
+    func amountRestBottom(inset: CGFloat) -> CGFloat? {
+        balanceHeight > 0 ? balanceHeight - inset : nil
+    }
+}
+
+/// 헤더 잔액이 보이는 정도입니다. 0이면 숨기고 1이면 다 보입니다.
+@Observable
+@MainActor
+final class HeaderBalanceReveal {
+    var progress = 0.0
+
+    /// 상자의 잔액 숫자가 헤더 아래 끝(`barTop`)에 닿기 시작하면 0에서 오르고 숫자 대부분이 들어가면 1입니다.
+    /// 그사이는 스크롤 위치를 그대로 따라 두 잔액이 함께 또렷한 순간이 없습니다.
+    ///
+    /// 숫자 줄(`lineHeight`)의 위아래 4분의 1은 글자 밖 여백이라 줄 위 끝이 아니라 글자 위 끝이 닿을 때 시작하고,
+    /// 글자 아래 끝이 닿기 전에 마칩니다. 헤더 뒤로 들어간 글자는 헤더 가장자리 효과로 옅어집니다.
+    nonisolated static func progress(amountBottom: CGFloat, barTop: CGFloat, lineHeight: CGFloat) -> Double {
+        let start = barTop + lineHeight * 0.75
+        let span = lineHeight * 0.5
+        guard span > 0 else { return amountBottom <= barTop ? 1 : 0 }
+        return Double(min(max((start - amountBottom) / span, 0), 1))
+    }
+}
+
+/// 헤더 오른쪽의 작은 잔액입니다. 상자와 같은 규칙으로 모르는 값은 자리표시를 둡니다.
+///
+/// 같은 잔액을 상자가 이미 읽어 주므로 VoiceOver는 이 표시를 건너뜁니다. 아래에서 살짝 올라오며 나타나
+/// 상자의 숫자가 헤더로 들어가는 것처럼 보입니다.
+private struct HeaderBalance: View {
+    @Environment(\.manyakTheme) private var theme
+    let balance: Int?
+    let reveal: HeaderBalanceReveal
+
+    var body: some View {
+        let progress = reveal.progress
+        ManyakCreditAmount(balance, style: \.bodyLargeStrong)
+            .fixedSize()
+            .opacity(progress)
+            .offset(y: (1 - progress) * theme.spacing.compact)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
     }
 }
 

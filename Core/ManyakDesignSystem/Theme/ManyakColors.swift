@@ -87,6 +87,9 @@ public struct ManyakColors: Sendable {
     public let surfaceGrouped: Color
     /// 묶음 목록의 행 바탕. 이프 충전의 잔액 상자 같은 회색 상자(`backgroundNeutral`)와 같은 색입니다.
     public let surfaceGroupedRow: Color
+    /// 세그먼트 컨트롤의 고른 칸. 화면 바탕 위의 시스템 고른 칸과 같아 보이는 불투명 색이라, 상단 막대에 붙어 내용이 뒤로
+    /// 지나가도 고른 칸으로 비치지 않습니다.
+    public let segmentSelected: Color
     /// 고른 항목 채움처럼 바탕 위에 한 겹 더하는 옅은 색. Android의 눌림 색이며 iOS 눌림은 시스템이 그립니다.
     public let overlayPressed: Color
     public let imageViewerScrim: Color
@@ -161,6 +164,7 @@ extension ManyakColors {
         backgroundOnNeutral: .token(Palette.gray0, Palette.gray800),
         surfaceGrouped: .token(Palette.gray50, Palette.gray950),
         surfaceGroupedRow: .token(Palette.gray100, Palette.gray900),
+        segmentSelected: .token(Palette.gray0, Palette.gray650),
         // 라이트는 순백 위에서 gray100 근처가 되는 검정 6%, 다크는 한 단계 밝아지는 정도가 비슷한 흰색 8%
         overlayPressed: .token(Palette.black, Palette.white, lightAlpha: 0x0F / 255, darkAlpha: 0x14 / 255),
         imageViewerScrim: .token(Palette.black, Palette.black, lightAlpha: 0.92, darkAlpha: 0.92),

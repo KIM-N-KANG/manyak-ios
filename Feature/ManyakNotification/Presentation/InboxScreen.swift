@@ -96,7 +96,7 @@ struct InboxContent: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // 세그먼트는 헤더 아래 상단 막대에 두어 스크롤한 목록이 헤더와 세그먼트 뒤에서 옅게 사라집니다.
+        // 세그먼트는 헤더 아래 상단 막대에 두어 헤더와 한 막대로 받칩니다. 스크롤한 목록은 그 뒤로 들어갑니다.
         .manyakTopBar {
             InboxCategoryPicker(selected: state.category, unread: state.unread, onSelect: onSelect)
                 .padding(.horizontal, theme.spacing.gutter)
@@ -151,6 +151,8 @@ struct InboxContent: View {
         }
         .manyakFeedList()
         .manyakRefreshable(action: onRefresh)
+        // 분류마다 스크롤 위치가 따로라 막대 바탕과 구분선도 목록마다 정합니다.
+        .manyakTopBarScrollEdge()
     }
 }
 

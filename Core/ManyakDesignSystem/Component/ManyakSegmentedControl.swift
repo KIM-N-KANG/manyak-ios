@@ -50,14 +50,15 @@ public struct ManyakSegmentedControl: View {
 
     public var body: some View {
         let font = Self.font(for: dynamicTypeSize)
+        let traits = UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light)
         SegmentedControlRepresentable(
             segments: segments,
             widths: segments.map { Self.width($0.title, font: font, padding: theme.spacing.controlHorizontal) },
             style: SegmentStyle(
                 font: font,
-                errorColor: UIColor(theme.colors.textDanger).resolvedColor(
-                    with: UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light)
-                )
+                errorColor: UIColor(theme.colors.textDanger).resolvedColor(with: traits),
+                track: UIColor(theme.colors.surface).resolvedColor(with: traits),
+                selected: UIColor(theme.colors.segmentSelected).resolvedColor(with: traits)
             ),
             height: max(theme.sizes.segmentedControl, ceil(font.lineHeight) + theme.spacing.compact * 2),
             horizontalInset: horizontalInset,
@@ -85,6 +86,9 @@ public struct ManyakSegmentedControl: View {
 private struct SegmentStyle: Equatable {
     let font: UIFont
     let errorColor: UIColor
+    /// 트랙 밑에 까는 화면 바탕입니다.
+    let track: UIColor
+    let selected: UIColor
 }
 
 private struct SegmentedControlRepresentable: UIViewRepresentable {
@@ -116,6 +120,10 @@ private struct SegmentedControlRepresentable: UIViewRepresentable {
         }
         let rendered = Rendering(segments: segments, style: style)
         if context.coordinator.rendered != rendered {
+            // 시스템 트랙과 고른 칸은 반투명이라 상단 막대에 붙으면 뒤로 지나가는 내용이 비칩니다. 트랙 밑에는 화면 바탕을 깔아
+            // 시스템이 그 위에 얹는 트랙 색이 바탕 위에서와 같고, 고른 칸은 같은 색의 불투명 색으로 칠합니다.
+            control.backgroundColor = style.track
+            control.selectedSegmentTintColor = style.selected
             control.setTitleTextAttributes([.font: style.font], for: .normal)
             control.setTitleTextAttributes([.font: style.font], for: .selected)
             for (index, segment) in segments.enumerated() {

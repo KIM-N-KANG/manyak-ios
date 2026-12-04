@@ -66,6 +66,9 @@ public struct ManyakShapes: Sendable {
     public let card: RoundedRectangle
     /// 26pt. 앱이 그리는 떠 있는 판
     public let overlay: RoundedRectangle
+    /// 26pt. 묶음 목록 밖에서 묶음 행 바탕(`surfaceGroupedRow`)을 까는 상자. 시스템 묶음 목록(insetGrouped)의 행 상자와
+    /// 같은 모서리라 마이 탭의 묶음과 나란히 보아도 같은 상자로 읽힙니다.
+    public let groupedRow: RoundedRectangle
     /// 22pt. 여러 줄 입력창. 한 줄 입력창은 `pill`(캡슐)이고 여러 줄은 캡슐이 될 수 없어 큰 둥근 사각형으로 둡니다.
     public let textArea: RoundedRectangle
     /// 30pt. 화면의 주인공으로 크게 놓이는 카드
@@ -80,6 +83,7 @@ public struct ManyakShapes: Sendable {
         dialog: RoundedRectangle(cornerRadius: 20),
         card: RoundedRectangle(cornerRadius: 22),
         overlay: RoundedRectangle(cornerRadius: 26),
+        groupedRow: RoundedRectangle(cornerRadius: 26),
         textArea: RoundedRectangle(cornerRadius: 22),
         featureCard: RoundedRectangle(cornerRadius: 30),
         pill: Capsule()
@@ -102,11 +106,6 @@ public struct ManyakSizes: Sendable {
     public let controlSmall: CGFloat
     /// 40pt. 화면 안 탭으로 쓰는 세그먼트 컨트롤의 높이. 시스템 기본(32pt)보다 조금 높여 입력창과 맞춥니다.
     public let segmentedControl: CGFloat
-    /// 8pt. 헤더 아래 고정 줄(`manyakTopBar`)의 가림이 위 끝에서 투명에서 불투명으로 바뀌는 길이. 줄의 위 여백보다 길지 않게 둡니다.
-    public let topBarFadeIn: CGFloat
-    /// 8pt. 헤더 아래 고정 줄의 가림이 아래 끝에서 불투명에서 투명으로 바뀌는 길이. 줄의 아래 여백보다 길지 않아야 글자가
-    /// 세그먼트에 겹치기 전에 다 가려집니다.
-    public let topBarFadeOut: CGFloat
     /// 28pt. 제목 줄 높이 안에 드는 원형 보조 버튼
     public let controlTiny: CGFloat
     /// 12pt. 작은 보조 버튼 안 12pt 라벨 옆 아이콘
@@ -233,8 +232,6 @@ public struct ManyakSizes: Sendable {
         controlInset: 36,
         controlSmall: 32,
         segmentedControl: 40,
-        topBarFadeIn: 8,
-        topBarFadeOut: 8,
         controlTiny: 28,
         iconTiny: 12,
         iconSmall: 16,

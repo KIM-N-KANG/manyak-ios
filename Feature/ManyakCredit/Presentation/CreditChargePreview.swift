@@ -14,23 +14,37 @@
     /// 캡처할 상태까지 자동으로 진행합니다. 이름은 `ChargeScenario`의 원시 값입니다. 내역 첫 페이지는
     /// `-previewLoadDelay`만큼 더 늦게 받습니다.
     public struct CreditChargePreview: View {
-        @State private var store: CreditChargeStore?
-        @State private var scenario = ChargeScenario.notAttended
+        @State private var path = [0]
 
         public init() {}
 
+        /// 앱처럼 스택에 쌓은 하위 화면으로 띄워 뒤로 버튼과 왼쪽 제목이 앱과 같습니다.
         public var body: some View {
-            NavigationStack {
+            NavigationStack(path: $path) {
+                Color.clear
+                    .navigationDestination(for: Int.self) { _ in
+                        PushedCreditCharge()
+                    }
+            }
+        }
+    }
+
+    private struct PushedCreditCharge: View {
+        @State private var store: CreditChargeStore?
+
+        var body: some View {
+            Group {
                 if let store {
                     CreditChargeScreen(store: store) {
                         PreviewInviteRow()
                     }
                 }
             }
+            .toolbarRole(.editor)
             .task {
                 guard store == nil else { return }
                 let name = UserDefaults.standard.string(forKey: "creditChargeScenario") ?? ""
-                scenario = ChargeScenario(rawValue: name) ?? .notAttended
+                let scenario = ChargeScenario(rawValue: name) ?? .notAttended
                 let store = scenario.makeStore()
                 self.store = store
                 try? await Task.sleep(for: .seconds(1))
