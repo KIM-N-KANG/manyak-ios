@@ -121,7 +121,7 @@ public struct StorylineScreen: View {
 
     private func footer(_ state: StorylineState) -> some View {
         // 접근성 글자 크기에서는 버튼 문구가 몇 글자씩 꺾이지 않게 세로로 쌓고, 막대가 본문을 덮지 않게
-        // 키워드 보기는 본문 끝으로 옮깁니다. 키워드 보기는 막대 왼쪽에 둡니다.
+        // 키워드 보기는 본문 끝으로 옮깁니다. 키워드 보기는 막대 가운데에 둡니다.
         let isAccessibilitySize = dynamicTypeSize.isAccessibilitySize
         let buttons =
             isAccessibilitySize
@@ -130,7 +130,7 @@ public struct StorylineScreen: View {
         return VStack(spacing: theme.spacing.compact) {
             if state.keywordCount > 0, !isAccessibilitySize {
                 KeywordsButton(count: state.keywordCount) { store.send(.showKeywords) }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity)
             }
             buttons {
                 ManyakButton(CreateText.text("create_cta_regenerate"), role: .neutral, fillsWidth: true) {
@@ -255,21 +255,19 @@ private struct StorylineTabs: View {
     }
 }
 
-/// 선택한 키워드 보기 시트를 여는 작은 중립 버튼입니다. 고른 키워드 수를 함께 보입니다.
-///
-/// 하단 막대 안에서는 옆 버튼과 같은 Liquid Glass 버튼이라 막대의 한 부품으로 보입니다. 바탕 없는 글자만 두면 막대 위에
-/// 떠 보였습니다.
+/// 선택한 키워드 보기 시트를 여는 유리 캡슐 버튼입니다. 고른 키워드 수를 함께 보입니다. 추가 정보의 완성 비용 상자와 같은
+/// 높이와 모양입니다.
 private struct KeywordsButton: View {
+    @Environment(\.manyakTheme) private var theme
     let count: Int
     let action: () -> Void
 
     var body: some View {
-        ManyakButton(
-            CreateText.format("create_storyline_view_keywords_count", count),
-            role: .neutral,
-            controlSize: .small,
-            action: action
-        )
+        FunnelBarCapsule(action: action) {
+            Text(CreateText.format("create_storyline_view_keywords_count", count))
+                .manyakTextStyle(theme.typography.labelLarge)
+                .foregroundStyle(theme.colors.text)
+        }
     }
 }
 
