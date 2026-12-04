@@ -160,7 +160,7 @@ public struct ManyakSizes: Sendable {
     public let unreadDot: CGFloat
     /// 6pt. 목록 제목 끝의 안 읽음 점
     public let unreadDotInline: CGFloat
-    /// 240pt. 셀렉트와 장르 검색 메뉴의 최대 높이
+    /// 240pt. 장르 검색 메뉴의 최대 높이
     public let menuMaxHeight: CGFloat
     /// 284pt. 시트 안에서 펼치는 선택 목록의 최대 높이
     public let choiceListMaxHeight: CGFloat
@@ -174,8 +174,6 @@ public struct ManyakSizes: Sendable {
     public let inputBorderWidth: CGFloat
     /// 1.5pt. 밑줄 탭의 선택 표시선
     public let underlineTabIndicator: CGFloat
-    /// 4pt. 같은 밝기의 바탕과 겹치는 떠 있는 판의 그림자
-    public let selectMenuElevation: CGFloat
     /// 3pt. 로그인 가입 혜택 배지가 떠오르는 높이
     public let floatingBadgeLift: CGFloat
     /// 6pt. 그림 위 제목이 읽히도록 글자 둘레를 화면 바탕색으로 흐리게 감싸는 반경
@@ -271,7 +269,6 @@ public struct ManyakSizes: Sendable {
         borderWidth: 1,
         inputBorderWidth: 1,
         underlineTabIndicator: 1.5,
-        selectMenuElevation: 4,
         floatingBadgeLift: 3,
         headlineShadowRadius: 6,
         profileAvatar: 56,
@@ -345,8 +342,6 @@ public struct ManyakMotion: Sendable {
     /// 제작 안내 대화창이 커지며 나타나는 시간과 시작 배율입니다.
     public let dialogEnterMillis: Int
     public let dialogEnterStartScale: CGFloat
-    /// 하나 고르기 드롭다운 판이 칸에 붙은 쪽 끝에서 커지며 나타나기 시작하는 배율입니다.
-    public let menuEnterStartScale: CGFloat
     /// 제작 대기의 순환 문구와 글자 위를 지나는 밝은 띠의 한 주기입니다.
     public let shimmerCycleMillis: Int
     /// 채팅 응답 대기 문구가 다음 문구로 넘어가는 간격입니다.
@@ -386,7 +381,6 @@ public struct ManyakMotion: Sendable {
         tileSwapStartScale: 0.96,
         dialogEnterMillis: 250,
         dialogEnterStartScale: 0.95,
-        menuEnterStartScale: 0.94,
         shimmerCycleMillis: 4000,
         cyclingPhraseMillis: 4000,
         writingShimmerMillis: 2000,

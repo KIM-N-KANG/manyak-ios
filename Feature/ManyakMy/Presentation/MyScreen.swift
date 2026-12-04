@@ -97,7 +97,6 @@ public struct MyScreen: View {
 /// 이프 카드와 메뉴는 묶음 행입니다.
 struct MyContent: View {
     @Environment(\.manyakTheme) private var theme
-    @State private var isThemeMenuPresented = Self.debugOpensThemeMenu
 
     let state: MyState
     let hasNewNotice: Bool
@@ -142,7 +141,9 @@ struct MyContent: View {
                 MySection(MyText.sectionEvent) {
                     MyInviteMenuRow(inviteReward: state.inputs.inviteReward, layout: .listRow) { onNavigate(.invite) }
                 }
-                MySection(MyText.sectionDisplay, row: themeRow)
+                MySection(MyText.sectionDisplay) {
+                    themeRow
+                }
                 MySection(MyText.sectionNotification) {
                     MyMenuRow(MyText.notificationSettings, icon: .bell) { onNavigate(.notificationSettings) }
                     MyMenuRow(
@@ -188,32 +189,21 @@ struct MyContent: View {
         .contentMargins(.top, 0, for: .scrollContent)
     }
 
-    /// 화면 누르기 도구 없이 테마 드롭다운을 확인하도록 Debug 빌드에서만 `-myOpenThemeMenu YES`로 처음부터 엽니다.
-    private static var debugOpensThemeMenu: Bool {
-        #if DEBUG
-            UserDefaults.standard.bool(forKey: "myOpenThemeMenu")
-        #else
-            false
-        #endif
-    }
-
-    /// 행을 누르면 행 바로 아래로 세 값의 드롭다운이 내려오고 지금 값에 체크가 붙습니다. 행은 그대로 보입니다.
+    /// 행을 누르면 세 값의 시스템 메뉴가 열리고 지금 값에 체크가 붙습니다.
     private var themeRow: some View {
-        MyMenuRow(
+        ManyakMenuPicker(
             MyText.theme,
-            icon: themeIcon,
-            trailingText: MyText.themeMode(state.themeMode),
-            trailing: .expand
-        ) {
-            isThemeMenuPresented = true
-        }
-        .manyakDropdown(
-            isPresented: $isThemeMenuPresented,
-            title: MyText.theme,
             choices: ThemeMode.allCases.map { ManyakChoice($0, label: MyText.themeMode($0)) },
             selection: state.themeMode,
             onSelect: onSelectTheme
-        )
+        ) {
+            MyMenuRow(
+                MyText.theme,
+                icon: themeIcon,
+                trailingText: MyText.themeMode(state.themeMode),
+                trailing: .expand
+            )
+        }
     }
 }
 
@@ -223,31 +213,17 @@ struct MySection<Rows: View>: View {
 
     private let title: String
     private let rows: Rows
-    private let isSingleRow: Bool
 
     init(_ title: String, @ViewBuilder rows: () -> Rows) {
         self.title = title
         self.rows = rows()
-        isSingleRow = false
-    }
-
-    /// 행 하나의 묶음입니다. 행에 바로 붙여 행 안 드롭다운이 행 바탕 상자 아래에 판을 붙이게 합니다.
-    /// `ForEach(subviews:)`로 꺼낸 행에는 그 뒤에 붙인 환경 값이 행 안쪽까지 내려가지 않습니다.
-    init(_ title: String, row: Rows) {
-        self.title = title
-        self.rows = row
-        isSingleRow = true
     }
 
     var body: some View {
         Section {
-            if isSingleRow {
-                rows.manyakGroupedRow()
-            } else {
-                // 행마다 붙여야 누른 행만 어두워집니다.
-                ForEach(subviews: rows) { row in
-                    row.manyakGroupedRow()
-                }
+            // 행마다 붙여야 누른 행만 어두워집니다.
+            ForEach(subviews: rows) { row in
+                row.manyakGroupedRow()
             }
         } header: {
             Text(title)
@@ -272,7 +248,7 @@ struct MyMenuRow: View {
     enum Trailing {
         /// 다른 화면으로 가는 꺾쇠입니다. 누를 수 있는 행에만 보입니다.
         case chevron
-        /// 행 아래에 드롭다운을 내리는 위아래 꺾쇠입니다.
+        /// 시스템 메뉴로 값을 고르는 위아래 꺾쇠입니다.
         case expand
         case none
     }

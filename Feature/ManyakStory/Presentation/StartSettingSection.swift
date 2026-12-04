@@ -109,73 +109,41 @@ struct StoryInfoTooltipButton: View {
     }
 }
 
-/// 페르소나 고르기 칸입니다. 누르면 칸 아래로 기본 주인공, 내 페르소나 순서의 드롭다운이 내려오고 끝에 구분선과
-/// "페르소나 생성하기"를 둡니다. 생성 자체로는 고른 주인공을 바꾸지 않습니다.
+/// 페르소나 고르기 칸입니다. 기본 주인공, 내 페르소나 순서의 시스템 메뉴이고 끝에 따로 묶은 "페르소나 생성하기"를
+/// 둡니다. 생성 자체로는 고른 주인공을 바꾸지 않습니다.
 private struct PersonaSelect: View {
-    @State private var isPresented = StartSettingSelectDebug.opens("persona")
-
     let personas: [Persona]
     let selected: Persona?
     let onSelect: (String?) -> Void
     let onCreate: () -> Void
 
     var body: some View {
-        Button {
-            isPresented = true
-        } label: {
-            SelectField(value: selected?.name ?? StoryDetailText.personaDefault, isOpen: isPresented)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(StoryDetailText.personaSelect)
-        .accessibilityValue(selected?.name ?? StoryDetailText.personaDefault)
-        .manyakDropdown(
-            isPresented: $isPresented,
-            title: StoryDetailText.personaSelect,
+        ManyakSelectField(
+            StoryDetailText.personaSelect,
             choices: [ManyakChoice(String?.none, label: StoryDetailText.personaDefault)]
                 + personas.map { ManyakChoice(Optional($0.id), label: $0.name) },
             selection: selected?.id,
-            onSelect: onSelect,
-            action: ManyakChoiceAction(StoryDetailText.personaCreate, icon: .add, action: onCreate)
-        )
-    }
-}
-
-/// 시작 상황 고르기 칸입니다. 누르면 칸 아래로 드롭다운이 내려오고 고른 항목에 체크를 둡니다.
-private struct StartSettingSelect: View {
-    @State private var isPresented = StartSettingSelectDebug.opens("startSetting")
-
-    let settings: [StoryDetail.StartSetting]
-    let selected: StoryDetail.StartSetting
-    let onSelect: (String) -> Void
-
-    var body: some View {
-        Button {
-            isPresented = true
-        } label: {
-            SelectField(value: selected.name, isOpen: isPresented)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(StoryDetailText.settingSelect)
-        .accessibilityValue(selected.name)
-        .manyakDropdown(
-            isPresented: $isPresented,
-            title: StoryDetailText.settingSelect,
-            choices: settings.map { ManyakChoice($0.id, label: $0.name) },
-            selection: selected.id,
+            text: selected?.name ?? StoryDetailText.personaDefault,
+            action: ManyakChoiceAction(StoryDetailText.personaCreate, icon: .add, action: onCreate),
             onSelect: onSelect
         )
     }
 }
 
-/// 화면 누르기 도구 없이 드롭다운을 확인하도록 Debug 빌드에서만 `-storyDetailOpenChoice <persona|startSetting>`로
-/// 처음부터 엽니다.
-private enum StartSettingSelectDebug {
-    static func opens(_ name: String) -> Bool {
-        #if DEBUG
-            UserDefaults.standard.string(forKey: "storyDetailOpenChoice") == name
-        #else
-            false
-        #endif
+/// 시작 상황 고르기 칸입니다. 상황 이름의 시스템 메뉴입니다.
+private struct StartSettingSelect: View {
+    let settings: [StoryDetail.StartSetting]
+    let selected: StoryDetail.StartSetting
+    let onSelect: (String) -> Void
+
+    var body: some View {
+        ManyakSelectField(
+            StoryDetailText.settingSelect,
+            choices: settings.map { ManyakChoice($0.id, label: $0.name) },
+            selection: selected.id,
+            text: selected.name,
+            onSelect: onSelect
+        )
     }
 }
 
@@ -202,33 +170,5 @@ struct StoryPassageView: View {
                 }
             }
         }
-    }
-}
-
-/// 고르기 칸의 모양입니다. 고른 값과 드롭다운이 내려온다는 오른쪽 아래 꺾쇠를 두고, 열려 있으면 꺾쇠를 뒤집습니다.
-private struct SelectField: View {
-    @Environment(\.manyakTheme) private var theme
-
-    let value: String
-    let isOpen: Bool
-
-    var body: some View {
-        HStack(spacing: theme.spacing.compact) {
-            Text(value)
-                .manyakTextStyle(theme.typography.bodyLarge)
-                .foregroundStyle(theme.colors.text)
-                .multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
-            Image(ManyakIcon.angleDown)
-                .resizable()
-                .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.bodyLarge)
-                .foregroundStyle(theme.colors.textSubtle)
-                .rotationEffect(.degrees(isOpen ? 180 : 0))
-        }
-        .padding(.horizontal, theme.spacing.controlHorizontal)
-        .padding(.vertical, theme.spacing.controlVertical)
-        .frame(minHeight: theme.sizes.control)
-        .background(theme.colors.backgroundNeutral, in: theme.shapes.control)
-        .contentShape(theme.shapes.control)
     }
 }
