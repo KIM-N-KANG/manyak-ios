@@ -19,6 +19,7 @@ extension CreationProgressRepository {
             completionRequests: FakeCompletionRequests(),
             trials: FakeTrials(),
             analytics: CreateAnalyticsLog(),
+            clock: ManualClock(),
             currentOwnerId: currentOwnerId
         )
     }
@@ -47,30 +48,34 @@ final class FakeCompletionRequests: StoryCompletionRequests {
 @MainActor
 @Suite("완성 요청 실행과 복구")
 struct StoryCompletionTests {
-    private let store: CreationRecordStore
-    private let requests = FakeCompletionRequests()
+    let store: CreationRecordStore
+    let requests = FakeCompletionRequests()
     private let trials = FakeTrials()
     private let analytics = CreateAnalyticsLog()
     private let owner = OwnerBox("a")
-    private let repository: CreationProgressRepository
+    let clock = ManualClock()
+    let repository: CreationProgressRepository
 
     init() throws {
         let database = try CreationDatabase.inMemory()
         store = CreationRecordStore(open: { database })
-        repository = Self.repository(store, requests, trials, analytics, owner)
+        repository = Self.repository(store, requests, trials, analytics, owner, clock)
     }
 
     /// 같은 기록과 서버 대역 위의 새 저장소입니다. 앱을 다시 실행한 것과 같습니다.
-    private func relaunched() -> CreationProgressRepository {
-        Self.repository(store, requests, trials, analytics, owner)
+    func relaunched() -> CreationProgressRepository {
+        Self.repository(store, requests, trials, analytics, owner, clock)
     }
 
+    // 테스트 조립 인자를 그대로 넘기는 함수라 매개변수가 많습니다.
+    // swiftlint:disable:next function_parameter_count
     private static func repository(
         _ store: CreationRecordStore,
         _ requests: FakeCompletionRequests,
         _ trials: FakeTrials,
         _ analytics: CreateAnalyticsLog,
-        _ owner: OwnerBox
+        _ owner: OwnerBox,
+        _ clock: ManualClock
     ) -> CreationProgressRepository {
         CreationProgressRepository(
             records: store,
@@ -78,6 +83,7 @@ struct StoryCompletionTests {
             completionRequests: requests,
             trials: trials,
             analytics: analytics,
+            clock: clock,
             currentOwnerId: { owner.value }
         )
     }
@@ -102,7 +108,7 @@ struct StoryCompletionTests {
             visibility: "PRIVATE"
         )
     )
-    private static let command = StoryCompletionCommand(
+    static let command = StoryCompletionCommand(
         requestId: "c1",
         simpleCreationId: 42,
         storylineId: 2,
@@ -113,7 +119,7 @@ struct StoryCompletionTests {
     )
 
     /// 추가 정보 단계의 편집 행을 남긴 뒤 완성 요청을 냅니다.
-    private func submit(serverDraftVersion: Int64? = 3) async throws -> Bool {
+    func submit(serverDraftVersion: Int64? = 3) async throws -> Bool {
         _ = await repository.saveResult(Self.result, draftId: "d1", serverDraftVersion: serverDraftVersion)
         let row = try #require(try await store.pendingCreation(draftId: "d1", ownerId: "a"))
         try await store.deletePendingCreation(draftId: "d1", ownerId: "a")
@@ -125,7 +131,7 @@ struct StoryCompletionTests {
         )
     }
 
-    private func requestRows() async throws -> [StoryCompletionRequestRecord] {
+    func requestRows() async throws -> [StoryCompletionRequestRecord] {
         try await store.completionRequests(ownerId: "a")
     }
 
@@ -381,6 +387,7 @@ struct StoryCompletionTests {
             completionRequests: requests,
             trials: trials,
             analytics: analytics,
+            clock: clock,
             currentOwnerId: { owner.value }
         )
         #expect(await repository.refreshDrafts())
@@ -416,7 +423,7 @@ struct StoryCompletionTests {
             generationCommand: json(Self.result.command),
             generation: json(Self.generation),
             progress: json(CreationProgress()),
-            submittedAt: 1,
+            submittedAt: Int64(clock.now().timeIntervalSince1970 * 1000),
             status: .pending,
             createdAt: 1,
             serverDraftVersion: nil
@@ -450,7 +457,7 @@ private final class GatedDraftStorage: SimpleDraftStorage {
 }
 
 @MainActor
-private final class ChangeLog {
+final class ChangeLog {
     private(set) var received: [CreationProgressChange] = []
 
     init(_ changes: AsyncStream<CreationProgressChange>) {

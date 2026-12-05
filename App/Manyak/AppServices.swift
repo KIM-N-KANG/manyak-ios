@@ -222,6 +222,7 @@ final class AppServices {
             client: client,
             trials: completion.trials,
             analytics: completion.analytics,
+            clock: clock,
             currentOwnerId: { profiles.profile?.id }
         )
         return (profiles, (records, progress))
