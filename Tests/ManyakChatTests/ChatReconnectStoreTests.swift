@@ -67,7 +67,7 @@ struct ChatReconnectStoreTests {
         #expect(effects.received.isEmpty)
     }
 
-    @Test("재연결은 즉시와 1, 2, 4초 뒤 최대 4회이고 다 쓰면 결과를 상세로 판정한다")
+    @Test("재연결은 즉시와 1, 2, 4초 뒤 최대 4회이고 다 써도 서버가 같은 생성을 만들고 있으면 입력을 되살리지 않는다")
     func reconnectBudget() async {
         let (store, effects) = await opened(chatDetail(turns: [turn(1)]))
         await send(store, "문을 연다")
@@ -89,12 +89,14 @@ struct ChatReconnectStoreTests {
         }
         // 차례를 다 쓴 생성이 상세에 그대로 진행 중이면 다시 따라가지 않고 실패로 끝냅니다.
         #expect(await waitUntil { details.calls.waitingCount == 1 })
-        details.calls.resolve(.success(chatDetail(turns: [turn(1)], generating: generating("g1"))))
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)], generating: generating("g1", input: "문을 연다"))))
         #expect(await waitUntil { effects.received == [.streamFailed] })
         // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
         await store.awaitDispatchedEvents()
         #expect(streams.requests.filter { $0 == .reconnect(generationId: "g1") }.count == 4)
-        #expect(store.state.composer.userInput == "문을 연다")
+        #expect(!store.state.isGenerating)
+        // 서버가 이미 받아 과금한 입력이라 되살리면 같은 입력을 두 번 보내게 됩니다.
+        #expect(!store.state.composer.hasInput)
     }
 
     @Test("생성 ID를 모르면 상세로 찾고, 상세를 못 읽은 차례는 넘기며, 상세에 생성이 없으면 결과를 상세로 판정한다")
@@ -146,6 +148,75 @@ struct ChatReconnectStoreTests {
         #expect(effects.received.isEmpty)
         // 받는 동안 잠겼던 입력은 되살린 그대로입니다.
         #expect(store.state.composer.userInput == "문을 연다")
+    }
+
+    @Test("409 거절 뒤 상세에 같은 입력의 생성이 진행 중이면 입력을 되살리지 않고 이어받으며, 그 생성이 실패하면 되살린다")
+    func conflictResumesSameInputGeneration() async {
+        let (store, effects) = await opened(chatDetail(turns: [turn(1)]))
+        await send(store, "문을 연다")
+        streams.calls.resolve(.success(.rejected(status: 409, error: .server(status: 409, code: nil, requestId: nil))))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)], generating: generating("g1", input: "문을 연다"))))
+        #expect(await waitUntil { streams.calls.waitingCount == 1 })
+        #expect(streams.requests.last == .reconnect(generationId: "g1"))
+        #expect(await waitUntil { store.state.generation?.userInput == "문을 연다" })
+        #expect(!store.state.composer.hasInput)
+        streams.calls.resolve(.success(.failed))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)])))
+        #expect(await waitUntil { effects.received == [.streamFailed] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
+        #expect(store.state.composer.userInput == "문을 연다")
+    }
+
+    @Test("명시적 실패 직후 상세에 실패한 그 생성이 아직 진행 중으로 보여도 입력을 되살린다")
+    func failedGenerationStillListedRestores() async {
+        let (store, effects) = await opened(chatDetail(turns: [turn(1)]))
+        await send(store, "문을 연다")
+        await streams.emit(.started(generationId: "g1"))
+        streams.calls.resolve(.success(.failed))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        // 서버는 error를 보낸 뒤 환불하고 나서 생성 잠금을 풀어 상세에 잠시 남을 수 있습니다.
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)], generating: generating("g1", input: "문을 연다"))))
+        #expect(await waitUntil { effects.received == [.streamFailed] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
+        #expect(!store.state.isGenerating)
+        #expect(store.state.composer.userInput == "문을 연다")
+    }
+
+    @Test("결과를 모른 채 확정용 상세를 끝내 못 읽으면 입력을 되살리고 실패를 알린다")
+    func unknownWithoutDetailRestores() async {
+        let (store, effects) = await opened(chatDetail(turns: [turn(1)]))
+        await send(store, "문을 연다")
+        streams.calls.resolve(.success(.unreachable))
+        for seconds in [0, 1, 2, 4] {
+            if seconds > 0 {
+                #expect(await waitUntil { clock.pendingSleepCount == 1 })
+                clock.advance(by: .seconds(seconds))
+            }
+            #expect(await waitUntil { details.calls.waitingCount == 1 })
+            details.calls.resolve(.failure(.network))
+        }
+        #expect(await waitUntil { effects.received == [.streamFailed] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
+        // 다시 보내면 낡은 lastTurnId가 실려 서버가 받은 요청이면 과금 없이 409로 거절됩니다.
+        #expect(store.state.composer.userInput == "문을 연다")
+    }
+
+    @Test("409 거절 뒤 보낸 뒤 저장된 턴에 같은 입력이 있으면 입력을 되살리지 않고 그 턴을 보인다")
+    func conflictAfterSavedSameInput() async {
+        let (store, effects) = await opened(chatDetail(turns: [turn(1)]))
+        await send(store, "입력 2")
+        streams.calls.resolve(.success(.rejected(status: 409, error: .server(status: 409, code: nil, requestId: nil))))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(chatDetail(turns: [turn(1), turn(2)])))
+        #expect(await waitUntil { !store.state.isGenerating && store.state.detail?.turns.count == 2 })
+        #expect(await waitUntil { !store.isRunning(ChatRoomStore.Work.generation) })
+        #expect(!store.state.composer.hasInput)
+        #expect(effects.received.isEmpty)
     }
 
     @Test("응답 전 네트워크 실패 뒤 상세에 보낸 입력의 생성이 진행 중이면 이어받고, 그 생성이 실패하면 입력을 되살린다")
