@@ -87,7 +87,11 @@ struct RootView: View {
         ZStack {
             content
             if !isSplashFinished {
-                LaunchSplash(isReady: isFirstScreenReady) { isSplashFinished = true }
+                LaunchSplash(isReady: isFirstScreenReady) {
+                    isSplashFinished = true
+                    // 그리는 도중의 마스코트 위로 시트가 올라오지 않게 스플래시가 다 걷힌 뒤에 띄웁니다.
+                    services.consentStore.send(.releaseSheet)
+                }
             }
         }
     }
@@ -96,7 +100,7 @@ struct RootView: View {
     /// 실패처럼 사용자가 볼 것이 생기면 걷습니다.
     private var isFirstScreenReady: Bool {
         let consent = services.consentStore.state
-        return root != .startup || consent.isSheetPresented || consent.showsStartFailure
+        return root != .startup || consent.needsSheet || consent.showsStartFailure
     }
 
     private var analyticsUserId: String? {

@@ -21,12 +21,13 @@ struct ConsentStoreTests {
         RequiredConsent(item: .privacy, version: "v1.8"),
     ]
 
-    private func makeStore() -> ConsentStore {
+    private func makeStore(holdsSheet: Bool = false) -> ConsentStore {
         let session = session
         let store = ConsentStore(
             records: records,
             signups: signups,
             sessionStates: { session.values },
+            holdsSheet: holdsSheet,
             signOut: { [signOuts] in signOuts.increment() }
         )
         store.send(.started)
@@ -514,5 +515,45 @@ extension ConsentStoreTests {
         state = ConsentStore.reduce(state, .signOutConfirmationChanged(true))
 
         #expect(!ConsentStore.reduce(state, .loaded(required: [])).isSignOutConfirmationPresented)
+    }
+}
+
+// 콜드 스타트 스플래시가 걷힐 때까지 시트를 미루는 순서입니다.
+extension ConsentStoreTests {
+    @Test("미룬 시트는 확인 요청을 미루지 않고 결과가 와도 띄우지 않다가 루트가 풀면 띄운다")
+    func heldSheetWaitsForRelease() async {
+        let store = makeStore(holdsSheet: true)
+        session.send(.member)
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .privacy, version: "v1.9")])))
+
+        #expect(await waitUntil { store.state.needsSheet })
+        #expect(!store.state.isSheetPresented)
+
+        store.send(.releaseSheet)
+        #expect(await waitUntil { store.state.isSheetPresented })
+    }
+
+    @Test("확인 결과보다 먼저 풀리면 결과가 오는 대로 바로 띄운다")
+    func releasedBeforeResultShowsAtOnce() async {
+        let store = makeStore(holdsSheet: true)
+        store.send(.releaseSheet)
+        session.send(.member)
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .privacy, version: "v1.9")])))
+
+        #expect(await waitUntil { store.state.isSheetPresented })
+    }
+
+    @Test("대상이 바뀌어 상태를 새로 만들어도 시트를 미루는지는 이어 가고 풀기만 바꾼다")
+    func holdSurvivesTargetChanges() {
+        let held = ConsentState(isSheetHeld: true)
+        let events: [ConsentEvent] = [
+            .checkStarted(.restored), .signupRequired(PendingSignup(required: Self.required)), .targetCleared,
+        ]
+        for event in events {
+            #expect(ConsentStore.reduce(held, event).isSheetHeld)
+        }
+        #expect(!ConsentStore.reduce(held, .sheetReleased).isSheetHeld)
     }
 }

@@ -76,7 +76,17 @@
             case .sheets: SheetsPreview()
             case .login: LoginScreenDemo()
             // 동의 상태는 `-consentScenario`로 고릅니다.
-            case .consent: ConsentSheetDemo { LoginScreenDemo(notice: nil, isUnderSheet: $0) }
+            case .consent:
+                ConsentSheetDemo { isUnderSheet in
+                    // 콜드 스타트는 저장 세션이라 앱처럼 시작 화면 위에 시트를 띄웁니다.
+                    if UserDefaults.standard.string(forKey: "consentScenario") == "coldStart" {
+                        StartupScreen(showsConsentFailure: false) { EmptyView() }
+                    } else {
+                        LoginScreenDemo(notice: nil, isUnderSheet: isUnderSheet)
+                    }
+                } splash: { isReady, onFinished in
+                    LaunchSplash(isReady: isReady) { onFinished() }
+                }
             case .chatRoom: ChatRoomPreview()
             // 상태는 `-chatListScenario`로 고릅니다. 탭 루트 헤더와 종 버튼은 앱 셸처럼 붙입니다.
             case .chatList: ChatListTabPreview()
