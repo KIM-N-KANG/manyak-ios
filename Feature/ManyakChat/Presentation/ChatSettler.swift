@@ -83,19 +83,20 @@ struct ChatSettler: Sendable {
             confirm(detail, output: output)
             return Outcome()
         case .failed:
-            return fail(detail, context: context, output: output)
+            return fail(detail, context: context, failed: followedGenerationId, output: output)
         case .rejected(let status):
-            output.send(.generation(.cleared(detail, restoring: context.restoring)))
+            let restoring = restorable(context, in: detail)
+            output.send(.generation(.cleared(detail, restoring: restoring)))
             // 409는 서버가 받지 않은 요청이라 안내 없이 최신 상태만 보입니다.
             if status != 409 { showStreamFailure(context: context, output: output) }
-            return Outcome(restored: context.restoring != nil)
+            return Outcome(restored: restoring != nil)
         case .unknown:
             return settleUnknown(detail, context: context, output: output)
         }
     }
 
     /// 아직 따라가지 않은 생성이 진행 중입니다. 끝난 방식대로 이번 요청을 마무리한 뒤 그 생성을 이어받습니다.
-    /// 결과를 모르는 이어쓰기는 진행 중인 생성이 보낸 입력과 같으면 그 요청으로 보고 판정 기준을 그대로 넘깁니다.
+    /// 결과를 모르거나 거절된 이어쓰기는 진행 중인 생성이 보낸 입력과 같으면 그 요청으로 보고 판정 기준을 그대로 넘깁니다.
     @MainActor
     private func resume(
         _ generating: GeneratingTurn,
@@ -105,23 +106,51 @@ struct ChatSettler: Sendable {
         output: MviOutput<ChatRoomEvent, ChatRoomEffect>
     ) -> Outcome {
         let resuming = ChatGenerationContext(resuming: generating, in: detail)
+        let isSent = Self.isSent(generating, context: context)
         switch result {
         case .completed:
             confirm(detail, output: output)
             return Outcome(next: (generating, resuming))
         case .failed:
             let outcome = fail(detail, context: context, output: output)
-            return Outcome(restored: outcome.restored, next: (generating, resuming))
-        case .rejected:
-            output.send(.generation(.cleared(detail, restoring: context.restoring)))
-            return Outcome(restored: context.restoring != nil, next: (generating, resuming))
-        case .unknown:
+            return Outcome(restored: outcome.restored, next: (generating, isSent ? context : resuming))
+        case .rejected where !isSent:
+            let restoring = restorable(context, in: detail)
+            output.send(.generation(.cleared(detail, restoring: restoring)))
+            return Outcome(restored: restoring != nil, next: (generating, resuming))
+        case .rejected, .unknown:
             output.send(.generation(.cleared(detail, restoring: nil)))
-            let isSent =
-                context.kind == .continue && generating.kind == .continue
-                && generating.userInput == context.restoring?.userInput
             return Outcome(next: (generating, isSent ? context : resuming))
         }
+    }
+
+    /// 진행 중인 생성이 이번에 보낸 이어쓰기 입력과 같은지입니다.
+    private static func isSent(_ generating: GeneratingTurn, context: ChatGenerationContext) -> Bool {
+        context.kind == .continue && generating.kind == .continue
+            && generating.userInput == context.restoring?.userInput
+    }
+
+    /// 입력칸에 되살릴 보낸 입력입니다. 서버에는 중복 전송을 가리는 키가 없어, 서버가 이미 받은 입력을 되살려 다시 보내면
+    /// 새 턴으로 저장되고 다시 과금됩니다. 그래서 상세에 같은 입력의 이어쓰기가 진행 중이거나 보낸 뒤 저장된 턴에 같은
+    /// 입력이 있으면 되살리지 않습니다. 상세를 못 읽었으면 되살립니다. 다시 보낼 때 실리는 낡은 `lastTurnId`를 서버가
+    /// 과금 없이 409로 거절합니다.
+    /// - Parameter failedGenerationId: 서버가 `error`로 끝낸 생성입니다. 서버는 환불한 뒤에 생성 잠금을 풀어 상세에 잠시
+    ///   진행 중으로 남을 수 있으므로 받은 것으로 세지 않습니다.
+    private func restorable(
+        _ context: ChatGenerationContext,
+        in detail: ChatDetail?,
+        failed failedGenerationId: String? = nil
+    ) -> ChatComposerDraft? {
+        guard let detail, let sent = context.restoring?.userInput, context.kind == .continue else {
+            return context.restoring
+        }
+        let running = detail.generatingTurn.flatMap {
+            failedGenerationId != nil && $0.generationId == failedGenerationId ? nil : $0
+        }
+        let held =
+            running.map { Self.isSent($0, context: context) } == true
+            || detail.turns.dropFirst(context.baseTurnCount).contains { $0.userInput == sent }
+        return held ? nil : context.restoring
     }
 
     /// 결과를 모르면 상세로 가립니다. 이어쓰기는 확정 턴이 늘었으면 완료, 재생성은 확정 본문을 그대로 보이고,
@@ -153,11 +182,13 @@ struct ChatSettler: Sendable {
     private func fail(
         _ detail: ChatDetail?,
         context: ChatGenerationContext,
+        failed failedGenerationId: String? = nil,
         output: MviOutput<ChatRoomEvent, ChatRoomEffect>
     ) -> Outcome {
-        output.send(.generation(.cleared(detail, restoring: context.restoring)))
+        let restoring = restorable(context, in: detail, failed: failedGenerationId)
+        output.send(.generation(.cleared(detail, restoring: restoring)))
         showStreamFailure(context: context, output: output)
-        return Outcome(restored: context.restoring != nil)
+        return Outcome(restored: restoring != nil)
     }
 
     @MainActor
