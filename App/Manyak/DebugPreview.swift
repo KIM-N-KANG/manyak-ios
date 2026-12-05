@@ -53,6 +53,7 @@
         case onboarding
         case notices
         case notificationSettings
+        case splash
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -110,6 +111,32 @@
             case .notices: NoticePreview()
             // `-notificationSettingsMarketing YES`면 광고 알림이 켜져 있습니다.
             case .notificationSettings: NotificationSettingsPreview()
+            case .splash: SplashPreview()
+            }
+        }
+    }
+
+    /// 스플래시를 로그인 화면 위에서 되풀이합니다. 앱이 뜨는 부하가 지난 뒤의 움직임을 녹화로 확인할 때 씁니다.
+    /// `-splashHoldMillis 1500`이면 다 그린 뒤 그만큼 더 기다렸다 넘어가 준비가 늦을 때의 모습을 봅니다.
+    private struct SplashPreview: View {
+        @State private var round = 0
+        @State private var isReady = false
+
+        var body: some View {
+            ZStack {
+                LoginScreenDemo()
+                LaunchSplash(isReady: isReady) {
+                    Task {
+                        try? await Task.sleep(for: .seconds(1))
+                        isReady = false
+                        round += 1
+                    }
+                }
+                .id(round)
+            }
+            .task(id: round) {
+                try? await Task.sleep(for: .milliseconds(UserDefaults.standard.integer(forKey: "splashHoldMillis")))
+                isReady = true
             }
         }
     }
