@@ -61,7 +61,7 @@
             after cursor: String?
         ) async throws(CancellationError) -> DomainResult<InboxPage> {
             try await debugPreviewLoadDelay()
-            let titles = ["새 스토리가 공개됐어요", "이벤트 안내", "점검 안내"]
+            let titles = ["새 스토리가 공개됐어요", "이번 주말까지 매일 출석하면 이프를 두 배로 드리는 이벤트가 열렸어요", "점검 안내"]
             let items = (0..<(counts[category] ?? 0)).map { index in
                 InboxNotification(
                     id: "\(category.rawValue)-\(index)",
