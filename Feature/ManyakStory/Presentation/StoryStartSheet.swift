@@ -25,15 +25,26 @@ struct StoryStartSheet: View {
             }
             .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.control)
             .clipShape(theme.shapes.control)
-            ManyakButton(StoryDetailText.sheetStart, isInProgress: state.isStartingChat, fillsWidth: true) {
-                send(.startChat)
-            }
         }
         .animation(theme.motion.expand, value: state.expandedSheetRow)
         .allowsHitTesting(!state.isStartingChat)
-        .manyakSheetContent(title: StoryDetailText.sheetTitle, isLocked: state.isStartingChat) {
-            send(.closeStartSheet)
+        .manyakSheetContent(
+            title: StoryDetailText.sheetTitle,
+            isLocked: state.isStartingChat,
+            onClose: close,
+            actionsSpacing: theme.spacing.section
+        ) {
+            ManyakButton(StoryDetailText.sheetStart, isInProgress: state.isStartingChat, fillsWidth: true) {
+                send(.startChat)
+            }
+            .allowsHitTesting(!state.isStartingChat)
+            // 본문 끝에 놓일 때 펼친 카드와 같은 움직임으로 내려갑니다.
+            .animation(theme.motion.expand, value: state.expandedSheetRow)
         }
+    }
+
+    private func close() {
+        send(.closeStartSheet)
     }
 
     private var personaRow: some View {
