@@ -122,6 +122,9 @@ public struct ManyakSizes: Sendable {
     public let logo: CGFloat
     /// 64pt. 시작 화면의 로고 심벌
     public let startupSymbol: CGFloat
+    /// 156pt. 실행 화면과 스플래시 마스코트를 그리는 64단위 viewport의 한 변입니다. 보이는 몸 폭은 116pt로 402pt 폭 화면의
+    /// 29%입니다. 실행 화면은 화면 폭 비율로 크기를 정할 수 없어 모든 기기에서 같은 점 크기를 씁니다.
+    public let splashMascot: CGFloat
     /// 32pt. 표지나 그림이 없는 자리 가운데의 로고 심벌
     public let placeholderSymbol: CGFloat
     /// 2pt. 선택하지 않은 체크박스 경계
@@ -240,6 +243,7 @@ public struct ManyakSizes: Sendable {
         toolbarIcon: 24,
         logo: 24,
         startupSymbol: 64,
+        splashMascot: 156,
         placeholderSymbol: 32,
         selectionBorderWidth: 2,
         shimmerBandHalfWidth: 60,
@@ -354,6 +358,13 @@ public struct ManyakMotion: Sendable {
     public let hintRevealMinMillis: Int
     public let hintRevealMaxMillis: Int
     public let hintEnterMillis: Int
+    /// 스플래시입니다. 마스코트 몸 선을 한 획으로 그리는 시간(끝의 `splashEyesMillis` 동안 눈이 나타남), 다 그린 뒤
+    /// 깜빡이기까지의 쉼, 한 번 깜빡이는 시간과 첫 화면으로 겹쳐 넘어가는 시간입니다. 모두 더해 1초 안쪽입니다.
+    public let splashDrawMillis: Int
+    public let splashEyesMillis: Int
+    public let splashBlinkDelayMillis: Int
+    public let splashBlinkMillis: Int
+    public let splashExitMillis: Int
 
     static let standard = ManyakMotion(
         elementEnterMillis: 200,
@@ -386,7 +397,12 @@ public struct ManyakMotion: Sendable {
         phraseDotDelayMillis: 160,
         hintRevealMinMillis: 1000,
         hintRevealMaxMillis: 2000,
-        hintEnterMillis: 500
+        hintEnterMillis: 500,
+        splashDrawMillis: 520,
+        splashEyesMillis: 120,
+        splashBlinkDelayMillis: 80,
+        splashBlinkMillis: 160,
+        splashExitMillis: 200
     )
 
     /// 행을 펼치고 접는 튕김 없는 스프링입니다. 채팅 시작 시트의 행과 접는 입력이 씁니다.

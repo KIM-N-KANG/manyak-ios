@@ -78,13 +78,17 @@ public enum MascotDrawing {
     ///   - feet: 발끝 가운데의 점 좌표입니다.
     ///   - size: 64단위 viewport 한 변의 점 길이입니다.
     ///   - eyeOpenness: 1은 뜬 눈이고 0에 가까울수록 감긴 눈입니다. 동그란 눈에만 씁니다.
+    ///   - stroke: 몸 선을 시작점부터 그린 비율입니다. 0이면 몸 선이 없고 1이면 다 그린 몸입니다.
+    ///   - eyeOpacity: 눈의 불투명도입니다. 0이면 눈을 그리지 않습니다.
     public static func draw(
         _ pose: MascotPose,
         in canvas: GraphicsContext,
         feet: CGPoint,
         size: CGFloat,
         color: Color,
-        eyeOpenness: Double = 1
+        eyeOpenness: Double = 1,
+        stroke: Double = 1,
+        eyeOpacity: Double = 1
     ) {
         let unit = size / viewport
         var context = canvas
@@ -97,11 +101,15 @@ public enum MascotDrawing {
         context.translateBy(x: -center * unit, y: -bottom * unit)
         context.scaleBy(x: unit, y: unit)
 
-        context.stroke(
-            body,
-            with: .color(color),
-            style: StrokeStyle(lineWidth: bodyStroke, lineCap: .round, lineJoin: .round)
-        )
+        if stroke > 0 {
+            context.stroke(
+                stroke < 1 ? body.trimmedPath(from: 0, to: stroke) : body,
+                with: .color(color),
+                style: StrokeStyle(lineWidth: bodyStroke, lineCap: .round, lineJoin: .round)
+            )
+        }
+        guard eyeOpacity > 0 else { return }
+        context.opacity *= min(eyeOpacity, 1)
         for (eyeX, side) in zip(eyeXs, [-1.0, 1.0]) {
             let shape: MascotEyes =
                 switch pose.eyes {
