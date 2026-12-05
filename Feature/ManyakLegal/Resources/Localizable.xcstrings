@@ -166,6 +166,28 @@
         }
       }
     },
+    "consent_reconsent_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계속 이용하려면 아래 약관에 동의가 필요해요"
+          }
+        }
+      }
+    },
+    "consent_reconsent_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "약관을 다시 확인해주세요"
+          }
+        }
+      }
+    },
     "consent_submit": {
       "extractionState": "manual",
       "localizations": {

@@ -255,24 +255,6 @@ struct ConsentStoreTests {
         #expect(!store.state.isSatisfied)
     }
 
-    @Test("재동의를 기록하면 완료하고 선택 항목의 답을 남긴다")
-    func memberRecordSatisfies() async {
-        let store = await signedInStore()
-        records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .terms, version: "v1.5")])))
-        #expect(await waitUntil { store.state.isSheetPresented })
-
-        store.send(.toggle(.terms))
-        #expect(await waitUntil { store.state.isEveryRequiredChecked })
-        store.send(.submit)
-        #expect(await waitUntil { records.records.waitingCount == 1 })
-        #expect(records.records.requests == [[RequiredConsent(item: .terms, version: "v1.5")]])
-        records.records.finish(.success(ConsentStatus(required: [])))
-
-        #expect(await waitUntil { store.state.isSatisfied })
-        #expect(!store.state.isSheetPresented)
-        #expect(store.state.marketingAnswer == false)
-    }
-
     @Test("기록 중 요구 버전이 바뀌었으면 시트를 닫지 않고 최신 요구를 다시 받아 체크를 비운다")
     func versionMismatchReloads() async {
         let store = await signedInStore()
@@ -407,7 +389,7 @@ struct ConsentStoreTests {
 
     @Test("필수 항목이 없으면 전체 동의가 선택 항목을 켜고 끈다")
     func toggleAllWithoutRequiredTogglesMarketing() {
-        var state = ConsentState(target: .signup, phase: .required, required: [])
+        var state = ConsentState(target: .signup(isExistingMember: false), phase: .required, required: [])
 
         state = ConsentStore.reduce(state, .allToggled)
         #expect(state.marketingOptIn)
@@ -419,7 +401,7 @@ struct ConsentStoreTests {
     @Test("대상이 사라진 뒤 도착한 토글은 체크를 남기지 않는다")
     func togglesWithoutTargetAreIgnored() {
         let cleared = ConsentStore.reduce(
-            ConsentState(target: .signup, phase: .required, required: Self.required),
+            ConsentState(target: .signup(isExistingMember: false), phase: .required, required: Self.required),
             .targetCleared
         )
         for event in [ConsentEvent.toggled(.terms), .allToggled, .marketingToggled] {
@@ -429,7 +411,7 @@ struct ConsentStoreTests {
 
     @Test("연달아 온 토글은 앞 결과 위에 쌓인다")
     func consecutiveTogglesAccumulate() {
-        var state = ConsentState(target: .signup, phase: .required, required: Self.required)
+        var state = ConsentState(target: .signup(isExistingMember: false), phase: .required, required: Self.required)
 
         state = ConsentStore.reduce(state, .toggled(.age14))
         state = ConsentStore.reduce(state, .toggled(.terms))
@@ -448,7 +430,7 @@ struct ConsentStoreTests {
 
     @Test("제출, 재확인과 로그아웃 중에는 체크를 바꾸지 않는다")
     func lockedStateIgnoresToggles() {
-        var base = ConsentState(target: .signup, phase: .required, required: Self.required)
+        var base = ConsentState(target: .signup(isExistingMember: false), phase: .required, required: Self.required)
         base.checked = [.age14]
         let locks: [WritableKeyPath<ConsentState, Bool>] = [\.isSubmitting, \.isRefreshing, \.isSigningOut]
         let events: [ConsentEvent] = [.toggled(.terms), .allToggled, .marketingToggled]

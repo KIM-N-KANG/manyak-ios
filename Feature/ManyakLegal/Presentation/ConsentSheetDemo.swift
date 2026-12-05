@@ -70,6 +70,8 @@
         case notice
         /// 로그인한 회원에게 처리방침 재동의가 필요합니다.
         case reconsent
+        /// 이용약관 요구 버전이 오른 기존 회원이 로그인해 가입 대기로 재동의합니다. 전체 동의를 켭니다.
+        case existingMemberSignIn
         case signedInFailure
         /// 저장 세션의 확인이 실패해 시작 화면 자리에 재시도만 둡니다.
         case restoredFailure
@@ -131,6 +133,11 @@
                     try? await Task.sleep(for: .seconds(2))
                 }
                 signups.publish(PendingSignup(required: Self.signupRequired))
+            case .existingMemberSignIn:
+                session.send(.guest(notice: nil))
+                signups.publish(
+                    PendingSignup(required: [RequiredConsent(item: .terms, version: "v1.5")], isExistingMember: true)
+                )
             case .coldStart:
                 records.result = .success(ConsentStatus(required: [RequiredConsent(item: .privacy, version: "v1.9")]))
                 session.send(.member)
@@ -150,9 +157,9 @@
             }
             try? await Task.sleep(for: .milliseconds(800))
             switch scenario {
-            case .checked, .submitting, .notice:
+            case .checked, .submitting, .notice, .existingMemberSignIn:
                 store.send(.toggleAll)
-                if scenario != .checked {
+                if scenario == .submitting || scenario == .notice {
                     store.send(.submit)
                 }
             case .document:
@@ -257,7 +264,7 @@
     #Preview("가입 동의") {
         ConsentSheetContent(
             state: ConsentState(
-                target: .signup,
+                target: .signup(isExistingMember: false),
                 phase: .required,
                 required: [
                     RequiredConsent(item: .age14, version: "1"),
@@ -265,6 +272,18 @@
                     RequiredConsent(item: .privacy, version: "v1.8"),
                 ],
                 checked: [.terms]
+            ),
+            onIntent: { _ in }
+        )
+        .manyakTheme()
+    }
+
+    #Preview("재동의") {
+        ConsentSheetContent(
+            state: ConsentState(
+                target: .member(.signedIn),
+                phase: .required,
+                required: [RequiredConsent(item: .privacy, version: "v1.9")]
             ),
             onIntent: { _ in }
         )
