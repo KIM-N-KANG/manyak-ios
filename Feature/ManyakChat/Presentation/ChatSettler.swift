@@ -83,7 +83,7 @@ struct ChatSettler: Sendable {
             confirm(detail, output: output)
             return Outcome()
         case .failed:
-            return fail(detail, context: context, output: output)
+            return fail(detail, context: context, failed: followedGenerationId, output: output)
         case .rejected(let status):
             let restoring = restorable(context, in: detail)
             output.send(.generation(.cleared(detail, restoring: restoring)))
@@ -113,7 +113,7 @@ struct ChatSettler: Sendable {
             return Outcome(next: (generating, resuming))
         case .failed:
             let outcome = fail(detail, context: context, output: output)
-            return Outcome(restored: outcome.restored, next: (generating, resuming))
+            return Outcome(restored: outcome.restored, next: (generating, isSent ? context : resuming))
         case .rejected where !isSent:
             let restoring = restorable(context, in: detail)
             output.send(.generation(.cleared(detail, restoring: restoring)))
@@ -134,12 +134,21 @@ struct ChatSettler: Sendable {
     /// 새 턴으로 저장되고 다시 과금됩니다. 그래서 상세에 같은 입력의 이어쓰기가 진행 중이거나 보낸 뒤 저장된 턴에 같은
     /// 입력이 있으면 되살리지 않습니다. 상세를 못 읽었으면 되살립니다. 다시 보낼 때 실리는 낡은 `lastTurnId`를 서버가
     /// 과금 없이 409로 거절합니다.
-    private func restorable(_ context: ChatGenerationContext, in detail: ChatDetail?) -> ChatComposerDraft? {
+    /// - Parameter failedGenerationId: 서버가 `error`로 끝낸 생성입니다. 서버는 환불한 뒤에 생성 잠금을 풀어 상세에 잠시
+    ///   진행 중으로 남을 수 있으므로 받은 것으로 세지 않습니다.
+    private func restorable(
+        _ context: ChatGenerationContext,
+        in detail: ChatDetail?,
+        failed failedGenerationId: String? = nil
+    ) -> ChatComposerDraft? {
         guard let detail, let sent = context.restoring?.userInput, context.kind == .continue else {
             return context.restoring
         }
+        let running = detail.generatingTurn.flatMap {
+            failedGenerationId != nil && $0.generationId == failedGenerationId ? nil : $0
+        }
         let held =
-            detail.generatingTurn.map { Self.isSent($0, context: context) } == true
+            running.map { Self.isSent($0, context: context) } == true
             || detail.turns.dropFirst(context.baseTurnCount).contains { $0.userInput == sent }
         return held ? nil : context.restoring
     }
@@ -173,9 +182,10 @@ struct ChatSettler: Sendable {
     private func fail(
         _ detail: ChatDetail?,
         context: ChatGenerationContext,
+        failed failedGenerationId: String? = nil,
         output: MviOutput<ChatRoomEvent, ChatRoomEffect>
     ) -> Outcome {
-        let restoring = restorable(context, in: detail)
+        let restoring = restorable(context, in: detail, failed: failedGenerationId)
         output.send(.generation(.cleared(detail, restoring: restoring)))
         showStreamFailure(context: context, output: output)
         return Outcome(restored: restoring != nil)
