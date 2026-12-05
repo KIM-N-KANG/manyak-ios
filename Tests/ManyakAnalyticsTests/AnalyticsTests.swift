@@ -319,7 +319,7 @@ struct AnalyticsValueTests {
         #expect(AnalyticsConfiguration(infoDictionary: [:], isDebugBuild: false).amplitudeAPIKey.isEmpty)
     }
 
-    @Test("Amplitude에는 IP와 국가, 지역, 도시, DMA를 보내지 않고 플랫폼과 OS, 앱 버전은 보낸다")
+    @Test("Amplitude에 보내지 않는 기기 문맥은 IP와 국가, 지역, 도시, DMA뿐이고 플랫폼과 OS, 앱 버전은 남는다")
     func amplitudeUntrackedContext() {
         #expect(AnalyticsConfiguration.amplitudeUntrackedContext == [.ipAddress, .country, .region, .city, .dma])
     }
