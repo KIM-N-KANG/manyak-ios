@@ -21,12 +21,13 @@ struct ConsentStoreTests {
         RequiredConsent(item: .privacy, version: "v1.8"),
     ]
 
-    private func makeStore() -> ConsentStore {
+    private func makeStore(holdsSheet: Bool = false) -> ConsentStore {
         let session = session
         let store = ConsentStore(
             records: records,
             signups: signups,
             sessionStates: { session.values },
+            holdsSheet: holdsSheet,
             signOut: { [signOuts] in signOuts.increment() }
         )
         store.send(.started)
@@ -459,5 +460,100 @@ struct ConsentStoreTests {
                 #expect(ConsentStore.reduce(locked, event) == locked)
             }
         }
+    }
+}
+
+// 시트 위 X와 로그아웃 확인입니다.
+extension ConsentStoreTests {
+    @Test("시트 위 X는 로그아웃 확인만 띄우고 취소하면 시트와 체크가 그대로다")
+    func closeAsksBeforeSignOut() async {
+        let store = await signupStore()
+        store.send(.toggle(.terms))
+
+        store.send(.requestSignOut)
+        #expect(await waitUntil { store.state.isSignOutConfirmationPresented })
+        #expect(signups.cancelCount == 0)
+
+        store.send(.dismissSignOutConfirmation)
+        #expect(await waitUntil { !store.state.isSignOutConfirmationPresented })
+        #expect(store.state.isSheetPresented)
+        #expect(store.state.checked == [.terms])
+        #expect(signups.cancelCount == 0)
+    }
+
+    @Test("로그아웃 확인에서 로그아웃하면 확인을 닫고 가입을 취소한다")
+    func confirmedSignOutCancelsSignup() async {
+        let store = await signupStore()
+
+        store.send(.requestSignOut)
+        #expect(await waitUntil { store.state.isSignOutConfirmationPresented })
+        store.send(.signOut)
+
+        #expect(await waitUntil { !store.state.isSheetPresented })
+        #expect(!store.state.isSignOutConfirmationPresented)
+        #expect(signups.cancelCount == 1)
+    }
+
+    @Test("제출 중에는 X가 로그아웃 확인을 띄우지 않는다")
+    func closeIgnoredWhileSubmitting() async {
+        let store = await signupStore()
+        store.send(.toggleAll)
+        store.send(.openDocument(.terms))
+        store.send(.submit)
+        #expect(await waitUntil { signups.completions.waitingCount == 1 && store.state.isLocked })
+
+        // Intent는 차례로 처리되므로 뒤에 보낸 문서 닫기가 반영되면 X도 처리된 뒤입니다.
+        store.send(.requestSignOut)
+        store.send(.closeDocument)
+        #expect(await waitUntil { store.state.viewingDocument == nil })
+        #expect(!store.state.isSignOutConfirmationPresented)
+    }
+
+    @Test("동의 결과를 받으면 열려 있던 로그아웃 확인을 닫는다")
+    func loadedClosesSignOutConfirmation() {
+        var state = ConsentState(target: .member(.signedIn), phase: .required, required: Self.required)
+        state = ConsentStore.reduce(state, .signOutConfirmationChanged(true))
+
+        #expect(!ConsentStore.reduce(state, .loaded(required: [])).isSignOutConfirmationPresented)
+    }
+}
+
+// 콜드 스타트 스플래시가 걷힐 때까지 시트를 미루는 순서입니다.
+extension ConsentStoreTests {
+    @Test("미룬 시트는 확인 요청을 미루지 않고 결과가 와도 띄우지 않다가 루트가 풀면 띄운다")
+    func heldSheetWaitsForRelease() async {
+        let store = makeStore(holdsSheet: true)
+        session.send(.member)
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .privacy, version: "v1.9")])))
+
+        #expect(await waitUntil { store.state.needsSheet })
+        #expect(!store.state.isSheetPresented)
+
+        store.send(.releaseSheet)
+        #expect(await waitUntil { store.state.isSheetPresented })
+    }
+
+    @Test("확인 결과보다 먼저 풀리면 결과가 오는 대로 바로 띄운다")
+    func releasedBeforeResultShowsAtOnce() async {
+        let store = makeStore(holdsSheet: true)
+        store.send(.releaseSheet)
+        session.send(.member)
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        records.fetches.finish(.success(ConsentStatus(required: [RequiredConsent(item: .privacy, version: "v1.9")])))
+
+        #expect(await waitUntil { store.state.isSheetPresented })
+    }
+
+    @Test("대상이 바뀌어 상태를 새로 만들어도 시트를 미루는지는 이어 가고 풀기만 바꾼다")
+    func holdSurvivesTargetChanges() {
+        let held = ConsentState(isSheetHeld: true)
+        let events: [ConsentEvent] = [
+            .checkStarted(.restored), .signupRequired(PendingSignup(required: Self.required)), .targetCleared,
+        ]
+        for event in events {
+            #expect(ConsentStore.reduce(held, event).isSheetHeld)
+        }
+        #expect(!ConsentStore.reduce(held, .sheetReleased).isSheetHeld)
     }
 }

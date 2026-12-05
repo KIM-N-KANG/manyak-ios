@@ -77,6 +77,7 @@ extension View {
                 confirmation: confirmation,
                 balancesTitle: balancesTitle,
                 onClose: onClose,
+                closeAccessibilityName: nil,
                 actions: nil
             )
         )
@@ -88,6 +89,8 @@ extension View {
     /// 것과 같습니다. 큰 글자처럼 본문이 넘치면 본문만 스크롤하고 버튼은 아래 시스템 막대(`safeAreaBar`)에 남아 늘 누를 수 있습니다.
     ///
     /// - Parameters:
+    ///   - closeAccessibilityName: 닫기 버튼이 닫기가 아닌 동작(필수 동의의 로그아웃)이면 VoiceOver가 읽을 그 이름입니다.
+    ///     `nil`이면 시스템 이름("닫기")입니다. 모양은 시스템 닫기 그대로입니다.
     ///   - actionsSpacing: 본문 끝과 버튼 사이 간격입니다. 본문 묶음 사이에 쓰던 간격을 그대로 넘깁니다.
     ///   - actions: 아래에 고정할 버튼입니다. 채움 버튼 모양 그대로 둡니다.
     public func manyakSheetContent<Actions: View>(
@@ -95,6 +98,7 @@ extension View {
         isLocked: Bool = false,
         isDismissible: Bool = true,
         onClose: (() -> Void)? = nil,
+        closeAccessibilityName: String? = nil,
         actionsSpacing: CGFloat,
         @ViewBuilder actions: () -> Actions
     ) -> some View {
@@ -109,6 +113,7 @@ extension View {
                 confirmation: nil,
                 balancesTitle: false,
                 onClose: onClose,
+                closeAccessibilityName: closeAccessibilityName,
                 actions: SheetActions(spacing: actionsSpacing, content: actions())
             )
         )
@@ -175,6 +180,7 @@ private struct SheetContent<Actions: View>: ViewModifier {
     let confirmation: ManyakSheetConfirmation?
     let balancesTitle: Bool
     let onClose: (() -> Void)?
+    let closeAccessibilityName: String?
     let actions: SheetActions<Actions>?
 
     private var hasBar: Bool {
@@ -324,7 +330,7 @@ private struct SheetContent<Actions: View>: ViewModifier {
                         if let onClose {
                             ToolbarItem(placement: .cancellationAction) {
                                 // 라벨과 접근성 이름은 시스템이 줍니다. 다크의 AccentColor는 글자색보다 어두우므로 막대의 다른 아이콘과 같은 text 색을 직접 줍니다.
-                                Button(role: .close, action: onClose)
+                                closeButton(onClose)
                                     .tint(theme.colors.text)
                                     .disabled(isLocked)
                             }
@@ -355,6 +361,16 @@ private struct SheetContent<Actions: View>: ViewModifier {
                 .accessibilityHidden(true)
         }
         .sharedBackgroundVisibility(.hidden)
+    }
+
+    @ViewBuilder
+    private func closeButton(_ action: @escaping () -> Void) -> some View {
+        if let closeAccessibilityName {
+            Button(role: .close, action: action)
+                .accessibilityLabel(closeAccessibilityName)
+        } else {
+            Button(role: .close, action: action)
+        }
     }
 
     @ViewBuilder

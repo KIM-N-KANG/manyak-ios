@@ -9,12 +9,16 @@ extension View {
     ///
     /// 끌어내리기와 바깥 탭으로 닫히지 않고 시트의 로그아웃만 동의하지 않은 것으로 봅니다.
     /// 전문은 시트 위 전체 화면 덮개로 열고 닫으면 체크가 그대로인 시트로 돌아옵니다.
+    ///
+    /// `isOnScreen`은 시트 내용이 나타날 때 켜지고 내려가는 전환이 끝난 뒤 꺼집니다. 반투명한 시트 뒤로 비칠 아래 화면을
+    /// 가리는 동안입니다. 닫기를 시작할 때 끄면 내려가는 시트 뒤로 아래 화면이 먼저 나타나 비칩니다.
     public func consentSheet(
         _ store: ConsentStore,
         links: LegalDocumentLinks,
-        analytics: any AnalyticsTracking
+        analytics: any AnalyticsTracking,
+        isOnScreen: Binding<Bool>
     ) -> some View {
-        modifier(ConsentSheetPresenter(store: store, links: links, analytics: analytics))
+        modifier(ConsentSheetPresenter(store: store, links: links, analytics: analytics, isOnScreen: isOnScreen))
     }
 }
 
@@ -22,24 +26,37 @@ private struct ConsentSheetPresenter: ViewModifier {
     let store: ConsentStore
     let links: LegalDocumentLinks
     let analytics: any AnalyticsTracking
+    @Binding var isOnScreen: Bool
 
     func body(content: Content) -> some View {
         content
             .task { store.send(.started) }
-            .sheet(isPresented: .constant(store.state.isSheetPresented)) {
-                ConsentSheetContent(state: store.state, onIntent: { store.send($0) })
-                    .fullScreenCover(isPresented: isViewingDocument) {
-                        if let document = store.state.viewingDocument {
-                            LegalDocumentCover(
-                                document: document,
-                                links: links,
-                                analytics: analytics,
-                                onClose: { store.send(.closeDocument) }
-                            )
-                            // 약관 다음에 처리방침을 열어도 앞 문서의 화면 상태가 남지 않게 문서마다 새로 만듭니다.
-                            .id(document)
-                        }
-                    }
+            .sheet(
+                isPresented: .constant(store.state.isSheetPresented),
+                onDismiss: {
+                    // 내려가는 동안 다시 띄우라는 상태가 오면 다음 시트를 위해 가림을 유지합니다.
+                    isOnScreen = store.state.isSheetPresented
+                },
+                content: sheet
+            )
+    }
+
+    private func sheet() -> some View {
+        ConsentSheetContent(state: store.state, onIntent: { store.send($0) })
+            // 상태가 바뀐 때가 아니라 시트가 나타날 때 켭니다. 시트를 처음 그리는 동안 화면이 잠시 멈춰, 상태가 바뀐 때 켜면
+            // 시트가 보이기 전에 아래 화면의 버튼이 먼저 사라집니다.
+            .onAppear { isOnScreen = true }
+            .fullScreenCover(isPresented: isViewingDocument) {
+                if let document = store.state.viewingDocument {
+                    LegalDocumentCover(
+                        document: document,
+                        links: links,
+                        analytics: analytics,
+                        onClose: { store.send(.closeDocument) }
+                    )
+                    // 약관 다음에 처리방침을 열어도 앞 문서의 화면 상태가 남지 않게 문서마다 새로 만듭니다.
+                    .id(document)
+                }
             }
     }
 
@@ -56,6 +73,9 @@ private struct ConsentSheetPresenter: ViewModifier {
 }
 
 /// 상태만으로 그리는 동의 시트입니다. 버튼은 시트 아래에 고정해 큰 글자에서 본문이 넘쳐도 누를 수 있습니다.
+///
+/// 시트를 닫는 길은 로그아웃뿐이라 위 왼쪽 X는 로그아웃 확인을 띄우고 VoiceOver도 로그아웃으로 읽습니다.
+/// 이용 제한 안내는 아래 버튼이 로그아웃이라 X를 두지 않습니다.
 struct ConsentSheetContent: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -70,28 +90,45 @@ struct ConsentSheetContent: View {
             case .required, .checking, .satisfied: ConsentForm(state: state, onIntent: onIntent)
             }
         }
-        .manyakSheetContent(isDismissible: false, actionsSpacing: theme.spacing.block) {
+        .manyakSheetContent(
+            isLocked: state.isLocked,
+            isDismissible: false,
+            onClose: state.phase == .forbidden ? nil : { onIntent(.requestSignOut) },
+            closeAccessibilityName: String(localized: "consent_logout", bundle: .module),
+            actionsSpacing: theme.spacing.block
+        ) {
             switch state.phase {
             case .loadFailed:
                 ConsentFailureActions(
                     isForbidden: false,
                     isInProgress: state.isRefreshing,
                     isLocked: state.isLocked,
-                    onPrimary: { onIntent(.retry) },
-                    onSignOut: { onIntent(.signOut) }
+                    onPrimary: { onIntent(.retry) }
                 )
             case .forbidden:
                 ConsentFailureActions(
                     isForbidden: true,
                     isInProgress: state.isSigningOut,
                     isLocked: state.isLocked,
-                    onPrimary: { onIntent(.signOut) },
-                    onSignOut: nil
+                    onPrimary: { onIntent(.signOut) }
                 )
             case .required, .checking, .satisfied:
                 ConsentFormActions(state: state, onIntent: onIntent)
             }
         }
+        .manyakConfirmationAlert(
+            String(localized: "consent_logout_confirm_title", bundle: .module),
+            isPresented: Binding(
+                get: { state.isSignOutConfirmationPresented },
+                set: { isPresented in
+                    if !isPresented {
+                        onIntent(.dismissSignOutConfirmation)
+                    }
+                }
+            ),
+            confirmLabel: String(localized: "consent_logout", bundle: .module),
+            onConfirm: { onIntent(.signOut) }
+        )
     }
 }
 
@@ -159,8 +196,6 @@ private struct ConsentFormActions: View {
                 onIntent(.submit)
             }
             .disabled(!state.isEveryRequiredChecked || state.isLocked)
-            ConsentSignOutButton { onIntent(.signOut) }
-                .disabled(state.isLocked)
         }
         .onChange(of: state.notice) { _, notice in
             // 실패 안내는 누른 버튼 위에 나타나므로 VoiceOver에 바로 알립니다.
@@ -276,16 +311,6 @@ private struct ViewDocumentButton: View {
     }
 }
 
-private struct ConsentSignOutButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        ManyakTextButton(String(localized: "consent_logout", bundle: .module), tone: .subtle, fillsWidth: true) {
-            action()
-        }
-    }
-}
-
 /// 동의 조회 실패와 이용 제한 안내의 제목과 설명입니다.
 private struct ConsentFailureMessage: View {
     @Environment(\.manyakTheme) private var theme
@@ -306,32 +331,21 @@ private struct ConsentFailureMessage: View {
     }
 }
 
-/// 동의 조회 실패와 이용 제한 안내의 버튼입니다.
-///
-/// `onSignOut`은 조회 실패에서 재시도 아래에 둘 로그아웃입니다. 저장 세션의 시작 화면은 앱을 떠나도 세션을 유지하므로 넘기지 않습니다.
+/// 동의 조회 실패의 재시도와 이용 제한 안내의 로그아웃 버튼입니다.
 private struct ConsentFailureActions: View {
-    @Environment(\.manyakTheme) private var theme
-
     let isForbidden: Bool
     let isInProgress: Bool
     let isLocked: Bool
     let onPrimary: () -> Void
-    let onSignOut: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: theme.spacing.compact) {
-            ManyakButton(
-                String(localized: isForbidden ? "consent_logout" : "consent_load_failed_retry", bundle: .module),
-                isInProgress: isInProgress,
-                fillsWidth: true,
-                action: onPrimary
-            )
-            .disabled(isLocked)
-            if let onSignOut {
-                ConsentSignOutButton(action: onSignOut)
-                    .disabled(isLocked)
-            }
-        }
+        ManyakButton(
+            String(localized: isForbidden ? "consent_logout" : "consent_load_failed_retry", bundle: .module),
+            isInProgress: isInProgress,
+            fillsWidth: true,
+            action: onPrimary
+        )
+        .disabled(isLocked)
     }
 }
 
@@ -351,8 +365,7 @@ public struct ConsentStartFailureView: View {
                 isForbidden: false,
                 isInProgress: store.state.isRefreshing,
                 isLocked: store.state.isLocked,
-                onPrimary: { store.send(.retry) },
-                onSignOut: nil
+                onPrimary: { store.send(.retry) }
             )
         }
     }

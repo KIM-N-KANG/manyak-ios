@@ -23,10 +23,15 @@ public enum ConsentIntent: Sendable {
     case retry
     case openDocument(LegalDocument)
     case closeDocument
+    /// 시트 위 X입니다. 시트를 닫는 길은 로그아웃뿐이라 바로 나가지 않고 로그아웃 확인을 띄웁니다.
+    case requestSignOut
+    case dismissSignOutConfirmation
     /// 시트의 로그아웃입니다. 가입 대기이면 가입을 취소하고 회원이면 세션을 끝냅니다.
     case signOut
     /// 루트가 선택 항목의 답을 알림 저장 경로에 넘겼습니다.
     case marketingAnswerConsumed
+    /// 루트가 시트를 미루게 한 앞 화면을 걷었습니다. 미뤄 둔 시트가 있으면 이제 띄웁니다.
+    case releaseSheet
 }
 
 /// 회원 동의를 확인하게 된 경로입니다. 확인 실패를 어디에 보일지가 다릅니다.
@@ -61,8 +66,10 @@ public enum ConsentEvent: Sendable {
     /// 가입이 끝나 회원이 공개됐습니다. 이어지는 회원 동의 확인이 선택 항목의 답을 들고 갑니다.
     case signupCompleted(marketingAnswer: Bool)
     case marketingAnswerConsumed
+    case signOutConfirmationChanged(Bool)
     case signingOut
     case documentChanged(LegalDocument?)
+    case sheetReleased
 }
 
 extension ConsentEvent {
@@ -104,21 +111,29 @@ public struct ConsentState: Equatable, Sendable {
     var isSubmitting = false
     var isRefreshing = false
     var isSigningOut = false
+    var isSignOutConfirmationPresented = false
     var notice: ConsentNotice?
     var viewingDocument: LegalDocument?
+    /// 시트가 필요해도 띄우지 않고 루트가 풀 때까지 미룹니다. 확인 요청은 미루지 않습니다. 대상이 바뀌어도 유지합니다.
+    var isSheetHeld = false
 
     /// 서버가 필수 항목 전체의 완료를 확인했습니다. 루트는 `MemberConsent`와 함께 이 값을 보고 회원 화면을 만듭니다.
     public var isSatisfied: Bool {
         phase == .satisfied
     }
 
-    /// 로그인 화면이나 시작 화면 위에 동의 시트를 둡니다.
-    public var isSheetPresented: Bool {
+    /// 로그인 화면이나 시작 화면 위에 동의 시트가 필요합니다. 미뤄 둔 동안에도 참이라 루트는 이 값으로 앞 화면을 걷습니다.
+    public var needsSheet: Bool {
         switch phase {
         case .required, .forbidden: target != nil
         case .loadFailed: target == .member(.signedIn)
         case .checking, .satisfied: false
         }
+    }
+
+    /// 동의 시트를 지금 띄웁니다.
+    public var isSheetPresented: Bool {
+        needsSheet && !isSheetHeld
     }
 
     /// 저장 세션의 확인이 실패했습니다. 시작 화면이 실패 자리에 재시도만 둡니다.
@@ -159,26 +174,35 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
     private let signOut: @Sendable () async -> Void
 
     /// `signOut`은 회원의 로그아웃입니다. 세션 종료 조정자에 넘기고 끝나기를 기다리며, 화면 이동은 루트가 세션 상태로 합니다.
+    /// `holdsSheet`이면 루트가 `releaseSheet`을 보낼 때까지 시트를 띄우지 않습니다.
     public convenience init(
         consents: MemberConsentRepository,
         signIn: SocialSignIn,
         gate: SessionGate,
+        holdsSheet: Bool,
         signOut: @escaping @Sendable () async -> Void
     ) {
-        self.init(records: consents, signups: signIn, sessionStates: { await gate.states() }, signOut: signOut)
+        self.init(
+            records: consents,
+            signups: signIn,
+            sessionStates: { await gate.states() },
+            holdsSheet: holdsSheet,
+            signOut: signOut
+        )
     }
 
     init(
         records: any ConsentRecords,
         signups: any SignupConsenting,
         sessionStates: @escaping @Sendable () async -> AsyncStream<SessionState>,
+        holdsSheet: Bool = false,
         signOut: @escaping @Sendable () async -> Void
     ) {
         self.records = records
         self.signups = signups
         self.sessionStates = sessionStates
         self.signOut = signOut
-        super.init(initialState: ConsentState())
+        super.init(initialState: ConsentState(isSheetHeld: holdsSheet))
     }
 
     public override func handle(_ intent: ConsentIntent) async {
@@ -208,15 +232,45 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
             dispatch(.documentChanged(document))
         case .closeDocument:
             dispatch(.documentChanged(nil))
-        case .signOut:
-            await awaitDispatchedEvents()
-            abandon()
+        case .requestSignOut, .dismissSignOutConfirmation, .signOut:
+            await handleSignOut(intent)
         case .marketingAnswerConsumed:
             dispatch(.marketingAnswerConsumed)
+        case .releaseSheet:
+            dispatch(.sheetReleased)
+        }
+    }
+
+    private func handleSignOut(_ intent: ConsentIntent) async {
+        switch intent {
+        case .requestSignOut:
+            await awaitDispatchedEvents()
+            guard !state.isLocked else { return }
+            dispatch(.signOutConfirmationChanged(true))
+        case .dismissSignOutConfirmation:
+            dispatch(.signOutConfirmationChanged(false))
+        case .signOut:
+            await awaitDispatchedEvents()
+            dispatch(.signOutConfirmationChanged(false))
+            abandon()
+        default:
+            break
         }
     }
 
     public override nonisolated static func reduce(_ state: ConsentState, _ event: ConsentEvent) -> ConsentState {
+        if case .sheetReleased = event {
+            var state = state
+            state.isSheetHeld = false
+            return state
+        }
+        // 대상이 바뀌면 상태를 새로 만들지만 시트를 미루는지는 대상과 관계없는 루트의 사정이라 이어 갑니다.
+        var next = reduceTarget(state, event)
+        next.isSheetHeld = state.isSheetHeld
+        return next
+    }
+
+    private nonisolated static func reduceTarget(_ state: ConsentState, _ event: ConsentEvent) -> ConsentState {
         var state = state
         if state.target == nil, event.needsTarget {
             return state
@@ -240,6 +294,8 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
             state.marketingOptIn = false
             state.isSubmitting = false
             state.isRefreshing = false
+            // 시트가 내려간 뒤 다시 뜰 때 앞의 로그아웃 확인이 저절로 열리지 않게 합니다.
+            state.isSignOutConfirmationPresented = false
         case .loadFailed:
             state.phase = .loadFailed
             state.required = []
@@ -273,6 +329,8 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
             state.isSubmitting = false
         case .marketingAnswerConsumed:
             state.marketingAnswer = nil
+        case .signOutConfirmationChanged(let isPresented):
+            state.isSignOutConfirmationPresented = isPresented
         case .signingOut:
             state.isSigningOut = true
         case .documentChanged(let document):

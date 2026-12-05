@@ -199,12 +199,10 @@ final class AppServices {
             pushRegistrar: push.registrar
         )
         self.termination = termination
-        consentStore = ConsentStore(
-            consents: consents,
-            signIn: signIn,
-            gate: gate,
-            signOut: { await termination.signOut() }
-        )
+        // 조립 객체는 프로세스마다 한 번 만들어지고 그때마다 콜드 스타트 스플래시가 덮으므로, 걷힐 때까지 시트를 미룹니다.
+        consentStore = ConsentStore(consents: consents, signIn: signIn, gate: gate, holdsSheet: true) {
+            await termination.signOut()
+        }
         foregroundNotifications.onForegroundArrival = { [weak self] in self?.notificationUnread.refresh() }
     }
 

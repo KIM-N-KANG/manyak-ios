@@ -34,6 +34,8 @@ struct RootView: View {
     @SceneStorage("main.selectedTab") private var lastSelectedTab: String?
     /// 이번 실행에서 메인 셸을 이미 보였는지입니다. 복원한 탭은 실행 직후 시작 화면에서 넘어가는 첫 셸에만 적용합니다.
     @State private var hasShownMainShell = false
+    /// 동의 시트가 나타날 때부터 다 내려갈 때까지 켜져 있습니다. 로그인 화면이 시트 뒤를 가리는 동안입니다.
+    @State private var isConsentSheetOnScreen = false
     /// 이번 실행의 스플래시가 끝났는지입니다. 콜드 스타트에 한 번만 보이고 백그라운드 복귀와 로그아웃에는 다시 보이지 않습니다.
     @State private var isSplashFinished = false
 
@@ -48,7 +50,12 @@ struct RootView: View {
     var body: some View {
         contentUnderSplash
             // 시트는 루트가 바뀌어도 같은 동의 Store를 따르도록 루트 밖에 붙입니다. 로그인 화면과 시작 화면 위에 뜹니다.
-            .consentSheet(services.consentStore, links: services.links, analytics: services.analytics)
+            .consentSheet(
+                services.consentStore,
+                links: services.links,
+                analytics: services.analytics,
+                isOnScreen: $isConsentSheetOnScreen
+            )
             .task {
                 for await state in await services.gate.states() {
                     switch state {
@@ -80,7 +87,11 @@ struct RootView: View {
         ZStack {
             content
             if !isSplashFinished {
-                LaunchSplash(isReady: isFirstScreenReady) { isSplashFinished = true }
+                LaunchSplash(isReady: isFirstScreenReady) {
+                    isSplashFinished = true
+                    // 그리는 도중의 마스코트 위로 시트가 올라오지 않게 스플래시가 다 걷힌 뒤에 띄웁니다.
+                    services.consentStore.send(.releaseSheet)
+                }
             }
         }
     }
@@ -89,7 +100,7 @@ struct RootView: View {
     /// 실패처럼 사용자가 볼 것이 생기면 걷습니다.
     private var isFirstScreenReady: Bool {
         let consent = services.consentStore.state
-        return root != .startup || consent.isSheetPresented || consent.showsStartFailure
+        return root != .startup || consent.needsSheet || consent.showsStartFailure
     }
 
     private var analyticsUserId: String? {
@@ -110,7 +121,7 @@ struct RootView: View {
                 ConsentStartFailureView(store: services.consentStore)
             }
         case .login:
-            LoginGraph(services: services, isUnderSheet: services.consentStore.state.isSheetPresented)
+            LoginGraph(services: services, isUnderSheet: isConsentSheetOnScreen)
         case .member:
             MemberRoot(
                 services: services,

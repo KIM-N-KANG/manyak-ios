@@ -9,30 +9,41 @@ import SwiftUI
 ///
 /// 배경 그림을 전제로 한 화면이라 시스템 모양과 관계없이 다크로 그립니다.
 public struct LoginScreen: View {
+    @Environment(\.manyakTheme) private var theme
     @State private var store: LoginStore
     private let signupReward: Int?
+    private let isUnderSheet: Bool
     private let onOpenLegalDocument: (LegalDocument) -> Void
 
     /// `signupReward`는 서버 이프 정책의 가입 보상이며 아직 받지 못했으면 `nil`입니다.
+    /// `isUnderSheet`는 동의 시트가 화면에 있는지입니다. 시트가 올라오기 시작할 때 켜지고 다 내려간 뒤 꺼집니다.
     public init(
         signIn: SocialSignIn,
         gate: SessionGate,
         analytics: any AnalyticsTracking,
         signupReward: Int?,
+        isUnderSheet: Bool,
         onOpenLegalDocument: @escaping (LegalDocument) -> Void
     ) {
         self.init(
             store: LoginStore(signIn: signIn, gate: gate, analytics: analytics),
             signupReward: signupReward,
+            isUnderSheet: isUnderSheet,
             onOpenLegalDocument: onOpenLegalDocument
         )
     }
 
     /// 화면 값이 다시 만들어질 때마다 Store도 새로 만들어지지만 SwiftUI는 처음 것만 씁니다.
     /// 그래서 Store는 생성자에서 부수효과를 내지 않고 화면이 보일 때 관찰을 시작합니다.
-    init(store: LoginStore, signupReward: Int?, onOpenLegalDocument: @escaping (LegalDocument) -> Void) {
+    init(
+        store: LoginStore,
+        signupReward: Int?,
+        isUnderSheet: Bool,
+        onOpenLegalDocument: @escaping (LegalDocument) -> Void
+    ) {
         _store = State(wrappedValue: store)
         self.signupReward = signupReward
+        self.isUnderSheet = isUnderSheet
         self.onOpenLegalDocument = onOpenLegalDocument
     }
 
@@ -41,12 +52,31 @@ public struct LoginScreen: View {
             state: store.state,
             signupReward: signupReward,
             onSignIn: { store.send(.signIn($0)) },
-            onOpenLegalDocument: onOpenLegalDocument
+            onOpenLegalDocument: onOpenLegalDocument,
+            hidesProviderButtons: isUnderSheet
         )
+        // 가린 동안 버튼을 누르거나 VoiceOver가 가린 화면으로 초점을 옮기지 못하게 합니다.
+        .allowsHitTesting(!isUnderSheet)
+        .accessibilityHidden(isUnderSheet)
         .task { store.send(.appeared) }
         // `preferredColorScheme`은 창 전체에 걸려 이 화면 위의 동의 시트와 문서까지 다크로 만듭니다.
         // 화면 안 색 환경만 바꾸고 상태 바는 시스템이 아래 내용의 밝기에 맞춥니다.
         .environment(\.colorScheme, .dark)
+        // 동의 시트는 반투명해 다크로 그린 이 화면과 카카오 노랑이 비칩니다. 시트가 화면에 있는 동안 앱 모양의 화면 바탕으로
+        // 가려 시트가 저장 세션의 시작 화면 위와 같은 바탕에 놓이게 합니다. 가림은 다크 환경 밖에서 그려 앱 모양을 따릅니다.
+        .overlay {
+            theme.colors.surface
+                .ignoresSafeArea()
+                .opacity(isUnderSheet ? 1 : 0)
+                .animation(
+                    isUnderSheet
+                        ? .easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000)
+                        : .easeIn(duration: Double(theme.motion.elementExitMillis) / 1000),
+                    value: isUnderSheet
+                )
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -58,6 +88,9 @@ struct LoginContent: View {
     let signupReward: Int?
     let onSignIn: (AuthProvider) -> Void
     let onOpenLegalDocument: (LegalDocument) -> Void
+    /// 아래 가림이 서서히 나타나는 동안 올라오는 시트 유리 뒤로 버튼 색이 비치지 않게 버튼은 가림보다 빨리 흐려집니다.
+    /// 바로 숨기면 시트를 처음 그리느라 화면이 멈춘 사이 시트보다 먼저 버튼이 사라집니다. 다시 보일 때는 가림 아래라 바로 보입니다.
+    var hidesProviderButtons = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -74,6 +107,12 @@ struct LoginContent: View {
                             progressProvider: state.progressProvider,
                             isLocked: state.areProvidersLocked,
                             onSignIn: onSignIn
+                        )
+                        .opacity(hidesProviderButtons ? 0 : 1)
+                        .animation(
+                            hidesProviderButtons
+                                ? .easeOut(duration: Double(theme.motion.elementExitMillis) / 1000) : nil,
+                            value: hidesProviderButtons
                         )
                         LegalLinks(onOpenLegalDocument: onOpenLegalDocument)
                             .padding(.top, theme.spacing.component)

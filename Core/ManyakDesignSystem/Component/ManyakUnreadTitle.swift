@@ -5,6 +5,7 @@ import UIKit
 ///
 /// 기본 글자 크기에서는 제목을 한 줄로 줄이고 점은 제목과 별도 요소라 말줄임에 잘리지 않습니다.
 /// 접근성 크기에서는 한 줄에 몇 글자 들어가지 않으므로 줄을 자르지 않고, 점은 제목 첫 줄의 글자 높이 가운데에 둡니다.
+/// 점은 제목 글자와 같은 비율로 커져 기본 크기에서는 unreadDotInline 그대로입니다.
 public struct ManyakUnreadTitle: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -30,9 +31,10 @@ public struct ManyakUnreadTitle: View {
                 .foregroundStyle(color)
                 .lineLimit(unfolds ? nil : 1)
             if let unreadLabel {
+                let side = style.scaled(theme.sizes.unreadDotInline, for: dynamicTypeSize)
                 Circle()
                     .fill(theme.colors.backgroundDangerBold)
-                    .frame(width: theme.sizes.unreadDotInline, height: theme.sizes.unreadDotInline)
+                    .frame(width: side, height: side)
                     .alignmentGuide(.firstTextBaseline) { dot in
                         dot[VerticalAlignment.center] + capHeight / 2
                     }
