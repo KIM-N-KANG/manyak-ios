@@ -217,7 +217,6 @@
             ),
             onIntent: { _ in }
         )
-        .padding()
         .manyakTheme()
     }
 #endif

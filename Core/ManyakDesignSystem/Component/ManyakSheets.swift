@@ -238,14 +238,20 @@ private struct SheetContent<Actions: View>: ViewModifier {
             )
         )
         .background(
-            SheetHeightDriver(height: contentHeight.map { $0 + (areActionsPinned ? actionsHeight : 0) }) { maximum in
+            SheetHeightDriver(height: contentHeight.map { $0 + pinnedActionsHeight }) { maximum in
                 maximumHeight = maximum
                 updateActionsPinning()
             }
         )
     }
 
-    /// 버튼과 그 위 간격입니다. 본문 안에 두든 아래 막대에 두든 같은 높이라 어느 쪽이든 필요한 시트 높이가 같습니다.
+    /// 고정한 버튼 막대가 본문 밖에서 더하는 높이입니다. 본문 끝에 둘 때 본문 아래 여백(gutter)이던 것이 막대 아래
+    /// 여백으로 옮겨 가므로 함께 셉니다. 그래야 두 배치의 필요한 시트 높이가 같아 경계에서 오가지 않습니다.
+    private var pinnedActionsHeight: CGFloat {
+        areActionsPinned ? actionsHeight + theme.spacing.gutter : 0
+    }
+
+    /// 버튼과 그 위 간격입니다. 본문 안에 두든 아래 막대에 두든 같은 높이입니다.
     private func actionsView(_ actions: SheetActions<Actions>) -> some View {
         actions.content
             .frame(maxWidth: .infinity)
@@ -260,29 +266,31 @@ private struct SheetContent<Actions: View>: ViewModifier {
 
     /// 본문과 버튼이 시트 최대 높이 안에 다 들어가면 버튼을 본문 끝에 두어 높이와 펼침 움직임이 본문과 함께 갑니다.
     /// 넘칠 때만 버튼을 아래 막대로 옮깁니다. 아래 막대에 두면 시트 높이가 바뀌는 동안 버튼이 시트 아래 끝보다 먼저 움직여,
-    /// 높이가 바뀌는 다 들어가는 시트에서는 쓰지 않습니다. 두 배치의 필요한 높이가 같아 경계에서 오가지 않습니다.
+    /// 높이가 바뀌는 다 들어가는 시트에서는 쓰지 않습니다.
     private func updateActionsPinning() {
         guard actions != nil, let contentHeight, let maximumHeight else { return }
-        let needed = contentHeight + (areActionsPinned ? actionsHeight : 0)
-        let pins = needed > maximumHeight + 0.5
+        let pins = contentHeight + pinnedActionsHeight > maximumHeight + 0.5
         if pins != areActionsPinned {
             areActionsPinned = pins
-            // 고정하면 스크롤 영역을 새로 만들어 맨 위에서 시작하고, 넘쳐서 고정했으니 본문은 버튼 뒤에 있습니다.
-            // 스크롤 위치 변화 알림은 처음 값으로는 오지 않아 시트가 올라오는 동안 받침이 빠지므로 여기서 정합니다.
+            // 넘쳐서 고정했으니 본문은 버튼 뒤에 있습니다. 시트가 올라오는 중에는 스크롤 위치 변화 알림이 아직 오지 않아
+            // 받침이 빠지므로 여기서 먼저 정하고, 이후는 스크롤 위치가 정합니다.
             isContentUnderActions = pins
         }
     }
 
     /// 넘칠 때 버튼은 본문 스크롤 밖의 아래 막대에 둡니다. 막대 안 위쪽 여백이 본문과 버튼 사이 간격이고 본문은 그 여백과
-    /// 버튼 뒤로 지나갑니다.
+    /// 버튼 뒤로 지나갑니다. 고정 여부는 막대 내용과 값으로만 바꿔 스크롤 영역과 본문을 새로 만들지 않습니다. 새로 만들면
+    /// 스크롤 위치와 입력 포커스를 잃고, 높이 알림이 처음 값으로 오지 않아 시트 높이가 옛 값에 남습니다.
     @ViewBuilder
     private func pinningActions(_ scrollView: some View) -> some View {
-        if let actions, areActionsPinned {
+        if let actions {
             scrollView
                 .safeAreaBar(edge: .bottom, spacing: 0) {
-                    actionsView(actions)
-                        .padding(.horizontal, theme.spacing.sheetGutter)
-                        .padding(.bottom, theme.spacing.gutter)
+                    if areActionsPinned {
+                        actionsView(actions)
+                            .padding(.horizontal, theme.spacing.sheetGutter)
+                            .padding(.bottom, theme.spacing.gutter)
+                    }
                 }
                 .onScrollGeometryChange(for: Bool.self) { geometry in
                     // 보이는 범위는 막대 아래까지라 아래 안쪽 여백(버튼 막대와 홈 표시기)을 빼야 버튼 위 끝입니다.
@@ -292,8 +300,9 @@ private struct SheetContent<Actions: View>: ViewModifier {
                 }
                 // soft는 버튼 사이로 지나가는 본문 글자가 비쳐 "로그아웃" 같은 글자 버튼과 겹쳐 읽히므로 hard로 받칩니다.
                 // hard는 뒤에 내용이 없어도 바탕과 구분선을 그리므로 본문이 버튼 뒤에 있을 때만 보입니다.
-                .scrollEdgeEffectStyle(.hard, for: .bottom)
-                .scrollEdgeEffectHidden(!isContentUnderActions, for: .bottom)
+                // 고정하지 않은 동안은 다른 시트와 같은 시스템 기본입니다.
+                .scrollEdgeEffectStyle(areActionsPinned ? .hard : nil, for: .bottom)
+                .scrollEdgeEffectHidden(areActionsPinned && !isContentUnderActions, for: .bottom)
         } else {
             scrollView
         }
