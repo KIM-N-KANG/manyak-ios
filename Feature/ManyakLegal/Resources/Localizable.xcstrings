@@ -155,6 +155,17 @@
         }
       }
     },
+    "consent_logout_confirm_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그아웃할까요?"
+          }
+        }
+      }
+    },
     "consent_submit": {
       "extractionState": "manual",
       "localizations": {

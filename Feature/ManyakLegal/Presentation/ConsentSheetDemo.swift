@@ -7,21 +7,24 @@
     import SwiftUI
     import Synchronization
 
-    /// 동의 시트 확인용 화면입니다. 루트가 생기기 전까지 `base` 위에 시트를 붙여 확인합니다. 출시 빌드에는 들어가지 않습니다.
+    /// 동의 시트 확인용 화면입니다. `base` 위에 시트를 붙여 확인합니다. 출시 빌드에는 들어가지 않습니다.
+    ///
+    /// `base`는 앱 루트처럼 시트가 떠 있는지를 받아 그립니다.
     ///
     /// 요청은 보내지 않고 정한 결과를 돌려줍니다. 실행 인자 `-consentScenario <이름>`으로 캡처할 상태까지 자동으로 진행합니다.
     /// 이름은 `Scenario`의 원시 값이고 없으면 가입 대기입니다.
     public struct ConsentSheetDemo<Base: View>: View {
         @Environment(\.manyakTheme) private var theme
         @State private var model = DemoModel()
-        private let base: Base
+        @State private var isSheetOnScreen = false
+        private let base: (_ isUnderSheet: Bool) -> Base
 
-        public init(@ViewBuilder base: () -> Base) {
-            self.base = base()
+        public init(@ViewBuilder base: @escaping (_ isUnderSheet: Bool) -> Base) {
+            self.base = base
         }
 
         public var body: some View {
-            base
+            base(isSheetOnScreen)
                 .overlay {
                     // 시작 화면은 루트 작업이 만듭니다. 실패 자리만 화면 바탕 위에 둡니다.
                     if model.store.state.showsStartFailure {
@@ -31,7 +34,7 @@
                             .background(theme.colors.surface)
                     }
                 }
-                .consentSheet(model.store, links: model.links, analytics: DemoAnalytics())
+                .consentSheet(model.store, links: model.links, analytics: DemoAnalytics(), isOnScreen: $isSheetOnScreen)
                 .task {
                     await model.run(Scenario(rawValue: UserDefaults.standard.string(forKey: "consentScenario") ?? ""))
                 }
@@ -54,6 +57,11 @@
         case forbidden
         /// 이용약관을 체크한 뒤 전문을 엽니다.
         case document
+        /// 로그인 화면을 보인 뒤 가입 대기 시트를 열고, 로그아웃 확인을 띄웠다가 확인해 대기를 버리고 시트를 닫습니다.
+        /// 시트가 올라오고 내려가는 전환을 녹화합니다.
+        case roundTrip
+        /// 시트 위 X를 눌러 로그아웃 확인을 띄웁니다.
+        case signOutConfirmation
     }
 
     @MainActor
@@ -86,9 +94,12 @@
             store.send(.started)
             let scenario = scenario ?? .signup
             switch scenario {
-            case .signup, .checked, .submitting, .notice, .document:
+            case .signup, .checked, .submitting, .notice, .document, .roundTrip, .signOutConfirmation:
                 signups.completion = scenario == .notice ? .failure(.network) : nil
                 session.send(.guest(notice: nil))
+                if scenario == .roundTrip {
+                    try? await Task.sleep(for: .seconds(2))
+                }
                 signups.publish(PendingSignup(required: Self.signupRequired))
             case .reconsent, .signedInFailure, .forbidden:
                 records.result =
@@ -114,6 +125,13 @@
             case .document:
                 store.send(.toggle(.terms))
                 store.send(.openDocument(.terms))
+            case .signOutConfirmation:
+                store.send(.requestSignOut)
+            case .roundTrip:
+                try? await Task.sleep(for: .seconds(1))
+                store.send(.requestSignOut)
+                try? await Task.sleep(for: .seconds(1.5))
+                store.send(.signOut)
             default:
                 break
             }

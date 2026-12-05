@@ -461,3 +461,50 @@ struct ConsentStoreTests {
         }
     }
 }
+
+// 시트 위 X와 로그아웃 확인입니다.
+extension ConsentStoreTests {
+    @Test("시트 위 X는 로그아웃 확인만 띄우고 취소하면 시트와 체크가 그대로다")
+    func closeAsksBeforeSignOut() async {
+        let store = await signupStore()
+        store.send(.toggle(.terms))
+
+        store.send(.requestSignOut)
+        #expect(await waitUntil { store.state.isSignOutConfirmationPresented })
+        #expect(signups.cancelCount == 0)
+
+        store.send(.dismissSignOutConfirmation)
+        #expect(await waitUntil { !store.state.isSignOutConfirmationPresented })
+        #expect(store.state.isSheetPresented)
+        #expect(store.state.checked == [.terms])
+        #expect(signups.cancelCount == 0)
+    }
+
+    @Test("로그아웃 확인에서 로그아웃하면 확인을 닫고 가입을 취소한다")
+    func confirmedSignOutCancelsSignup() async {
+        let store = await signupStore()
+
+        store.send(.requestSignOut)
+        #expect(await waitUntil { store.state.isSignOutConfirmationPresented })
+        store.send(.signOut)
+
+        #expect(await waitUntil { !store.state.isSheetPresented })
+        #expect(!store.state.isSignOutConfirmationPresented)
+        #expect(signups.cancelCount == 1)
+    }
+
+    @Test("제출 중에는 X가 로그아웃 확인을 띄우지 않는다")
+    func closeIgnoredWhileSubmitting() async {
+        let store = await signupStore()
+        store.send(.toggleAll)
+        store.send(.openDocument(.terms))
+        store.send(.submit)
+        #expect(await waitUntil { signups.completions.waitingCount == 1 && store.state.isLocked })
+
+        // Intent는 차례로 처리되므로 뒤에 보낸 문서 닫기가 반영되면 X도 처리된 뒤입니다.
+        store.send(.requestSignOut)
+        store.send(.closeDocument)
+        #expect(await waitUntil { store.state.viewingDocument == nil })
+        #expect(!store.state.isSignOutConfirmationPresented)
+    }
+}

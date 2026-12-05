@@ -23,6 +23,9 @@ public enum ConsentIntent: Sendable {
     case retry
     case openDocument(LegalDocument)
     case closeDocument
+    /// 시트 위 X입니다. 시트를 닫는 길은 로그아웃뿐이라 바로 나가지 않고 로그아웃 확인을 띄웁니다.
+    case requestSignOut
+    case dismissSignOutConfirmation
     /// 시트의 로그아웃입니다. 가입 대기이면 가입을 취소하고 회원이면 세션을 끝냅니다.
     case signOut
     /// 루트가 선택 항목의 답을 알림 저장 경로에 넘겼습니다.
@@ -61,6 +64,7 @@ public enum ConsentEvent: Sendable {
     /// 가입이 끝나 회원이 공개됐습니다. 이어지는 회원 동의 확인이 선택 항목의 답을 들고 갑니다.
     case signupCompleted(marketingAnswer: Bool)
     case marketingAnswerConsumed
+    case signOutConfirmationChanged(Bool)
     case signingOut
     case documentChanged(LegalDocument?)
 }
@@ -104,6 +108,7 @@ public struct ConsentState: Equatable, Sendable {
     var isSubmitting = false
     var isRefreshing = false
     var isSigningOut = false
+    var isSignOutConfirmationPresented = false
     var notice: ConsentNotice?
     var viewingDocument: LegalDocument?
 
@@ -208,8 +213,15 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
             dispatch(.documentChanged(document))
         case .closeDocument:
             dispatch(.documentChanged(nil))
+        case .requestSignOut:
+            await awaitDispatchedEvents()
+            guard !state.isLocked else { return }
+            dispatch(.signOutConfirmationChanged(true))
+        case .dismissSignOutConfirmation:
+            dispatch(.signOutConfirmationChanged(false))
         case .signOut:
             await awaitDispatchedEvents()
+            dispatch(.signOutConfirmationChanged(false))
             abandon()
         case .marketingAnswerConsumed:
             dispatch(.marketingAnswerConsumed)
@@ -273,6 +285,8 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
             state.isSubmitting = false
         case .marketingAnswerConsumed:
             state.marketingAnswer = nil
+        case .signOutConfirmationChanged(let isPresented):
+            state.isSignOutConfirmationPresented = isPresented
         case .signingOut:
             state.isSigningOut = true
         case .documentChanged(let document):

@@ -12,13 +12,15 @@
         @State private var store: LoginStore
         private let signupReward: Int?
         private let signsInWith: AuthProvider?
+        private let isUnderSheet: Bool
 
         public init(
             notice: SessionEndNotice? = .reauthenticationRequired,
             result: DomainResult<SignInOutcome> = .failure(.network),
             delay: Duration = .seconds(2),
             signupReward: Int? = 1000,
-            signsInWith: AuthProvider? = nil
+            signsInWith: AuthProvider? = nil,
+            isUnderSheet: Bool = false
         ) {
             let session = DemoSession(initial: .guest(notice: notice))
             _store = State(
@@ -30,16 +32,22 @@
             )
             self.signupReward = signupReward
             self.signsInWith = signsInWith
+            self.isUnderSheet = isUnderSheet
         }
 
         public var body: some View {
-            LoginScreen(store: store, signupReward: signupReward, onOpenLegalDocument: { _ in })
-                .task {
-                    guard let signsInWith else { return }
-                    // 세션 관찰의 첫 값이 닿기 전에는 로그인을 받지 않으므로 잠시 기다립니다.
-                    try? await Task.sleep(for: .milliseconds(500))
-                    store.send(.signIn(signsInWith))
-                }
+            LoginScreen(
+                store: store,
+                signupReward: signupReward,
+                isUnderSheet: isUnderSheet,
+                onOpenLegalDocument: { _ in }
+            )
+            .task {
+                guard let signsInWith else { return }
+                // 세션 관찰의 첫 값이 닿기 전에는 로그인을 받지 않으므로 잠시 기다립니다.
+                try? await Task.sleep(for: .milliseconds(500))
+                store.send(.signIn(signsInWith))
+            }
         }
     }
 

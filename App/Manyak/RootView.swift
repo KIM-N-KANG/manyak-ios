@@ -34,6 +34,8 @@ struct RootView: View {
     @SceneStorage("main.selectedTab") private var lastSelectedTab: String?
     /// 이번 실행에서 메인 셸을 이미 보였는지입니다. 복원한 탭은 실행 직후 시작 화면에서 넘어가는 첫 셸에만 적용합니다.
     @State private var hasShownMainShell = false
+    /// 동의 시트가 올라오기 시작해 다 내려갈 때까지 켜져 있습니다. 로그인 화면이 시트 뒤를 가리는 동안입니다.
+    @State private var isConsentSheetOnScreen = false
 
     private var root: AppRoot {
         AppRoot(
@@ -46,7 +48,12 @@ struct RootView: View {
     var body: some View {
         content
             // 시트는 루트가 바뀌어도 같은 동의 Store를 따르도록 루트 밖에 붙입니다. 로그인 화면과 시작 화면 위에 뜹니다.
-            .consentSheet(services.consentStore, links: services.links, analytics: services.analytics)
+            .consentSheet(
+                services.consentStore,
+                links: services.links,
+                analytics: services.analytics,
+                isOnScreen: $isConsentSheetOnScreen
+            )
             .task {
                 for await state in await services.gate.states() {
                     switch state {
@@ -91,7 +98,7 @@ struct RootView: View {
                 ConsentStartFailureView(store: services.consentStore)
             }
         case .login:
-            LoginGraph(services: services, isUnderSheet: services.consentStore.state.isSheetPresented)
+            LoginGraph(services: services, isUnderSheet: isConsentSheetOnScreen)
         case .member:
             MemberRoot(
                 services: services,

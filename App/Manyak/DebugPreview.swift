@@ -75,7 +75,7 @@
             case .sheets: SheetsPreview()
             case .login: LoginScreenDemo()
             // 동의 상태는 `-consentScenario`로 고릅니다.
-            case .consent: ConsentSheetDemo { LoginScreenDemo(notice: nil) }
+            case .consent: ConsentSheetDemo { LoginScreenDemo(notice: nil, isUnderSheet: $0) }
             case .chatRoom: ChatRoomPreview()
             // 상태는 `-chatListScenario`로 고릅니다. 탭 루트 헤더와 종 버튼은 앱 셸처럼 붙입니다.
             case .chatList: ChatListTabPreview()
