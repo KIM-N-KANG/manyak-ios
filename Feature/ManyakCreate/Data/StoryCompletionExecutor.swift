@@ -15,8 +15,11 @@ final class StoryCompletionExecutor {
     private let analytics: any AnalyticsTracking
     private let currentOwnerId: @MainActor () -> String?
     private let publish: @MainActor (CreationProgressChange) -> Void
+    private let clock: any AppClock
     /// 전송이나 복구 조회가 도는 요청입니다.
     private var running: Set<String> = []
+    /// 서버에 진행 중으로 멈춘 요청을 이 실행에서 다시 보낸 기록입니다.
+    private var resends: [String: StuckCompletionResend] = [:]
 
     init(
         records: CreationRecordStore,
@@ -24,6 +27,7 @@ final class StoryCompletionExecutor {
         trials: any TrialsAccess,
         analytics: any AnalyticsTracking,
         currentOwnerId: @escaping @MainActor () -> String?,
+        clock: any AppClock,
         publish: @escaping @MainActor (CreationProgressChange) -> Void
     ) {
         self.records = records
@@ -31,6 +35,7 @@ final class StoryCompletionExecutor {
         self.trials = trials
         self.analytics = analytics
         self.currentOwnerId = currentOwnerId
+        self.clock = clock
         self.publish = publish
     }
 
@@ -90,7 +95,7 @@ final class StoryCompletionExecutor {
     }
 
     /// 복구 조회입니다. `notReceivedIsFailure`는 방금 보낸 요청의 실패 응답 뒤라 서버에 없으면 실패로 볼지입니다.
-    /// 다음 확인 계기에서 서버에 없으면 받지 못한 것이라 같은 요청을 다시 보냅니다.
+    /// 다음 확인 계기에서 서버에 없으면 받지 못한 것이라 같은 요청을 다시 보냅니다. 진행 중이면 `StuckCompletionResend`를 따릅니다.
     private func check(_ row: StoryCompletionRequestRecord, ownerId: String, notReceivedIsFailure: Bool) async {
         guard let response = try? await requests.creationStatus(requestId: row.requestId), currentOwnerId() == ownerId
         else { return }
@@ -104,8 +109,25 @@ final class StoryCompletionExecutor {
         case .failure(.server(status: 404, _, _)):
             guard let command = Self.decode(StoryCompletionCommand.self, row.completionCommand) else { return }
             await post(command, ownerId: ownerId)
-        case .success(.pending), .failure:
+        case .success(.pending):
+            await handleStuck(row, ownerId: ownerId)
+        case .failure:
             break
+        }
+    }
+
+    private func handleStuck(_ row: StoryCompletionRequestRecord, ownerId: String) async {
+        let history = resends[row.requestId] ?? StuckCompletionResend()
+        let submittedAt = Date(timeIntervalSince1970: TimeInterval(row.submittedAt) / 1000)
+        switch history.decide(submittedAt: submittedAt, now: clock.now(), continuousNow: clock.continuousNow()) {
+        case .wait:
+            break
+        case .resend:
+            guard let command = Self.decode(StoryCompletionCommand.self, row.completionCommand) else { return }
+            resends[row.requestId] = history.resent(at: clock.continuousNow())
+            await post(command, ownerId: ownerId)
+        case .giveUp:
+            await demote(row.requestId, failure: .failed, ownerId: ownerId)
         }
     }
 
@@ -124,6 +146,7 @@ final class StoryCompletionExecutor {
                 storyId: story.id,
                 storyTitle: story.title
             )) ?? false
+        resends[requestId] = nil
         guard marked, currentOwnerId() == ownerId else { return }
         analytics.track(.storyCreateCompleted(storyId: story.id))
         publish(.recordsChanged)
@@ -141,7 +164,9 @@ final class StoryCompletionExecutor {
         } else {
             removed = (try? await records.deleteCompletionRequest(requestId: requestId, ownerId: ownerId)) != nil
         }
-        guard removed, currentOwnerId() == ownerId else { return }
+        guard removed else { return }
+        resends[requestId] = nil
+        guard currentOwnerId() == ownerId else { return }
         publish(.completionFailed(failure))
     }
 

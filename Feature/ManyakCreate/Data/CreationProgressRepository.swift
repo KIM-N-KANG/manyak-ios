@@ -19,12 +19,14 @@ public final class CreationProgressRepository: CreationProgressAccess, UserScope
     private let completionRequests: any StoryCompletionRequests
     private let trials: any TrialsAccess
     private let analytics: any AnalyticsTracking
+    private let clock: any AppClock
     private lazy var completions = StoryCompletionExecutor(
         records: records,
         requests: completionRequests,
         trials: trials,
         analytics: analytics,
         currentOwnerId: currentOwnerId,
+        clock: clock,
         publish: { [weak self] in self?.publish($0) }
     )
 
@@ -35,6 +37,7 @@ public final class CreationProgressRepository: CreationProgressAccess, UserScope
         client: AuthorizedHTTPClient,
         trials: any TrialsAccess,
         analytics: any AnalyticsTracking,
+        clock: any AppClock,
         currentOwnerId: @escaping @MainActor () -> String?
     ) {
         self.init(
@@ -43,6 +46,7 @@ public final class CreationProgressRepository: CreationProgressAccess, UserScope
             completionRequests: StoryCompletionAPI(client: client),
             trials: trials,
             analytics: analytics,
+            clock: clock,
             currentOwnerId: currentOwnerId
         )
     }
@@ -53,6 +57,7 @@ public final class CreationProgressRepository: CreationProgressAccess, UserScope
         completionRequests: any StoryCompletionRequests,
         trials: any TrialsAccess,
         analytics: any AnalyticsTracking,
+        clock: any AppClock = SystemClock(),
         currentOwnerId: @escaping @MainActor () -> String?
     ) {
         self.records = records
@@ -60,6 +65,7 @@ public final class CreationProgressRepository: CreationProgressAccess, UserScope
         self.completionRequests = completionRequests
         self.trials = trials
         self.analytics = analytics
+        self.clock = clock
         self.currentOwnerId = currentOwnerId
     }
 
@@ -181,7 +187,7 @@ public final class CreationProgressRepository: CreationProgressAccess, UserScope
         let server =
             serverCache?.ownerId == ownerId
             ? serverCache?.cards.first { $0.draftId == draftId }?.createdAt : nil
-        return Int64((server ?? Date()).timeIntervalSince1970 * 1000)
+        return Int64((server ?? clock.now()).timeIntervalSince1970 * 1000)
     }
 
     /// 완성 요청 행을 저장하고 그 초안의 편집 행을 같은 트랜잭션에서 지운 뒤 보냅니다. 저장하지 못하면 보내지 않고 `false`입니다.
@@ -208,7 +214,7 @@ public final class CreationProgressRepository: CreationProgressAccess, UserScope
             generationCommand: encode(result.command),
             generation: generation,
             progress: progress,
-            submittedAt: Int64(Date().timeIntervalSince1970 * 1000),
+            submittedAt: Int64(clock.now().timeIntervalSince1970 * 1000),
             status: .pending,
             createdAt: firstSavedAt(draftId: draftId, ownerId: ownerId),
             serverDraftVersion: serverDraftVersion
