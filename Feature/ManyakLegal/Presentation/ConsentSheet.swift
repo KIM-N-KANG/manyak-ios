@@ -28,7 +28,6 @@ private struct ConsentSheetPresenter: ViewModifier {
             .task { store.send(.started) }
             .sheet(isPresented: .constant(store.state.isSheetPresented)) {
                 ConsentSheetContent(state: store.state, onIntent: { store.send($0) })
-                    .manyakSheetContent(isDismissible: false)
                     .fullScreenCover(isPresented: isViewingDocument) {
                         if let document = store.state.viewingDocument {
                             LegalDocumentCover(
@@ -56,7 +55,7 @@ private struct ConsentSheetPresenter: ViewModifier {
     }
 }
 
-/// 상태만으로 그리는 동의 시트 본문입니다.
+/// 상태만으로 그리는 동의 시트입니다. 버튼은 시트 아래에 고정해 큰 글자에서 본문이 넘쳐도 누를 수 있습니다.
 struct ConsentSheetContent: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -66,8 +65,15 @@ struct ConsentSheetContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.block) {
             switch state.phase {
+            case .loadFailed: ConsentFailureMessage(isForbidden: false)
+            case .forbidden: ConsentFailureMessage(isForbidden: true)
+            case .required, .checking, .satisfied: ConsentForm(state: state, onIntent: onIntent)
+            }
+        }
+        .manyakSheetContent(isDismissible: false, actionsSpacing: theme.spacing.block) {
+            switch state.phase {
             case .loadFailed:
-                ConsentFailureContent(
+                ConsentFailureActions(
                     isForbidden: false,
                     isInProgress: state.isRefreshing,
                     isLocked: state.isLocked,
@@ -75,7 +81,7 @@ struct ConsentSheetContent: View {
                     onSignOut: { onIntent(.signOut) }
                 )
             case .forbidden:
-                ConsentFailureContent(
+                ConsentFailureActions(
                     isForbidden: true,
                     isInProgress: state.isSigningOut,
                     isLocked: state.isLocked,
@@ -83,7 +89,7 @@ struct ConsentSheetContent: View {
                     onSignOut: nil
                 )
             case .required, .checking, .satisfied:
-                ConsentForm(state: state, onIntent: onIntent)
+                ConsentFormActions(state: state, onIntent: onIntent)
             }
         }
     }
@@ -128,6 +134,16 @@ private struct ConsentForm: View {
             )
         }
         .disabled(state.isLocked)
+    }
+}
+
+private struct ConsentFormActions: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let state: ConsentState
+    let onIntent: (ConsentIntent) -> Void
+
+    var body: some View {
         VStack(spacing: theme.spacing.compact) {
             if let notice = state.notice {
                 Text(notice.message)
@@ -270,10 +286,30 @@ private struct ConsentSignOutButton: View {
     }
 }
 
-/// 동의 조회 실패와 이용 제한 안내입니다.
+/// 동의 조회 실패와 이용 제한 안내의 제목과 설명입니다.
+private struct ConsentFailureMessage: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let isForbidden: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.compact) {
+            Text(isForbidden ? "consent_forbidden_title" : "consent_load_failed_title", bundle: .module)
+                .manyakTextStyle(theme.typography.titleLarge)
+                .foregroundStyle(theme.colors.text)
+                .accessibilityAddTraits(.isHeader)
+            Text(isForbidden ? "consent_forbidden_description" : "consent_load_failed_description", bundle: .module)
+                .manyakTextStyle(theme.typography.bodyLarge)
+                .foregroundStyle(theme.colors.textSubtle)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// 동의 조회 실패와 이용 제한 안내의 버튼입니다.
 ///
 /// `onSignOut`은 조회 실패에서 재시도 아래에 둘 로그아웃입니다. 저장 세션의 시작 화면은 앱을 떠나도 세션을 유지하므로 넘기지 않습니다.
-private struct ConsentFailureContent: View {
+private struct ConsentFailureActions: View {
     @Environment(\.manyakTheme) private var theme
 
     let isForbidden: Bool
@@ -283,36 +319,25 @@ private struct ConsentFailureContent: View {
     let onSignOut: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.block) {
-            VStack(alignment: .leading, spacing: theme.spacing.compact) {
-                Text(isForbidden ? "consent_forbidden_title" : "consent_load_failed_title", bundle: .module)
-                    .manyakTextStyle(theme.typography.titleLarge)
-                    .foregroundStyle(theme.colors.text)
-                    .accessibilityAddTraits(.isHeader)
-                Text(isForbidden ? "consent_forbidden_description" : "consent_load_failed_description", bundle: .module)
-                    .manyakTextStyle(theme.typography.bodyLarge)
-                    .foregroundStyle(theme.colors.textSubtle)
-            }
-            VStack(spacing: theme.spacing.compact) {
-                ManyakButton(
-                    String(localized: isForbidden ? "consent_logout" : "consent_load_failed_retry", bundle: .module),
-                    isInProgress: isInProgress,
-                    fillsWidth: true,
-                    action: onPrimary
-                )
-                .disabled(isLocked)
-                if let onSignOut {
-                    ConsentSignOutButton(action: onSignOut)
-                        .disabled(isLocked)
-                }
+        VStack(spacing: theme.spacing.compact) {
+            ManyakButton(
+                String(localized: isForbidden ? "consent_logout" : "consent_load_failed_retry", bundle: .module),
+                isInProgress: isInProgress,
+                fillsWidth: true,
+                action: onPrimary
+            )
+            .disabled(isLocked)
+            if let onSignOut {
+                ConsentSignOutButton(action: onSignOut)
+                    .disabled(isLocked)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 /// 저장 세션의 동의 확인이 실패했을 때 시작 화면의 실패 자리에 두는 내용입니다. 재시도만 있고 로그아웃은 없습니다.
 public struct ConsentStartFailureView: View {
+    @Environment(\.manyakTheme) private var theme
     private let store: ConsentStore
 
     public init(store: ConsentStore) {
@@ -320,13 +345,16 @@ public struct ConsentStartFailureView: View {
     }
 
     public var body: some View {
-        ConsentFailureContent(
-            isForbidden: false,
-            isInProgress: store.state.isRefreshing,
-            isLocked: store.state.isLocked,
-            onPrimary: { store.send(.retry) },
-            onSignOut: nil
-        )
+        VStack(alignment: .leading, spacing: theme.spacing.block) {
+            ConsentFailureMessage(isForbidden: false)
+            ConsentFailureActions(
+                isForbidden: false,
+                isInProgress: store.state.isRefreshing,
+                isLocked: store.state.isLocked,
+                onPrimary: { store.send(.retry) },
+                onSignOut: nil
+            )
+        }
     }
 }
 

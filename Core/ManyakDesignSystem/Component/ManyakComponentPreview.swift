@@ -117,9 +117,10 @@
                 ForEach(1..<40) { line in
                     Text("본문 \(line)번째 줄")
                 }
+            }
+            .manyakSheetContent(isDismissible: false, actionsSpacing: theme.spacing.compact) {
                 ManyakButton("동의하기", fillsWidth: true) { isLongSheetPresented = false }
             }
-            .manyakSheetContent(isDismissible: false)
         }
     }
 

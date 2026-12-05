@@ -236,6 +236,13 @@ private struct CreditShortageSheet: View {
                 .manyakTextStyle(theme.typography.bodyLarge)
                 .foregroundStyle(theme.colors.textSubtle)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+        .manyakSheetContent(
+            title: String(localized: "credit_shortage_title", bundle: .module),
+            isLocked: model.isBusy,
+            onClose: onClose,
+            actionsSpacing: theme.spacing.block
+        ) {
             VStack(spacing: theme.spacing.compact) {
                 ManyakButton(
                     String(localized: "credit_shortage_charge", bundle: .module),
@@ -257,10 +264,5 @@ private struct CreditShortageSheet: View {
                 }
             }
         }
-        .manyakSheetContent(
-            title: String(localized: "credit_shortage_title", bundle: .module),
-            isLocked: model.isBusy,
-            onClose: onClose
-        )
     }
 }

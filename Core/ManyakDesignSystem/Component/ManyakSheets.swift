@@ -67,7 +67,7 @@ extension View {
         onClose: (() -> Void)? = nil
     ) -> some View {
         modifier(
-            SheetContent(
+            SheetContent<EmptyView>(
                 title: title,
                 subtitle: subtitle,
                 isLocked: isLocked,
@@ -76,7 +76,40 @@ extension View {
                 fitsContent: fitsContent,
                 confirmation: confirmation,
                 balancesTitle: balancesTitle,
-                onClose: onClose
+                onClose: onClose,
+                actions: nil
+            )
+        )
+    }
+
+    /// 본문 아래에 버튼을 두는 시트의 껍데기입니다. 본문은 위의 `manyakSheetContent`와 같고 버튼은 시트 아래에 고정합니다.
+    ///
+    /// 본문이 시트에 다 들어가면 본문, `actionsSpacing`, 버튼 순서로 한 덩어리처럼 놓여 높이와 모습이 버튼까지 본문에 넣은
+    /// 것과 같습니다. 큰 글자처럼 본문이 넘치면 본문만 스크롤하고 버튼은 아래 시스템 막대(`safeAreaBar`)에 남아 늘 누를 수 있습니다.
+    ///
+    /// - Parameters:
+    ///   - actionsSpacing: 본문 끝과 버튼 사이 간격입니다. 본문 묶음 사이에 쓰던 간격을 그대로 넘깁니다.
+    ///   - actions: 아래에 고정할 버튼입니다. 채움 버튼 모양 그대로 둡니다.
+    public func manyakSheetContent<Actions: View>(
+        title: String? = nil,
+        isLocked: Bool = false,
+        isDismissible: Bool = true,
+        onClose: (() -> Void)? = nil,
+        actionsSpacing: CGFloat,
+        @ViewBuilder actions: () -> Actions
+    ) -> some View {
+        modifier(
+            SheetContent(
+                title: title,
+                subtitle: nil,
+                isLocked: isLocked,
+                isDismissible: isDismissible,
+                ownsScrolling: false,
+                fitsContent: false,
+                confirmation: nil,
+                balancesTitle: false,
+                onClose: onClose,
+                actions: SheetActions(spacing: actionsSpacing, content: actions())
             )
         )
     }
@@ -120,9 +153,18 @@ extension View {
     }
 }
 
-private struct SheetContent: ViewModifier {
+private struct SheetActions<Content: View> {
+    let spacing: CGFloat
+    let content: Content
+}
+
+private struct SheetContent<Actions: View>: ViewModifier {
     @Environment(\.manyakTheme) private var theme
     @State private var contentHeight: CGFloat?
+    @State private var actionsHeight: CGFloat = 0
+    @State private var maximumHeight: CGFloat?
+    @State private var areActionsPinned = false
+    @State private var isContentUnderActions = false
 
     let title: String?
     let subtitle: String?
@@ -133,6 +175,7 @@ private struct SheetContent: ViewModifier {
     let confirmation: ManyakSheetConfirmation?
     let balancesTitle: Bool
     let onClose: (() -> Void)?
+    let actions: SheetActions<Actions>?
 
     private var hasBar: Bool {
         title != nil || onClose != nil || confirmation != nil
@@ -171,22 +214,98 @@ private struct SheetContent: ViewModifier {
 
     private func fittedBody(_ content: Content) -> some View {
         bar(
-            ScrollView {
-                content
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            pinningActions(
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        content
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if let actions, !areActionsPinned {
+                            actionsView(actions)
+                        }
+                    }
                     .padding(.horizontal, theme.spacing.sheetGutter)
-                    .padding(.bottom, theme.spacing.gutter)
+                    .padding(.bottom, areActionsPinned ? 0 : theme.spacing.gutter)
                     .padding(.top, topPadding)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .onScrollGeometryChange(for: CGFloat.self) { [hasBar] geometry in
-                // 위쪽 막대 높이는 위쪽 여백으로 들어오므로 막대가 있을 때만 함께 셉니다.
-                geometry.contentSize.height + (hasBar ? geometry.contentInsets.top : 0)
-            } action: { _, height in
-                contentHeight = height
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .onScrollGeometryChange(for: CGFloat.self) { [hasBar] geometry in
+                    // 위쪽 막대 높이는 위쪽 여백으로 들어오므로 막대가 있을 때만 함께 셉니다.
+                    geometry.contentSize.height + (hasBar ? geometry.contentInsets.top : 0)
+                } action: { _, height in
+                    contentHeight = height
+                    updateActionsPinning()
+                }
+            )
+        )
+        .background(
+            SheetHeightDriver(height: contentHeight.map { $0 + pinnedActionsHeight }) { maximum in
+                maximumHeight = maximum
+                updateActionsPinning()
             }
         )
-        .background(SheetHeightDriver(height: contentHeight))
+    }
+
+    /// 고정한 버튼 막대가 본문 밖에서 더하는 높이입니다. 본문 끝에 둘 때 본문 아래 여백(gutter)이던 것이 막대 아래
+    /// 여백으로 옮겨 가므로 함께 셉니다. 그래야 두 배치의 필요한 시트 높이가 같아 경계에서 오가지 않습니다.
+    private var pinnedActionsHeight: CGFloat {
+        areActionsPinned ? actionsHeight + theme.spacing.gutter : 0
+    }
+
+    /// 버튼과 그 위 간격입니다. 본문 안에 두든 아래 막대에 두든 같은 높이입니다.
+    private func actionsView(_ actions: SheetActions<Actions>) -> some View {
+        actions.content
+            .frame(maxWidth: .infinity)
+            .padding(.top, actions.spacing)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: { height in
+                actionsHeight = height
+                updateActionsPinning()
+            }
+    }
+
+    /// 본문과 버튼이 시트 최대 높이 안에 다 들어가면 버튼을 본문 끝에 두어 높이와 펼침 움직임이 본문과 함께 갑니다.
+    /// 넘칠 때만 버튼을 아래 막대로 옮깁니다. 아래 막대에 두면 시트 높이가 바뀌는 동안 버튼이 시트 아래 끝보다 먼저 움직여,
+    /// 높이가 바뀌는 다 들어가는 시트에서는 쓰지 않습니다.
+    private func updateActionsPinning() {
+        guard actions != nil, let contentHeight, let maximumHeight else { return }
+        let pins = contentHeight + pinnedActionsHeight > maximumHeight + 0.5
+        if pins != areActionsPinned {
+            areActionsPinned = pins
+            // 넘쳐서 고정했으니 본문은 버튼 뒤에 있습니다. 시트가 올라오는 중에는 스크롤 위치 변화 알림이 아직 오지 않아
+            // 받침이 빠지므로 여기서 먼저 정하고, 이후는 스크롤 위치가 정합니다.
+            isContentUnderActions = pins
+        }
+    }
+
+    /// 넘칠 때 버튼은 본문 스크롤 밖의 아래 막대에 둡니다. 막대 안 위쪽 여백이 본문과 버튼 사이 간격이고 본문은 그 여백과
+    /// 버튼 뒤로 지나갑니다. 고정 여부는 막대 내용과 값으로만 바꿔 스크롤 영역과 본문을 새로 만들지 않습니다. 새로 만들면
+    /// 스크롤 위치와 입력 포커스를 잃고, 높이 알림이 처음 값으로 오지 않아 시트 높이가 옛 값에 남습니다.
+    @ViewBuilder
+    private func pinningActions(_ scrollView: some View) -> some View {
+        if let actions {
+            scrollView
+                .safeAreaBar(edge: .bottom, spacing: 0) {
+                    if areActionsPinned {
+                        actionsView(actions)
+                            .padding(.horizontal, theme.spacing.sheetGutter)
+                            .padding(.bottom, theme.spacing.gutter)
+                    }
+                }
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    // 보이는 범위는 막대 아래까지라 아래 안쪽 여백(버튼 막대와 홈 표시기)을 빼야 버튼 위 끝입니다.
+                    geometry.visibleRect.maxY - geometry.contentInsets.bottom < geometry.contentSize.height - 1
+                } action: { _, isUnder in
+                    isContentUnderActions = isUnder
+                }
+                // soft는 버튼 사이로 지나가는 본문 글자가 비쳐 "로그아웃" 같은 글자 버튼과 겹쳐 읽히므로 hard로 받칩니다.
+                // hard는 뒤에 내용이 없어도 바탕과 구분선을 그리므로 본문이 버튼 뒤에 있을 때만 보입니다.
+                // 고정하지 않은 동안은 다른 시트와 같은 시스템 기본입니다.
+                .scrollEdgeEffectStyle(areActionsPinned ? .hard : nil, for: .bottom)
+                .scrollEdgeEffectHidden(areActionsPinned && !isContentUnderActions, for: .bottom)
+        } else {
+            scrollView
+        }
     }
 
     private var topPadding: CGFloat {
@@ -275,10 +394,13 @@ extension EnvironmentValues {
 /// `animateChanges`로 바꿉니다.
 private struct SheetHeightDriver: UIViewRepresentable {
     let height: CGFloat?
+    /// 시트가 가질 수 있는 가장 큰 높이를 알게 되거나 바뀌면 부릅니다. 높이와 같은 단위(아래 안전 영역 제외)입니다.
+    var onMaximumHeight: ((CGFloat) -> Void)?
 
     func makeUIView(context: Context) -> DriverView { DriverView() }
 
     func updateUIView(_ view: DriverView, context: Context) {
+        view.onMaximumHeight = onMaximumHeight
         view.height = height
     }
 
@@ -289,6 +411,11 @@ private struct SheetHeightDriver: UIViewRepresentable {
 
         var height: CGFloat? {
             didSet { apply() }
+        }
+
+        var onMaximumHeight: ((CGFloat) -> Void)? {
+            get { applied.onMaximum }
+            set { applied.onMaximum = newValue }
         }
 
         override func didMoveToWindow() {
@@ -309,7 +436,8 @@ private struct SheetHeightDriver: UIViewRepresentable {
             }
             sheet.detents = [
                 .custom(identifier: Self.detentID) { [applied] context in
-                    min(applied.value ?? context.maximumDetentValue, context.maximumDetentValue)
+                    applied.report(maximum: context.maximumDetentValue)
+                    return min(applied.value ?? context.maximumDetentValue, context.maximumDetentValue)
                 }
             ]
             sheet.selectedDetentIdentifier = Self.detentID
@@ -331,4 +459,13 @@ private struct SheetHeightDriver: UIViewRepresentable {
 @MainActor
 private final class AppliedHeight {
     var value: CGFloat?
+    var onMaximum: ((CGFloat) -> Void)?
+    private var maximum: CGFloat?
+
+    /// 해석기는 시트 배치 도중에 불리므로 화면 상태는 그 배치가 끝난 뒤에 바꿉니다.
+    func report(maximum: CGFloat) {
+        guard maximum != self.maximum else { return }
+        self.maximum = maximum
+        Task { @MainActor [onMaximum] in onMaximum?(maximum) }
+    }
 }

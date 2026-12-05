@@ -139,7 +139,7 @@ private struct NoticeRow: View {
     }
 }
 
-/// 한 줄 제목과 제목 뒤 안 읽음 점입니다. 점은 제목과 별도 요소라 말줄임에 잘리지 않습니다.
+/// 제목과 제목 뒤 안 읽음 점입니다.
 private struct NoticeTitleLine: View {
     @Environment(\.manyakTheme) private var theme
 
@@ -147,18 +147,12 @@ private struct NoticeTitleLine: View {
     let isUnread: Bool
 
     var body: some View {
-        HStack(spacing: theme.spacing.inline) {
-            Text(title)
-                .manyakTextStyle(isUnread ? theme.typography.bodyLargeStrong : theme.typography.bodyLarge)
-                .foregroundStyle(theme.colors.text)
-                .lineLimit(1)
-            if isUnread {
-                Circle()
-                    .fill(theme.colors.backgroundDangerBold)
-                    .frame(width: theme.sizes.unreadDotInline, height: theme.sizes.unreadDotInline)
-                    .accessibilityLabel(NoticeText.newBadge)
-            }
-        }
+        ManyakUnreadTitle(
+            title,
+            style: isUnread ? theme.typography.bodyLargeStrong : theme.typography.bodyLarge,
+            color: theme.colors.text,
+            unreadLabel: isUnread ? NoticeText.newBadge : nil
+        )
     }
 }
 

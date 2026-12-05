@@ -223,18 +223,12 @@ private struct InboxRow: View {
                             .foregroundStyle(theme.colors.textSubtlest)
                     }
                 }
-                HStack(spacing: theme.spacing.inline) {
-                    Text(item.title)
-                        .manyakTextStyle(item.isRead ? theme.typography.bodyLarge : theme.typography.bodyLargeStrong)
-                        .foregroundStyle(item.isRead ? theme.colors.textSubtle : theme.colors.text)
-                        .lineLimit(1)
-                    if !item.isRead {
-                        Circle()
-                            .fill(theme.colors.backgroundDangerBold)
-                            .frame(width: theme.sizes.unreadDotInline, height: theme.sizes.unreadDotInline)
-                            .accessibilityLabel(InboxText.unread)
-                    }
-                }
+                ManyakUnreadTitle(
+                    item.title,
+                    style: item.isRead ? theme.typography.bodyLarge : theme.typography.bodyLargeStrong,
+                    color: item.isRead ? theme.colors.textSubtle : theme.colors.text,
+                    unreadLabel: item.isRead ? nil : InboxText.unread
+                )
                 if !item.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text(verbatim: item.body)
                         .manyakTextStyle(theme.typography.bodyMedium)

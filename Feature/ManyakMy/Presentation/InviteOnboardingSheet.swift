@@ -43,6 +43,8 @@ public struct InviteOnboardingSheet: View {
                 onChange: { store.send(.codeChanged($0)) },
                 onSubmit: { store.send(.submit) }
             )
+        }
+        .manyakSheetContent(isLocked: state.isLocked, isDismissible: false, actionsSpacing: theme.spacing.block) {
             VStack(spacing: theme.spacing.compact) {
                 ManyakButton(
                     state.redeem.isSubmitting ? MyText.inviteOnboardingSubmitting : MyText.inviteOnboardingSubmit,
@@ -57,7 +59,6 @@ public struct InviteOnboardingSheet: View {
                 .disabled(state.isLocked)
             }
         }
-        .manyakSheetContent(isLocked: state.isLocked, isDismissible: false)
         .onAppear { store.send(.appeared) }
         .task {
             for await effect in store.effects() {
