@@ -28,6 +28,7 @@ struct AdditionalInfoShortageTests {
             completionRequests: FakeCompletionRequests(),
             trials: trials,
             analytics: analytics,
+            clock: ManualClock(),
             currentOwnerId: { "a" }
         )
     }

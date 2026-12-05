@@ -57,7 +57,7 @@ public final class CreationProgressRepository: CreationProgressAccess, UserScope
         completionRequests: any StoryCompletionRequests,
         trials: any TrialsAccess,
         analytics: any AnalyticsTracking,
-        clock: any AppClock = SystemClock(),
+        clock: any AppClock,
         currentOwnerId: @escaping @MainActor () -> String?
     ) {
         self.records = records

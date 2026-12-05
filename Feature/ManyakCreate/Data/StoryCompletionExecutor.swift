@@ -18,7 +18,7 @@ final class StoryCompletionExecutor {
     private let clock: any AppClock
     /// 전송이나 복구 조회가 도는 요청입니다.
     private var running: Set<String> = []
-    /// 서버에 진행 중으로 멈춘 요청을 이 실행에서 다시 보낸 기록입니다.
+    /// 이 실행에서 요청마다 보낸 시각과 멈춰서 다시 보낸 횟수입니다.
     private var resends: [String: StuckCompletionResend] = [:]
 
     init(
@@ -78,6 +78,8 @@ final class StoryCompletionExecutor {
     // MARK: 전송과 확인
 
     private func post(_ command: StoryCompletionCommand, ownerId: String) async {
+        resends[command.requestId] = (resends[command.requestId] ?? StuckCompletionResend())
+            .sent(at: clock.continuousNow())
         guard let response = try? await requests.complete(command), currentOwnerId() == ownerId else { return }
         switch response {
         case .success(let story):
@@ -124,7 +126,7 @@ final class StoryCompletionExecutor {
             break
         case .resend:
             guard let command = Self.decode(StoryCompletionCommand.self, row.completionCommand) else { return }
-            resends[row.requestId] = history.resent(at: clock.continuousNow())
+            resends[row.requestId] = history.countingResend()
             await post(command, ownerId: ownerId)
         case .giveUp:
             await demote(row.requestId, failure: .failed, ownerId: ownerId)

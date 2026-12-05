@@ -19,6 +19,7 @@ extension CreationProgressRepository {
             completionRequests: FakeCompletionRequests(),
             trials: FakeTrials(),
             analytics: CreateAnalyticsLog(),
+            clock: ManualClock(),
             currentOwnerId: currentOwnerId
         )
     }
@@ -386,6 +387,7 @@ struct StoryCompletionTests {
             completionRequests: requests,
             trials: trials,
             analytics: analytics,
+            clock: clock,
             currentOwnerId: { owner.value }
         )
         #expect(await repository.refreshDrafts())

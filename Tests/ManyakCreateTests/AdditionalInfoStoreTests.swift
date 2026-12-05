@@ -35,6 +35,7 @@ struct AdditionalInfoStoreTests {
             completionRequests: completions,
             trials: trials,
             analytics: analytics,
+            clock: ManualClock(),
             currentOwnerId: { owner.value }
         )
     }
