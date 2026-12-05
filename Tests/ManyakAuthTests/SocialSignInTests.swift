@@ -101,6 +101,30 @@ struct SocialSignInTests {
         #expect(signIn.pendingSignup == expected)
         #expect(storage.item == .absent)
         #expect(await gate.state == .guest(notice: nil))
+        #expect(!expected.isExistingMember)
+    }
+
+    @Test(
+        "가입 대기 응답의 신규 여부로 기존 회원의 재동의를 가리고 값이 없으면 신규로 본다",
+        arguments: [(#","isNewUser":false"#, true), (#","isNewUser":true"#, false), ("", false)]
+    )
+    func consentRequiredMarksExistingMember(field: String, isExistingMember: Bool) async throws {
+        let body =
+            #"{"status":"CONSENT_REQUIRED","consentToken":"code-1""# + field
+            + #","consents":{"terms":{"requiredVersion":"v1.5","needsConsent":true},"#
+            + #""privacy":{"requiredVersion":"v1.8","needsConsent":false},"#
+            + #""age14":{"requiredVersion":"1","needsConsent":false}}}"#
+        let stub = HTTPStub { _ in .json(body) }
+        let signIn = signIn(stub)
+
+        let outcome = try await signIn.signIn(with: .kakao).get()
+
+        let expected = PendingSignup(
+            required: [RequiredConsent(item: .terms, version: "v1.5")],
+            isExistingMember: isExistingMember
+        )
+        #expect(outcome == .consentRequired(expected))
+        #expect(signIn.pendingSignup == expected)
     }
 
     @Test(

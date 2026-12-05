@@ -85,8 +85,8 @@ struct ConsentSheetContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.block) {
             switch state.phase {
-            case .loadFailed: ConsentFailureMessage(isForbidden: false)
-            case .forbidden: ConsentFailureMessage(isForbidden: true)
+            case .loadFailed: ConsentHeading.loadFailed
+            case .forbidden: ConsentHeading.forbidden
             case .required, .checking, .satisfied: ConsentForm(state: state, onIntent: onIntent)
             }
         }
@@ -139,10 +139,11 @@ private struct ConsentForm: View {
     let onIntent: (ConsentIntent) -> Void
 
     var body: some View {
-        Text("consent_title", bundle: .module)
-            .manyakTextStyle(theme.typography.titleLarge)
-            .foregroundStyle(theme.colors.text)
-            .accessibilityAddTraits(.isHeader)
+        if state.isReconsent {
+            ConsentHeading(title: "consent_reconsent_title", description: "consent_reconsent_description")
+        } else {
+            ConsentHeading(title: "consent_title")
+        }
         VStack(alignment: .leading, spacing: theme.spacing.compact) {
             ConsentRow(
                 label: String(localized: "consent_agree_all", bundle: .module),
@@ -163,12 +164,14 @@ private struct ConsentForm: View {
                     onOpenDocument: { onIntent(.openDocument($0)) }
                 )
             }
-            ConsentRow(
-                label: String(localized: "consent_item_marketing", bundle: .module),
-                description: String(localized: "consent_item_marketing_description", bundle: .module),
-                isChecked: state.marketingOptIn,
-                onToggle: { onIntent(.toggleMarketing) }
-            )
+            if state.asksMarketing {
+                ConsentRow(
+                    label: String(localized: "consent_item_marketing", bundle: .module),
+                    description: String(localized: "consent_item_marketing_description", bundle: .module),
+                    isChecked: state.marketingOptIn,
+                    onToggle: { onIntent(.toggleMarketing) }
+                )
+            }
         }
         .disabled(state.isLocked)
     }
@@ -311,21 +314,32 @@ private struct ViewDocumentButton: View {
     }
 }
 
-/// 동의 조회 실패와 이용 제한 안내의 제목과 설명입니다.
-private struct ConsentFailureMessage: View {
+/// 시트의 제목과 보조 설명입니다.
+private struct ConsentHeading: View {
     @Environment(\.manyakTheme) private var theme
 
-    let isForbidden: Bool
+    let title: LocalizedStringKey
+    var description: LocalizedStringKey?
+
+    static var loadFailed: ConsentHeading {
+        ConsentHeading(title: "consent_load_failed_title", description: "consent_load_failed_description")
+    }
+
+    static var forbidden: ConsentHeading {
+        ConsentHeading(title: "consent_forbidden_title", description: "consent_forbidden_description")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.compact) {
-            Text(isForbidden ? "consent_forbidden_title" : "consent_load_failed_title", bundle: .module)
+            Text(title, bundle: .module)
                 .manyakTextStyle(theme.typography.titleLarge)
                 .foregroundStyle(theme.colors.text)
                 .accessibilityAddTraits(.isHeader)
-            Text(isForbidden ? "consent_forbidden_description" : "consent_load_failed_description", bundle: .module)
-                .manyakTextStyle(theme.typography.bodyLarge)
-                .foregroundStyle(theme.colors.textSubtle)
+            if let description {
+                Text(description, bundle: .module)
+                    .manyakTextStyle(theme.typography.bodyLarge)
+                    .foregroundStyle(theme.colors.textSubtle)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -360,7 +374,7 @@ public struct ConsentStartFailureView: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.block) {
-            ConsentFailureMessage(isForbidden: false)
+            ConsentHeading.loadFailed
             ConsentFailureActions(
                 isForbidden: false,
                 isInProgress: store.state.isRefreshing,

@@ -16,7 +16,7 @@ public enum ConsentIntent: Sendable {
     /// 루트가 보였습니다. 세션과 가입 대기 관찰은 한 번만 시작합니다.
     case started
     case toggle(ConsentItem)
-    /// 필수 항목과 선택 항목을 함께 켜고 끕니다.
+    /// 필수 항목과 선택 항목을 함께 켜고 끕니다. 선택 항목을 묻지 않는 재동의는 필수 항목만 바꿉니다.
     case toggleAll
     case toggleMarketing
     case submit
@@ -62,9 +62,11 @@ public enum ConsentEvent: Sendable {
     case marketingToggled
     case submitStarted
     case submitFailed(ConsentNotice)
-    case satisfied(marketingAnswer: Bool)
+    /// 회원 동의를 기록했습니다. 재동의는 선택 항목을 묻지 않으므로 가입에서 들고 온 답만 남깁니다.
+    case satisfied
     /// 가입이 끝나 회원이 공개됐습니다. 이어지는 회원 동의 확인이 선택 항목의 답을 들고 갑니다.
-    case signupCompleted(marketingAnswer: Bool)
+    /// 기존 회원의 재동의는 선택 항목을 묻지 않아 답이 없습니다.
+    case signupCompleted(marketingAnswer: Bool?)
     case marketingAnswerConsumed
     case signOutConfirmationChanged(Bool)
     case signingOut
@@ -84,8 +86,18 @@ extension ConsentEvent {
 
 /// 동의를 받는 대상입니다. 회원이면 회원 동의 API, 가입 대기이면 가입 완료 API로 받습니다.
 enum ConsentTarget: Sendable, Equatable {
-    case signup
+    /// 계정이 이미 있으면 동의 요구 버전이 오른 기존 회원의 재동의입니다.
+    case signup(isExistingMember: Bool)
     case member(ConsentOrigin)
+
+    /// 기존 회원의 재동의입니다. 가입과 다른 제목을 보이고 선택 항목인 광고성 알림 수신 동의를 묻지 않습니다.
+    /// 시트가 광고 동의의 현재 값을 모르므로 물으면 이미 동의한 회원도 꺼진 항목을 보고 거절로 기록됩니다.
+    var isReconsent: Bool {
+        switch self {
+        case .signup(let isExistingMember): isExistingMember
+        case .member: true
+        }
+    }
 }
 
 enum ConsentPhase: Sendable, Equatable {
@@ -145,9 +157,18 @@ public struct ConsentState: Equatable, Sendable {
         !required.isEmpty && required.allSatisfy { checked.contains($0.item) }
     }
 
+    var isReconsent: Bool {
+        target?.isReconsent ?? false
+    }
+
+    /// 선택 항목인 광고성 알림 수신 동의를 묻습니다. 신규 가입에서만 묻습니다.
+    var asksMarketing: Bool {
+        target != nil && !isReconsent
+    }
+
     /// 필수 항목이 없으면 선택 항목만으로 정합니다. 전체 동의가 선택 항목을 끌 수 있어야 합니다.
     var isAllChecked: Bool {
-        required.allSatisfy { checked.contains($0.item) } && marketingOptIn
+        required.allSatisfy { checked.contains($0.item) } && (marketingOptIn || !asksMarketing)
     }
 
     var isLocked: Bool {
@@ -278,9 +299,16 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
         switch event {
         case .targetCleared:
             // 가입 완료 중의 대기 해제는 회원 공개보다 먼저 닿을 수 있어 선택 항목의 답을 가입 취소로 보고 지우지 않습니다.
-            return ConsentState(marketingAnswer: state.target == .signup ? state.marketingAnswer : nil)
+            if case .signup = state.target {
+                return ConsentState(marketingAnswer: state.marketingAnswer)
+            }
+            return ConsentState()
         case .signupRequired(let signup):
-            return ConsentState(target: .signup, phase: .required, required: signup.required)
+            return ConsentState(
+                target: .signup(isExistingMember: signup.isExistingMember),
+                phase: .required,
+                required: signup.required
+            )
         case .checkStarted(let origin):
             // 가입 완료 응답보다 회원 공개가 먼저 닿으므로 선택 항목의 답은 남겨 둡니다.
             return ConsentState(target: .member(origin), marketingAnswer: state.marketingAnswer)
@@ -304,8 +332,8 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
             state.isRefreshing = false
         case .forbidden:
             return ConsentState(target: state.target, phase: .forbidden)
-        case .satisfied(let answer):
-            return ConsentState(target: state.target, phase: .satisfied, marketingAnswer: answer)
+        case .satisfied:
+            return ConsentState(target: state.target, phase: .satisfied, marketingAnswer: state.marketingAnswer)
         default:
             return reduceInput(state, event)
         }
@@ -353,9 +381,11 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
         case .allToggled:
             let turnOn = !state.isAllChecked
             state.checked = turnOn ? Set(state.required.map(\.item)) : []
-            state.marketingOptIn = turnOn
+            state.marketingOptIn = turnOn && state.asksMarketing
         case .marketingToggled:
-            state.marketingOptIn.toggle()
+            if state.asksMarketing {
+                state.marketingOptIn.toggle()
+            }
         default:
             break
         }
@@ -427,7 +457,7 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
     private func submit() {
         guard !state.isLocked, state.isEveryRequiredChecked, let target = state.target else { return }
         let consents = state.required
-        let marketingOptIn = state.marketingOptIn
+        let marketingAnswer = state.asksMarketing ? state.marketingOptIn : nil
         let records = records
         let signups = signups
         let started = launch(Work.submit) { output throws(CancellationError) in
@@ -435,7 +465,7 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
             case .signup:
                 switch try await signups.completeSignup(consenting: consents) {
                 case .success:
-                    await output.send(.signupCompleted(marketingAnswer: marketingOptIn))
+                    await output.send(.signupCompleted(marketingAnswer: marketingAnswer))
                 case .failure:
                     // 만료와 약관 갱신은 대기를 지우고 로그인 화면에 안내를 남기므로 시트는 대상이 없어져 닫힙니다.
                     if signups.pendingSignup != nil {
@@ -443,7 +473,7 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
                     }
                 }
             case .member:
-                for event in try await Self.recordEvents(consents, marketingOptIn: marketingOptIn, records: records) {
+                for event in try await Self.recordEvents(consents, records: records) {
                     await output.send(event)
                 }
             }
@@ -455,12 +485,11 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
 
     private nonisolated static func recordEvents(
         _ consents: [RequiredConsent],
-        marketingOptIn: Bool,
         records: any ConsentRecords
     ) async throws(CancellationError) -> [ConsentEvent] {
         switch try await records.record(consents) {
         case .success(let status) where status.isSatisfied:
-            return [.satisfied(marketingAnswer: marketingOptIn)]
+            return [.satisfied]
         case .success(let status):
             // 기록은 됐지만 다른 항목의 요구 버전이 바뀌었습니다. 같은 시트에서 다시 받습니다.
             return [.submitFailed(.versionMismatch), .loaded(required: status.required)]

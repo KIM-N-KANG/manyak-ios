@@ -136,7 +136,8 @@ private struct SocialServer: Sendable {
                 guard let code = body.consentToken, !code.isEmpty, let required = body.consents?.required,
                     !required.isEmpty
                 else { return .failure(.serialization) }
-                return await awaitConsent(code: code, signup: PendingSignup(required: required), for: work)
+                let signup = PendingSignup(required: required, isExistingMember: body.isNewUser == false)
+                return await awaitConsent(code: code, signup: signup, for: work)
             default:
                 return .failure(.serialization)
             }
@@ -331,11 +332,13 @@ private struct SignupConsentBody: Encodable, Sendable {
     }
 }
 
-/// `status`에 따라 있는 필드가 다릅니다. `expiresAt`과 `isNewUser`는 받지 않습니다. 대기 만료는 서버가 판정합니다.
+/// `status`에 따라 있는 필드가 다릅니다. `expiresAt`은 받지 않습니다. 대기 만료는 서버가 판정합니다.
+/// `isNewUser`는 가입 대기에서 계정이 아직 없는지입니다. 없으면 신규로 보고 가입 동의 시트를 그대로 둡니다.
 private struct SocialAuthResponse: Decodable, Sendable {
     let status: String
     let token: IssuedTokens?
     let consentToken: String?
+    let isNewUser: Bool?
     let consents: SignupConsents?
 }
 
