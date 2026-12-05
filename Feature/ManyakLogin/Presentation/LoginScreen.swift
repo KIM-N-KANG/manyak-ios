@@ -52,7 +52,8 @@ public struct LoginScreen: View {
             state: store.state,
             signupReward: signupReward,
             onSignIn: { store.send(.signIn($0)) },
-            onOpenLegalDocument: onOpenLegalDocument
+            onOpenLegalDocument: onOpenLegalDocument,
+            hidesProviderButtons: isUnderSheet
         )
         // 가린 동안 버튼을 누르거나 VoiceOver가 가린 화면으로 초점을 옮기지 못하게 합니다.
         .allowsHitTesting(!isUnderSheet)
@@ -87,6 +88,9 @@ struct LoginContent: View {
     let signupReward: Int?
     let onSignIn: (AuthProvider) -> Void
     let onOpenLegalDocument: (LegalDocument) -> Void
+    /// 아래 가림이 서서히 나타나는 동안 올라오는 시트 유리 뒤로 버튼 색이 비치지 않게 버튼은 가림보다 빨리 흐려집니다.
+    /// 바로 숨기면 시트를 처음 그리느라 화면이 멈춘 사이 시트보다 먼저 버튼이 사라집니다. 다시 보일 때는 가림 아래라 바로 보입니다.
+    var hidesProviderButtons = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -103,6 +107,12 @@ struct LoginContent: View {
                             progressProvider: state.progressProvider,
                             isLocked: state.areProvidersLocked,
                             onSignIn: onSignIn
+                        )
+                        .opacity(hidesProviderButtons ? 0 : 1)
+                        .animation(
+                            hidesProviderButtons
+                                ? .easeOut(duration: Double(theme.motion.elementExitMillis) / 1000) : nil,
+                            value: hidesProviderButtons
                         )
                         LegalLinks(onOpenLegalDocument: onOpenLegalDocument)
                             .padding(.top, theme.spacing.component)

@@ -252,6 +252,8 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
             state.marketingOptIn = false
             state.isSubmitting = false
             state.isRefreshing = false
+            // 시트가 내려간 뒤 다시 뜰 때 앞의 로그아웃 확인이 저절로 열리지 않게 합니다.
+            state.isSignOutConfirmationPresented = false
         case .loadFailed:
             state.phase = .loadFailed
             state.required = []

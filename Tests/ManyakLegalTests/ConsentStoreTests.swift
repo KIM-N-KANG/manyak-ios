@@ -507,4 +507,12 @@ extension ConsentStoreTests {
         #expect(await waitUntil { store.state.viewingDocument == nil })
         #expect(!store.state.isSignOutConfirmationPresented)
     }
+
+    @Test("동의 결과를 받으면 열려 있던 로그아웃 확인을 닫는다")
+    func loadedClosesSignOutConfirmation() {
+        var state = ConsentState(target: .member(.signedIn), phase: .required, required: Self.required)
+        state = ConsentStore.reduce(state, .signOutConfirmationChanged(true))
+
+        #expect(!ConsentStore.reduce(state, .loaded(required: [])).isSignOutConfirmationPresented)
+    }
 }

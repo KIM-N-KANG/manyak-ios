@@ -10,7 +10,7 @@ extension View {
     /// 끌어내리기와 바깥 탭으로 닫히지 않고 시트의 로그아웃만 동의하지 않은 것으로 봅니다.
     /// 전문은 시트 위 전체 화면 덮개로 열고 닫으면 체크가 그대로인 시트로 돌아옵니다.
     ///
-    /// `isOnScreen`은 시트가 올라오기 시작할 때 켜지고 내려가는 전환이 끝난 뒤 꺼집니다. 반투명한 시트 뒤로 비칠 아래 화면을
+    /// `isOnScreen`은 시트 내용이 나타날 때 켜지고 내려가는 전환이 끝난 뒤 꺼집니다. 반투명한 시트 뒤로 비칠 아래 화면을
     /// 가리는 동안입니다. 닫기를 시작할 때 끄면 내려가는 시트 뒤로 아래 화면이 먼저 나타나 비칩니다.
     public func consentSheet(
         _ store: ConsentStore,
@@ -31,20 +31,21 @@ private struct ConsentSheetPresenter: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task { store.send(.started) }
-            .onChange(of: store.state.isSheetPresented, initial: true) { _, isPresented in
-                if isPresented {
-                    isOnScreen = true
-                }
-            }
             .sheet(
                 isPresented: .constant(store.state.isSheetPresented),
-                onDismiss: { isOnScreen = false },
+                onDismiss: {
+                    // 내려가는 동안 다시 띄우라는 상태가 오면 다음 시트를 위해 가림을 유지합니다.
+                    isOnScreen = store.state.isSheetPresented
+                },
                 content: sheet
             )
     }
 
     private func sheet() -> some View {
         ConsentSheetContent(state: store.state, onIntent: { store.send($0) })
+            // 상태가 바뀐 때가 아니라 시트가 나타날 때 켭니다. 시트를 처음 그리는 동안 화면이 잠시 멈춰, 상태가 바뀐 때 켜면
+            // 시트가 보이기 전에 아래 화면의 버튼이 먼저 사라집니다.
+            .onAppear { isOnScreen = true }
             .fullScreenCover(isPresented: isViewingDocument) {
                 if let document = store.state.viewingDocument {
                     LegalDocumentCover(
