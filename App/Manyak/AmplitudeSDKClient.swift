@@ -11,6 +11,7 @@ final class AmplitudeSDKClient: AmplitudeClient, @unchecked Sendable {
         amplitude = Amplitude(
             configuration: Configuration(
                 apiKey: apiKey,
+                trackingOptions: TrackingOptions(disabling: AnalyticsConfiguration.amplitudeUntrackedContext),
                 // 원격 설정이 자동 수집 범위를 넓히지 않게 해 분석 기준에 없는 이벤트와 화면 문구를 보내지 않습니다.
                 enableAutoCaptureRemoteConfig: false,
                 userId: userId,
@@ -41,6 +42,30 @@ final class AmplitudeSDKClient: AmplitudeClient, @unchecked Sendable {
 
     func sessionId() -> Int64 {
         amplitude.getSessionId()
+    }
+}
+
+extension TrackingOptions {
+    fileprivate convenience init(disabling fields: Set<AmplitudeContextField>) {
+        self.init()
+        for field in fields {
+            switch field {
+            case .versionName: disableTrackVersionName()
+            case .osName: disableTrackOsName()
+            case .osVersion: disableTrackOsVersion()
+            case .deviceManufacturer: disableTrackDeviceManufacturer()
+            case .deviceModel: disableTrackDeviceModel()
+            case .carrier: disableTrackCarrier()
+            case .ipAddress: disableTrackIpAddress()
+            case .country: disableTrackCountry()
+            case .region: disableTrackRegion()
+            case .city: disableTrackCity()
+            case .dma: disableTrackDMA()
+            case .idfv: disableTrackIDFV()
+            case .language: disableTrackLanguage()
+            case .platform: disableTrackPlatform()
+            }
+        }
     }
 }
 
