@@ -34,6 +34,8 @@ struct RootView: View {
     @SceneStorage("main.selectedTab") private var lastSelectedTab: String?
     /// 이번 실행에서 메인 셸을 이미 보였는지입니다. 복원한 탭은 실행 직후 시작 화면에서 넘어가는 첫 셸에만 적용합니다.
     @State private var hasShownMainShell = false
+    /// 이번 실행의 스플래시가 끝났는지입니다. 콜드 스타트에 한 번만 보이고 백그라운드 복귀와 로그아웃에는 다시 보이지 않습니다.
+    @State private var isSplashFinished = false
 
     private var root: AppRoot {
         AppRoot(
@@ -44,7 +46,7 @@ struct RootView: View {
     }
 
     var body: some View {
-        content
+        contentUnderSplash
             // 시트는 루트가 바뀌어도 같은 동의 Store를 따르도록 루트 밖에 붙입니다. 로그인 화면과 시작 화면 위에 뜹니다.
             .consentSheet(services.consentStore, links: services.links, analytics: services.analytics)
             .task {
@@ -71,6 +73,23 @@ struct RootView: View {
             .onChange(of: analyticsUserId, initial: true) { _, userId in
                 if let userId { services.analytics.identify(userId: userId) }
             }
+    }
+
+    /// 루트 분기에 바로 덧붙이면 루트가 바뀔 때 스플래시도 새로 만들어지므로 분기 밖의 같은 층에 둡니다.
+    private var contentUnderSplash: some View {
+        ZStack {
+            content
+            if !isSplashFinished {
+                LaunchSplash(isReady: isFirstScreenReady) { isSplashFinished = true }
+            }
+        }
+    }
+
+    /// 스플래시를 걷어도 되는지입니다. 시작 화면은 세션과 동의를 확인하는 동안 스플래시 아래에 두고, 동의 시트나 동의 조회
+    /// 실패처럼 사용자가 볼 것이 생기면 걷습니다.
+    private var isFirstScreenReady: Bool {
+        let consent = services.consentStore.state
+        return root != .startup || consent.isSheetPresented || consent.showsStartFailure
     }
 
     private var analyticsUserId: String? {
