@@ -122,8 +122,8 @@ public struct ManyakSizes: Sendable {
     public let logo: CGFloat
     /// 64pt. 시작 화면의 로고 심벌
     public let startupSymbol: CGFloat
-    /// 156pt. 실행 화면과 스플래시 마스코트를 그리는 64단위 viewport의 한 변입니다. 보이는 몸 폭은 116pt로 402pt 폭 화면의
-    /// 29%입니다. 실행 화면은 화면 폭 비율로 크기를 정할 수 없어 모든 기기에서 같은 점 크기를 씁니다.
+    /// 156pt. 스플래시 마스코트를 그리는 64단위 viewport의 한 변입니다. 보이는 몸 폭은 116pt로 402pt 폭 화면의 29%입니다.
+    /// 모든 기기에서 같은 점 크기라 실행 화면에 같은 크기의 정지 그림을 두는 방식으로 바꿔도 첫 프레임과 맞습니다.
     public let splashMascot: CGFloat
     /// 32pt. 표지나 그림이 없는 자리 가운데의 로고 심벌
     public let placeholderSymbol: CGFloat
