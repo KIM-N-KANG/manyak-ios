@@ -179,7 +179,7 @@ struct ChatSettingsSheetContent: View {
     ) -> ChatGuideHighlight {
         let row = proxy[anchor]
         let box = boxes.map { proxy[$0] }.first { $0.contains(CGPoint(x: row.midX, y: row.midY)) } ?? row
-        let radius = theme.shapes.card.cornerSize.width
+        let radius = theme.shapes.groupedRow.cornerSize.width
         let rect = CGRect(x: box.minX, y: row.minY, width: box.width, height: row.height)
         return ChatGuideHighlight(
             rect: rect,
@@ -357,8 +357,7 @@ private struct ChatSettingsGroup<Content: View>: View {
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 0) { content }
                 .padding(.horizontal, theme.spacing.controlHorizontal)
-                // 시트 바탕이 surfaceRaised라 상자는 채팅 시작 시트의 카드처럼 한 단계 진한 색으로 둡니다.
-                .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.card)
+                .background(theme.colors.surfaceGroupedRow, in: theme.shapes.groupedRow)
                 // 안의 행이 알린 자리를 지우지 않도록 덧붙입니다.
                 .transformAnchorPreference(key: ImageGuideBounds.self, value: .bounds) { $0.boxes.append($1) }
         }

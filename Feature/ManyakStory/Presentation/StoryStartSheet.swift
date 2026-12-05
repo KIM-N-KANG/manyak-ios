@@ -23,8 +23,8 @@ struct StoryStartSheet: View {
                     startSettingRow(setting, settings: settings)
                 }
             }
-            .background(theme.colors.backgroundNeutralRaised, in: theme.shapes.control)
-            .clipShape(theme.shapes.control)
+            .background(theme.colors.surfaceGroupedRow, in: theme.shapes.groupedRow)
+            .clipShape(theme.shapes.groupedRow)
         }
         .animation(theme.motion.expand, value: state.expandedSheetRow)
         .allowsHitTesting(!state.isStartingChat)
