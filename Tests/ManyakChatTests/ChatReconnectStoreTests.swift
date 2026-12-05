@@ -170,6 +170,42 @@ struct ChatReconnectStoreTests {
         #expect(store.state.composer.userInput == "문을 연다")
     }
 
+    @Test("명시적 실패 직후 상세에 실패한 그 생성이 아직 진행 중으로 보여도 입력을 되살린다")
+    func failedGenerationStillListedRestores() async {
+        let (store, effects) = await opened(chatDetail(turns: [turn(1)]))
+        await send(store, "문을 연다")
+        await streams.emit(.started(generationId: "g1"))
+        streams.calls.resolve(.success(.failed))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        // 서버는 error를 보낸 뒤 환불하고 나서 생성 잠금을 풀어 상세에 잠시 남을 수 있습니다.
+        details.calls.resolve(.success(chatDetail(turns: [turn(1)], generating: generating("g1", input: "문을 연다"))))
+        #expect(await waitUntil { effects.received == [.streamFailed] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
+        #expect(!store.state.isGenerating)
+        #expect(store.state.composer.userInput == "문을 연다")
+    }
+
+    @Test("결과를 모른 채 확정용 상세를 끝내 못 읽으면 입력을 되살리고 실패를 알린다")
+    func unknownWithoutDetailRestores() async {
+        let (store, effects) = await opened(chatDetail(turns: [turn(1)]))
+        await send(store, "문을 연다")
+        streams.calls.resolve(.success(.unreachable))
+        for seconds in [0, 1, 2, 4] {
+            if seconds > 0 {
+                #expect(await waitUntil { clock.pendingSleepCount == 1 })
+                clock.advance(by: .seconds(seconds))
+            }
+            #expect(await waitUntil { details.calls.waitingCount == 1 })
+            details.calls.resolve(.failure(.network))
+        }
+        #expect(await waitUntil { effects.received == [.streamFailed] })
+        // Effect는 앞서 보낸 Event가 state에 반영되기 전에 닿을 수 있습니다.
+        await store.awaitDispatchedEvents()
+        // 다시 보내면 낡은 lastTurnId가 실려 서버가 받은 요청이면 과금 없이 409로 거절됩니다.
+        #expect(store.state.composer.userInput == "문을 연다")
+    }
+
     @Test("409 거절 뒤 보낸 뒤 저장된 턴에 같은 입력이 있으면 입력을 되살리지 않고 그 턴을 보인다")
     func conflictAfterSavedSameInput() async {
         let (store, effects) = await opened(chatDetail(turns: [turn(1)]))
