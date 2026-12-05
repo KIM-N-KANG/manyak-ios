@@ -267,6 +267,9 @@ private struct SheetContent<Actions: View>: ViewModifier {
         let pins = needed > maximumHeight + 0.5
         if pins != areActionsPinned {
             areActionsPinned = pins
+            // 고정하면 스크롤 영역을 새로 만들어 맨 위에서 시작하고, 넘쳐서 고정했으니 본문은 버튼 뒤에 있습니다.
+            // 스크롤 위치 변화 알림은 처음 값으로는 오지 않아 시트가 올라오는 동안 받침이 빠지므로 여기서 정합니다.
+            isContentUnderActions = pins
         }
     }
 
