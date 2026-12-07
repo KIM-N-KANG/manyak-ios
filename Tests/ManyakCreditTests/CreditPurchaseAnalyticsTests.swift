@@ -217,6 +217,43 @@ struct CreditPurchaseAnalyticsTests {
         #expect(harness.analytics.events == [Expected.requested("p2"), Expected.succeeded("p2", source: "resend")])
     }
 
+    @Test("요청하는 사이 로그아웃하거나 회원이 바뀌면 그 결과가 실패든 200이든 끝 이벤트를 보내지 않는다")
+    func memberChangesWhileRequesting() async throws {
+        let harness = PurchaseHarness()
+        let first = try #require(harness.member)
+        let loggedOut = harness.transaction(10, product: "p1")
+        _ = await pay(harness, "p1", result: .purchased(loggedOut))
+        async let unauthorized = harness.purchases.creditPurchase(loggedOut)
+        #expect(await waitUntil { harness.crediting.calls.waitingCount == 1 })
+        harness.member = nil
+        harness.crediting.calls.resolve(.failure(.unauthorized))
+        #expect(await unauthorized == .unconfirmed)
+
+        harness.member = first
+        let switched = harness.transaction(11, product: "p2")
+        _ = await pay(harness, "p2", result: .purchased(switched))
+        async let credited = harness.purchases.creditPurchase(switched)
+        #expect(await waitUntil { harness.crediting.calls.waitingCount == 1 })
+        harness.member = UUID()
+        harness.crediting.calls.resolve(.success(()))
+        _ = await credited
+        #expect(harness.billing.finished == [11])
+        #expect(harness.analytics.events == [Expected.requested("p1"), Expected.requested("p2")])
+    }
+
+    @Test("구매 탭을 떠난 뒤 끝난 첫 적립도 결제 흐름의 구매 완료다")
+    func purchaseTabLeft() async throws {
+        let harness = PurchaseHarness()
+        let transaction = harness.transaction(12, product: "p3")
+        _ = await pay(harness, "p3", result: .purchased(transaction))
+        let screen = Task { await harness.purchases.creditPurchase(transaction) }
+        #expect(await waitUntil { harness.crediting.calls.waitingCount == 1 })
+        screen.cancel()
+        harness.crediting.calls.resolve(.success(()))
+        #expect(await screen.value == nil)
+        #expect(harness.analytics.events == [Expected.requested("p3"), Expected.succeeded("p3", source: "purchase")])
+    }
+
     @Test("구매 이벤트는 상품 ID와 정한 값만 싣고 거래 ID, 서명, 계정 토큰과 가격을 싣지 않는다")
     func carriesOnlyProductID() async throws {
         let harness = PurchaseHarness()

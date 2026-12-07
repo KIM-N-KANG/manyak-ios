@@ -160,7 +160,7 @@ public final class CreditPurchases {
         if rejected.contains(RejectedKey(member: member, transactionID: transaction.id)) { return (.rejected, false) }
         let task = Task {
             let outcome = await self.submit(transaction, member: member)
-            self.report(outcome, of: transaction)
+            self.report(outcome, of: transaction, member: member)
             return outcome
         }
         inFlight[transaction.id] = Crediting(task: task, startedByPurchaseTab: fromPurchaseTab)
@@ -194,9 +194,10 @@ public final class CreditPurchases {
     }
 
     /// 적립 요청 한 번의 결과를 분석 이벤트로 보냅니다. 함께 기다린 호출이 여럿이어도 요청마다 한 번만 부릅니다.
-    /// 다른 회원으로 바뀌어 보내지 않은 거래는 보내지 않습니다. 그 회원의 이벤트가 지금 회원에게 붙기 때문입니다.
-    private func report(_ outcome: CreditingOutcome, of transaction: AppStoreTransaction) {
+    /// 요청하는 사이 회원이 바뀌었거나 로그아웃했으면 보내지 않습니다. 그 회원의 결과가 지금 회원에게 붙기 때문입니다.
+    private func report(_ outcome: CreditingOutcome, of transaction: AppStoreTransaction, member: UUID) {
         let fromPurchaseTab = purchaseFlow.remove(transaction.id) != nil
+        guard accountToken() == member else { return }
         let productID = transaction.productID
         switch outcome {
         case .credited:
