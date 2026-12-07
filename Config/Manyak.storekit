@@ -1,0 +1,119 @@
+{
+  "identifier" : "5B6E1C2A",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "2800",
+      "familyShareable" : false,
+      "internalID" : "6756000001",
+      "localizations" : [
+        {
+          "description" : "2,000 이프",
+          "displayName" : "2,000 이프",
+          "locale" : "ko"
+        }
+      ],
+      "productID" : "if_2000",
+      "referenceName" : "if_2000",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "6700",
+      "familyShareable" : false,
+      "internalID" : "6756000002",
+      "localizations" : [
+        {
+          "description" : "4,800 이프와 보너스 200 이프",
+          "displayName" : "5,000 이프",
+          "locale" : "ko"
+        }
+      ],
+      "productID" : "if_5000",
+      "referenceName" : "if_5000",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "13200",
+      "familyShareable" : false,
+      "internalID" : "6756000003",
+      "localizations" : [
+        {
+          "description" : "9,400 이프와 보너스 600 이프",
+          "displayName" : "10,000 이프",
+          "locale" : "ko"
+        }
+      ],
+      "productID" : "if_10000",
+      "referenceName" : "if_10000",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "38500",
+      "familyShareable" : false,
+      "internalID" : "6756000004",
+      "localizations" : [
+        {
+          "description" : "27,500 이프와 보너스 2,500 이프",
+          "displayName" : "30,000 이프",
+          "locale" : "ko"
+        }
+      ],
+      "productID" : "if_30000",
+      "referenceName" : "if_30000",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "63000",
+      "familyShareable" : false,
+      "internalID" : "6756000005",
+      "localizations" : [
+        {
+          "description" : "45,000 이프와 보너스 5,000 이프",
+          "displayName" : "50,000 이프",
+          "locale" : "ko"
+        }
+      ],
+      "productID" : "if_50000",
+      "referenceName" : "if_50000",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "123000",
+      "familyShareable" : false,
+      "internalID" : "6756000006",
+      "localizations" : [
+        {
+          "description" : "88,000 이프와 보너스 12,000 이프",
+          "displayName" : "100,000 이프",
+          "locale" : "ko"
+        }
+      ],
+      "productID" : "if_100000",
+      "referenceName" : "if_100000",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : {
+    "_askToBuyEnabled" : false,
+    "_billingGracePeriodEnabled" : false,
+    "_billingIssuesEnabled" : false,
+    "_disableDialogs" : false,
+    "_failTransactionsEnabled" : false,
+    "_locale" : "ko_KR",
+    "_renewalBillingIssuesEnabled" : false,
+    "_storefront" : "KOR",
+    "_storeKitErrors" : [
+
+    ],
+    "_timeRate" : 0
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

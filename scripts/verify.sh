@@ -1,5 +1,5 @@
 #!/bin/sh
-# PR을 올리기 전에 로컬에서 돌리는 전체 검증입니다. 린트, 전체 단위 테스트, 시뮬레이터용 Debug 빌드를 차례로 돌립니다.
+# PR을 올리기 전에 로컬에서 돌리는 전체 검증입니다. 린트, 전체 단위 테스트, 시뮬레이터용 Debug 빌드, 앱 호스트 테스트를 차례로 돌립니다.
 # 이 저장소에는 CI가 없어 이 스크립트가 유일한 자동 검증입니다. 통과한 출력을 PR 본문 검증 절에 남깁니다.
 # 각 단계의 xcodebuild 출력은 build/verify 아래 로그 파일로 보내고 화면에는 단계별 결과와 걸린 시간만 남깁니다.
 set -eu
@@ -34,6 +34,7 @@ step() {
 step "린트" lint scripts/lint.sh
 step "전체 단위 테스트" test scripts/test.sh
 step "앱 빌드" build scripts/build.sh
+step "앱 호스트 테스트" test-app scripts/test-app.sh
 
 if [ "$(snapshot)" != "$BEFORE" ]; then
     echo "실패  검증하는 동안 커밋이나 작업 트리가 바뀌었습니다. 다시 돌립니다." >&2

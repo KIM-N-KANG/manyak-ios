@@ -92,9 +92,14 @@ private enum EntryTarget {
         case ["studio"]:
             self = .studio
         case ["my", "credits"]:
-            // 같은 키가 여러 번 오면 첫 값만 보고, 정확히 `history`일 때만 내역 탭입니다.
-            let tab = query.first { $0.name == "tab" }?.value
-            self = .creditCharge(tab == "history" ? .history : .freeCharge)
+            // 같은 키가 여러 번 오면 첫 값만 봅니다. 정확히 `free`, `history`일 때만 그 탭이고 나머지는 구매 탭입니다.
+            let tab: CreditChargeTab =
+                switch query.first(where: { $0.name == "tab" })?.value {
+                case "free": .freeCharge
+                case "history": .history
+                default: .purchase
+                }
+            self = .creditCharge(tab)
         default:
             return nil
         }

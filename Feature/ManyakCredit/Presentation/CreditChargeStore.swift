@@ -22,6 +22,10 @@ public enum CreditChargeIntent: Sendable {
     case reachHistoryEnd
     /// 내역 다음 페이지 실패 뒤 목록 아래의 다시 시도입니다.
     case retryHistoryMore
+    /// 구매 탭 상품 조회 실패 자리의 다시 시도입니다.
+    case retryOffers
+    /// 구매 탭 가격 버튼입니다. 결제 한 건이 진행 중이면 무시합니다.
+    case purchase(productID: String)
 }
 
 public enum CreditChargeEvent: Sendable {
@@ -34,12 +38,15 @@ public enum CreditChargeEvent: Sendable {
     case attendanceFinished(succeeded: Bool)
     case pullToRefreshFinished
     case history(CreditHistoryEvent)
+    case offersLoaded(CreditOfferList)
+    case purchaseProgressed(PurchaseProgress)
 }
 
 public enum CreditChargeEffect: Equatable, Sendable {
     case attendance(AttendanceOutcome)
     /// 당겨서 새로고침 실패입니다. 받아 둔 잔액과 내역은 그대로 둡니다.
     case refreshFailed
+    case purchase(PurchaseNotice)
 }
 
 /// 충전 화면이 앱 수명 저장소에서 비추는 값입니다.
@@ -60,6 +67,9 @@ public struct CreditChargeState: Equatable, Sendable {
     var finishedPullToRefreshes = 0
     /// 화면을 떠나면 Store와 함께 사라지고 다시 들어오면 첫 페이지부터 읽습니다.
     var history = CreditHistoryState()
+    /// 화면을 떠나면 Store와 함께 사라지고 다시 들어오면 다시 읽습니다.
+    var offers = CreditOfferList.loading
+    var purchase = PurchaseProgress.idle
 
     /// 받지 못했으면 `nil`이고 화면은 0 대신 자리표시를 둡니다.
     var balance: Int? {
@@ -100,6 +110,8 @@ public final class CreditChargeStore: MviStore<
         case automaticRefresh
         case pullToRefresh
         case attendance
+        case offers
+        case purchase
     }
 
     private let members: any MemberCreditAccess
@@ -108,6 +120,7 @@ public final class CreditChargeStore: MviStore<
     private let historyController: CreditHistoryController
     private let refreshLimiter: MemberCreditRefreshLimiter
     private let analytics: any AnalyticsTracking
+    private let purchases: CreditPurchases
     private var hasAppeared = false
     private var isVisible = false
     private var wentToBackground = false
@@ -119,6 +132,7 @@ public final class CreditChargeStore: MviStore<
         policy: any CreditPolicyAccess,
         attendance: any AttendanceClaimer,
         transactions: any CreditTransactionReader,
+        purchases: CreditPurchases,
         refreshLimiter: MemberCreditRefreshLimiter,
         analytics: any AnalyticsTracking
     ) {
@@ -128,6 +142,7 @@ public final class CreditChargeStore: MviStore<
         historyController = CreditHistoryController(reader: transactions)
         self.refreshLimiter = refreshLimiter
         self.analytics = analytics
+        self.purchases = purchases
         super.init(
             initialState: CreditChargeState(
                 selectedTab: initialTab,
@@ -148,7 +163,8 @@ public final class CreditChargeStore: MviStore<
             analytics.track(.creditChargeViewed)
             observeInputs()
             refreshAutomatically(.firstLoad)
-            // 처음 탭이 무료 충전이어도 미리 읽어 두어 내역 탭으로 옮기면 바로 목록이 보입니다.
+            // 처음 탭과 관계없이 미리 읽어 두어 다른 탭으로 옮기면 바로 내용이 보입니다.
+            loadOffers()
             handleHistory(.load)
         case .disappeared:
             isVisible = false
@@ -162,18 +178,36 @@ public final class CreditChargeStore: MviStore<
             }
         case .selectTab(let tab):
             guard tab != state.selectedTab else { return }
-            analytics.track(.creditChargeTabSelected(tab))
+            if let event = AnalyticsEvent.creditChargeTabSelected(tab) {
+                analytics.track(event)
+            }
             dispatch(.tabSelected(tab))
         case .pullToRefresh(let tab):
             pullToRefresh(tab)
         case .claimAttendance:
             claimAttendance()
+        case .retryHistory, .reachHistoryEnd, .retryHistoryMore, .retryOffers, .purchase:
+            handleList(intent)
+        }
+    }
+
+    /// 탭 내용의 목록 조작입니다. 내역의 다시 시도와 이어 읽기, 구매의 상품 다시 읽기와 결제입니다.
+    private func handleList(_ intent: CreditChargeIntent) {
+        switch intent {
         case .retryHistory:
             handleHistory(.load)
         case .reachHistoryEnd:
             handleHistory(.reachEnd)
         case .retryHistoryMore:
             handleHistory(.retryMore)
+        case .retryOffers:
+            guard state.offers == .failed else { return }
+            dispatch(.offersLoaded(.loading))
+            loadOffers()
+        case .purchase(let productID):
+            purchase(productID)
+        default:
+            break
         }
     }
 
@@ -206,6 +240,10 @@ public final class CreditChargeStore: MviStore<
             state.finishedPullToRefreshes += 1
         case .history(let event):
             state.history = state.history.reduced(event)
+        case .offersLoaded(let offers):
+            state.offers = offers
+        case .purchaseProgressed(let progress):
+            state.purchase = progress
         }
         return state
     }
@@ -271,6 +309,42 @@ public final class CreditChargeStore: MviStore<
             event: { .history($0) },
             refreshFailed: .refreshFailed
         )
+    }
+
+    private func loadOffers() {
+        let purchases = purchases
+        launch(Work.offers) { output throws(CancellationError) in
+            await output.send(.offersLoaded(try await purchases.offers()))
+        }
+    }
+
+    /// 결제 시트를 띄우고, 결제를 마치면 서버 적립까지 기다립니다. 결제를 마친 것만으로 적립 완료를 안내하지 않습니다.
+    ///
+    /// 적립 요청은 앱 수명 작업이라 이 화면을 떠나도 끝까지 보냅니다. 그때 적립 완료는 앱 전체 안내로 알립니다.
+    private func purchase(_ productID: String) {
+        guard !state.purchase.isBusy, case .loaded(let offers) = state.offers,
+            offers.contains(where: { $0.id == productID })
+        else { return }
+        let purchases = purchases
+        let started = launch(Work.purchase) { output throws(CancellationError) in
+            switch await purchases.pay(productID: productID) {
+            case .cancelled:
+                break
+            case .pending:
+                await output.emit(.purchase(.pending))
+            case .failed:
+                await output.emit(.purchase(.failed))
+            case .purchased(let transaction):
+                await output.send(.purchaseProgressed(.crediting(productID: productID)))
+                if let notice = await purchases.creditPurchase(transaction) {
+                    await output.emit(.purchase(notice))
+                }
+            }
+            await output.send(.purchaseProgressed(.idle))
+        }
+        guard started else { return }
+        // 잠금을 작업 안이 아니라 여기서 보내야 연타한 두 번째 누름이 잠긴 상태를 봅니다.
+        dispatch(.purchaseProgressed(.paying(productID: productID)))
     }
 
     private func claimAttendance() {

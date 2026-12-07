@@ -29,6 +29,7 @@ struct CreditChargeStoreTests {
             policy: StubPolicy(policy),
             attendance: attendance,
             transactions: transactions,
+            purchases: PurchaseHarness().purchases,
             refreshLimiter: limiter ?? MemberCreditRefreshLimiter(clock: clock),
             analytics: analytics
         )
@@ -251,6 +252,7 @@ struct CreditChargeStoreTests {
             policy: StubPolicy(.sample),
             attendance: attendance,
             transactions: transactions,
+            purchases: PurchaseHarness().purchases,
             refreshLimiter: MemberCreditRefreshLimiter(clock: clock),
             analytics: analytics
         )
@@ -318,6 +320,7 @@ struct CreditChargeStoreTests {
             policy: policy,
             attendance: attendance,
             transactions: transactions,
+            purchases: PurchaseHarness().purchases,
             refreshLimiter: MemberCreditRefreshLimiter(clock: clock),
             analytics: analytics
         )

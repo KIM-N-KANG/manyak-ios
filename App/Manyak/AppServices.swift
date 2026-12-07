@@ -38,6 +38,14 @@ final class AppServices {
     let trials: TrialsRepository
     /// 충전 화면을 닫았다 바로 다시 열어도 5초 간격이 이어지도록 충전 Store마다 이 인스턴스를 넘깁니다.
     let creditRefreshLimiter: MemberCreditRefreshLimiter
+    /// App Store 구매 적립의 한 경로입니다. 구매 탭, 거래 갱신과 미종료 거래 재전송이 같은 인스턴스를 씁니다.
+    private(set) lazy var creditPurchases = Self.makeCreditPurchases(
+        httpClient,
+        authorizedClient,
+        memberProfiles,
+        clock,
+        toast
+    )
     let termination: SessionTerminationCoordinator
     let links: LegalDocumentLinks
     /// 기기 귀속 값이라 로그아웃 정리에 넣지 않습니다. 마이의 테마 변경도 이 인스턴스를 받습니다.
@@ -422,6 +430,7 @@ final class AppServices {
     /// 회원이면 떠나 있는 동안 끊긴 완성 요청의 결과를 확인합니다.
     func appBecameActive() {
         pushRegistrar.retry()
+        resendUnfinishedPurchases()
         Task { [appleCredentials] in await appleCredentials.check() }
         refreshCompletionRequests()
         // 시작 판정 전(pending)에는 복원 중인 회원의 토큰일 수 있어 판정된 게스트일 때만 지웁니다.
@@ -451,6 +460,8 @@ final class AppServices {
         for await memberId in Observations({ profiles.profile?.id }) where memberId != nil {
             pruneDeliveredNotifications()
             creationProgress.memberChanged()
+            // 앱 시작과 로그인 회원 변경 때 그 회원이 결제하고 적립받지 못한 거래를 다시 보냅니다.
+            resendUnfinishedPurchases()
             // 다음 실행에서 남은 완성 요청은 회원 ID가 준비된 뒤에 확인합니다.
             refreshCompletionRequests()
         }
@@ -485,6 +496,8 @@ final class AppServices {
             group.addTask { await self.observeSession() }
             group.addTask { await self.pushRegistrar.observeTokenUpdates() }
             group.addTask { await self.observeMemberId() }
+            // 거래 갱신은 실행 직후부터 받아야 승인 대기 뒤 승인된 거래를 놓치지 않습니다.
+            group.addTask { await self.creditPurchases.observeTransactionUpdates() }
             // 정책은 인증 없는 공개 조회라 세션과 관계없이 읽습니다. 실패하면 로그인 화면이 자리표시 수치를 둡니다.
             // 기기 ID를 읽은 뒤에 보내야 요청이 기기 ID 없이 막히지 않습니다.
             group.addTask { _ = try? await self.creditPolicy.refresh() }
@@ -492,6 +505,33 @@ final class AppServices {
                 group.addTask { await DebugAutopilot.run(self) }
             #endif
         }
+    }
+}
+
+extension AppServices {
+    fileprivate static func makeCreditPurchases(
+        _ client: HTTPClient,
+        _ authorizedClient: AuthorizedHTTPClient,
+        _ memberProfiles: MemberProfileRepository,
+        _ clock: SystemClock,
+        _ toast: ManyakToastCenter
+    ) -> CreditPurchases {
+        CreditPurchases(
+            billing: StoreKitBilling(),
+            products: CreditProductAPI(client: client),
+            crediting: AppStorePurchaseAPI(client: authorizedClient),
+            members: memberProfiles,
+            // 결제의 appAccountToken이자 재전송할 거래를 고르는 기준인 회원 공개 식별자입니다.
+            accountToken: { [memberProfiles] in memberProfiles.profile.flatMap { UUID(uuidString: $0.id) } },
+            clock: clock,
+            announce: { [toast] in toast.show($0.message, length: $0.toastLength) }
+        )
+    }
+
+    /// 회원 식별자를 아직 받지 못했으면 아무것도 보내지 않고, 식별자가 도착할 때 다시 부릅니다.
+    fileprivate func resendUnfinishedPurchases() {
+        guard case .member = sessionState else { return }
+        Task { await creditPurchases.resendUnfinished() }
     }
 }
 

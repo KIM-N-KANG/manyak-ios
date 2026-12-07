@@ -57,6 +57,7 @@ public enum Route: Hashable, Sendable {
 
 /// 이프 충전 화면을 처음 열 때 고를 탭입니다. 이후 탭 선택은 화면 상태입니다.
 public enum CreditChargeTab: Hashable, Sendable {
+    case purchase
     case freeCharge
     case history
 }

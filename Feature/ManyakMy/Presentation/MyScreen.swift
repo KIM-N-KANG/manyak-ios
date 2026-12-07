@@ -33,7 +33,7 @@ public struct MyScreen: View {
             onRetryProfile: { store.send(.retryProfile) },
             onCharge: {
                 store.send(.chargeTapped)
-                onNavigate(.creditCharge(initialTab: .freeCharge))
+                onNavigate(.creditCharge(initialTab: .purchase))
             },
             onLogout: { store.send(.logout) },
             onSelectTheme: { store.send(.selectTheme($0)) },
