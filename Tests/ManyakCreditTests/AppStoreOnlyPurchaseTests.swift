@@ -17,6 +17,8 @@ struct AppStoreOnlyPurchaseTests {
     ]
     /// StoreKit을 가져오는 유일한 파일입니다. StoreKit 타입은 이 파일 밖으로 나가지 않습니다.
     private static let storeKitOwner = "Feature/ManyakCredit/Data/StoreKitBilling.swift"
+    /// 로컬 StoreKit 구성 파일로 결제 구현을 돌리는 앱 호스트 테스트 폴더입니다. StoreKitTest는 여기서만 가져옵니다.
+    private static let storeKitTestFolder = "App/ManyakAppTests/"
     /// 로컬 결제 확인용 구성 파일입니다. 앱 타깃 리소스가 아니라 스킴과 테스트만 읽습니다.
     private static let storeKitConfiguration = "Config/Manyak.storekit"
     private static let sourceRoots = ["App", "Config", "Core", "Feature"]
@@ -113,15 +115,21 @@ struct AppStoreOnlyPurchaseTests {
 
     @Test("StoreKit은 ManyakCredit의 결제 구현 한 파일만 가져오고, StoreKit 구성 파일은 앱 번들에 들어가지 않는다")
     func storeKitStaysInOwner() throws {
-        let importers = try Self.files(withExtensions: ["swift"]).filter { file in
-            try String(contentsOf: file, encoding: .utf8).contains("import StoreKit")
+        func importers(of module: String) throws -> [String] {
+            try Self.files(withExtensions: ["swift"]).filter { file in
+                let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+                return lines.contains { $0 == "import \(module)" }
+            }.map(Self.relativePath)
         }
-        #expect(importers.map(Self.relativePath) == [Self.storeKitOwner])
+        #expect(try importers(of: "StoreKit") == [Self.storeKitOwner])
+        let testImporters = try importers(of: "StoreKitTest")
+        #expect(!testImporters.isEmpty)
+        #expect(testImporters.allSatisfy { $0.hasPrefix(Self.storeKitTestFolder) })
 
         let configurations = Self.files(withExtensions: ["storekit"]).map(Self.relativePath)
         #expect(configurations == [Self.storeKitConfiguration])
         // 앱 타깃 폴더는 Xcode 폴더 동기화라 그 안의 파일은 모두 번들 리소스가 됩니다. 구성 파일은 그 밖에 두고
-        // 프로젝트 파일에도 참조하지 않아 출시 빌드에 들어가지 않습니다.
+        // 프로젝트 파일에도 참조하지 않아 출시 빌드에 들어가지 않습니다. 스킴의 실행 설정과 테스트만 경로로 읽습니다.
         for project in Self.files(withExtensions: ["pbxproj"]) {
             #expect(!(try String(contentsOf: project, encoding: .utf8)).contains(".storekit"))
         }
