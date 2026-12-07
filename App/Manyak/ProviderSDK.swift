@@ -71,7 +71,8 @@ final class ProviderSDK: ProviderIdentity, ProviderLocalState {
 
     func credential(for provider: AuthProvider) async -> DomainResult<ProviderCredential> {
         #if DEBUG
-            if let debugIdToken { return .success(.idToken(debugIdToken)) }
+            // Apple 본문에는 nonce가 필요해 정해 둔 ID 토큰으로 바꾸지 않습니다.
+            if let debugIdToken, provider != .apple { return .success(.idToken(debugIdToken)) }
         #endif
         return switch provider {
         case .google: await googleIdToken().map(ProviderCredential.idToken)
@@ -210,6 +211,8 @@ private final class AppleAuthorization: NSObject, ASAuthorizationControllerDeleg
     private let window: UIWindow
     private let nonce: AppleNonce
     private var continuation: CheckedContinuation<DomainResult<ProviderCredential>, Never>?
+    /// 화면이 떠 있는 동안 컨트롤러가 먼저 풀려 결과가 오지 않는 일을 막으려고 끝날 때까지 잡아 둡니다.
+    private var controller: ASAuthorizationController?
 
     init(window: UIWindow, nonce: AppleNonce) {
         self.window = window
@@ -222,6 +225,7 @@ private final class AppleAuthorization: NSObject, ASAuthorizationControllerDeleg
             let controller = ASAuthorizationController(authorizationRequests: [request])
             controller.delegate = self
             controller.presentationContextProvider = self
+            self.controller = controller
             controller.performRequests()
         }
     }
@@ -264,6 +268,7 @@ private final class AppleAuthorization: NSObject, ASAuthorizationControllerDeleg
     private func finish(_ result: DomainResult<ProviderCredential>) {
         continuation?.resume(returning: result)
         continuation = nil
+        controller = nil
     }
 }
 

@@ -211,14 +211,17 @@ private struct SocialServer: Sendable {
     }
 
     /// 회원을 공개하기 전에 Apple 로그인 여부를 남겨야 회원 공개를 보고 시작하는 인증 철회 확인이 이 세션을 놓치지 않습니다.
-    /// 저장하지 못해 세션이 끝나면 종료 정리가 회원 suite와 함께 지웁니다.
+    /// 세대 확인과 같은 격리 안에서 써서 종료 정리가 회원 suite를 지운 뒤에 늦게 도착한 결과가 다시 쓰지 않게 합니다.
     private func adopt(
         _ issued: IssuedTokens,
         appleUserID: String?,
         for work: SessionWork
     ) async -> DomainResult<SignInOutcome> {
-        appleSignIns.record(appleUserID: appleUserID)
-        switch await tokens.adopt(issued, for: work) {
+        let appleSignIns = appleSignIns
+        let persistence = await tokens.adopt(issued, for: work) {
+            appleSignIns.record(appleUserID: appleUserID)
+        }
+        switch persistence {
         case .stored:
             if issued.isNewUser {
                 for writer in signupOnboarding {

@@ -315,6 +315,29 @@ struct SocialSignInTests {
         #expect(await gate.state == .member)
     }
 
+    @Test("Apple 서버 응답을 기다리는 사이 종료가 시작되면 늦은 결과가 Apple 세션 표시를 남기지 않는다")
+    func barrierDuringAppleServerLeavesNoRecord() async throws {
+        let latch = Latch()
+        let stub = HTTPStub { _ in
+            await latch.wait()
+            return Self.completed
+        }
+        let signIn = signIn(stub, identity: FakeProviderIdentity(.success(Self.appleCredential)))
+        let pending = Task { try await signIn.signIn(with: .apple) }
+        #expect(await waitUntil { stub.requests.count == 1 })
+
+        let gate = gate
+        let closing = Task { await gate.closeBarrier() }
+        while await gate.begin() != nil {
+            await Task.yield()
+        }
+        latch.open()
+        await closing.value
+
+        #expect(try await pending.value.failure == .unauthorized)
+        #expect(appleSignIns.userID == nil)
+    }
+
     @Test("다른 제공자로 로그인하면 남아 있던 Apple 세션 표시를 지운다")
     func otherProviderClearsAppleRecord() async throws {
         appleSignIns.record(appleUserID: "stale-user")

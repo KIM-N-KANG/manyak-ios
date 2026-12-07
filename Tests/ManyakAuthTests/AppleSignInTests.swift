@@ -164,10 +164,8 @@ struct AppleCredentialWatchTests {
         await gate.publish(.member)
         let states = FakeAppleCredentialStates(revoked: true)
         let watch = AppleCredentialWatch(gate: gate, record: record, states: states)
-        let running = Task { await watch.run() }
-        defer { running.cancel() }
 
-        states.postRevocation()
+        await watch.revocationReceived()
         await watch.check()
 
         #expect(states.askedUserIDs.isEmpty)

@@ -63,7 +63,7 @@ public struct AppleCredentialWatch: Sendable {
             }
             group.addTask {
                 for await _ in states.revocations() {
-                    await check(revoked: true)
+                    await revocationReceived()
                 }
             }
         }
@@ -74,9 +74,14 @@ public struct AppleCredentialWatch: Sendable {
         await check(revoked: false)
     }
 
+    /// 철회 알림은 상태를 다시 묻지 않고 철회로 봅니다.
+    func revocationReceived() async {
+        await check(revoked: true)
+    }
+
     /// 확인하는 사이 세션이 바뀌었으면 종료 요청은 세대가 맞지 않아 버려집니다.
     private func check(revoked: Bool) async {
-        guard await gate.state == .member, let userID = record.userID, let work = await gate.begin() else { return }
+        guard await gate.state == .member, let work = await gate.begin(), let userID = record.userID else { return }
         if !revoked {
             guard await states.isRevoked(userID: userID) else { return }
         }
