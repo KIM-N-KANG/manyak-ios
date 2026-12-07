@@ -293,7 +293,7 @@ private let appleMinimumTitleMargin: CGFloat = 0.08
 /// 제공자 버튼의 내용과 크기입니다. 큰 글자에서 버튼이 함께 커집니다.
 ///
 /// 세 버튼의 높이는 같은 글자 역할로 그린 카카오 내용이 정합니다. Apple은 그 자리를 보이지 않게 깔아 높이를 얻고,
-/// 문구만 그 높이에 비례하는 크기로 위에 그립니다. 그래서 큰 글자에서도 다른 버튼보다 작아지지 않습니다.
+/// 문구만 그 높이에 비례하는 크기로 위에 그립니다. 그래서 큰 글자에서도 Apple 버튼이 다른 버튼보다 작아지지 않습니다.
 private struct ProviderButtonLabel: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -308,14 +308,13 @@ private struct ProviderButtonLabel: View {
             .hidden()
             .overlay {
                 GeometryReader { proxy in
+                    let style = theme.typography.labelLarge
+                    let size = appleTitleSize(in: proxy.size)
                     content(logo: provider.buttonLogo) {
+                        // 위에서 내려온 행간이 남지 않게 같은 글자 역할의 행간 비율을 함께 겁니다.
                         Text(provider.buttonLabel)
-                            .font(
-                                .custom(
-                                    theme.typography.labelLarge.face.rawValue,
-                                    fixedSize: appleTitleSize(in: proxy.size)
-                                )
-                            )
+                            .font(.custom(style.face.rawValue, fixedSize: size))
+                            .lineHeight(.exact(points: size * style.lineHeight / style.size))
                             .lineLimit(1)
                     }
                     .frame(width: proxy.size.width, height: proxy.size.height)
@@ -333,9 +332,9 @@ private struct ProviderButtonLabel: View {
     private func appleTitleSize(in size: CGSize) -> CGFloat {
         let proportional = size.height * appleTitleToHeight
         let reference: CGFloat = 100
-        guard let font = UIFont(name: theme.typography.labelLarge.face.rawValue, size: reference) else {
-            return proportional
-        }
+        let font =
+            UIFont(name: theme.typography.labelLarge.face.rawValue, size: reference)
+            ?? .systemFont(ofSize: reference, weight: .medium)
         let width = (provider.buttonLabel as NSString).size(withAttributes: [.font: font]).width
         let logo = theme.typography.labelLarge.scaled(theme.sizes.icon, for: dynamicTypeSize)
         // 가운데 맞춤이라 좌우에 같은 여백을 두어 문구와 오른쪽 끝 사이가 지침의 최소 여백 이상이 되게 합니다.
