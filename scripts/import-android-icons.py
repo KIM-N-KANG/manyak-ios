@@ -15,6 +15,7 @@ Vector Drawable(XML)은 SVG로 바꿔 벡터 그대로 두고 PNG는 그대로 �
 
 인자로 파일이나 폴더를 줍니다. 폴더는 바로 아래의 `ic_*.xml`과 PNG를 모두 옮깁니다.
 `--prune`은 이번 실행이 만들지 않은 이미지 세트를 지웁니다. 아이콘 하나만 더할 때는 빼고 실행합니다.
+Android에 없는 자산(`IOS_ONLY`)은 카탈로그에 직접 넣고 `--prune`에서 남깁니다.
 변환하지 못하는 요소나 속성을 만나면 결과를 쓰지 않고 멈춥니다.
 """
 
@@ -71,6 +72,12 @@ ORIGINAL_RENDERING = {
     "ic_logo_kakao",
     "ic_logo_manyak",
     "ic_story_original_tag",
+}
+
+# Android에 없어 카탈로그에 직접 넣은 자산입니다. `--prune`이 지우지 않습니다.
+# Apple 로고는 지침상 버튼 글자와 같은 흑백 한 색이라 템플릿으로 두고 쓰는 쪽 색으로 칠합니다.
+IOS_ONLY = {
+    "ic_logo_apple",
 }
 
 
@@ -304,7 +311,7 @@ def main() -> int:
     if args.prune:
         produced = {name for _, name, _, _, _ in converted}
         for folder in sorted(CATALOG.glob("*.imageset")):
-            if folder.stem not in produced:
+            if folder.stem not in produced and folder.stem not in IOS_ONLY:
                 shutil.rmtree(folder)
                 print(f"삭제 {folder.name}")
 

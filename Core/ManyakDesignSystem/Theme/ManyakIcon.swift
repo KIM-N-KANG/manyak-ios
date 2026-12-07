@@ -36,6 +36,7 @@ public enum ManyakIcon: String, CaseIterable, Sendable {
     case imageUpload = "ic_image_upload"
     case info = "ic_info"
     case lockOutline = "ic_lock_outline"
+    case logoApple = "ic_logo_apple"
     case logoGoogle = "ic_logo_google"
     case logoKakao = "ic_logo_kakao"
     case logoManyak = "ic_logo_manyak"
