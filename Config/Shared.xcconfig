@@ -1,6 +1,7 @@
 // 모든 빌드 구성이 함께 쓰는 설정입니다. 버전은 이 파일 한 곳에서만 바꿉니다.
 
-// 버전. 빌드 번호는 App Store Connect에 올릴 때마다 1 올리고 다시 쓰지 않습니다.
+// 버전. 출시 빌드의 빌드 번호는 Xcode Cloud 빌드 번호이고 App/ci_scripts/ci_post_clone.sh가 Local.xcconfig로 덮어씁니다.
+// 아래 빌드 번호는 로컬 빌드용이며 올리지 않습니다.
 MARKETING_VERSION = 1.0.0
 CURRENT_PROJECT_VERSION = 1
 
@@ -32,7 +33,7 @@ SWIFT_EMIT_LOC_STRINGS = YES
 // 네트워크로 올려야 해서 스크립트 샌드박스를 끕니다.
 ENABLE_USER_SCRIPT_SANDBOXING = NO
 
-// 서명은 Xcode 자동 서명입니다. 팀은 커밋하지 않는 Local.xcconfig에서 정합니다.
+// 서명은 자동 서명입니다. 출시 빌드는 Xcode Cloud가 서명합니다. 팀은 커밋하지 않는 Local.xcconfig에서 정합니다.
 CODE_SIGN_STYLE = Automatic
 // 푸시 알림 기능입니다. 배포 서명이 aps-environment를 운영 값으로 바꿉니다.
 CODE_SIGN_ENTITLEMENTS = $(SRCROOT)/../Config/Manyak.entitlements

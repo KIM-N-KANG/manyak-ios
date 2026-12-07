@@ -90,7 +90,7 @@ open App/Manyak.xcodeproj
 | `scripts/test-app.sh` | 앱 호스트 테스트. 로컬 StoreKit 구성 파일(`Config/Manyak.storekit`)로 결제 구현 확인 |
 | `scripts/verify.sh` | PR 전 전체 검증(린트, 전체 단위 테스트, 앱 빌드, 앱 호스트 테스트) |
 
-CI는 두지 않습니다. PR을 올리기 전에 `scripts/verify.sh`를 로컬에서 통과시키고 출력을 PR 본문에 남깁니다. 저장소를 받은 뒤 한 번 `git config core.hooksPath .githooks`를 실행하면 `pre-push` 훅이 검증 기록이 없는 코드 push를 막고 그 자리에서 `scripts/verify.sh`를 돌립니다. Archive, 서명과 App Store Connect 업로드는 릴리스 담당자의 Mac에서 합니다.
+PR 검증 CI는 두지 않습니다. PR을 올리기 전에 `scripts/verify.sh`를 로컬에서 통과시키고 출력을 PR 본문에 남깁니다. 저장소를 받은 뒤 한 번 `git config core.hooksPath .githooks`를 실행하면 `pre-push` 훅이 검증 기록이 없는 코드 push를 막고 그 자리에서 `scripts/verify.sh`를 돌립니다. 출시 빌드는 Xcode Cloud가 `main` 변경마다 Archive하고 서명해 TestFlight 내부 테스트에 올립니다. 커밋하지 않는 xcconfig는 `App/ci_scripts/ci_post_clone.sh`가 워크플로 환경 변수로 만듭니다.
 
 ## 문서
 
