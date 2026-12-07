@@ -48,7 +48,6 @@ umask 077
 
 echo "Config/Local.xcconfig와 Config/Secrets.xcconfig를 만들었습니다."
 
-# 앱 타깃의 "포맷과 린트 검사" 빌드 단계(scripts/lint.sh)가 SwiftLint를 씁니다. Xcode Cloud에는 없어 설치합니다.
-if ! command -v swiftlint >/dev/null 2>&1; then
-    brew install swiftlint
-fi
+# 앱 타깃의 "포맷과 린트 검사" 빌드 단계(scripts/lint.sh)가 쓰는 고정 버전 SwiftLint를 미리 받아 둡니다.
+# 받기나 체크섬 확인이 실패하면 Archive 전에 여기서 멈춥니다.
+"$ROOT/scripts/swiftlint.sh" version

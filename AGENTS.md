@@ -82,6 +82,7 @@
 
 ```bash
 scripts/lint.sh                      # swift-format 검사와 SwiftLint. 위반이 있으면 실패
+scripts/swiftlint.sh                 # 고정 버전 SwiftLint(0.65.1)를 받아 체크섬 확인 후 실행
 scripts/format.sh                    # swift-format 자동 수정
 scripts/test.sh                      # 시뮬레이터 단위 테스트 전체
 scripts/test.sh ManyakCommonTests    # 한 테스트 타깃만
@@ -92,7 +93,7 @@ scripts/import-android-icons.py      # Android 아이콘 리소스를 Asset Cata
 ```
 
 - 포맷 규칙은 swift-format(`.swift-format`), 코드 스멜은 SwiftLint(`.swiftlint.yml`)가 봅니다. 앱 타깃의 빌드 단계가 `scripts/lint.sh`를 실행하므로 위반이 있으면 Xcode 빌드와 `scripts/build.sh`도 실패합니다.
-- SwiftLint는 `brew install swiftlint`로 설치합니다. swift-format은 Xcode에 들어 있습니다.
+- SwiftLint는 0.65.1로 고정하고 `scripts/swiftlint.sh`가 GitHub 릴리스 바이너리를 받아 SHA-256을 확인해 씁니다(로컬과 Xcode Cloud 공통, brew 설치 불필요). 버전을 올릴 때는 그 스크립트의 버전과 체크섬을 함께 바꾸고 `scripts/verify.sh`를 통과시킵니다. swift-format은 Xcode에 들어 있습니다.
 - 시뮬레이터는 사용할 수 있는 첫 iPhone을 씁니다. `MANYAK_SIMULATOR="iPhone 18 Pro" scripts/test.sh`처럼 기기를 지정할 수 있습니다.
 - 제공자와 분석 키는 `Config/Secrets.xcconfig`에서 읽습니다. `cp Config/Secrets.example.xcconfig Config/Secrets.xcconfig` 후 채우고, 값이 없어도 빌드는 되며 해당 기능만 실행할 때 실패합니다.
 - 서버 주소는 구성별 빌드 설정 `MANYAK_BASE_URL`입니다. Debug는 dev 서버(`https://dev-api.manyak.app/api/v1/`)가 기본이고 `Config/Local.xcconfig`로 덮어쓰며, Release는 운영 서버(`https://api.manyak.app/api/v1/`) 고정입니다.

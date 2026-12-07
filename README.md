@@ -54,7 +54,7 @@ manyak-ios/
 ### 사전 요구사항
 
 - **Xcode 27 이상**과 iOS 26 이상 시뮬레이터
-- **SwiftLint**: `brew install swiftlint`. 앱 타깃의 빌드 단계가 실행하므로 없으면 빌드가 실패합니다.
+- **SwiftLint**: 0.65.1로 고정합니다. `scripts/swiftlint.sh`가 처음 실행될 때 GitHub 릴리스의 바이너리를 받아 SHA-256을 확인한 뒤 `build/tools/`에 두므로 따로 설치하지 않습니다. 로컬과 Xcode Cloud가 같은 버전을 씁니다.
 - 백엔드 서버는 따로 띄우지 않아도 됩니다. 기본값이 공용 개발 서버(`https://dev-api.manyak.app`)입니다.
 
 ### 설치 및 실행
