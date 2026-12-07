@@ -196,9 +196,8 @@ private struct ProviderButtons: View {
     let isLocked: Bool
     let onSignIn: (AuthProvider) -> Void
 
-    /// 카카오, Apple, Google 순서입니다. Apple은 다른 버튼보다 작거나 스크롤 아래에 있으면 안 되어 큰 글자에서 먼저 밀려나는
-    /// 맨 아래를 피합니다.
-    private static let order: [AuthProvider] = [.kakao, .apple, .google]
+    /// 마이 연동 칩은 서버 연동 목록 순서(`AuthProvider.allCases`)를 따르므로 이 순서와 다릅니다.
+    private static let order: [AuthProvider] = [.kakao, .google, .apple]
 
     var body: some View {
         VStack(spacing: theme.spacing.compact) {
