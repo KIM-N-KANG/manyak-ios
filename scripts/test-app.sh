@@ -8,11 +8,20 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 DESTINATION="$("$ROOT/scripts/simulator.sh")"
+SETUP="ManyakAppTests/StoreKitTestSetup"
 
-xcodebuild test \
-    -project App/Manyak.xcodeproj \
-    -scheme Manyak \
-    -configuration Debug \
-    -destination "$DESTINATION" \
-    -derivedDataPath build/DerivedData \
-    -clonedSourcePackagesDirPath build/SourcePackages
+xcodebuild_app() {
+    xcodebuild "$@" \
+        -project App/Manyak.xcodeproj \
+        -scheme Manyak \
+        -configuration Debug \
+        -destination "$DESTINATION" \
+        -derivedDataPath build/DerivedData \
+        -clonedSourcePackagesDirPath build/SourcePackages
+}
+
+xcodebuild_app build-for-testing
+# 새로 설치한 앱은 첫 프로세스의 StoreKit 연결이 Sandbox에 남으므로 테스트 구성만 등록하는 실행을 먼저 따로 돌립니다.
+# 이유는 StoreKitTestSetup.swift에 있습니다.
+xcodebuild_app test-without-building -only-testing:"$SETUP"
+xcodebuild_app test-without-building -skip-testing:"$SETUP"
