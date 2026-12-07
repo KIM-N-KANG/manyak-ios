@@ -107,14 +107,19 @@ struct CreditChargePurchaseTests {
         #expect(await waitUntil { store.state.purchase == .idle })
     }
 
-    @Test("구매 탭 선택은 명세에 없는 탭 값이라 탭 이벤트를 보내지 않는다")
+    @Test("구매 탭 선택도 다른 탭처럼 tab=purchase로 탭 이벤트를 보낸다")
     func purchaseTabAnalytics() async throws {
         let store = makeStore(initialTab: .freeCharge)
         store.send(.selectTab(.purchase))
         #expect(await waitUntil { store.state.selectedTab == .purchase })
         store.send(.selectTab(.history))
         #expect(await waitUntil { store.state.selectedTab == .history })
-        #expect(analytics.events.map(\.name) == ["client_creditCharge_tab_selected"])
+        #expect(
+            analytics.events == [
+                AnalyticsEvent("client_creditCharge_tab_selected", ["tab": "purchase"]),
+                AnalyticsEvent("client_creditCharge_tab_selected", ["tab": "history"]),
+            ]
+        )
     }
 }
 
