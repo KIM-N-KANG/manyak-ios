@@ -40,6 +40,15 @@ struct AppStoreOnlyPurchaseTests {
         allFiles.filter { extensions.contains($0.pathExtension) }
     }
 
+    /// 문구 검사에서 빼는 폴더의 파일입니다. 테스트 소스는 금지어를 검사 값으로 담고 있어 가져오기 검사에만 씁니다.
+    private static func files(in root: String, withExtension pathExtension: String) -> [URL] {
+        let enumerator = FileManager.default.enumerator(
+            at: repositoryRoot.appending(path: root),
+            includingPropertiesForKeys: nil
+        )
+        return (enumerator?.allObjects as? [URL] ?? []).filter { $0.pathExtension == pathExtension }
+    }
+
     private static func relativePath(_ url: URL) -> String {
         String(url.standardizedFileURL.path().dropFirst(repositoryRoot.standardizedFileURL.path().count))
     }
@@ -115,16 +124,24 @@ struct AppStoreOnlyPurchaseTests {
 
     @Test("StoreKit은 ManyakCredit의 결제 구현 한 파일만 가져오고, StoreKit 구성 파일은 앱 번들에 들어가지 않는다")
     func storeKitStaysInOwner() throws {
+        // 패키지 테스트 소스까지 봅니다. 속성, 접근 수준과 선언 단위 가져오기(`import struct StoreKit.Product`)도 잡습니다.
+        let swiftFiles = Self.files(withExtensions: ["swift"]) + Self.files(in: "Tests", withExtension: "swift")
         func importers(of module: String) throws -> [String] {
-            try Self.files(withExtensions: ["swift"]).filter { file in
-                let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
-                return lines.contains { $0 == "import \(module)" }
+            let pattern = try Regex(
+                #"^\s*(@\w+\s+)*((public|package|internal|fileprivate|private)\s+)?import\s+"#
+                    + #"((typealias|struct|class|enum|protocol|let|var|func)\s+)?"# + module + #"(\.|\s|$)"#
+            ).anchorsMatchLineEndings()
+            return try swiftFiles.filter { file in
+                try String(contentsOf: file, encoding: .utf8).contains(pattern)
             }.map(Self.relativePath)
         }
         #expect(try importers(of: "StoreKit") == [Self.storeKitOwner])
         let testImporters = try importers(of: "StoreKitTest")
         #expect(!testImporters.isEmpty)
         #expect(testImporters.allSatisfy { $0.hasPrefix(Self.storeKitTestFolder) })
+        // StoreKit은 결제 구현의 가져오기로만 연결합니다. 매니페스트에서 다른 타깃에 연결하지 않습니다.
+        let manifest = try String(contentsOf: Self.repositoryRoot.appending(path: "Package.swift"), encoding: .utf8)
+        #expect(!manifest.lowercased().contains("storekit"))
 
         let configurations = Self.files(withExtensions: ["storekit"]).map(Self.relativePath)
         #expect(configurations == [Self.storeKitConfiguration])

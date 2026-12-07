@@ -77,10 +77,12 @@ struct CreditChargePurchaseTests {
         #expect(effects.notices.isEmpty)
         #expect(harness.billing.finished.isEmpty)
 
-        harness.crediting.calls.resolve(.success(5_100))
+        harness.crediting.calls.resolve(.success(()))
         #expect(await waitUntil { effects.notices == [.credited(totalCredits: 5_000)] })
         #expect(await waitUntil { store.state.purchase == .idle })
         #expect(harness.billing.finished == [1])
+        // 구매 탭이 알렸으므로 앱 전체 안내는 내지 않습니다.
+        #expect(harness.announced.isEmpty)
     }
 
     @Test("승인 대기, 서버 거절과 결제 실패는 각각 안내하고 잠금을 푼다", arguments: ["pending", "rejected", "failed"])

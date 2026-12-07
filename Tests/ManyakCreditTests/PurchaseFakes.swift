@@ -97,14 +97,14 @@ final class FakeProducts: CreditProductReader {
 
 /// 적립 요청 대역입니다. 보낸 본문을 차례로 남기고 결과는 `calls.resolve(_:)`로 줍니다.
 final class FakeCrediting: AppStorePurchaseCrediting {
-    let calls = PendingCalls<Int>()
+    let calls = PendingCalls<Void>()
     private let received = Mutex<[String]>([])
 
     var bodies: [String] {
         received.withLock { $0 }
     }
 
-    func creditAppStorePurchase(signedTransaction: String) async throws(CancellationError) -> DomainResult<Int> {
+    func creditAppStorePurchase(signedTransaction: String) async throws(CancellationError) -> DomainResult<Void> {
         received.withLock { $0.append(signedTransaction) }
         return try await calls.call()
     }

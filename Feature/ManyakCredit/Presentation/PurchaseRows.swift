@@ -73,8 +73,10 @@ private struct OfferRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.compact))
             : AnyLayout(HStackLayout(spacing: theme.spacing.gutter))
         layout {
+            // VoiceOver는 가격 버튼 하나로 수량과 가격을 함께 읽어, 버튼만 탐색해도 무엇을 사는지 알 수 있게 합니다.
             OfferAmount(product: offer.product)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(true)
             ManyakButton(
                 offer.displayPrice,
                 isInProgress: progress == .paying(productID: offer.id),
@@ -82,8 +84,19 @@ private struct OfferRow: View {
                 action: onPurchase
             )
             .disabled(progress.isBusy)
+            .accessibilityLabel(accessibilityLabel)
         }
         .padding(.vertical, theme.spacing.compact)
+    }
+
+    private var accessibilityLabel: String {
+        let product = offer.product
+        var parts = [OfferAmount.base(product.baseCredits)]
+        if product.bonusCredits > 0 {
+            parts.append(OfferAmount.bonus(product.bonusCredits))
+        }
+        parts.append(offer.displayPrice)
+        return parts.joined(separator: ", ")
     }
 }
 
@@ -98,36 +111,35 @@ private struct OfferAmount: View {
         VStack(alignment: .amountStart, spacing: theme.spacing.hairline) {
             HStack(spacing: theme.spacing.inline) {
                 ManyakCreditMark(sizedLike: style)
-                Text(
-                    String(
-                        format: String(localized: "credit_purchase_base", bundle: .module),
-                        amount(product.baseCredits)
-                    )
-                )
-                .monospacedDigit()
-                .manyakTextStyle(style)
-                .foregroundStyle(theme.colors.text)
-                .alignmentGuide(.amountStart) { $0[.leading] }
+                Text(Self.base(product.baseCredits))
+                    .monospacedDigit()
+                    .manyakTextStyle(style)
+                    .foregroundStyle(theme.colors.text)
+                    .alignmentGuide(.amountStart) { $0[.leading] }
             }
             if product.bonusCredits > 0 {
-                Text(
-                    String(
-                        format: String(localized: "credit_purchase_bonus", bundle: .module),
-                        amount(product.bonusCredits)
-                    )
-                )
-                .monospacedDigit()
-                .manyakTextStyle(theme.typography.bodyMediumStrong)
-                .foregroundStyle(theme.colors.textBrand)
-                .alignmentGuide(.amountStart) { $0[.leading] }
+                Text(Self.bonus(product.bonusCredits))
+                    .monospacedDigit()
+                    .manyakTextStyle(theme.typography.bodyMediumStrong)
+                    .foregroundStyle(theme.colors.textBrand)
+                    .alignmentGuide(.amountStart) { $0[.leading] }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .combine)
     }
 
-    private func amount(_ value: Int) -> String {
-        ManyakCreditAmount.formatted(value)
+    static func base(_ credits: Int) -> String {
+        String(
+            format: String(localized: "credit_purchase_base", bundle: .module),
+            ManyakCreditAmount.formatted(credits)
+        )
+    }
+
+    static func bonus(_ credits: Int) -> String {
+        String(
+            format: String(localized: "credit_purchase_bonus", bundle: .module),
+            ManyakCreditAmount.formatted(credits)
+        )
     }
 }
 
@@ -224,15 +236,24 @@ extension PurchaseNotice {
     /// 결제 한 건의 결과 토스트 문구입니다.
     public var message: String {
         switch self {
-        case .credited(let totalCredits):
+        case .credited(let totalCredits?):
             String(
                 format: String(localized: "credit_purchase_credited", bundle: .module),
                 ManyakCreditAmount.formatted(totalCredits)
             )
+        case .credited(nil): String(localized: "credit_purchase_credited_unknown_amount", bundle: .module)
         case .pending: String(localized: "credit_purchase_pending", bundle: .module)
         case .rejected: String(localized: "credit_purchase_rejected", bundle: .module)
         case .unconfirmed: String(localized: "credit_purchase_unconfirmed", bundle: .module)
         case .failed: String(localized: "credit_purchase_start_failed", bundle: .module)
+        }
+    }
+
+    /// 두 문장이거나 다음에 할 일이 담긴 안내는 길게 띄웁니다. 구매 탭에서 이 상태를 알리는 곳이 토스트뿐입니다.
+    public var toastLength: ManyakToastLength {
+        switch self {
+        case .pending, .unconfirmed: .long
+        case .credited, .rejected, .failed: .short
         }
     }
 }

@@ -144,6 +144,17 @@
         }
       }
     },
+    "credit_purchase_credited_unknown_amount": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "구매한 이프가 충전됐어요"
+          }
+        }
+      }
+    },
     "credit_purchase_crediting_body": {
       "extractionState": "manual",
       "localizations": {

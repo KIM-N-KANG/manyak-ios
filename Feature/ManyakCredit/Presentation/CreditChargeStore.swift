@@ -320,10 +320,10 @@ public final class CreditChargeStore: MviStore<
 
     /// 결제 시트를 띄우고, 결제를 마치면 서버 적립까지 기다립니다. 결제를 마친 것만으로 적립 완료를 안내하지 않습니다.
     ///
-    /// 적립 요청은 앱 수명 작업이라 이 화면을 떠나도 끝까지 보냅니다. 그때 안내는 이 화면과 함께 사라집니다.
+    /// 적립 요청은 앱 수명 작업이라 이 화면을 떠나도 끝까지 보냅니다. 그때 적립 완료는 앱 전체 안내로 알립니다.
     private func purchase(_ productID: String) {
         guard !state.purchase.isBusy, case .loaded(let offers) = state.offers,
-            let offer = offers.first(where: { $0.id == productID })
+            offers.contains(where: { $0.id == productID })
         else { return }
         let purchases = purchases
         let started = launch(Work.purchase) { output throws(CancellationError) in
@@ -336,10 +336,8 @@ public final class CreditChargeStore: MviStore<
                 await output.emit(.purchase(.failed))
             case .purchased(let transaction):
                 await output.send(.purchaseProgressed(.crediting(productID: productID)))
-                switch await purchases.credit(transaction) {
-                case .credited: await output.emit(.purchase(.credited(totalCredits: offer.product.totalCredits)))
-                case .rejected: await output.emit(.purchase(.rejected))
-                case .unconfirmed, .otherMember: await output.emit(.purchase(.unconfirmed))
+                if let notice = await purchases.creditPurchase(transaction) {
+                    await output.emit(.purchase(notice))
                 }
             }
             await output.send(.purchaseProgressed(.idle))

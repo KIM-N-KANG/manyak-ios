@@ -96,8 +96,8 @@ public enum PurchaseProgress: Equatable, Sendable {
 
 /// 결제 한 건이 끝난 뒤의 일회성 안내입니다. 결제 취소는 안내하지 않습니다.
 public enum PurchaseNotice: Equatable, Sendable {
-    /// 적립 완료입니다. 수치는 상품의 적립 총량입니다.
-    case credited(totalCredits: Int)
+    /// 적립 완료입니다. 수치는 상품의 적립 총량이고, 상품 목록을 읽지 못해 모르면 `nil`입니다.
+    case credited(totalCredits: Int?)
     /// 승인 대기입니다.
     case pending
     /// 서버가 거래를 거절했습니다.

@@ -42,7 +42,7 @@ public final class StoreKitBilling: AppStoreBilling {
 
     public func unfinishedTransactions() async -> [AppStoreTransaction] {
         var transactions: [AppStoreTransaction] = []
-        for await verification in Transaction.unfinished {
+        for await verification in Transaction.unfinished where !Self.isRevoked(verification) {
             transactions.append(remember(verification))
         }
         return transactions
@@ -51,7 +51,7 @@ public final class StoreKitBilling: AppStoreBilling {
     public func transactionUpdates() -> AsyncStream<AppStoreTransaction> {
         AsyncStream { continuation in
             let task = Task {
-                for await verification in Transaction.updates {
+                for await verification in Transaction.updates where !Self.isRevoked(verification) {
                     continuation.yield(self.remember(verification))
                 }
                 continuation.finish()
@@ -68,6 +68,11 @@ public final class StoreKitBilling: AppStoreBilling {
         for await verification in Transaction.unfinished where verification.unsafePayloadValue.id == transaction.id {
             await verification.unsafePayloadValue.finish()
         }
+    }
+
+    /// 환불이나 철회된 거래는 서버가 400으로 거절하므로 적립 경로로 넘기지 않습니다. 종료하지 않고 그대로 둡니다.
+    private static func isRevoked(_ verification: VerificationResult<Transaction>) -> Bool {
+        verification.unsafePayloadValue.revocationDate != nil
     }
 
     private func remember(_ verification: VerificationResult<Transaction>) -> AppStoreTransaction {

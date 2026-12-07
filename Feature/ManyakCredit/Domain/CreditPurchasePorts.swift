@@ -20,7 +20,7 @@ public protocol CreditProductReader: Sendable {
     func products() async throws(CancellationError) -> DomainResult<[CreditProduct]>
 }
 
-/// App Store 구매 적립 요청입니다. 성공하면 응답 시점의 잔액입니다.
+/// App Store 구매 적립 요청입니다. 200이면 응답 본문과 관계없이 성공입니다.
 public protocol AppStorePurchaseCrediting: Sendable {
-    func creditAppStorePurchase(signedTransaction: String) async throws(CancellationError) -> DomainResult<Int>
+    func creditAppStorePurchase(signedTransaction: String) async throws(CancellationError) -> DomainResult<Void>
 }

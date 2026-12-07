@@ -30,7 +30,7 @@ struct CreditPurchasesTests {
         async let outcome = harness.purchases.credit(transaction)
         #expect(await waitUntil { harness.crediting.calls.waitingCount == 1 })
         #expect(harness.billing.finished.isEmpty)
-        harness.crediting.calls.resolve(.success(5_100))
+        harness.crediting.calls.resolve(.success(()))
         #expect(await outcome == .credited)
         #expect(harness.billing.finished == [1])
         #expect(harness.crediting.bodies == ["jws-1"])
@@ -69,7 +69,7 @@ struct CreditPurchasesTests {
         harness.clock.advance(by: .seconds(2))
         #expect(await waitUntil { harness.crediting.calls.waitingCount == 1 })
         #expect(harness.billing.finished.isEmpty)
-        harness.crediting.calls.resolve(.success(5_100))
+        harness.crediting.calls.resolve(.success(()))
         #expect(await outcome == .credited)
         #expect(harness.crediting.bodies == ["jws-7", "jws-7", "jws-7"])
         #expect(harness.billing.finished == [7])
@@ -96,7 +96,7 @@ struct CreditPurchasesTests {
         // 다음 복귀에서 같은 본문을 다시 보내고 이번에는 받습니다.
         async let resent: Void = harness.purchases.resendUnfinished()
         #expect(await waitUntil { harness.crediting.calls.waitingCount == 1 })
-        harness.crediting.calls.resolve(.success(5_100))
+        harness.crediting.calls.resolve(.success(()))
         await resent
         #expect(harness.billing.finished == [3])
         #expect(harness.crediting.bodies == Array(repeating: "jws-3", count: 4))
@@ -111,7 +111,7 @@ struct CreditPurchasesTests {
         harness.billing.unfinished = [mine, other, unknown]
         async let resent: Void = harness.purchases.resendUnfinished()
         #expect(await waitUntil { harness.crediting.calls.waitingCount == 1 })
-        harness.crediting.calls.resolve(.success(5_100))
+        harness.crediting.calls.resolve(.success(()))
         await resent
         #expect(harness.crediting.bodies == ["jws-1"])
         #expect(harness.billing.unfinished == [other, unknown])
@@ -137,26 +137,87 @@ struct CreditPurchasesTests {
         harness.member = first
         async let resent: Void = harness.purchases.resendUnfinished()
         #expect(await waitUntil { harness.crediting.calls.waitingCount == 1 })
-        harness.crediting.calls.resolve(.success(5_100))
+        harness.crediting.calls.resolve(.success(()))
         await resent
         #expect(harness.billing.finished == [1])
     }
 
-    @Test("구매 탭과 복귀 재전송이 같은 거래를 함께 보내도 요청은 하나다")
+    @Test("구매 탭과 복귀 재전송이 같은 거래를 함께 보내도 요청은 하나고, 안내는 구매 탭 하나다")
     func sameTransactionOnce() async throws {
         let harness = PurchaseHarness()
         let transaction = harness.transaction(5)
         harness.billing.unfinished = [transaction]
-        async let fromScreen = harness.purchases.credit(transaction)
+        async let fromScreen = harness.purchases.creditPurchase(transaction)
         #expect(await waitUntil { harness.crediting.calls.waitingCount == 1 })
         async let resent: Void = harness.purchases.resendUnfinished()
         try await Task.sleep(for: .milliseconds(50))
         #expect(harness.crediting.calls.callCount == 1)
-        harness.crediting.calls.resolve(.success(5_100))
-        #expect(await fromScreen == .credited)
+        harness.crediting.calls.resolve(.success(()))
+        #expect(await fromScreen == .credited(totalCredits: 5_000))
         await resent
         #expect(harness.crediting.calls.callCount == 1)
         #expect(harness.billing.finished == [5])
+        #expect(harness.announced.isEmpty)
+    }
+
+    @Test("구매 탭을 떠난 뒤 끝난 적립은 앱 전체 안내로 한 번 알린다")
+    func purchaseTabLeftBeforeCredited() async throws {
+        let harness = PurchaseHarness()
+        let screen = Task { await harness.purchases.creditPurchase(harness.transaction(4)) }
+        #expect(await waitUntil { harness.crediting.calls.waitingCount == 1 })
+        screen.cancel()
+        harness.crediting.calls.resolve(.success(()))
+        #expect(await screen.value == nil)
+        #expect(harness.billing.finished == [4])
+        #expect(harness.announced == [.credited(totalCredits: 5_000)])
+    }
+
+    @Test("이 실행에서 적립을 마친 거래는 미리 받아 둔 미종료 목록에 있어도 다시 보내거나 알리지 않는다")
+    func creditedTransactionIsNotResent() async throws {
+        let harness = PurchaseHarness()
+        let transaction = harness.transaction(6)
+        async let fromScreen = harness.purchases.creditPurchase(transaction)
+        #expect(await waitUntil { harness.crediting.calls.waitingCount == 1 })
+        harness.crediting.calls.resolve(.success(()))
+        #expect(await fromScreen == .credited(totalCredits: 5_000))
+
+        harness.billing.unfinished = [transaction]
+        await harness.purchases.resendUnfinished()
+        #expect(harness.crediting.calls.callCount == 1)
+        #expect(harness.announced.isEmpty)
+    }
+
+    @Test("상품 목록을 읽지 못하면 수량 없이 적립 완료를 알린다")
+    func creditedWithoutKnownAmount() async throws {
+        let harness = PurchaseHarness()
+        harness.products.immediateResult = .failure(.network)
+        harness.billing.unfinished = [harness.transaction(8)]
+        async let resent: Void = harness.purchases.resendUnfinished()
+        #expect(await waitUntil { harness.crediting.calls.waitingCount == 1 })
+        harness.crediting.calls.resolve(.success(()))
+        await resent
+        #expect(harness.announced == [.credited(totalCredits: nil)])
+    }
+
+    @Test("재전송을 기다리는 사이 회원이 바뀌면 보내지 않고, 원래 회원이 돌아오면 다시 보낸다")
+    func memberChangesDuringRetry() async throws {
+        let harness = PurchaseHarness()
+        let first = try #require(harness.member)
+        let transaction = harness.transaction(10)
+        async let outcome = harness.purchases.credit(transaction)
+        #expect(await waitUntil { harness.crediting.calls.waitingCount == 1 })
+        harness.crediting.calls.resolve(.failure(PurchaseHarness.badGateway))
+        #expect(await waitUntil { harness.clock.pendingSleepCount == 1 })
+        harness.member = UUID()
+        harness.clock.advance(by: .seconds(1))
+        #expect(await outcome == .otherMember)
+        #expect(harness.crediting.calls.callCount == 1)
+
+        harness.member = first
+        async let again = harness.purchases.credit(transaction)
+        #expect(await waitUntil { harness.crediting.calls.waitingCount == 1 })
+        harness.crediting.calls.resolve(.success(()))
+        #expect(await again == .credited)
     }
 
     @Test("승인 대기 뒤 거래 갱신으로 들어온 거래도 같은 경로로 적립하고 알린다")
@@ -167,7 +228,7 @@ struct CreditPurchasesTests {
         #expect(await waitUntil { harness.billing.isObservingUpdates })
         harness.billing.sendUpdate(harness.transaction(9, product: "p1"))
         #expect(await waitUntil { harness.crediting.calls.waitingCount == 1 })
-        harness.crediting.calls.resolve(.success(5_100))
+        harness.crediting.calls.resolve(.success(()))
         #expect(await waitUntil { harness.announced == [.credited(totalCredits: 2_000)] })
         #expect(harness.billing.finished == [9])
     }

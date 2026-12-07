@@ -117,7 +117,7 @@ struct StoreKitBillingTests {
             retryDelays: [],
             announce: { _ in }
         )
-        crediting.next = .success(5_000)
+        crediting.next = .success(())
         await restarted.resendUnfinished()
         #expect(await !billing.unfinishedTransactions().map(\.id).contains(transaction.id))
         // 미종료 거래에서 다시 읽은 서명 문자열은 서명 시각이 달라질 수 있어 같은 거래를 두 번 보냈는지만 봅니다.
@@ -128,13 +128,13 @@ struct StoreKitBillingTests {
 /// 정한 결과를 돌려주고 받은 본문을 남기는 적립 대역입니다.
 private final class ScriptedCrediting: AppStorePurchaseCrediting {
     private struct Record {
-        var next: DomainResult<Int> = .success(0)
+        var next: DomainResult<Void> = .success(())
         var bodies: [String] = []
     }
 
     private let record = Mutex(Record())
 
-    var next: DomainResult<Int> {
+    var next: DomainResult<Void> {
         get { record.withLock { $0.next } }
         set { record.withLock { $0.next = newValue } }
     }
@@ -143,7 +143,7 @@ private final class ScriptedCrediting: AppStorePurchaseCrediting {
         record.withLock { $0.bodies }
     }
 
-    func creditAppStorePurchase(signedTransaction: String) async throws(CancellationError) -> DomainResult<Int> {
+    func creditAppStorePurchase(signedTransaction: String) async throws(CancellationError) -> DomainResult<Void> {
         record.withLock { record in
             record.bodies.append(signedTransaction)
             return record.next

@@ -202,7 +202,7 @@
             let products = PreviewProducts(delay: self == .purchaseLoading ? .seconds(600) : .milliseconds(300))
             let crediting = PreviewCrediting(
                 result: self == .purchaseRejected
-                    ? .failure(.server(status: 400, code: "BAD_REQUEST", requestId: nil)) : .success(8_230),
+                    ? .failure(.server(status: 400, code: "BAD_REQUEST", requestId: nil)) : .success(()),
                 delay: self == .purchaseCrediting ? .seconds(600) : .milliseconds(500)
             )
             return CreditPurchases(
@@ -290,10 +290,10 @@
     }
 
     private struct PreviewCrediting: AppStorePurchaseCrediting {
-        let result: DomainResult<Int>
+        let result: DomainResult<Void>
         let delay: Duration
 
-        func creditAppStorePurchase(signedTransaction: String) async throws(CancellationError) -> DomainResult<Int> {
+        func creditAppStorePurchase(signedTransaction: String) async throws(CancellationError) -> DomainResult<Void> {
             try? await Task.sleep(for: delay)
             return result
         }

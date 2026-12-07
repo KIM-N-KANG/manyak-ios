@@ -49,7 +49,7 @@ public struct CreditChargeScreen<InviteEntry: View>: View {
                 switch effect {
                 case .attendance(let outcome): toast?.show(outcome.message, length: .short)
                 case .refreshFailed: toast?.show(CreditText.refreshFailed, length: .short)
-                case .purchase(let notice): toast?.show(notice.message, length: .short)
+                case .purchase(let notice): toast?.show(notice.message, length: notice.toastLength)
                 }
             }
         }

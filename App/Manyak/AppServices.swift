@@ -471,7 +471,7 @@ final class AppServices {
             // 결제의 appAccountToken이자 재전송할 거래를 고르는 기준인 회원 공개 식별자입니다.
             accountToken: { [memberProfiles] in memberProfiles.profile.flatMap { UUID(uuidString: $0.id) } },
             clock: clock,
-            announce: { [toast] in toast.show($0.message, length: .short) }
+            announce: { [toast] in toast.show($0.message, length: $0.toastLength) }
         )
     }
 
