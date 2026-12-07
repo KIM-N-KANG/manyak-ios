@@ -4,7 +4,6 @@ import ManyakCommon
 import ManyakDesignSystem
 import ManyakNavigation
 import SwiftUI
-import UIKit
 
 /// 로그인 그래프의 루트 화면입니다. 로그인 뒤의 이동은 루트가 세션과 동의 상태로 정합니다.
 ///
@@ -197,9 +196,8 @@ private struct ProviderButtons: View {
     let isLocked: Bool
     let onSignIn: (AuthProvider) -> Void
 
-    /// 카카오, Apple, Google 순서입니다. Apple은 다른 버튼보다 작거나 스크롤 아래에 있으면 안 되어 큰 글자에서 먼저 밀려나는
-    /// 맨 아래를 피합니다.
-    private static let order: [AuthProvider] = [.kakao, .apple, .google]
+    /// 마이 연동 칩은 서버 연동 목록 순서(`AuthProvider.allCases`)를 따르므로 이 순서와 다릅니다.
+    private static let order: [AuthProvider] = [.kakao, .google, .apple]
 
     var body: some View {
         VStack(spacing: theme.spacing.compact) {
@@ -285,72 +283,19 @@ private struct ProviderButton: View {
 
 private let lockedOpacity: Double = 0.75
 
-/// Apple 지침은 직접 그린 버튼의 문구 크기를 버튼 높이의 43%로 두게 해 시스템 버튼과 같은 비율을 지킵니다.
-private let appleTitleToHeight: CGFloat = 0.43
-/// Apple 지침의 문구와 버튼 오른쪽 끝 사이 최소 여백(버튼 폭의 8%)입니다.
-private let appleMinimumTitleMargin: CGFloat = 0.08
-
-/// 제공자 버튼의 내용과 크기입니다. 큰 글자에서 버튼이 함께 커집니다.
-///
-/// 세 버튼의 높이는 같은 글자 역할로 그린 카카오 내용이 정합니다. Apple은 그 자리를 보이지 않게 깔아 높이를 얻고,
-/// 문구만 그 높이에 비례하는 크기로 위에 그립니다. 그래서 큰 글자에서도 Apple 버튼이 다른 버튼보다 작아지지 않습니다.
+/// 제공자 버튼의 내용과 크기입니다. 세 버튼이 같은 글자 역할을 읽어 큰 글자에서도 같은 크기로 함께 커집니다.
 private struct ProviderButtonLabel: View {
     @Environment(\.manyakTheme) private var theme
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let provider: AuthProvider
 
     var body: some View {
-        if provider == .apple {
-            content(logo: AuthProvider.kakao.buttonLogo) {
-                Text(AuthProvider.kakao.buttonLabel).manyakTextStyle(theme.typography.labelLarge)
-            }
-            .hidden()
-            .overlay {
-                GeometryReader { proxy in
-                    let style = theme.typography.labelLarge
-                    let size = appleTitleSize(in: proxy.size)
-                    content(logo: provider.buttonLogo) {
-                        // 위에서 내려온 행간이 남지 않게 같은 글자 역할의 행간 비율을 함께 겁니다.
-                        Text(provider.buttonLabel)
-                            .font(.custom(style.face.rawValue, fixedSize: size))
-                            .lineHeight(.exact(points: size * style.lineHeight / style.size))
-                            .lineLimit(1)
-                    }
-                    .frame(width: proxy.size.width, height: proxy.size.height)
-                }
-            }
-        } else {
-            content(logo: provider.buttonLogo) {
-                Text(provider.buttonLabel).manyakTextStyle(theme.typography.labelLarge)
-            }
-        }
-    }
-
-    /// 글꼴과 굵기는 다른 버튼의 글자 역할을 따르고 크기만 버튼 높이에 비례합니다.
-    /// 접근성 큰 글자에서 비례한 크기가 한 줄 폭을 넘으면 폭에 맞게 줄입니다.
-    private func appleTitleSize(in size: CGSize) -> CGFloat {
-        let proportional = size.height * appleTitleToHeight
-        let reference: CGFloat = 100
-        let font =
-            UIFont(name: theme.typography.labelLarge.face.rawValue, size: reference)
-            ?? .systemFont(ofSize: reference, weight: .medium)
-        let width = (provider.buttonLabel as NSString).size(withAttributes: [.font: font]).width
-        let logo = theme.typography.labelLarge.scaled(theme.sizes.icon, for: dynamicTypeSize)
-        // 가운데 맞춤이라 좌우에 같은 여백을 두어 문구와 오른쪽 끝 사이가 지침의 최소 여백 이상이 되게 합니다.
-        let margin = max(theme.spacing.component, size.width * appleMinimumTitleMargin)
-        let available = size.width - margin * 2 - logo - theme.spacing.compact
-        guard width > 0, available > 0 else { return proportional }
-        return min(proportional, (available / width * reference).rounded(.down))
-    }
-
-    private func content(logo: ManyakIcon, @ViewBuilder title: () -> some View) -> some View {
         HStack(spacing: theme.spacing.compact) {
-            Image(logo)
+            Image(provider.buttonLogo)
                 .resizable()
                 .scaledToFit()
                 .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.labelLarge)
-            title()
+            Text(provider.buttonLabel).manyakTextStyle(theme.typography.labelLarge)
         }
         .padding(.vertical, theme.spacing.compact)
         .padding(.horizontal, theme.spacing.component)
