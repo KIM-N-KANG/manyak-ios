@@ -178,9 +178,7 @@ public final class CreditChargeStore: MviStore<
             }
         case .selectTab(let tab):
             guard tab != state.selectedTab else { return }
-            if let event = AnalyticsEvent.creditChargeTabSelected(tab) {
-                analytics.track(event)
-            }
+            analytics.track(.creditChargeTabSelected(tab))
             dispatch(.tabSelected(tab))
         case .pullToRefresh(let tab):
             pullToRefresh(tab)
