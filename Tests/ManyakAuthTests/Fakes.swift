@@ -6,6 +6,14 @@ import Synchronization
 
 @testable import ManyakAuth
 
+/// 테스트마다 비어 있는 suite에 둔 Apple 세션 표시입니다.
+func makeAppleSignInRecord() -> AppleSignInRecord {
+    let name = "test.apple.\(UUID().uuidString)"
+    guard let defaults = UserDefaults(suiteName: name) else { preconditionFailure("suite를 열지 못했습니다.") }
+    defaults.removePersistentDomain(forName: name)
+    return AppleSignInRecord(defaults: defaults)
+}
+
 /// 메모리에 항목 하나를 두는 토큰 저장 대역입니다. 읽기와 쓰기 결과를 바꿀 수 있습니다.
 final class FakeTokenStorage: TokenStorage {
     private struct Box {

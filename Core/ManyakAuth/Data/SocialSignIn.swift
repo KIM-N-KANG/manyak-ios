@@ -5,7 +5,7 @@ import Synchronization
 
 /// 제공자 로그인과 소셜 서버 인증입니다. 앱 조립 객체가 하나만 만들어 로그인 화면에 넘깁니다.
 ///
-/// 제공자 SDK의 신원 인증과 서버 로그인을 나누고 서버에는 ID 토큰만 보냅니다. 서버 요청은 `SessionGate`의 인증 작업이라
+/// 제공자 SDK의 신원 인증과 서버 로그인을 나누고 서버에는 신원 증명만 보냅니다. 서버 요청은 `SessionGate`의 인증 작업이라
 /// 종료가 시작되면 취소되고 늦은 결과는 반영하지 않습니다. 실패를 자동으로 다시 보내지 않습니다.
 public final class SocialSignIn: Sendable {
     private let gate: SessionGate
@@ -16,12 +16,13 @@ public final class SocialSignIn: Sendable {
     private let isSigningIn = Mutex(false)
 
     /// 서버 인증은 무인증 `client`로 보냅니다. 토큰은 `tokens`가 저장하고 회원을 공개합니다.
-    /// 새 계정의 토큰을 저장하면 `signupOnboarding`을 모두 부릅니다.
+    /// 새 계정의 토큰을 저장하면 `signupOnboarding`을 모두 부릅니다. 토큰을 저장하기 전에 Apple 로그인 여부를 `appleSignIns`에 남깁니다.
     public init(
         gate: SessionGate,
         tokens: SessionTokenProvider,
         client: HTTPClient,
         identity: any ProviderIdentity,
+        appleSignIns: AppleSignInRecord,
         signupOnboarding: [any SignupOnboardingWriter] = []
     ) {
         let pending = PendingSignupStore()
@@ -33,6 +34,7 @@ public final class SocialSignIn: Sendable {
             tokens: tokens,
             client: client,
             pending: pending,
+            appleSignIns: appleSignIns,
             signupOnboarding: signupOnboarding
         )
     }
@@ -48,7 +50,7 @@ public final class SocialSignIn: Sendable {
         pending.updates()
     }
 
-    /// `provider`의 SDK에서 ID 토큰을 받아 서버에 로그인합니다. 사용자가 제공자 화면을 닫으면 `providerCancelled`입니다.
+    /// `provider`의 SDK에서 신원 증명을 받아 서버에 로그인합니다. 사용자가 제공자 화면을 닫으면 `providerCancelled`입니다.
     /// 종료 정리 중이거나 그 사이 세션이 바뀌었으면 결과를 반영하지 않고 `unauthorized`입니다.
     /// 이미 진행 중인 로그인이 있으면 시작하지 않고 안내 없는 `providerCancelled`입니다.
     public func signIn(with provider: AuthProvider) async throws(CancellationError) -> DomainResult<SignInOutcome> {
@@ -61,14 +63,14 @@ public final class SocialSignIn: Sendable {
         // 공유 기기에서 끝내지 않은 가입이 다음 로그인에 섞이지 않게 먼저 버립니다.
         pending.clear()
         guard let work = await gate.begin() else { return .failure(.unauthorized) }
-        let idToken: String
-        switch await identity.idToken(for: provider) {
-        case .success(let token): idToken = token
+        let credential: ProviderCredential
+        switch await identity.credential(for: provider) {
+        case .success(let value): credential = value
         case .failure(let error): return .failure(error)
         }
         if Task.isCancelled { throw CancellationError() }
         let server = server
-        guard let task = await gate.start(work, { await server.signIn(provider, idToken: idToken, for: work) }) else {
+        guard let task = await gate.start(work, { await server.signIn(provider, credential, for: work) }) else {
             return .failure(.unauthorized)
         }
         let result = await task.value
@@ -84,14 +86,17 @@ public final class SocialSignIn: Sendable {
     public func completeSignup(
         consenting consents: [RequiredConsent]
     ) async throws(CancellationError) -> DomainResult<Void> {
-        guard let code = pending.consentToken else { return .failure(.unauthorized) }
+        guard let submission = pending.submission else { return .failure(.unauthorized) }
+        let (code, appleUserID) = (submission.code, submission.appleUserID)
         guard let work = await gate.begin() else {
             // 종료 정리가 시작됐으면 시트가 제출 중으로 멈추지 않게 대기를 버립니다.
             pending.clear(ifCode: code)
             return .failure(.unauthorized)
         }
         let server = server
-        let task = await gate.start(work) { await server.complete(code: code, consents: consents, for: work) }
+        let task = await gate.start(work) {
+            await server.complete(code: code, appleUserID: appleUserID, consents: consents, for: work)
+        }
         guard let task else {
             pending.clear(ifCode: code)
             return .failure(.unauthorized)
@@ -113,13 +118,18 @@ private struct SocialServer: Sendable {
     let tokens: SessionTokenProvider
     let client: HTTPClient
     let pending: PendingSignupStore
+    let appleSignIns: AppleSignInRecord
     let signupOnboarding: [any SignupOnboardingWriter]
 
-    func signIn(_ provider: AuthProvider, idToken: String, for work: SessionWork) async -> DomainResult<SignInOutcome> {
+    func signIn(
+        _ provider: AuthProvider,
+        _ credential: ProviderCredential,
+        for work: SessionWork
+    ) async -> DomainResult<SignInOutcome> {
         let response: DomainResult<SocialAuthResponse>
         do {
             response = try await client.send(
-                HTTPRequest(.post, "auth/social/\(provider.rawValue)", body: SocialAuthBody(idToken: idToken)),
+                HTTPRequest(.post, "auth/social/\(provider.rawValue)", body: SocialAuthBody(credential)),
                 decoding: SocialAuthResponse.self
             )
         } catch {
@@ -131,13 +141,13 @@ private struct SocialServer: Sendable {
             switch body.status {
             case "COMPLETED":
                 guard let issued = body.token else { return .failure(.serialization) }
-                return await adopt(issued, for: work)
+                return await adopt(issued, appleUserID: credential.appleUserID, for: work)
             case "CONSENT_REQUIRED":
                 guard let code = body.consentToken, !code.isEmpty, let required = body.consents?.required,
                     !required.isEmpty
                 else { return .failure(.serialization) }
                 let signup = PendingSignup(required: required, isExistingMember: body.isNewUser == false)
-                return await awaitConsent(code: code, signup: signup, for: work)
+                return await awaitConsent(code: code, appleUserID: credential.appleUserID, signup: signup, for: work)
             default:
                 return .failure(.serialization)
             }
@@ -146,7 +156,12 @@ private struct SocialServer: Sendable {
         }
     }
 
-    func complete(code: String, consents: [RequiredConsent], for work: SessionWork) async -> DomainResult<Void> {
+    func complete(
+        code: String,
+        appleUserID: String?,
+        consents: [RequiredConsent],
+        for work: SessionWork
+    ) async -> DomainResult<Void> {
         let response: DomainResult<IssuedTokens>
         do {
             response = try await client.send(
@@ -165,7 +180,7 @@ private struct SocialServer: Sendable {
         }
         switch response {
         case .success(let issued):
-            let result = await adopt(issued, for: work)
+            let result = await adopt(issued, appleUserID: appleUserID, for: work)
             // 서버가 코드를 소비했으므로 저장에 실패했어도 같은 코드로 다시 보낼 수 없습니다.
             // 회원을 공개한 뒤에 지워야 루트가 대기 해제를 가입 취소로 보고 로그인 화면을 먼저 열지 않습니다.
             pending.clear(ifCode: code)
@@ -195,7 +210,14 @@ private struct SocialServer: Sendable {
         }
     }
 
-    private func adopt(_ issued: IssuedTokens, for work: SessionWork) async -> DomainResult<SignInOutcome> {
+    /// 회원을 공개하기 전에 Apple 로그인 여부를 남겨야 회원 공개를 보고 시작하는 인증 철회 확인이 이 세션을 놓치지 않습니다.
+    /// 저장하지 못해 세션이 끝나면 종료 정리가 회원 suite와 함께 지웁니다.
+    private func adopt(
+        _ issued: IssuedTokens,
+        appleUserID: String?,
+        for work: SessionWork
+    ) async -> DomainResult<SignInOutcome> {
+        appleSignIns.record(appleUserID: appleUserID)
         switch await tokens.adopt(issued, for: work) {
         case .stored:
             if issued.isNewUser {
@@ -216,12 +238,13 @@ private struct SocialServer: Sendable {
     /// 토큰 없이 대기를 공개합니다. 공개와 세대 확인을 같은 격리 안에서 해야 종료 뒤에 대기가 남지 않습니다.
     private func awaitConsent(
         code: String,
+        appleUserID: String?,
         signup: PendingSignup,
         for work: SessionWork
     ) async -> DomainResult<SignInOutcome> {
         let pending = pending
         let published = await gate.commitIsolated(work) { gate in
-            pending.publish(code: code, signup: signup)
+            pending.publish(code: code, appleUserID: appleUserID, signup: signup)
             // 직전 세션의 종료 안내가 새 시트 뒤에 남지 않게 지웁니다.
             if case .guest(.some) = gate.state {
                 gate.publish(.guest(notice: nil))
@@ -236,8 +259,15 @@ private struct SocialServer: Sendable {
 final class PendingSignupStore: Sendable {
     private typealias Observer = AsyncStream<PendingSignup?>.Continuation
 
+    /// 대기 코드와 공개 항목, Apple로 로그인한 대기이면 그 Apple 사용자 식별자입니다.
+    struct Submission: Sendable {
+        let code: String
+        let appleUserID: String?
+        let signup: PendingSignup
+    }
+
     private struct Box {
-        var value: (code: String, signup: PendingSignup)?
+        var value: Submission?
         var observers: [UInt64: Observer] = [:]
         var lastID: UInt64 = 0
     }
@@ -254,9 +284,9 @@ final class PendingSignupStore: Sendable {
         box.withLock { $0.value?.signup }
     }
 
-    /// 가입 완료 요청의 `X-Manyak-Consent-Token` 값입니다.
-    var consentToken: String? {
-        box.withLock { $0.value?.code }
+    /// 가입 완료 요청에 쓰는 값입니다. `code`는 `X-Manyak-Consent-Token`입니다.
+    var submission: Submission? {
+        box.withLock { $0.value }
     }
 
     /// 공개 항목만 내보냅니다. 화면은 마지막 값만 쓰므로 밀린 값은 버립니다.
@@ -278,9 +308,9 @@ final class PendingSignupStore: Sendable {
         return stream
     }
 
-    func publish(code: String, signup: PendingSignup) {
+    func publish(code: String, appleUserID: String?, signup: PendingSignup) {
         box.withLock { box in
-            box.value = (code, signup)
+            box.value = Submission(code: code, appleUserID: appleUserID, signup: signup)
             Self.notify(box)
         }
     }
@@ -312,8 +342,17 @@ final class PendingSignupStore: Sendable {
     }
 }
 
+/// Google과 Kakao는 `idToken`만 보냅니다. 값이 없는 필드는 본문에서 빠집니다.
 private struct SocialAuthBody: Encodable, Sendable {
     let idToken: String
+    let nonce: String?
+    let authorizationCode: String?
+
+    init(_ credential: ProviderCredential) {
+        idToken = credential.idToken
+        nonce = credential.nonce
+        authorizationCode = credential.authorizationCode
+    }
 }
 
 /// 동의한 항목의 버전입니다. 빠진 항목은 보내지 않습니다. 광고 동의 답은 싣지 않습니다.

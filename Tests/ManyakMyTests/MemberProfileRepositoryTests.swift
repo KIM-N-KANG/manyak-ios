@@ -19,15 +19,15 @@ struct MemberProfileRepositoryTests {
         MemberProfileRepository(client: makeAuthorizedClient(stub), gate: gate, suites: suites, clock: clock)
     }
 
-    @Test("세션 조회로 프로필, 잔액, 출석 여부와 연동 목록을 받고 모르는 제공자는 뺀다")
+    @Test("세션 조회로 프로필, 잔액, 출석 여부와 연동 목록을 Google, 카카오, Apple 순으로 받고 모르는 제공자는 뺀다")
     func refreshDecodesProfile() async throws {
-        let stub = HTTPStub { _ in .json(meBody(linked: ["kakao", "APPLE", "Google"])) }
+        let stub = HTTPStub { _ in .json(meBody(linked: ["NAVER", "apple", "kakao", "Google"])) }
         let repository = makeRepository(stub)
 
         let profile = try await repository.refresh().get()
 
         #expect(profile.nickname == "이야기꾼")
-        #expect(profile.linkedProviders == [.google, .kakao])
+        #expect(profile.linkedProviders == [.google, .kakao, .apple])
         #expect(profile.profileThumbnail == Data([0, 1, 2]))
         #expect(repository.memberCredit == MemberCredit(balance: 1_200, attendedToday: false))
         #expect(stub.requests.first?.url?.absoluteString == "https://dev-api.manyak.app/api/v1/auth/me")

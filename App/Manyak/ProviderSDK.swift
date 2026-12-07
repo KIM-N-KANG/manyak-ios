@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Foundation
 import GoogleSignIn
 import KakaoSDKAuth
@@ -8,16 +9,18 @@ import ManyakCommon
 import Synchronization
 import UIKit
 
-/// Google Sign-In과 Kakao SDK를 감쌉니다. SDK 타입은 이 파일 밖으로 내보내지 않습니다.
+/// Google Sign-In, Kakao SDK와 Sign in with Apple을 감쌉니다. SDK와 AuthenticationServices 타입은 이 파일 밖으로 내보내지 않습니다.
 ///
 /// 앱 조립 객체가 앱 시작 때 첫 화면과 URL 처리보다 먼저 하나만 만듭니다. 만들 때 키가 있는 SDK만 초기화합니다.
-/// 제공자가 준 이메일, 이름과 사진은 읽지 않고 ID 토큰만 꺼냅니다.
+/// 제공자가 준 이메일, 이름과 사진은 읽지 않고 신원 증명만 꺼냅니다.
 @MainActor
 final class ProviderSDK: ProviderIdentity, ProviderLocalState {
     private let configuration: ProviderConfiguration
     private let presentingViewController: @MainActor () -> UIViewController?
     /// 카카오톡 로그인 중 복귀 URL을 받았는지입니다. 받지 않고 앱으로 돌아오면 로그인을 취소로 끝냅니다.
     private var hasKakaoTalkReturnURL = false
+    /// 진행 중인 Apple 로그인입니다. 인증 컨트롤러는 위임 객체를 약하게 잡으므로 끝날 때까지 여기서 잡아 둡니다.
+    private var appleAuthorization: AppleAuthorization?
 
     /// 앱이 다시 활성화된 뒤 복귀 URL을 기다리는 시간입니다. URL과 활성화 알림의 순서가 정해져 있지 않습니다.
     static let kakaoTalkReturnGrace: Duration = .seconds(1)
@@ -58,6 +61,7 @@ final class ProviderSDK: ProviderIdentity, ProviderLocalState {
 
     /// 두 SDK가 이 기기에 남긴 로그인 상태를 지웁니다. 로그인 직후에도 지우므로 대개 지울 것이 없지만 종료마다 둘 다 실행합니다.
     /// 카카오는 원격 로그아웃 없이 로컬 토큰만 지웁니다. 서버에 보낸 것은 ID 토큰뿐이라 카카오 세션을 이어 쓰지 않습니다.
+    /// Apple 로그인은 이 기기에 남기는 로그인 상태가 없습니다.
     func clearLocalState() -> Bool {
         GIDSignIn.sharedInstance.signOut()
         TokenManager.manager.deleteToken()
@@ -65,14 +69,31 @@ final class ProviderSDK: ProviderIdentity, ProviderLocalState {
         return GIDSignIn.sharedInstance.currentUser == nil && TokenManager.manager.getToken() == nil
     }
 
-    func idToken(for provider: AuthProvider) async -> DomainResult<String> {
+    func credential(for provider: AuthProvider) async -> DomainResult<ProviderCredential> {
         #if DEBUG
-            if let debugIdToken { return .success(debugIdToken) }
+            if let debugIdToken { return .success(.idToken(debugIdToken)) }
         #endif
         return switch provider {
-        case .google: await googleIdToken()
-        case .kakao: await kakaoIdToken()
+        case .google: await googleIdToken().map(ProviderCredential.idToken)
+        case .kakao: await kakaoIdToken().map(ProviderCredential.idToken)
+        case .apple: await appleCredential()
         }
+    }
+
+    /// 요청마다 새 nonce를 만들어 해시를 Apple 요청에 넣습니다. 이메일만 요청하고 이름은 요청하지 않습니다.
+    /// 이메일은 서버가 identityToken에서 읽으므로 여기서 읽지 않습니다.
+    private func appleCredential() async -> DomainResult<ProviderCredential> {
+        guard let window = presentingViewController()?.view.window else {
+            return .failure(.providerFailed(provider: .apple, diagnostic: "no-presenter"))
+        }
+        let nonce = AppleNonce.random()
+        let request = ASAuthorizationAppleIDProvider().createRequest()
+        request.requestedScopes = [.email]
+        request.nonce = nonce.hashed
+        let authorization = AppleAuthorization(window: window, nonce: nonce)
+        appleAuthorization = authorization
+        defer { appleAuthorization = nil }
+        return await authorization.perform(request)
     }
 
     private func googleIdToken() async -> DomainResult<String> {
@@ -177,6 +198,95 @@ private final class ResumeOnce: Sendable {
         continuation.withLock { pending in
             pending?.resume(returning: result)
             pending = nil
+        }
+    }
+}
+
+/// Apple 로그인 화면 한 번의 위임 객체입니다. 결과를 SDK 타입 없는 증명으로 바꿔 한 번만 넘깁니다.
+@MainActor
+private final class AppleAuthorization: NSObject, ASAuthorizationControllerDelegate,
+    ASAuthorizationControllerPresentationContextProviding
+{
+    private let window: UIWindow
+    private let nonce: AppleNonce
+    private var continuation: CheckedContinuation<DomainResult<ProviderCredential>, Never>?
+
+    init(window: UIWindow, nonce: AppleNonce) {
+        self.window = window
+        self.nonce = nonce
+    }
+
+    func perform(_ request: ASAuthorizationAppleIDRequest) async -> DomainResult<ProviderCredential> {
+        await withCheckedContinuation { continuation in
+            self.continuation = continuation
+            let controller = ASAuthorizationController(authorizationRequests: [request])
+            controller.delegate = self
+            controller.presentationContextProvider = self
+            controller.performRequests()
+        }
+    }
+
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        window
+    }
+
+    /// 이름과 이메일은 읽지 않습니다.
+    func authorizationController(
+        controller: ASAuthorizationController,
+        didCompleteWithAuthorization authorization: ASAuthorization
+    ) {
+        let credential = authorization.credential as? ASAuthorizationAppleIDCredential
+        finish(
+            ProviderSDKResult.apple(
+                identityToken: credential?.identityToken,
+                authorizationCode: credential?.authorizationCode,
+                userID: credential?.user,
+                nonce: nonce,
+                error: nil
+            )
+        )
+    }
+
+    /// 취소는 AuthenticationServices의 오류 코드로 가려 넘깁니다.
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: any Error) {
+        let isCancelled = (error as? ASAuthorizationError)?.code == .canceled
+        finish(
+            ProviderSDKResult.apple(
+                identityToken: nil,
+                authorizationCode: nil,
+                userID: nil,
+                nonce: nonce,
+                error: isCancelled ? AppleSignInCancelled() : error
+            )
+        )
+    }
+
+    private func finish(_ result: DomainResult<ProviderCredential>) {
+        continuation?.resume(returning: result)
+        continuation = nil
+    }
+}
+
+/// Apple 로그인 인증 상태를 AuthenticationServices로 묻습니다.
+struct SystemAppleCredentialStates: AppleCredentialStates {
+    func isRevoked(userID: String) async -> Bool {
+        await withCheckedContinuation { continuation in
+            ASAuthorizationAppleIDProvider().getCredentialState(forUserID: userID) { state, _ in
+                continuation.resume(returning: state == .revoked)
+            }
+        }
+    }
+
+    func revocations() -> AsyncStream<Void> {
+        AsyncStream { continuation in
+            let task = Task {
+                let name = ASAuthorizationAppleIDProvider.credentialRevokedNotification
+                for await _ in NotificationCenter.default.notifications(named: name).map({ _ in () }) {
+                    continuation.yield()
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
         }
     }
 }

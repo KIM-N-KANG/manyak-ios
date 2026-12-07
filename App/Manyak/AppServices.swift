@@ -29,6 +29,8 @@ final class AppServices {
     let toast = ManyakToastCenter()
     let gate: SessionGate
     let signIn: SocialSignIn
+    /// Apple로 로그인한 세션의 인증 철회를 확인합니다.
+    let appleCredentials: AppleCredentialWatch
     let consents: MemberConsentRepository
     let consentStore: ConsentStore
     let creditPolicy: CreditPolicyRepository
@@ -156,14 +158,17 @@ final class AppServices {
         let inviteOnboarding = InviteOnboardingRepository(suites: suites)
         let storyOnboarding = StoryOnboardingRepository(suites: suites)
         (self.inviteOnboarding, self.storyOnboarding) = (inviteOnboarding, storyOnboarding)
+        let appleSignIns = AppleSignInRecord(defaults: suites.member)
         // 신규 가입 안내를 가진 기능은 `signupOnboarding`에 기록 구현을 넣습니다.
         signIn = SocialSignIn(
             gate: gate,
             tokens: tokens,
             client: client,
             identity: providers,
+            appleSignIns: appleSignIns,
             signupOnboarding: [inviteOnboarding, storyOnboarding]
         )
+        appleCredentials = AppleCredentialWatch(gate: gate, record: appleSignIns, states: SystemAppleCredentialStates())
         consents = MemberConsentRepository(client: authorizedClient, gate: gate)
         creditPolicy = CreditPolicyRepository(client: client)
         trials = TrialsRepository(client: authorizedClient, gate: gate)
@@ -417,6 +422,7 @@ final class AppServices {
     /// 회원이면 떠나 있는 동안 끊긴 완성 요청의 결과를 확인합니다.
     func appBecameActive() {
         pushRegistrar.retry()
+        Task { [appleCredentials] in await appleCredentials.check() }
         refreshCompletionRequests()
         // 시작 판정 전(pending)에는 복원 중인 회원의 토큰일 수 있어 판정된 게스트일 때만 지웁니다.
         if case .guest = sessionState {
@@ -475,6 +481,7 @@ final class AppServices {
         await termination.start(whenProtectedDataAvailable: { await ProtectedData.available() })
         await withDiscardingTaskGroup { group in
             group.addTask { await self.termination.observeTerminationRequests() }
+            group.addTask { [appleCredentials] in await appleCredentials.run() }
             group.addTask { await self.observeSession() }
             group.addTask { await self.pushRegistrar.observeTokenUpdates() }
             group.addTask { await self.observeMemberId() }
