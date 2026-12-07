@@ -43,6 +43,7 @@ struct RouteScreen: View {
                     policy: services.creditPolicy,
                     attendance: CreditAPI(client: services.authorizedClient),
                     transactions: CreditAPI(client: services.authorizedClient),
+                    purchases: services.creditPurchases,
                     refreshLimiter: services.creditRefreshLimiter,
                     analytics: services.analytics
                 )
@@ -200,7 +201,7 @@ struct RouteScreen: View {
                 )
             ) { destination in
                 switch destination {
-                case .creditCharge: navigator.push(.creditCharge(initialTab: .freeCharge))
+                case .creditCharge: navigator.push(.creditCharge(initialTab: .purchase))
                 case .replaceChat(let newChatId): navigator.replaceTop(.chatRoom(chatId: newChatId))
                 case .forkedChat(let forkedChatId): navigator.push(.chatRoom(chatId: forkedChatId))
                 // 지운 방과 그 위 화면을 걷고 채팅 탭 루트에서 목록을 봅니다.
@@ -271,7 +272,7 @@ struct RouteScreen: View {
                 // 충전에서 뒤로 가면 초안 카드가 있는 제작 탭 루트로 돌아오게 퍼널을 걷고 그 위에 충전을 엽니다.
                 onOpenCreditCharge: {
                     navigator.returnToRoot(.studio, .createMethod)
-                    navigator.push(.creditCharge(initialTab: .freeCharge))
+                    navigator.push(.creditCharge(initialTab: .purchase))
                 },
                 onClose: { navigator.returnToRoot(.studio, .createMethod) }
             )

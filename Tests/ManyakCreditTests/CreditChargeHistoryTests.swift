@@ -22,6 +22,7 @@ struct CreditChargeHistoryTests {
             policy: StubPolicy(.sample),
             attendance: FakeAttendanceClaimer(),
             transactions: transactions,
+            purchases: PurchaseHarness().purchases,
             refreshLimiter: MemberCreditRefreshLimiter(clock: clock),
             analytics: analytics
         )

@@ -12,7 +12,7 @@ struct EntryLinkTests {
             ("https://manyak.app/notices", .stack([.noticeList])),
             ("https://manyak.app/notices/notice-1", .stack([.noticeList, .noticeDetail(noticeId: "notice-1")])),
             ("https://manyak.app/studio", .tab(.studio)),
-            ("https://manyak.app/my/credits", .stack([.creditCharge(initialTab: .freeCharge)])),
+            ("https://manyak.app/my/credits", .stack([.creditCharge(initialTab: .purchase)])),
         ]
     )
     func mapsKnownPaths(link: String, expected: EntryDestination) {
@@ -20,7 +20,7 @@ struct EntryLinkTests {
     }
 
     @Test(
-        "이프 충전은 tab 값이 정확히 history일 때만 내역 탭으로 연다",
+        "이프 충전은 tab 값이 정확히 free와 history일 때만 그 탭으로 열고 나머지는 구매 탭이다",
         arguments: [
             ("?tab=history", CreditChargeTab.history),
             ("?tab=history&utm_source=push&utm_medium=x", .history),
@@ -28,13 +28,14 @@ struct EntryLinkTests {
             ("?tab=history&tab=free", .history),
             ("?tab=free&tab=history", .freeCharge),
             ("?tab=free", .freeCharge),
-            ("?tab=purchase", .freeCharge),
-            ("?tab=History", .freeCharge),
-            ("?tab=HISTORY", .freeCharge),
-            ("?tab=", .freeCharge),
-            ("?tab", .freeCharge),
-            ("?tabs=history", .freeCharge),
-            ("", .freeCharge),
+            ("?tab=purchase", .purchase),
+            ("?tab=History", .purchase),
+            ("?tab=HISTORY", .purchase),
+            ("?tab=Free", .purchase),
+            ("?tab=", .purchase),
+            ("?tab", .purchase),
+            ("?tabs=history", .purchase),
+            ("", .purchase),
         ]
     )
     func creditChargeTab(query: String, expected: CreditChargeTab) {

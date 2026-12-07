@@ -55,6 +55,8 @@
                     store.send(.pullToRefresh(.freeCharge))
                 case .historyRefreshFailed:
                     store.send(.pullToRefresh(.history))
+                case .purchasePaying, .purchaseCrediting, .purchaseCredited, .purchasePending, .purchaseRejected:
+                    store.send(.purchase(productID: "if_5000"))
                 default:
                     break
                 }
@@ -93,6 +95,26 @@
         case historyRefreshFailed
         /// 첫 페이지가 화면을 채우지 못해 끝이 보인 채로 다음 페이지를 이어 읽습니다.
         case historyShortPage
+        /// 구매 탭으로 처음 엽니다. 상품 6종과 App Store 가격입니다.
+        case purchase
+        /// 상품을 기다리는 중입니다.
+        case purchaseLoading
+        /// 상품을 받지 못했습니다.
+        case purchaseFailed
+        /// 결제 시트가 떠 있는 동안입니다. 누른 가격 자리에 스피너, 나머지 버튼은 잠깁니다.
+        case purchasePaying
+        /// 결제를 마치고 서버 적립을 기다립니다(적립 대기).
+        case purchaseCrediting
+        /// 적립이 끝나 총량을 안내합니다.
+        case purchaseCredited
+        /// 보호자 승인을 기다립니다.
+        case purchasePending
+        /// 서버가 거래를 거절했습니다.
+        case purchaseRejected
+
+        private var opensPurchase: Bool {
+            rawValue.hasPrefix("purchase")
+        }
 
         private var opensHistory: Bool {
             switch self {
@@ -149,14 +171,131 @@
             )
             let policy = PreviewPolicy(self == .unknown || self == .loading ? nil : .preview)
             return CreditChargeStore(
-                initialTab: opensHistory ? .history : .freeCharge,
+                initialTab: opensPurchase ? .purchase : opensHistory ? .history : .freeCharge,
                 members: members,
                 policy: policy,
                 attendance: attendance,
                 transactions: transactions,
+                purchases: purchases(members: members),
                 refreshLimiter: MemberCreditRefreshLimiter(clock: SystemClock()),
                 analytics: PreviewAnalytics()
             )
+        }
+    }
+
+    extension ChargeScenario {
+        /// 적립 요청은 실제 서버로 보내지 않고 정한 결과를 돌려줍니다.
+        @MainActor
+        fileprivate func purchases(members: PreviewMembers) -> CreditPurchases {
+            let member = UUID()
+            let result: PreviewBilling.Result? =
+                switch self {
+                case .purchasePaying: nil
+                case .purchasePending: .pending
+                default: .purchased
+                }
+            let billing = PreviewBilling(
+                member: member,
+                prices: self == .purchaseFailed ? nil : PreviewBilling.prices,
+                result: result
+            )
+            let products = PreviewProducts(delay: self == .purchaseLoading ? .seconds(600) : .milliseconds(300))
+            let crediting = PreviewCrediting(
+                result: self == .purchaseRejected
+                    ? .failure(.server(status: 400, code: "BAD_REQUEST", requestId: nil)) : .success(8_230),
+                delay: self == .purchaseCrediting ? .seconds(600) : .milliseconds(500)
+            )
+            return CreditPurchases(
+                billing: billing,
+                products: products,
+                crediting: crediting,
+                members: members,
+                accountToken: { member },
+                clock: SystemClock(),
+                announce: { _ in }
+            )
+        }
+    }
+
+    /// 서버 상품 목록과 같은 6종입니다.
+    private struct PreviewProducts: CreditProductReader {
+        let delay: Duration
+
+        func products() async throws(CancellationError) -> DomainResult<[CreditProduct]> {
+            do {
+                try await Task.sleep(for: delay)
+            } catch {
+                throw CancellationError()
+            }
+            return .success([
+                CreditProduct(id: "if_2000", baseCredits: 2_000, bonusCredits: 0, totalCredits: 2_000),
+                CreditProduct(id: "if_5000", baseCredits: 4_800, bonusCredits: 200, totalCredits: 5_000),
+                CreditProduct(id: "if_10000", baseCredits: 9_400, bonusCredits: 600, totalCredits: 10_000),
+                CreditProduct(id: "if_30000", baseCredits: 27_500, bonusCredits: 2_500, totalCredits: 30_000),
+                CreditProduct(id: "if_50000", baseCredits: 45_000, bonusCredits: 5_000, totalCredits: 50_000),
+                CreditProduct(id: "if_100000", baseCredits: 88_000, bonusCredits: 12_000, totalCredits: 100_000),
+            ])
+        }
+    }
+
+    /// 결제 시트 없이 정한 결과를 돌려줍니다. `result`가 없으면 결제가 끝나지 않습니다.
+    private struct PreviewBilling: AppStoreBilling {
+        enum Result {
+            case purchased
+            case pending
+        }
+
+        static let prices = [
+            "if_2000": "₩2,800", "if_5000": "₩6,700", "if_10000": "₩13,200",
+            "if_30000": "₩38,500", "if_50000": "₩63,000", "if_100000": "₩123,000",
+        ]
+
+        let member: UUID
+        let prices: [String: String]?
+        let result: Result?
+
+        func displayPrices(for productIDs: [String]) async -> [String: String]? {
+            prices
+        }
+
+        func purchase(productID: String, appAccountToken: UUID) async -> AppStorePurchaseResult {
+            try? await Task.sleep(for: .milliseconds(500))
+            switch result {
+            case .purchased:
+                return .purchased(
+                    AppStoreTransaction(
+                        id: 1,
+                        productID: productID,
+                        appAccountToken: member,
+                        signedTransaction: "preview"
+                    )
+                )
+            case .pending:
+                return .pending
+            case nil:
+                try? await Task.sleep(for: .seconds(600))
+                return .cancelled
+            }
+        }
+
+        func unfinishedTransactions() async -> [AppStoreTransaction] {
+            []
+        }
+
+        func transactionUpdates() -> AsyncStream<AppStoreTransaction> {
+            AsyncStream { _ in }
+        }
+
+        func finish(_ transaction: AppStoreTransaction) async {}
+    }
+
+    private struct PreviewCrediting: AppStorePurchaseCrediting {
+        let result: DomainResult<Int>
+        let delay: Duration
+
+        func creditAppStorePurchase(signedTransaction: String) async throws(CancellationError) -> DomainResult<Int> {
+            try? await Task.sleep(for: delay)
+            return result
         }
     }
 

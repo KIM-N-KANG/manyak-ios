@@ -72,7 +72,7 @@
                 "openNotificationSettings": .notificationSettings,
                 "openNotice": .noticeDetail(noticeId: "n1"),
                 "openMissingNotice": .noticeDetail(noticeId: "gone"),
-                "openCreditCharge": .creditCharge(initialTab: .freeCharge),
+                "openCreditCharge": .creditCharge(initialTab: .purchase),
                 "openCreditHistory": .creditCharge(initialTab: .history),
                 "openCreateMethod": .createMethod,
                 "openCreateKeyword": .createKeyword(draftId: "debug-draft", resume: nil),

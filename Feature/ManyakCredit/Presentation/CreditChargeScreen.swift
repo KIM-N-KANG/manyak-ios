@@ -6,7 +6,7 @@ import SwiftUI
 
 /// 이프 충전 화면입니다. 잔액 상자는 내용과 함께 스크롤하고 세그먼트 컨트롤은 헤더 아래에 닿으면 붙습니다.
 ///
-/// 구매 탭, 구매 안내와 외부 충전 링크를 두지 않습니다. 친구 초대 줄은 마이가 만든 줄을 앱 조립 객체가 넘깁니다.
+/// 구매는 App Store 결제만 씁니다. 다른 결제로 이끄는 안내와 링크를 두지 않습니다. 친구 초대 줄은 마이가 만든 줄을 앱 조립 객체가 넘깁니다.
 public struct CreditChargeScreen<InviteEntry: View>: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.manyakToast) private var toast
@@ -29,6 +29,8 @@ public struct CreditChargeScreen<InviteEntry: View>: View {
             onRetryHistory: { store.send(.retryHistory) },
             onReachHistoryEnd: { store.send(.reachHistoryEnd) },
             onRetryHistoryMore: { store.send(.retryHistoryMore) },
+            onPurchase: { store.send(.purchase(productID: $0)) },
+            onRetryOffers: { store.send(.retryOffers) },
             inviteEntry: inviteEntry
         )
         .navigationTitle(String(localized: "credit_charge_title", bundle: .module))
@@ -47,6 +49,7 @@ public struct CreditChargeScreen<InviteEntry: View>: View {
                 switch effect {
                 case .attendance(let outcome): toast?.show(outcome.message, length: .short)
                 case .refreshFailed: toast?.show(CreditText.refreshFailed, length: .short)
+                case .purchase(let notice): toast?.show(notice.message, length: .short)
                 }
             }
         }
@@ -85,6 +88,8 @@ struct CreditChargeContent<InviteEntry: View>: View {
     let onRetryHistory: () -> Void
     let onReachHistoryEnd: () -> Void
     let onRetryHistoryMore: () -> Void
+    let onPurchase: (String) -> Void
+    let onRetryOffers: () -> Void
     let inviteEntry: InviteEntry
 
     var body: some View {
@@ -131,7 +136,7 @@ struct CreditChargeContent<InviteEntry: View>: View {
     }
 
     /// 자정이 지나 출석이 초기화됐는데 버튼이 "출석 완료"로 남았을 때 화면을 떠나지 않고 맞추도록 무료 충전은 늘 당겨서
-    /// 새로고침할 수 있습니다. 내역은 행이 그려진 상태에만 둡니다.
+    /// 새로고침할 수 있습니다. 내역은 행이 그려진 상태에만 둡니다. 구매는 상품을 다시 읽는 자리가 실패 안내에 있어 두지 않습니다.
     @ViewBuilder private var refreshableList: some View {
         let list = List { rows }.id(state.selectedTab)
         switch state.selectedTab {
@@ -139,7 +144,7 @@ struct CreditChargeContent<InviteEntry: View>: View {
             list.manyakRefreshable { [onRefresh] in await onRefresh(.freeCharge) }
         case .history where ManyakCreditHistoryListModel(state.history).showsRows:
             list.manyakRefreshable { [onRefresh] in await onRefresh(.history) }
-        case .history:
+        case .history, .purchase:
             list
         }
     }
@@ -169,6 +174,14 @@ struct CreditChargeContent<InviteEntry: View>: View {
         .padding(.top, theme.spacing.compact)
         .manyakPlainRow()
         switch state.selectedTab {
+        case .purchase:
+            PurchaseRows(
+                offers: state.offers,
+                progress: state.purchase,
+                stateHeight: layout.remainingHeight(tabsGap: theme.spacing.compact),
+                onPurchase: onPurchase,
+                onRetry: onRetryOffers
+            )
         case .freeCharge:
             FreeChargeRows(
                 attendanceReward: state.attendanceReward,
@@ -264,12 +277,12 @@ private struct HeaderBalance: View {
     }
 }
 
-/// "무료 충전", "내역" 순의 세그먼트 컨트롤입니다. VoiceOver에 선택 상태는 시스템이 알립니다.
+/// "구매", "무료 충전", "내역" 순의 세그먼트 컨트롤입니다. VoiceOver에 선택 상태는 시스템이 알립니다.
 private struct CreditChargeTabPicker: View {
     let selected: CreditChargeTab
     let onSelect: (CreditChargeTab) -> Void
 
-    private static let tabs: [CreditChargeTab] = [.freeCharge, .history]
+    private static let tabs: [CreditChargeTab] = [.purchase, .freeCharge, .history]
 
     var body: some View {
         ManyakSegmentedControl(
@@ -280,6 +293,7 @@ private struct CreditChargeTabPicker: View {
 
     private static func label(_ tab: CreditChargeTab) -> String {
         switch tab {
+        case .purchase: String(localized: "credit_charge_tab_purchase", bundle: .module)
         case .freeCharge: String(localized: "credit_charge_tab_free", bundle: .module)
         case .history: String(localized: "credit_charge_history", bundle: .module)
         }
