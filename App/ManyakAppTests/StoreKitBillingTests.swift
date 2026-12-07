@@ -9,22 +9,18 @@ import Testing
 ///
 /// StoreKitTest는 앱 번들을 호스트로 둔 테스트에서만 상품을 읽어서 패키지 테스트가 아니라 이 타깃에 둡니다.
 /// 결제 시트는 띄우지 않고, 테스트 세션은 거래 기록을 시뮬레이터 전체와 나누므로 차례로 돌립니다.
-/// 테스트 세션이 붙지 않으면 결제가 실제 App Store 로그인 창에서 멈추므로 시간 제한으로 검증을 끝냅니다.
+/// 테스트 구성이 등록되기 전에 시작한 프로세스에서는 결제가 실제 App Store 로그인 창에서 멈추므로
+/// `scripts/test-app.sh`가 `StoreKitTestSetup`을 먼저 따로 돌립니다. 그래도 멈추면 시간 제한으로 검증을 끝냅니다.
 @MainActor
 @Suite("StoreKit 결제 구현", .serialized, .timeLimit(.minutes(1)))
 struct StoreKitBillingTests {
-    private static let configuration = URL(filePath: #filePath)
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
-        .appending(path: "Config/Manyak.storekit")
     private static let productIDs = ["if_2000", "if_5000", "if_10000", "if_30000", "if_50000", "if_100000"]
 
     private let session: SKTestSession
     private let billing = StoreKitBilling()
 
     init() throws {
-        session = try SKTestSession(contentsOf: Self.configuration)
+        session = try SKTestSession(contentsOf: StoreKitTestConfiguration.url)
         session.resetToDefaultState()
         session.clearTransactions()
         session.disableDialogs = true
