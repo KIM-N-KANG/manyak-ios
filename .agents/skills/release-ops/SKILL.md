@@ -22,7 +22,7 @@ description: iOS 환경 분리, 검증, 서명, 버전, TestFlight와 App Store 
 
 - 이 저장소에는 PR 검증 CI가 없습니다. 릴리스 브랜치의 끝 커밋에서 `scripts/verify.sh`(린트, 전체 단위 테스트, 시뮬레이터용 Debug 빌드)를 통과시키고 출력을 릴리스 PR에 남깁니다.
 - XCUITest는 로컬에서 사람이 돌립니다. Release Archive, 서명과 업로드는 Xcode Cloud가 하며 서명은 Apple 관리 클라우드 서명입니다. 인증서, 프로비저닝 프로파일, App Store Connect 키를 저장소, 문서나 다른 실행 환경에 넣는 변경은 하네스 결정 없이 하지 않습니다.
-- 빌드 단계의 SwiftLint는 0.65.1로 고정한 GitHub 릴리스 바이너리를 `scripts/swiftlint.sh`가 받아 SHA-256을 확인해 씁니다. 로컬과 Xcode Cloud가 같은 버전이고 `ci_post_clone.sh`가 미리 받아 둡니다. SwiftLint 버전은 이 스크립트에서만 바꿉니다. 빌드 단계를 더하거나 도구를 바꾸면 Xcode Cloud에서도 돌아가는지 확인합니다.
+- 빌드 단계의 SwiftLint는 0.65.1로 고정한 GitHub 릴리스 바이너리를 `scripts/swiftlint.sh`가 받아 SHA-256을 확인해 씁니다. 로컬과 Xcode Cloud가 같은 버전이고 `ci_post_clone.sh`가 미리 받아 둡니다. SwiftLint 버전은 이 스크립트에서만 바꿉니다. Xcode Cloud 워크플로는 Xcode 27.2를 고릅니다. 다르면 `ci_post_clone.sh`가 멈춥니다(swift-format이 Xcode에 들어 있기 때문입니다). Xcode 버전을 올릴 때는 워크플로 설정과 스크립트의 `XCODE_VERSION`을 함께 바꿉니다. 빌드 단계를 더하거나 도구를 바꾸면 Xcode Cloud에서도 돌아가는지 확인합니다.
 - PR 검증 CI를 다시 두는 변경은 하네스 결정 없이 하지 않습니다.
 
 ## 버전과 서명

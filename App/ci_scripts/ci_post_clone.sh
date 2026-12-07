@@ -5,6 +5,22 @@
 # 값은 출력하지 않습니다.
 set -eu
 
+# 워크플로의 Xcode는 로컬과 같은 이 버전을 고릅니다. 앱 타깃의 린트 단계가 Xcode에 들어 있는 swift-format을 써서
+# 버전이 다르면 로컬과 검사 결과가 달라질 수 있으므로 다르면 여기서 멈춥니다.
+XCODE_VERSION=27.2
+
+xcode="$(xcodebuild -version)"
+echo "$xcode"
+# 오픈소스 고지 생성 빌드 단계가 python3를 씁니다.
+if ! python3 --version; then
+    echo "error: python3를 실행할 수 없습니다. 오픈소스 고지 생성 빌드 단계가 python3를 씁니다." >&2
+    exit 1
+fi
+if [ "$(echo "$xcode" | head -n 1)" != "Xcode $XCODE_VERSION" ]; then
+    echo "error: Xcode Cloud 워크플로의 Xcode가 고정값과 다릅니다. 고정값: Xcode $XCODE_VERSION, 지금: $(echo "$xcode" | head -n 1)" >&2
+    exit 1
+fi
+
 ROOT="${CI_PRIMARY_REPOSITORY_PATH:-$(cd "$(dirname "$0")/../.." && pwd)}"
 CONFIG="$ROOT/Config"
 

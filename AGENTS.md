@@ -98,7 +98,7 @@ scripts/import-android-icons.py      # Android 아이콘 리소스를 Asset Cata
 - 제공자와 분석 키는 `Config/Secrets.xcconfig`에서 읽습니다. `cp Config/Secrets.example.xcconfig Config/Secrets.xcconfig` 후 채우고, 값이 없어도 빌드는 되며 해당 기능만 실행할 때 실패합니다.
 - 서버 주소는 구성별 빌드 설정 `MANYAK_BASE_URL`입니다. Debug는 dev 서버(`https://dev-api.manyak.app/api/v1/`)가 기본이고 `Config/Local.xcconfig`로 덮어쓰며, Release는 운영 서버(`https://api.manyak.app/api/v1/`) 고정입니다.
 - 마케팅 버전은 `Config/Shared.xcconfig`의 `MARKETING_VERSION` 한 곳에서 바꿉니다. 출시 빌드의 빌드 번호는 Xcode Cloud 빌드 번호이고 `CURRENT_PROJECT_VERSION`은 로컬 빌드용이라 올리지 않습니다.
-- 실기기 실행에 필요한 서명 팀은 `Config/Local.xcconfig`의 `DEVELOPMENT_TEAM`에 둡니다. 출시 빌드의 Archive, 서명과 TestFlight 업로드는 Xcode Cloud가 `main` 변경마다 합니다(하네스 I-193). Xcode Cloud에서는 `App/ci_scripts/ci_post_clone.sh`가 워크플로 환경 변수로 `Local.xcconfig`와 `Secrets.xcconfig`를 만들고 Release 값 네 개나 서명 팀이 비면 빌드를 멈춥니다.
+- 실기기 실행에 필요한 서명 팀은 `Config/Local.xcconfig`의 `DEVELOPMENT_TEAM`에 둡니다. 출시 빌드의 Archive, 서명과 TestFlight 업로드는 Xcode Cloud가 `main` 변경마다 합니다(하네스 I-193). Xcode Cloud에서는 `App/ci_scripts/ci_post_clone.sh`가 워크플로 환경 변수로 `Local.xcconfig`와 `Secrets.xcconfig`를 만들고 Release 값 네 개나 서명 팀이 비면 빌드를 멈춥니다. Xcode Cloud 워크플로는 Xcode 27.2를 고릅니다. 다르면 `ci_post_clone.sh`가 멈춥니다(swift-format이 Xcode에 들어 있어 로컬과 검사 결과를 맞춥니다).
 
 ## 검증
 
