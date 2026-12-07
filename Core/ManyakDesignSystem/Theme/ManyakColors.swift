@@ -140,7 +140,7 @@ public struct ManyakColors: Sendable {
     /// Google 로그인 버튼의 바탕과 글자. 제공자 지침이라 라이트와 다크가 같습니다.
     public let googleContainer: Color
     public let googleContent: Color
-    /// Apple 로그인 버튼의 흰 바탕과 검은 글자. 시스템 버튼이 그리는 색이며 진행 표시를 그 위에 겹칠 때 씁니다.
+    /// Apple 로그인 버튼의 흰 바탕과 검은 로고와 글자. Apple 지침은 흑백 조합만 허용하고 어두운 로그인 화면이라 흰 바탕입니다.
     public let appleContainer: Color
     public let appleContent: Color
 }
