@@ -337,21 +337,27 @@ private struct AppleProviderButton: View {
                     isEnabled: !isLocked,
                     onTap: onSignIn
                 )
+                // 시스템 버튼은 받은 자리보다 위아래로 1pt쯤 안쪽에 그려지므로 같은 흰 바탕을 자리 전체에 깔아 다른 버튼과 높이를 맞춥니다.
+                .background(theme.colors.appleContainer, in: theme.shapes.control)
                 // 흐림이 겹친 층마다 따로 걸려 아래 문구가 비치므로 진행 중에는 시스템 버튼을 숨깁니다.
                 .opacity(isInProgress ? 0 : 1)
             }
             .overlay {
                 // 시스템 버튼은 진행 표시가 없어 같은 색 바탕으로 덮고 다른 버튼처럼 가운데에 스피너를 둡니다.
+                // 숨긴 시스템 버튼은 VoiceOver에서도 사라지므로 덮개가 시스템 문구와 진행 값을 대신 읽힙니다.
                 if isInProgress {
                     theme.colors.appleContainer
                         .clipShape(theme.shapes.control)
                         .overlay { ManyakProgressView(controlSize: .small, tint: \.appleContent) }
-                        .accessibilityHidden(true)
+                        .accessibilityElement()
+                        .accessibilityLabel(Text(verbatim: AppleIDButton.systemLabel))
+                        .accessibilityValue(Text("login_in_progress", bundle: .module))
+                        .accessibilityAddTraits(.isButton)
                 }
             }
             // 제공자 지침 색을 지키려고 비활성 색 대신 흐리게만 합니다.
+            .compositingGroup()
             .opacity(isLocked ? lockedOpacity : 1)
-            .accessibilityValue(isInProgress ? Text("login_in_progress", bundle: .module) : Text(verbatim: ""))
     }
 }
 
@@ -361,14 +367,27 @@ private struct AppleIDButton: UIViewRepresentable {
     let isEnabled: Bool
     let onTap: () -> Void
 
+    /// 시스템이 기기 언어로 붙이는 버튼 문구입니다. 진행 중 덮개가 같은 문구로 읽히게 합니다.
+    @MainActor static let systemLabel = makeButton().accessibilityLabel ?? ""
+
+    private static func makeButton() -> ASAuthorizationAppleIDButton {
+        ASAuthorizationAppleIDButton(authorizationButtonType: .continue, authorizationButtonStyle: .white)
+    }
+
     func makeCoordinator() -> Coordinator {
         Coordinator(onTap: onTap)
     }
 
     func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {
-        let button = ASAuthorizationAppleIDButton(authorizationButtonType: .continue, authorizationButtonStyle: .white)
+        let button = Self.makeButton()
         button.addTarget(context.coordinator, action: #selector(Coordinator.tapped), for: .touchUpInside)
         return button
+    }
+
+    /// 시스템 버튼의 고유 높이(30pt)가 아니라 다른 제공자 버튼과 같은 자리 크기를 그대로 채웁니다.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: ASAuthorizationAppleIDButton, context: Context) -> CGSize? {
+        guard let width = proposal.width, let height = proposal.height else { return nil }
+        return CGSize(width: width, height: height)
     }
 
     func updateUIView(_ button: ASAuthorizationAppleIDButton, context: Context) {
