@@ -197,7 +197,7 @@ private struct ProviderButtons: View {
     let onSignIn: (AuthProvider) -> Void
 
     /// 마이 연동 칩은 서버 연동 목록 순서(`AuthProvider.allCases`)를 따르므로 이 순서와 다릅니다.
-    private static let order: [AuthProvider] = [.kakao, .google, .apple]
+    private static let order: [AuthProvider] = [.kakao, .apple, .google]
 
     var body: some View {
         VStack(spacing: theme.spacing.compact) {
