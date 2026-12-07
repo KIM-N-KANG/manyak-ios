@@ -132,6 +132,7 @@ final class PurchaseHarness {
     let members = CountingMembers()
     let clock = ManualClock()
     var member: UUID? = UUID()
+    let analytics = AnalyticsLog()
     private(set) var announced: [PurchaseNotice] = []
     private(set) lazy var purchases = CreditPurchases(
         billing: billing,
@@ -139,6 +140,7 @@ final class PurchaseHarness {
         crediting: crediting,
         members: members,
         accountToken: { [weak self] in self?.member },
+        analytics: analytics,
         clock: clock,
         retryDelays: [.seconds(1), .seconds(2)],
         announce: { [weak self] in self?.announced.append($0) }

@@ -1,4 +1,5 @@
 import Foundation
+import ManyakAnalytics
 import ManyakCommon
 
 /// 이프 구매의 앱 수명 객체입니다. 구매 탭의 결제, 거래 갱신과 종료하지 않은 거래의 재전송이 모두 같은 적립 경로를 지납니다.
@@ -8,6 +9,10 @@ import ManyakCommon
 /// 거래의 `appAccountToken`이 지금 회원과 다르면 보내지 않습니다. 서버가 400으로 거절할 거래라서 그 회원이 돌아올 때까지 둡니다.
 ///
 /// 적립 완료는 거래 하나에 한 번만 알립니다. 구매 탭이 시작한 적립은 구매 탭이 알리고, 구매 탭을 떠났으면 앱 전체 안내로 알립니다.
+///
+/// 구매 분석 이벤트도 여기서 보냅니다. 재전송은 화면 없이 끝나므로 화면 Store가 결과를 모두 볼 수 없습니다.
+/// 구매 완료는 적립 요청 한 번(재시도 포함)이 200으로 끝날 때 보내고, 200을 받은 거래는 다시 보내지 않으므로 거래당 한 번입니다.
+/// 구매 실패는 구매 탭이 연 결제와 그 첫 적립 결과에만 보내 재전송이 실패할 때마다 늘지 않습니다.
 @MainActor
 public final class CreditPurchases {
     /// 서버 거절을 회원과 거래로 기억합니다. 다른 회원으로 바뀌면 다른 열쇠라 섞이지 않습니다.
@@ -27,6 +32,7 @@ public final class CreditPurchases {
     private let crediting: any AppStorePurchaseCrediting
     private let members: any MemberCreditAccess
     private let accountToken: @MainActor () -> UUID?
+    private let analytics: any AnalyticsTracking
     private let clock: any AppClock
     private let retryDelays: [Duration]
     private let announce: @MainActor (PurchaseNotice) -> Void
@@ -37,6 +43,8 @@ public final class CreditPurchases {
     /// 적립 완료를 이미 알린 거래입니다.
     private var noticed: Set<UInt64> = []
     private var knownProducts: [String: CreditProduct] = [:]
+    /// 이 실행에서 구매 탭이 연 결제로 받았고 첫 적립 결과를 아직 보내지 않은 거래입니다. 구매 완료의 `source`와 구매 실패를 가릅니다.
+    private var purchaseFlow: Set<UInt64> = []
 
     /// - Parameters:
     ///   - accountToken: 지금 회원의 공개 식별자입니다. 회원이 아니거나 프로필을 아직 받지 못했으면 `nil`입니다.
@@ -48,6 +56,7 @@ public final class CreditPurchases {
         crediting: any AppStorePurchaseCrediting,
         members: any MemberCreditAccess,
         accountToken: @escaping @MainActor () -> UUID?,
+        analytics: any AnalyticsTracking,
         clock: any AppClock,
         retryDelays: [Duration] = [.seconds(1), .seconds(2), .seconds(4), .seconds(8), .seconds(16)],
         announce: @escaping @MainActor (PurchaseNotice) -> Void
@@ -57,6 +66,7 @@ public final class CreditPurchases {
         self.crediting = crediting
         self.members = members
         self.accountToken = accountToken
+        self.analytics = analytics
         self.clock = clock
         self.retryDelays = retryDelays
         self.announce = announce
@@ -72,10 +82,22 @@ public final class CreditPurchases {
         return offers.isEmpty ? .failed : .loaded(offers)
     }
 
-    /// 결제 시트를 띄웁니다. 회원 공개 식별자를 모르면 시작하지 않습니다.
+    /// 결제 시트를 띄웁니다. 회원 공개 식별자를 모르면 시작하지 않고 구매 시작도 보내지 않습니다.
     public func pay(productID: String) async -> AppStorePurchaseResult {
         guard let token = accountToken() else { return .failed }
-        return await billing.purchase(productID: productID, appAccountToken: token)
+        analytics.track(.creditChargePurchaseRequested(productID: productID))
+        let result = await billing.purchase(productID: productID, appAccountToken: token)
+        let failure: PurchaseFailureReason
+        switch result {
+        case .purchased(let transaction):
+            purchaseFlow.insert(transaction.id)
+            return result
+        case .cancelled: failure = .canceled
+        case .pending: failure = .pending
+        case .failed: failure = .storeError
+        }
+        analytics.track(.creditChargePurchaseFailed(productID: productID, reason: failure))
+        return result
     }
 
     /// 구매 탭에서 결제를 마친 거래를 적립하고, 구매 탭이 띄울 결과 안내를 돌려줍니다.
@@ -85,7 +107,10 @@ public final class CreditPurchases {
     /// 거절과 미확인은 구매 탭을 떠났으면 알리지 않습니다. 화면 밖의 다른 경로와 같습니다.
     public func creditPurchase(_ transaction: AppStoreTransaction) async -> PurchaseNotice? {
         let notice: PurchaseNotice
-        switch await credit(transaction, fromPurchaseTab: true).outcome {
+        let outcome = await credit(transaction, fromPurchaseTab: true).outcome
+        // 보내지 않고 끝났으면(다른 회원) 결제 흐름 표시를 지워 그 회원이 돌아와 재전송으로 적립될 때 `resend`로 셉니다.
+        purchaseFlow.remove(transaction.id)
+        switch outcome {
         case .credited:
             guard let credited = await claimCreditedNotice(for: transaction) else { return nil }
             notice = credited
@@ -133,7 +158,11 @@ public final class CreditPurchases {
         }
         if credited.contains(transaction.id) { return (.credited, false) }
         if rejected.contains(RejectedKey(member: member, transactionID: transaction.id)) { return (.rejected, false) }
-        let task = Task { await self.submit(transaction, member: member) }
+        let task = Task {
+            let outcome = await self.submit(transaction, member: member)
+            self.report(outcome, of: transaction)
+            return outcome
+        }
         inFlight[transaction.id] = Crediting(task: task, startedByPurchaseTab: fromPurchaseTab)
         let outcome = await task.value
         inFlight[transaction.id] = nil
@@ -162,6 +191,24 @@ public final class CreditPurchases {
             remember(items)
         }
         return knownProducts[productID]?.totalCredits
+    }
+
+    /// 적립 요청 한 번의 결과를 분석 이벤트로 보냅니다. 함께 기다린 호출이 여럿이어도 요청마다 한 번만 부릅니다.
+    /// 다른 회원으로 바뀌어 보내지 않은 거래는 보내지 않습니다. 그 회원의 이벤트가 지금 회원에게 붙기 때문입니다.
+    private func report(_ outcome: CreditingOutcome, of transaction: AppStoreTransaction) {
+        let fromPurchaseTab = purchaseFlow.remove(transaction.id) != nil
+        let productID = transaction.productID
+        switch outcome {
+        case .credited:
+            let source: PurchaseCreditSource = fromPurchaseTab ? .purchase : .resend
+            analytics.track(.creditChargePurchaseSucceeded(productID: productID, source: source))
+        case .rejected where fromPurchaseTab:
+            analytics.track(.creditChargePurchaseFailed(productID: productID, reason: .rejected))
+        case .unconfirmed where fromPurchaseTab:
+            analytics.track(.creditChargePurchaseFailed(productID: productID, reason: .unconfirmed))
+        case .rejected, .unconfirmed, .otherMember:
+            break
+        }
     }
 
     private func remember(_ items: [CreditProduct]) {

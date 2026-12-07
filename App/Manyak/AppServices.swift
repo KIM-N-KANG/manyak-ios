@@ -39,13 +39,7 @@ final class AppServices {
     /// 충전 화면을 닫았다 바로 다시 열어도 5초 간격이 이어지도록 충전 Store마다 이 인스턴스를 넘깁니다.
     let creditRefreshLimiter: MemberCreditRefreshLimiter
     /// App Store 구매 적립의 한 경로입니다. 구매 탭, 거래 갱신과 미종료 거래 재전송이 같은 인스턴스를 씁니다.
-    private(set) lazy var creditPurchases = Self.makeCreditPurchases(
-        httpClient,
-        authorizedClient,
-        memberProfiles,
-        clock,
-        toast
-    )
+    private(set) lazy var creditPurchases = makeCreditPurchases()
     let termination: SessionTerminationCoordinator
     let links: LegalDocumentLinks
     /// 기기 귀속 값이라 로그아웃 정리에 넣지 않습니다. 마이의 테마 변경도 이 인스턴스를 받습니다.
@@ -509,20 +503,15 @@ final class AppServices {
 }
 
 extension AppServices {
-    fileprivate static func makeCreditPurchases(
-        _ client: HTTPClient,
-        _ authorizedClient: AuthorizedHTTPClient,
-        _ memberProfiles: MemberProfileRepository,
-        _ clock: SystemClock,
-        _ toast: ManyakToastCenter
-    ) -> CreditPurchases {
+    fileprivate func makeCreditPurchases() -> CreditPurchases {
         CreditPurchases(
             billing: StoreKitBilling(),
-            products: CreditProductAPI(client: client),
+            products: CreditProductAPI(client: httpClient),
             crediting: AppStorePurchaseAPI(client: authorizedClient),
             members: memberProfiles,
             // 결제의 appAccountToken이자 재전송할 거래를 고르는 기준인 회원 공개 식별자입니다.
             accountToken: { [memberProfiles] in memberProfiles.profile.flatMap { UUID(uuidString: $0.id) } },
+            analytics: analytics,
             clock: clock,
             announce: { [toast] in toast.show($0.message, length: $0.toastLength) }
         )

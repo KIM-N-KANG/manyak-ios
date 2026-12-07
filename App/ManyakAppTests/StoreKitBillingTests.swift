@@ -1,4 +1,5 @@
 import Foundation
+import ManyakAnalytics
 import ManyakCommon
 import ManyakCredit
 import StoreKitTest
@@ -82,12 +83,15 @@ struct StoreKitBillingTests {
     func finishesOnlyAfterServerAccepts() async throws {
         let member = UUID()
         let crediting = ScriptedCrediting()
+        let analytics = TrackedEvents()
+        let restartedAnalytics = TrackedEvents()
         let purchases = CreditPurchases(
             billing: billing,
             products: FixedProducts(),
             crediting: crediting,
             members: StaticMembers(),
             accountToken: { member },
+            analytics: analytics,
             clock: SystemClock(),
             retryDelays: [],
             announce: { _ in }
@@ -101,6 +105,10 @@ struct StoreKitBillingTests {
         crediting.next = .failure(.server(status: 400, code: "BAD_REQUEST", requestId: nil))
         #expect(await purchases.credit(transaction) == .rejected)
         #expect(await billing.unfinishedTransactions().map(\.id).contains(transaction.id))
+        #expect(
+            analytics.names == ["client_creditCharge_purchase_requested", "client_creditCharge_purchase_requested_failed"]
+        )
+        #expect(analytics.events.last?.properties == ["product_id": "if_2000", "reason": "rejected"])
 
         // 같은 실행에서는 거절을 기억하므로 새 객체로 앱을 다시 시작한 것처럼 보냅니다.
         let restarted = CreditPurchases(
@@ -109,6 +117,7 @@ struct StoreKitBillingTests {
             crediting: crediting,
             members: StaticMembers(),
             accountToken: { member },
+            analytics: restartedAnalytics,
             clock: SystemClock(),
             retryDelays: [],
             announce: { _ in }
@@ -118,6 +127,31 @@ struct StoreKitBillingTests {
         #expect(await !billing.unfinishedTransactions().map(\.id).contains(transaction.id))
         // 미종료 거래에서 다시 읽은 서명 문자열은 서명 시각이 달라질 수 있어 같은 거래를 두 번 보냈는지만 봅니다.
         #expect(crediting.bodies.count == 2)
+        #expect(
+            restartedAnalytics.events == [
+                AnalyticsEvent(
+                    "client_creditCharge_purchase_requested_succeeded",
+                    ["product_id": "if_2000", "source": "resend"]
+                )
+            ]
+        )
+    }
+}
+
+/// 보낸 분석 이벤트를 차례로 남기는 대역입니다. 실제 Amplitude로 보내지 않습니다.
+private final class TrackedEvents: AnalyticsTracking {
+    private let tracked = Mutex<[AnalyticsEvent]>([])
+
+    var events: [AnalyticsEvent] {
+        tracked.withLock { $0 }
+    }
+
+    var names: [String] {
+        events.map(\.name)
+    }
+
+    func track(_ event: AnalyticsEvent) {
+        tracked.withLock { $0.append(event) }
     }
 }
 

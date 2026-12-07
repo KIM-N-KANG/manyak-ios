@@ -211,6 +211,7 @@
                 crediting: crediting,
                 members: members,
                 accountToken: { member },
+                analytics: PreviewAnalytics(),
                 clock: SystemClock(),
                 announce: { _ in }
             )
