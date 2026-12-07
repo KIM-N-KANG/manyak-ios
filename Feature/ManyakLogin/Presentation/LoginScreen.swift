@@ -1,10 +1,10 @@
-import AuthenticationServices
 import ManyakAnalytics
 import ManyakAuth
 import ManyakCommon
 import ManyakDesignSystem
 import ManyakNavigation
 import SwiftUI
+import UIKit
 
 /// 로그인 그래프의 루트 화면입니다. 로그인 뒤의 이동은 루트가 세션과 동의 상태로 정합니다.
 ///
@@ -199,64 +199,53 @@ private struct ProviderButtons: View {
 
     /// 카카오, Apple, Google 순서입니다. Apple은 다른 버튼보다 작거나 스크롤 아래에 있으면 안 되어 큰 글자에서 먼저 밀려나는
     /// 맨 아래를 피합니다.
+    private static let order: [AuthProvider] = [.kakao, .apple, .google]
+
     var body: some View {
         VStack(spacing: theme.spacing.compact) {
-            button(.kakao)
-            AppleProviderButton(
-                isInProgress: progressProvider == .apple,
-                isLocked: isLocked,
-                onSignIn: { onSignIn(.apple) }
-            )
-            button(.google)
+            ForEach(Self.order, id: \.self) { provider in
+                ProviderButton(
+                    provider: provider,
+                    isInProgress: progressProvider == provider,
+                    isLocked: isLocked,
+                    onSignIn: onSignIn
+                )
+            }
         }
-    }
-
-    private func button(_ kind: ProviderButtonKind) -> some View {
-        ProviderButton(
-            kind: kind,
-            isInProgress: progressProvider == kind.provider,
-            isLocked: isLocked,
-            onSignIn: onSignIn
-        )
     }
 }
 
-/// 앱이 직접 그리는 제공자 버튼입니다. Apple은 시스템 버튼을 씁니다.
-private enum ProviderButtonKind {
-    case kakao
-    case google
-
-    var provider: AuthProvider {
-        switch self {
-        case .kakao: .kakao
-        case .google: .google
-        }
-    }
-
-    var label: String {
+/// 제공자 버튼의 문구, 로고와 지침 색입니다.
+extension AuthProvider {
+    fileprivate var buttonLabel: String {
         switch self {
         case .kakao: String(localized: "login_kakao", bundle: .module)
+        case .apple: String(localized: "login_apple", bundle: .module)
         case .google: String(localized: "login_google", bundle: .module)
         }
     }
 
-    var logo: ManyakIcon {
+    /// 카카오와 Google 로고는 원본 색이고 Apple 로고는 템플릿이라 글자색으로 칠해집니다.
+    fileprivate var buttonLogo: ManyakIcon {
         switch self {
         case .kakao: .logoKakao
+        case .apple: .logoApple
         case .google: .logoGoogle
         }
     }
 
-    var container: KeyPath<ManyakColors, Color> {
+    fileprivate var buttonContainer: KeyPath<ManyakColors, Color> {
         switch self {
         case .kakao: \.kakaoContainer
+        case .apple: \.appleContainer
         case .google: \.googleContainer
         }
     }
 
-    var content: KeyPath<ManyakColors, Color> {
+    fileprivate var buttonContent: KeyPath<ManyakColors, Color> {
         switch self {
         case .kakao: \.kakaoContent
+        case .apple: \.appleContent
         case .google: \.googleContent
         }
     }
@@ -265,148 +254,107 @@ private enum ProviderButtonKind {
 private struct ProviderButton: View {
     @Environment(\.manyakTheme) private var theme
 
-    let kind: ProviderButtonKind
+    let provider: AuthProvider
     let isInProgress: Bool
     let isLocked: Bool
     let onSignIn: (AuthProvider) -> Void
 
     var body: some View {
         Button {
-            onSignIn(kind.provider)
+            onSignIn(provider)
         } label: {
-            ProviderButtonLabel(logo: kind.logo, text: kind.label)
+            ProviderButtonLabel(provider: provider)
                 // 진행 중에도 문구 자리 크기를 그대로 두고 가운데에 스피너를 둡니다.
                 .opacity(isInProgress ? 0 : 1)
                 .overlay {
                     if isInProgress {
-                        ManyakProgressView(controlSize: .small, tint: kind.content)
+                        ManyakProgressView(controlSize: .small, tint: provider.buttonContent)
                     }
                 }
-                .foregroundStyle(theme.colors[keyPath: kind.content])
-                .background(theme.colors[keyPath: kind.container], in: theme.shapes.control)
+                .foregroundStyle(theme.colors[keyPath: provider.buttonContent])
+                .background(theme.colors[keyPath: provider.buttonContainer], in: theme.shapes.control)
         }
         .buttonStyle(.manyakPressable(theme.shapes.control))
         .disabled(isLocked)
         // 제공자 지침 색을 지키려고 비활성 색 대신 흐리게만 합니다.
         .opacity(isLocked ? lockedOpacity : 1)
-        .accessibilityLabel(kind.label)
+        .accessibilityLabel(provider.buttonLabel)
         .accessibilityValue(isInProgress ? Text("login_in_progress", bundle: .module) : Text(verbatim: ""))
     }
 }
 
 private let lockedOpacity: Double = 0.75
 
-/// 제공자 버튼의 내용과 크기입니다. 큰 글자에서 버튼이 함께 커지고 Apple 버튼은 같은 크기를 얻는 데만 씁니다.
+/// Apple 지침은 직접 그린 버튼의 문구 크기를 버튼 높이의 43%로 두게 해 시스템 버튼과 같은 비율을 지킵니다.
+private let appleTitleToHeight: CGFloat = 0.43
+/// Apple 지침의 문구와 버튼 오른쪽 끝 사이 최소 여백(버튼 폭의 8%)입니다.
+private let appleMinimumTitleMargin: CGFloat = 0.08
+
+/// 제공자 버튼의 내용과 크기입니다. 큰 글자에서 버튼이 함께 커집니다.
+///
+/// 세 버튼의 높이는 같은 글자 역할로 그린 카카오 내용이 정합니다. Apple은 그 자리를 보이지 않게 깔아 높이를 얻고,
+/// 문구만 그 높이에 비례하는 크기로 위에 그립니다. 그래서 큰 글자에서도 Apple 버튼이 다른 버튼보다 작아지지 않습니다.
 private struct ProviderButtonLabel: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    let logo: ManyakIcon
-    let text: String
+    let provider: AuthProvider
 
     var body: some View {
+        if provider == .apple {
+            content(logo: AuthProvider.kakao.buttonLogo) {
+                Text(AuthProvider.kakao.buttonLabel).manyakTextStyle(theme.typography.labelLarge)
+            }
+            .hidden()
+            .overlay {
+                GeometryReader { proxy in
+                    let style = theme.typography.labelLarge
+                    let size = appleTitleSize(in: proxy.size)
+                    content(logo: provider.buttonLogo) {
+                        // 위에서 내려온 행간이 남지 않게 같은 글자 역할의 행간 비율을 함께 겁니다.
+                        Text(provider.buttonLabel)
+                            .font(.custom(style.face.rawValue, fixedSize: size))
+                            .lineHeight(.exact(points: size * style.lineHeight / style.size))
+                            .lineLimit(1)
+                    }
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                }
+            }
+        } else {
+            content(logo: provider.buttonLogo) {
+                Text(provider.buttonLabel).manyakTextStyle(theme.typography.labelLarge)
+            }
+        }
+    }
+
+    /// 글꼴과 굵기는 다른 버튼의 글자 역할을 따르고 크기만 버튼 높이에 비례합니다.
+    /// 접근성 큰 글자에서 비례한 크기가 한 줄 폭을 넘으면 폭에 맞게 줄입니다.
+    private func appleTitleSize(in size: CGSize) -> CGFloat {
+        let proportional = size.height * appleTitleToHeight
+        let reference: CGFloat = 100
+        let font =
+            UIFont(name: theme.typography.labelLarge.face.rawValue, size: reference)
+            ?? .systemFont(ofSize: reference, weight: .medium)
+        let width = (provider.buttonLabel as NSString).size(withAttributes: [.font: font]).width
+        let logo = theme.typography.labelLarge.scaled(theme.sizes.icon, for: dynamicTypeSize)
+        // 가운데 맞춤이라 좌우에 같은 여백을 두어 문구와 오른쪽 끝 사이가 지침의 최소 여백 이상이 되게 합니다.
+        let margin = max(theme.spacing.component, size.width * appleMinimumTitleMargin)
+        let available = size.width - margin * 2 - logo - theme.spacing.compact
+        guard width > 0, available > 0 else { return proportional }
+        return min(proportional, (available / width * reference).rounded(.down))
+    }
+
+    private func content(logo: ManyakIcon, @ViewBuilder title: () -> some View) -> some View {
         HStack(spacing: theme.spacing.compact) {
             Image(logo)
                 .resizable()
+                .scaledToFit()
                 .manyakIconFrame(theme.sizes.icon, scaledLike: theme.typography.labelLarge)
-            Text(text)
-                .manyakTextStyle(theme.typography.labelLarge)
+            title()
         }
         .padding(.vertical, theme.spacing.compact)
         .padding(.horizontal, theme.spacing.component)
         .frame(maxWidth: .infinity, minHeight: theme.sizes.control)
-    }
-}
-
-/// Apple 로그인은 Apple 지침에 맞는 모양과 문구를 보장하는 시스템 버튼을 씁니다. 문구 "Apple로 계속하기"는 시스템이 기기 언어로 붙입니다.
-///
-/// 다크로 그리는 로그인 화면이라 흰 버튼을 쓰고, 모서리와 크기는 다른 제공자 버튼에 맞춥니다. 높이는 다른 버튼과 같은 내용을 보이지 않게
-/// 깔아 얻으므로 큰 글자에서도 다른 버튼보다 작아지지 않습니다.
-private struct AppleProviderButton: View {
-    @Environment(\.manyakTheme) private var theme
-
-    let isInProgress: Bool
-    let isLocked: Bool
-    let onSignIn: () -> Void
-
-    var body: some View {
-        ProviderButtonLabel(logo: ProviderButtonKind.kakao.logo, text: ProviderButtonKind.kakao.label)
-            .hidden()
-            .overlay {
-                AppleIDButton(
-                    cornerRadius: theme.shapes.control.cornerSize.width,
-                    isEnabled: !isLocked,
-                    onTap: onSignIn
-                )
-                // 시스템 버튼은 받은 자리보다 위아래로 1pt쯤 안쪽에 그려지므로 같은 흰 바탕을 자리 전체에 깔아 다른 버튼과 높이를 맞춥니다.
-                .background(theme.colors.appleContainer, in: theme.shapes.control)
-                // 흐림이 겹친 층마다 따로 걸려 아래 문구가 비치므로 진행 중에는 시스템 버튼을 숨깁니다.
-                .opacity(isInProgress ? 0 : 1)
-            }
-            .overlay {
-                // 시스템 버튼은 진행 표시가 없어 같은 색 바탕으로 덮고 다른 버튼처럼 가운데에 스피너를 둡니다.
-                // 숨긴 시스템 버튼은 VoiceOver에서도 사라지므로 덮개가 시스템 문구와 진행 값을 대신 읽힙니다.
-                if isInProgress {
-                    theme.colors.appleContainer
-                        .clipShape(theme.shapes.control)
-                        .overlay { ManyakProgressView(controlSize: .small, tint: \.appleContent) }
-                        .accessibilityElement()
-                        .accessibilityLabel(Text(verbatim: AppleIDButton.systemLabel))
-                        .accessibilityValue(Text("login_in_progress", bundle: .module))
-                        .accessibilityAddTraits(.isButton)
-                }
-            }
-            // 제공자 지침 색을 지키려고 비활성 색 대신 흐리게만 합니다.
-            .compositingGroup()
-            .opacity(isLocked ? lockedOpacity : 1)
-    }
-}
-
-/// `ASAuthorizationAppleIDButton`을 감쌉니다. 누르면 Store에 알리고 Apple 로그인 화면은 제공자 구현이 띄웁니다.
-private struct AppleIDButton: UIViewRepresentable {
-    let cornerRadius: CGFloat
-    let isEnabled: Bool
-    let onTap: () -> Void
-
-    /// 시스템이 기기 언어로 붙이는 버튼 문구입니다. 진행 중 덮개가 같은 문구로 읽히게 합니다.
-    @MainActor static let systemLabel = makeButton().accessibilityLabel ?? ""
-
-    private static func makeButton() -> ASAuthorizationAppleIDButton {
-        ASAuthorizationAppleIDButton(authorizationButtonType: .continue, authorizationButtonStyle: .white)
-    }
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onTap: onTap)
-    }
-
-    func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {
-        let button = Self.makeButton()
-        button.addTarget(context.coordinator, action: #selector(Coordinator.tapped), for: .touchUpInside)
-        return button
-    }
-
-    /// 시스템 버튼의 고유 높이(30pt)가 아니라 다른 제공자 버튼과 같은 자리 크기를 그대로 채웁니다.
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: ASAuthorizationAppleIDButton, context: Context) -> CGSize? {
-        guard let width = proposal.width, let height = proposal.height else { return nil }
-        return CGSize(width: width, height: height)
-    }
-
-    func updateUIView(_ button: ASAuthorizationAppleIDButton, context: Context) {
-        context.coordinator.onTap = onTap
-        button.cornerRadius = cornerRadius
-        button.isEnabled = isEnabled
-    }
-
-    @MainActor
-    final class Coordinator: NSObject {
-        var onTap: () -> Void
-
-        init(onTap: @escaping () -> Void) {
-            self.onTap = onTap
-        }
-
-        @objc func tapped() {
-            onTap()
-        }
     }
 }
 
