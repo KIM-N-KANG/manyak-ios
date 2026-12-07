@@ -62,6 +62,7 @@ enum MyText {
         switch provider {
         case .google: String(localized: "my_provider_google", bundle: .module)
         case .kakao: String(localized: "my_provider_kakao", bundle: .module)
+        case .apple: String(localized: "my_provider_apple", bundle: .module)
         }
     }
 

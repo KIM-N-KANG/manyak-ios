@@ -804,6 +804,17 @@
         }
       }
     },
+    "my_provider_apple": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple"
+          }
+        }
+      }
+    },
     "my_provider_google": {
       "extractionState": "manual",
       "localizations": {

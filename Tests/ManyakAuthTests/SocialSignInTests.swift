@@ -9,12 +9,14 @@ import Testing
 
 /// 정해 둔 결과를 돌려주는 제공자 대역입니다. 받은 요청의 제공자를 기록합니다.
 final class FakeProviderIdentity: ProviderIdentity {
-    private let result: Mutex<DomainResult<String>>
+    private let result: Mutex<DomainResult<ProviderCredential>>
     private let requested = Mutex<[AuthProvider]>([])
     private let onRequest: @Sendable () async -> Void
 
-    init(_ result: DomainResult<String> = .success("id-token-1"), onRequest: @escaping @Sendable () async -> Void = {})
-    {
+    init(
+        _ result: DomainResult<ProviderCredential> = .success(.idToken("id-token-1")),
+        onRequest: @escaping @Sendable () async -> Void = {}
+    ) {
         self.result = Mutex(result)
         self.onRequest = onRequest
     }
@@ -23,7 +25,7 @@ final class FakeProviderIdentity: ProviderIdentity {
         requested.withLock { $0 }
     }
 
-    func idToken(for provider: AuthProvider) async -> DomainResult<String> {
+    func credential(for provider: AuthProvider) async -> DomainResult<ProviderCredential> {
         requested.withLock { $0.append(provider) }
         await onRequest()
         return result.withLock { $0 }
@@ -36,6 +38,7 @@ struct SocialSignInTests {
     private let storage = FakeTokenStorage()
     private let gate: SessionGate
     private let vault: SessionTokenVault
+    private let appleSignIns = makeAppleSignInRecord()
 
     init() async {
         gate = SessionGate(clock: clock)
@@ -46,7 +49,7 @@ struct SocialSignInTests {
     private func signIn(_ stub: HTTPStub, identity: FakeProviderIdentity = FakeProviderIdentity()) -> SocialSignIn {
         let client = makeClient(stub)
         let tokens = SessionTokenProvider(gate: gate, vault: vault, client: client, clock: clock)
-        return SocialSignIn(gate: gate, tokens: tokens, client: client, identity: identity)
+        return SocialSignIn(gate: gate, tokens: tokens, client: client, identity: identity, appleSignIns: appleSignIns)
     }
 
     private static let consentRequired = HTTPStub.Response.json(
@@ -283,5 +286,91 @@ struct SocialSignInTests {
 
         #expect(result.failure == .unauthorized)
         #expect(identity.providers.isEmpty)
+    }
+
+    // MARK: Apple
+
+    static let appleCredential = ProviderCredential.apple(
+        identityToken: "apple-token",
+        nonce: AppleNonce(raw: "raw-nonce"),
+        authorizationCode: "apple-code",
+        userID: "apple-user"
+    )
+
+    @Test("Apple로 로그인하면 identityToken, 해시 전 nonce와 인가 코드를 apple 경로로 보내고 Apple 세션임을 남긴다")
+    func appleSendsNonceAndCode() async throws {
+        let stub = HTTPStub { _ in Self.completed }
+
+        let outcome = try await signIn(stub, identity: FakeProviderIdentity(.success(Self.appleCredential)))
+            .signIn(with: .apple).get()
+
+        #expect(outcome == .member)
+        #expect(stub.requests.map { $0.url?.path() } == ["/api/v1/auth/social/apple"])
+        let body = try #require(stub.requests.first?.httpBody)
+        #expect(
+            try JSONSerialization.jsonObject(with: body) as? [String: String]
+                == ["idToken": "apple-token", "nonce": "raw-nonce", "authorizationCode": "apple-code"]
+        )
+        #expect(appleSignIns.userID == "apple-user")
+        #expect(await gate.state == .member)
+    }
+
+    @Test("Apple 서버 응답을 기다리는 사이 종료가 시작되면 늦은 결과가 Apple 세션 표시를 남기지 않는다")
+    func barrierDuringAppleServerLeavesNoRecord() async throws {
+        let latch = Latch()
+        let stub = HTTPStub { _ in
+            await latch.wait()
+            return Self.completed
+        }
+        let signIn = signIn(stub, identity: FakeProviderIdentity(.success(Self.appleCredential)))
+        let pending = Task { try await signIn.signIn(with: .apple) }
+        #expect(await waitUntil { stub.requests.count == 1 })
+
+        let gate = gate
+        let closing = Task { await gate.closeBarrier() }
+        while await gate.begin() != nil {
+            await Task.yield()
+        }
+        latch.open()
+        await closing.value
+
+        #expect(try await pending.value.failure == .unauthorized)
+        #expect(appleSignIns.userID == nil)
+    }
+
+    @Test("다른 제공자로 로그인하면 남아 있던 Apple 세션 표시를 지운다")
+    func otherProviderClearsAppleRecord() async throws {
+        appleSignIns.record(appleUserID: "stale-user")
+        let stub = HTTPStub { _ in Self.completed }
+
+        _ = try await signIn(stub).signIn(with: .google).get()
+
+        #expect(appleSignIns.userID == nil)
+    }
+
+    @Test(
+        "Apple 로그인의 400(nonce 누락)과 401(토큰이나 nonce 불일치)은 토큰과 Apple 세션 표시를 남기지 않고 그대로 돌려준다",
+        arguments: [
+            (
+                HTTPStub.Response.json(#"{"code":"BAD_REQUEST"}"#, status: 400),
+                DomainError.server(
+                    status: 400,
+                    code: "BAD_REQUEST",
+                    requestId: nil
+                )
+            ),
+            (HTTPStub.Response.json(#"{"code":"UNAUTHORIZED"}"#, status: 401), DomainError.unauthorized),
+        ]
+    )
+    func appleServerRejection(response: HTTPStub.Response, expected: DomainError) async throws {
+        let stub = HTTPStub { _ in response }
+
+        let result = try await signIn(stub, identity: FakeProviderIdentity(.success(Self.appleCredential)))
+            .signIn(with: .apple)
+
+        #expect(result.failure == expected)
+        #expect(storage.item == .absent)
+        #expect(appleSignIns.userID == nil)
+        #expect(await gate.state == .guest(notice: .reauthenticationRequired))
     }
 }

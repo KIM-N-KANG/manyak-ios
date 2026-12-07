@@ -46,10 +46,14 @@
     }
 
     enum MyScenario: String {
-        /// Google로 가입했고 카카오는 연동하지 않았습니다.
+        /// Google로 가입했고 카카오와 Apple은 연동하지 않았습니다.
         case googleOnly
-        /// 두 제공자를 모두 연동했습니다. 점선 버튼이 없습니다.
+        /// Google과 카카오를 연동했고 Apple 점선 버튼만 남았습니다.
         case bothLinked
+        /// 세 제공자를 모두 연동했습니다. 점선 버튼이 없습니다.
+        case allLinked
+        /// Apple로 가입했고 Google과 카카오는 연동하지 않았습니다.
+        case appleOnly
         /// 닉네임이 길어 말줄임하고 꺾쇠는 남습니다.
         case longNickname
         /// 받아 둔 프로필 없이 첫 조회 중입니다.
@@ -99,13 +103,22 @@
             try await refresh()
         }
 
+        private static func linkedProviders(for scenario: MyScenario) -> [AuthProvider] {
+            switch scenario {
+            case .bothLinked: [.google, .kakao]
+            case .allLinked: AuthProvider.allCases
+            case .appleOnly: [.apple]
+            default: [.google]
+            }
+        }
+
         private static func profile(for scenario: MyScenario) -> MemberProfile {
             MemberProfile(
                 id: "preview",
                 nickname: scenario == .longNickname ? "아주긴닉네임을가진이야기꾼마냑회원님" : "이야기꾼",
                 profileImageURL: nil,
                 profileThumbnail: nil,
-                linkedProviders: scenario == .bothLinked ? [.google, .kakao] : [.google],
+                linkedProviders: linkedProviders(for: scenario),
                 creditBalance: 12_500,
                 attendedToday: false
             )

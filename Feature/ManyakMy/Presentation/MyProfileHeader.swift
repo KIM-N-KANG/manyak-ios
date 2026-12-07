@@ -199,7 +199,8 @@ private struct MyProviderChip: View {
         .frame(minHeight: theme.sizes.accountChip)
     }
 
-    /// Google은 공식 색을 그대로 두고 카카오는 이 칩 안에서만 컨테이너 없이 글자색 한 가지로 칠합니다.
+    /// Google은 공식 색을 그대로 두고 카카오와 Apple은 이 칩 안에서만 컨테이너 없이 글자색 한 가지로 칠합니다.
+    /// Apple 로고는 디자인 리소스의 그림 대신 시스템 기호를 써서 글자 굵기와 크기를 따라가게 합니다.
     @ViewBuilder private var logo: some View {
         switch provider {
         case .google:
@@ -209,6 +210,11 @@ private struct MyProviderChip: View {
             Image(ManyakIcon.logoKakao)
                 .resizable()
                 .renderingMode(.template)
+                .foregroundStyle(theme.colors.text)
+        case .apple:
+            Image(systemName: "apple.logo")
+                .resizable()
+                .scaledToFit()
                 .foregroundStyle(theme.colors.text)
         }
     }

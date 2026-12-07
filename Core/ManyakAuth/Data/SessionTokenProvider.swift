@@ -31,9 +31,14 @@ public actor SessionTokenProvider: AccessTokenProvider {
     }
 
     /// 로그인과 가입 완료가 받은 토큰을 저장하고 회원을 공개합니다. 저장과 공개는 같은 격리 안에서 합니다.
+    /// `beforePublishing`은 같은 격리 안에서 세대가 현재일 때만 공개 직전에 부릅니다.
     /// `writeFailed`이면 서버 세션은 이미 생겼으므로 호출자가 저장하지 못한 refresh 토큰으로 서버 로그아웃을 시도합니다.
-    func adopt(_ issued: IssuedTokens, for work: SessionWork) async -> TokenPersistence {
-        await session.persist(issued, for: work, publishingMember: true)
+    func adopt(
+        _ issued: IssuedTokens,
+        for work: SessionWork,
+        beforePublishing: @escaping @Sendable () -> Void = {}
+    ) async -> TokenPersistence {
+        await session.persist(issued, for: work, publishingMember: true, beforePublishing: beforePublishing)
     }
 
     private func token(
@@ -144,13 +149,19 @@ private struct SessionTokens: Sendable {
     }
 
     /// 받은 토큰을 `work`의 세대가 아직 현재일 때만 저장합니다. 장벽이 닫힌 뒤 도착한 결과는 버립니다.
-    func persist(_ issued: IssuedTokens, for work: SessionWork, publishingMember: Bool) async -> TokenPersistence {
+    func persist(
+        _ issued: IssuedTokens,
+        for work: SessionWork,
+        publishingMember: Bool,
+        beforePublishing: @escaping @Sendable () -> Void = {}
+    ) async -> TokenPersistence {
         let vault = vault
         let receivedAt = clock.now()
         let receivedAtContinuous = clock.continuousNow()
         let stored = await gate.commitIsolated(work) { gate in
             let stored = vault.store(issued, receivedAt: receivedAt, receivedAtContinuous: receivedAtContinuous)
             if stored, publishingMember {
+                beforePublishing()
                 gate.publish(.member)
             }
             return stored
