@@ -7,18 +7,18 @@ import Testing
 
 @testable import ManyakMy
 
-/// 제공자별 ID 토큰을 정해 돌려주는 대역입니다. 요청한 제공자를 차례로 기록합니다.
+/// 제공자별 증명을 정해 돌려주는 대역입니다. 요청한 제공자를 차례로 기록합니다.
 final class StubIdentity: ProviderIdentity {
-    private let tokens: [AuthProvider: DomainResult<String>]
+    private let tokens: [AuthProvider: DomainResult<ProviderCredential>]
     private let requested = Mutex<[AuthProvider]>([])
 
-    init(_ tokens: [AuthProvider: DomainResult<String>]) {
+    init(_ tokens: [AuthProvider: DomainResult<ProviderCredential>]) {
         self.tokens = tokens
     }
 
     var providers: [AuthProvider] { requested.withLock { $0 } }
 
-    func idToken(for provider: AuthProvider) async -> DomainResult<String> {
+    func credential(for provider: AuthProvider) async -> DomainResult<ProviderCredential> {
         requested.withLock { $0.append(provider) }
         return tokens[provider] ?? .failure(.providerCancelled)
     }
@@ -37,7 +37,9 @@ struct AccountLinkerTests {
                 ? .json(#"{"linkCode":"code-1","expiresAt":"2026-11-30T00:05:00Z"}"#, status: 201)
                 : HTTPStub.Response(status: 201)
         }
-        let identity = StubIdentity([.google: .success("google-token"), .kakao: .success("kakao-token")])
+        let identity = StubIdentity([
+            .google: .success(.idToken("google-token")), .kakao: .success(.idToken("kakao-token")),
+        ])
 
         try await makeLinker(stub, identity: identity).link(current: .google, target: .kakao).get()
 
@@ -79,7 +81,9 @@ struct AccountLinkerTests {
             let (status, code) = statuses.withLock { $0.removeFirst() }
             return .json(#"{"status":\#(status),"code":"\#(code)"}"#, status: status)
         }
-        let identity = StubIdentity([.google: .success("google-token"), .kakao: .success("kakao-token")])
+        let identity = StubIdentity([
+            .google: .success(.idToken("google-token")), .kakao: .success(.idToken("kakao-token")),
+        ])
         let linker = makeLinker(stub, identity: identity)
 
         let first = try await linker.link(current: .google, target: .kakao)
@@ -101,5 +105,54 @@ struct AccountLinkerTests {
             return
         }
         #expect(AccountLinkFailure(linkError) == .linkedToOtherUser)
+    }
+
+    private static let apple = ProviderCredential.apple(
+        identityToken: "apple-token",
+        nonce: AppleNonce(raw: "raw-nonce"),
+        authorizationCode: "apple-code",
+        userID: "apple-user"
+    )
+
+    @Test("Apple로 재인증하면 대문자 제공자와 원문 nonce를 보내고 인가 코드와 사용자 식별자는 싣지 않는다")
+    func appleReauthenticationSendsNonce() async throws {
+        let stub = HTTPStub { request in
+            request.url?.path().hasSuffix("/auth/links/reauth") == true
+                ? .json(#"{"linkCode":"code-1","expiresAt":"2026-11-30T00:05:00Z"}"#, status: 201)
+                : HTTPStub.Response(status: 201)
+        }
+        let identity = StubIdentity([.apple: .success(Self.apple), .google: .success(.idToken("google-token"))])
+
+        try await makeLinker(stub, identity: identity).link(current: .apple, target: .google).get()
+
+        let reauthBody = try #require(stub.requests.first?.httpBody)
+        #expect(
+            try JSONSerialization.jsonObject(with: reauthBody) as? [String: String]
+                == ["provider": "APPLE", "idToken": "apple-token", "nonce": "raw-nonce"]
+        )
+        let linkBody = try #require(stub.requests.last?.httpBody)
+        #expect(try JSONSerialization.jsonObject(with: linkBody) as? [String: String] == ["idToken": "google-token"])
+    }
+
+    @Test("Apple을 연동하면 소문자 경로에 identityToken, 원문 nonce와 인가 코드를 보낸다")
+    func linksAppleWithNonceAndCode() async throws {
+        let stub = HTTPStub { request in
+            request.url?.path().hasSuffix("/auth/links/reauth") == true
+                ? .json(#"{"linkCode":"code-1","expiresAt":"2026-11-30T00:05:00Z"}"#, status: 201)
+                : HTTPStub.Response(status: 201)
+        }
+        let identity = StubIdentity([.kakao: .success(.idToken("kakao-token")), .apple: .success(Self.apple)])
+
+        try await makeLinker(stub, identity: identity).link(current: .kakao, target: .apple).get()
+
+        #expect(identity.providers == [.kakao, .apple])
+        let link = try #require(stub.requests.last)
+        #expect(link.url?.path() == "/api/v1/auth/links/apple")
+        #expect(link.value(forHTTPHeaderField: "X-Manyak-Link-Code") == "code-1")
+        let linkBody = try #require(link.httpBody)
+        #expect(
+            try JSONSerialization.jsonObject(with: linkBody) as? [String: String]
+                == ["idToken": "apple-token", "nonce": "raw-nonce", "authorizationCode": "apple-code"]
+        )
     }
 }

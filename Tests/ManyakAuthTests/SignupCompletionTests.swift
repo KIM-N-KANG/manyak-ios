@@ -43,6 +43,7 @@ struct SignupCompletionTests {
     private let stubs = StubHolder()
     private let gate: SessionGate
     private let vault: SessionTokenVault
+    private let appleSignIns = makeAppleSignInRecord()
 
     init() async {
         gate = SessionGate(clock: clock)
@@ -73,6 +74,8 @@ struct SignupCompletionTests {
 
     /// 첫 요청은 가입 대기 응답이고 이후 요청은 `complete`가 답합니다.
     private func pendingSignIn(
+        provider: AuthProvider = .google,
+        identity: FakeProviderIdentity = FakeProviderIdentity(),
         complete: @escaping @Sendable (URLRequest) async -> HTTPStub.Response
     ) async throws -> (SocialSignIn, HTTPStub) {
         let stub = HTTPStub { request in
@@ -86,10 +89,11 @@ struct SignupCompletionTests {
             gate: gate,
             tokens: tokens,
             client: client,
-            identity: FakeProviderIdentity(),
+            identity: identity,
+            appleSignIns: appleSignIns,
             signupOnboarding: [onboarding]
         )
-        _ = try await signIn.signIn(with: .google).get()
+        _ = try await signIn.signIn(with: provider).get()
         return (signIn, stub)
     }
 
@@ -109,6 +113,31 @@ struct SignupCompletionTests {
         #expect(await gate.state == .member)
         #expect(signIn.pendingSignup == nil)
         #expect(onboarding.calls == 1)
+    }
+
+    @Test("Apple로 시작한 가입을 마치면 회원을 공개하기 전에 Apple 세션임을 남긴다")
+    func appleCompletionRecordsAppleSession() async throws {
+        let apple = ProviderCredential.apple(
+            identityToken: "apple-token",
+            nonce: AppleNonce(raw: "raw-nonce"),
+            authorizationCode: nil,
+            userID: "apple-user"
+        )
+        let identity = FakeProviderIdentity(.success(apple))
+        let (signIn, stub) = try await pendingSignIn(provider: .apple, identity: identity) { _ in
+            Self.issued(isNewUser: true)
+        }
+        #expect(appleSignIns.userID == nil)
+
+        try await signIn.completeSignup(consenting: Self.required).get()
+
+        let first = try #require(stub.requests.first?.httpBody)
+        #expect(
+            try JSONSerialization.jsonObject(with: first) as? [String: String]
+                == ["idToken": "apple-token", "nonce": "raw-nonce"]
+        )
+        #expect(appleSignIns.userID == "apple-user")
+        #expect(await gate.state == .member)
     }
 
     @Test("기존 계정의 토큰이면 가입 안내를 기록하지 않는다")
@@ -214,6 +243,7 @@ struct SignupCompletionTests {
             tokens: tokens,
             client: client,
             identity: FakeProviderIdentity(),
+            appleSignIns: appleSignIns,
             signupOnboarding: [onboarding]
         )
         _ = try await signIn.signIn(with: .google).get()

@@ -15,12 +15,12 @@ public struct AccountLinkAPI: Sendable {
 
     func reauthenticate(
         _ provider: AuthProvider,
-        idToken: String
+        credential: ProviderCredential
     ) async throws(CancellationError) -> DomainResult<String> {
         let request = HTTPRequest(
             .post,
             "auth/links/reauth",
-            body: ReauthBody(provider: provider.rawValue.uppercased(), idToken: idToken),
+            body: ReauthBody(provider: provider.rawValue.uppercased(), credential: credential),
             mapError: Self.mapError
         )
         return try await client.send(request, decoding: ReauthDTO.self).map(\.linkCode)
@@ -28,14 +28,14 @@ public struct AccountLinkAPI: Sendable {
 
     func link(
         _ provider: AuthProvider,
-        idToken: String,
+        credential: ProviderCredential,
         linkCode: String
     ) async throws(CancellationError) -> DomainResult<Void> {
         let request = HTTPRequest(
             .post,
             "auth/links/\(provider.rawValue)",
             headers: ["X-Manyak-Link-Code": linkCode],
-            body: LinkBody(idToken: idToken),
+            body: LinkBody(credential),
             mapError: Self.mapError
         )
         return try await client.send(request)
@@ -48,22 +48,39 @@ public struct AccountLinkAPI: Sendable {
     }
 }
 
+/// 재인증은 인가 코드를 받지 않습니다. 값이 없는 필드는 본문에서 빠집니다.
 struct ReauthBody: Encodable, Sendable {
     let provider: String
     let idToken: String
+    let nonce: String?
+
+    init(provider: String, credential: ProviderCredential) {
+        self.provider = provider
+        idToken = credential.idToken
+        nonce = credential.nonce
+    }
 }
 
 struct ReauthDTO: Decodable, Sendable {
     let linkCode: String
 }
 
+/// 값이 없는 필드는 본문에서 빠집니다.
 struct LinkBody: Encodable, Sendable {
     let idToken: String
+    let nonce: String?
+    let authorizationCode: String?
+
+    init(_ credential: ProviderCredential) {
+        idToken = credential.idToken
+        nonce = credential.nonce
+        authorizationCode = credential.authorizationCode
+    }
 }
 
 /// 현재 제공자로 다시 인증해 받은 연동 코드로 대상 제공자를 연동합니다.
 ///
-/// 두 제공자 모두 SDK의 이전 로그인 복원 없이 제공자 화면을 거쳐 새 ID 토큰을 받습니다. 토큰과 연동 코드는
+/// 두 제공자 모두 SDK의 이전 로그인 복원 없이 제공자 화면을 거쳐 새 증명을 받습니다. 증명과 연동 코드는
 /// 이 요청 사이의 지역 값으로만 둡니다.
 public struct AccountLinker: AccountLinking {
     private let api: AccountLinkAPI
@@ -75,14 +92,14 @@ public struct AccountLinker: AccountLinking {
     }
 
     func link(current: AuthProvider, target: AuthProvider) async throws(CancellationError) -> DomainResult<Void> {
-        let currentToken = await identity.idToken(for: current)
+        let currentProof = await identity.credential(for: current)
         if Task.isCancelled { throw CancellationError() }
-        guard case .success(let currentToken) = currentToken else { return currentToken.map { _ in () } }
-        let linkCode = try await api.reauthenticate(current, idToken: currentToken)
+        guard case .success(let currentProof) = currentProof else { return currentProof.map { _ in () } }
+        let linkCode = try await api.reauthenticate(current, credential: currentProof)
         guard case .success(let linkCode) = linkCode else { return linkCode.map { _ in () } }
-        let targetToken = await identity.idToken(for: target)
+        let targetProof = await identity.credential(for: target)
         if Task.isCancelled { throw CancellationError() }
-        guard case .success(let targetToken) = targetToken else { return targetToken.map { _ in () } }
-        return try await api.link(target, idToken: targetToken, linkCode: linkCode)
+        guard case .success(let targetProof) = targetProof else { return targetProof.map { _ in () } }
+        return try await api.link(target, credential: targetProof, linkCode: linkCode)
     }
 }

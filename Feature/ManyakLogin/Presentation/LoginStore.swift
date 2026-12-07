@@ -40,14 +40,14 @@ public struct LoginState: Equatable, Sendable {
         isSigningIn || session == .member ? provider : nil
     }
 
-    /// 두 제공자 버튼을 함께 잠급니다. 로그인 화면 상태가 아니면 새 로그인을 받지 않습니다.
+    /// 제공자 버튼을 함께 잠급니다. 로그인 화면 상태가 아니면 새 로그인을 받지 않습니다.
     var areProvidersLocked: Bool {
         guard case .guest = session else { return true }
         return isSigningIn
     }
 }
 
-/// 로그인 화면의 Store입니다. 두 제공자는 같은 로그인 계약을 제공자만 달리해 부릅니다.
+/// 로그인 화면의 Store입니다. 제공자는 같은 로그인 계약을 제공자만 달리해 부릅니다.
 ///
 /// 로그인 성공 뒤의 이동은 루트가 세션과 동의 상태로 정하므로 이 화면은 이동하지 않습니다.
 /// 가입 대기는 `SocialSignIn`이 공개하고 루트가 그 위에 동의 시트를 둡니다.
