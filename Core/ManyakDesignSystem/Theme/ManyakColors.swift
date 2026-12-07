@@ -140,6 +140,9 @@ public struct ManyakColors: Sendable {
     /// Google 로그인 버튼의 바탕과 글자. 제공자 지침이라 라이트와 다크가 같습니다.
     public let googleContainer: Color
     public let googleContent: Color
+    /// Apple 로그인 버튼의 흰 바탕과 검은 글자. 시스템 버튼이 그리는 색이며 진행 표시를 그 위에 겹칠 때 씁니다.
+    public let appleContainer: Color
+    public let appleContent: Color
 }
 
 extension ManyakColors {
@@ -203,7 +206,9 @@ extension ManyakColors {
         kakaoContainer: .token(Palette.kakaoYellow, Palette.kakaoYellow),
         kakaoContent: .token(Palette.black, Palette.black, lightAlpha: 0xE6 / 255, darkAlpha: 0xE6 / 255),
         googleContainer: .token(Palette.googleGray, Palette.googleGray),
-        googleContent: .token(Palette.gray900, Palette.gray900)
+        googleContent: .token(Palette.gray900, Palette.gray900),
+        appleContainer: .token(Palette.white, Palette.white),
+        appleContent: .token(Palette.black, Palette.black)
     )
 }
 

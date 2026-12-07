@@ -74,7 +74,15 @@
             case .toast: ToastPreview()
             case .storyReport: StoryReportSheetPreview()
             case .sheets: SheetsPreview()
-            case .login: LoginScreenDemo()
+            // `-loginSignsIn apple`처럼 제공자를 주면 그 버튼의 진행 표시를 1분 동안 둡니다.
+            case .login:
+                if let provider = UserDefaults.standard.string(forKey: "loginSignsIn").flatMap(
+                    AuthProvider.init(rawValue:)
+                ) {
+                    LoginScreenDemo(delay: .seconds(60), signsInWith: provider)
+                } else {
+                    LoginScreenDemo()
+                }
             // 동의 상태는 `-consentScenario`로 고릅니다.
             case .consent:
                 ConsentSheetDemo { isUnderSheet in
