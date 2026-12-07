@@ -58,15 +58,21 @@ struct PurchaseRows: View {
 }
 
 /// 상품 한 줄입니다. 왼쪽은 이프 마크와 기본 이프, 보너스가 있으면 그 아래 보너스 이프, 오른쪽은 가격 버튼입니다.
+/// 접근성 글자 크기에서는 수량과 가격이 한 줄에 들어가지 않아 가격 버튼을 수량 아래에 둡니다.
 private struct OfferRow: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let offer: CreditOffer
     let progress: PurchaseProgress
     let onPurchase: () -> Void
 
     var body: some View {
-        HStack(spacing: theme.spacing.gutter) {
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.compact))
+            : AnyLayout(HStackLayout(spacing: theme.spacing.gutter))
+        layout {
             OfferAmount(product: offer.product)
                 .frame(maxWidth: .infinity, alignment: .leading)
             ManyakButton(
@@ -88,8 +94,9 @@ private struct OfferAmount: View {
 
     var body: some View {
         let style = theme.typography.bodyLargeStrong
-        Grid(alignment: .leading, horizontalSpacing: theme.spacing.inline, verticalSpacing: theme.spacing.hairline) {
-            GridRow {
+        // 마크는 기본 이프 줄의 가운데에 두고, 보너스는 기본 이프 숫자의 시작선에 맞춥니다.
+        VStack(alignment: .amountStart, spacing: theme.spacing.hairline) {
+            HStack(spacing: theme.spacing.inline) {
                 ManyakCreditMark(sizedLike: style)
                 Text(
                     String(
@@ -100,21 +107,19 @@ private struct OfferAmount: View {
                 .monospacedDigit()
                 .manyakTextStyle(style)
                 .foregroundStyle(theme.colors.text)
+                .alignmentGuide(.amountStart) { $0[.leading] }
             }
             if product.bonusCredits > 0 {
-                GridRow {
-                    // 보너스를 기본 이프 숫자의 시작선에 맞춥니다.
-                    Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                    Text(
-                        String(
-                            format: String(localized: "credit_purchase_bonus", bundle: .module),
-                            amount(product.bonusCredits)
-                        )
+                Text(
+                    String(
+                        format: String(localized: "credit_purchase_bonus", bundle: .module),
+                        amount(product.bonusCredits)
                     )
-                    .monospacedDigit()
-                    .manyakTextStyle(theme.typography.bodyMediumStrong)
-                    .foregroundStyle(theme.colors.textBrand)
-                }
+                )
+                .monospacedDigit()
+                .manyakTextStyle(theme.typography.bodyMediumStrong)
+                .foregroundStyle(theme.colors.textBrand)
+                .alignmentGuide(.amountStart) { $0[.leading] }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -230,4 +235,15 @@ extension PurchaseNotice {
         case .failed: String(localized: "credit_purchase_start_failed", bundle: .module)
         }
     }
+}
+
+extension HorizontalAlignment {
+    /// 상품 행의 기본 이프 숫자가 시작하는 선입니다.
+    fileprivate enum AmountStart: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat {
+            context[.leading]
+        }
+    }
+
+    fileprivate static let amountStart = HorizontalAlignment(AmountStart.self)
 }
