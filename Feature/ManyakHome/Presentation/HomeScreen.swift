@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 홈 탭 루트입니다. 서버가 준 순서로 섹션을 쌓고 섹션마다 카드를 가로로 넘겨 봅니다.
 ///
-/// 탭에 돌아와도 다시 읽지 않고 당겨서 새로고침으로만 서버와 맞춥니다. 맨 아래에 앱이 넘긴 사업자 정보 푸터를 둡니다.
+/// 탭에 돌아와도 다시 읽지 않고 당겨서 새로고침으로만 서버와 맞춥니다. 맨 아래에 앱이 넘긴 사업자 정보 푸터를 두고 첫 로딩 중에는 두지 않습니다.
 /// 탭 루트 헤더는 앱이 붙입니다.
 public struct HomeScreen<Footer: View>: View {
     @Environment(\.manyakTheme) private var theme
@@ -70,7 +70,16 @@ public struct HomeScreen<Footer: View>: View {
                 }
             }
             .manyakRefreshable { [store] in await pullToRefresh(store) }
-        case .loading, .failed, .empty:
+        case .loading:
+            // 푸터를 두지 않습니다. 골격 아래 화면 끝에 붙여 두면 섹션이 오는 순간 목록 밑으로 사라져 깜빡여 보입니다.
+            ScrollView {
+                // 폭을 재기 전 0 폭으로 비율 사각형을 그리면 스크롤 뷰 크기가 계산되지 않아 앱이 멈춥니다.
+                if cardWidth > 0 {
+                    HomeSkeleton(cardWidth: cardWidth)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+            }
+        case .failed, .empty:
             // 안내 아래 화면 끝에 같은 푸터를 둡니다. 화면보다 길면 스크롤합니다.
             ScrollView {
                 VStack(spacing: 0) {
@@ -86,16 +95,9 @@ public struct HomeScreen<Footer: View>: View {
 
     @ViewBuilder
     private func placeholder(_ content: HomeContent) -> some View {
-        switch content {
-        case .loading:
-            // 폭을 재기 전 0 폭으로 비율 사각형을 그리면 스크롤 뷰 크기가 계산되지 않아 앱이 멈춥니다.
-            if cardWidth > 0 {
-                HomeSkeleton(cardWidth: cardWidth)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-            }
-        case .failed:
+        if content == .failed {
             ManyakLoadFailedView(message: StoryText.loadFailed) { store.send(.retry) }
-        default:
+        } else {
             ManyakContentUnavailableView(HomeText.storiesEmpty)
         }
     }
