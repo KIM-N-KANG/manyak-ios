@@ -36,6 +36,10 @@ public final class AppUpdateGate {
     @ObservationIgnored private var storeURL: URL?
     /// 정책을 읽는 동안 426을 받았습니다. 그 응답은 426 전의 정책일 수 있어 따르지 않고 다시 읽습니다.
     @ObservationIgnored private var requiredWhileReading = false
+    /// 지금 읽는 중인 조회입니다. 겹쳐 부른 쪽은 새로 읽지 않고 이 조회가 끝나기를 기다립니다.
+    @ObservationIgnored private var reading: Task<Void, Never>?
+    /// 필수 화면 버튼이 링크를 받는 중입니다. 연달아 누른 것은 한 번으로 봅니다.
+    @ObservationIgnored private var isResolvingLink = false
 
     /// - Parameters:
     ///   - currentVersion: 이 앱의 마케팅 버전입니다. 형식이 아니면 정책으로 판정하지 않고 426만 따릅니다.
@@ -54,15 +58,21 @@ public final class AppUpdateGate {
         self.updateRequired = updateRequired
     }
 
-    /// 정책을 다시 읽어 안내를 정합니다. 이미 읽는 중이면 그 결과를 따릅니다.
+    /// 정책을 다시 읽어 안내를 정합니다. 이미 읽는 중이면 새로 읽지 않고 그 조회가 끝나기를 기다립니다.
     public func check() async {
-        guard !isChecking else { return }
+        if let reading { return await reading.value }
         isChecking = true
-        defer { isChecking = false }
-        repeat {
-            requiredWhileReading = false
-            guard await readPolicy() else { return }
-        } while requiredWhileReading
+        // 끝 정리를 조회 안에서 해야, 기다리던 쪽이 깨어나 바로 다시 부를 때 끝난 조회에 붙지 않습니다.
+        let task = Task {
+            repeat {
+                requiredWhileReading = false
+                guard await readPolicy() else { break }
+            } while requiredWhileReading
+            reading = nil
+            isChecking = false
+        }
+        reading = task
+        await task.value
     }
 
     /// 정책을 한 번 읽어 안내에 반영합니다. 취소되면 `false`입니다.
@@ -93,18 +103,26 @@ public final class AppUpdateGate {
             if case .required = prompt { continue }
             prompt = .required(storeURL: storeURL)
             // 정책을 읽지 못했거나 그 뒤 최소 버전이 생겼으면 스토어 링크를 받으려고 다시 읽습니다.
-            // 이미 읽는 중이면 그 읽기가 끝난 뒤 한 번 더 읽습니다.
-            await check()
+            // 이미 읽는 중이면 그 읽기가 끝난 뒤 한 번 더 읽으므로 기다리지 않고 다음 426을 받습니다.
+            if !isChecking { await check() }
         }
     }
 
-    /// 필수 업데이트 화면의 버튼이 열 링크입니다. 링크가 없으면 정책을 다시 읽어 받은 링크를 돌려줍니다.
-    public func requiredUpdateURL() async -> URL? {
-        guard case .required(let url) = prompt else { return nil }
-        if let url { return url }
-        await check()
-        guard case .required(let url) = prompt else { return nil }
-        return url
+    /// 필수 업데이트 화면의 버튼이 할 일입니다. 링크가 없으면 진행 중인 조회를 기다린 뒤 정책을 다시 읽습니다.
+    ///
+    /// 화면이 걷혔거나 앞서 누른 버튼이 아직 링크를 받는 중이면 `nil`입니다.
+    public func requiredUpdateAction() async -> RequiredUpdateAction? {
+        guard case .required(let url) = prompt, !isResolvingLink else { return nil }
+        if let url { return .openStore(url) }
+        isResolvingLink = true
+        defer { isResolvingLink = false }
+        if isChecking { await check() }
+        if case .required(nil) = prompt { await check() }
+        return switch prompt {
+        case .required(let url?): .openStore(url)
+        case .required(nil): .storeUnavailable
+        case .recommended, nil: nil
+        }
     }
 
     /// 권장 안내를 닫습니다. "나중에"와 "업데이트" 모두 닫은 것으로 기록합니다.
