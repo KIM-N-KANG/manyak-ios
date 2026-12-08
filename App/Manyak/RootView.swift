@@ -56,6 +56,8 @@ struct RootView: View {
                 analytics: services.analytics,
                 isOnScreen: $isConsentSheetOnScreen
             )
+            // 루트 선택과 관계없이 업데이트 안내를 띄웁니다. 권장 안내는 스플래시가 걷힌 뒤에 띄웁니다.
+            .appUpdatePrompts(services.appUpdates, showsRecommendation: isSplashFinished)
             .task {
                 for await state in await services.gate.states() {
                     switch state {

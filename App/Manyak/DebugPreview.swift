@@ -54,6 +54,7 @@
         case notices
         case notificationSettings
         case splash
+        case appUpdate
 
         static var launched: DebugPreview? {
             UserDefaults.standard.string(forKey: "debugPreview").flatMap(DebugPreview.init(rawValue:))
@@ -130,6 +131,8 @@
             // `-notificationSettingsMarketing YES`면 광고 알림이 켜져 있습니다.
             case .notificationSettings: NotificationSettingsPreview()
             case .splash: SplashPreview()
+            // 상태는 `-appUpdateScenario`로 고릅니다.
+            case .appUpdate: AppUpdatePreview()
             }
         }
     }

@@ -28,6 +28,8 @@ final class AppServices {
     /// 앱 수명 객체(신고 제출기 등)도 결과를 알리므로 화면 수명이 아니라 여기서 한 번 만듭니다.
     let toast = ManyakToastCenter()
     let gate: SessionGate
+    /// 앱 버전 정책과 426으로 필수 업데이트 화면과 권장 업데이트 안내를 정합니다.
+    let appUpdates: AppUpdateGate
     let signIn: SocialSignIn
     /// Apple로 로그인한 세션의 인증 철회를 확인합니다.
     let appleCredentials: AppleCredentialWatch
@@ -150,8 +152,8 @@ final class AppServices {
 
         let (clock, deviceIds) = (SystemClock(), DeviceIdStore(fileURL: DeviceIdStore.defaultFileURL))
         self.clock = clock
-        let client = Self.makeClient(http: http, providers: providers, deviceIds: deviceIds, analytics: analytics)
-        httpClient = client
+        let (client, appUpdates) = Self.makeRequests(http, providers, deviceIds, analytics, (suites.device, clock))
+        (httpClient, self.appUpdates) = (client, appUpdates)
         (noticeReads, gate) = (NoticeReadRecord(defaults: suites.device), SessionGate(clock: clock))
         let vault = SessionTokenVault()
         let tokens = SessionTokenProvider(gate: gate, vault: vault, client: client, clock: clock)
@@ -269,20 +271,6 @@ final class AppServices {
     /// 로그아웃에도 남는 기기 저장소입니다. 초기화 본문 길이 제한 때문에 묶었습니다.
     private static func makeDeviceStores(_ device: UserDefaults) -> (RecentStorySearches, ChatPreferencesStore) {
         (RecentStorySearches(defaults: device), ChatPreferencesStore(defaults: device))
-    }
-
-    private static func makeClient(
-        http: HTTPConfiguration,
-        providers: ProviderSDK,
-        deviceIds: DeviceIdStore,
-        analytics: Analytics
-    ) -> HTTPClient {
-        HTTPClient(
-            configuration: http,
-            session: URLSession(configuration: makeSessionConfiguration(providers: providers)),
-            deviceIds: deviceIds,
-            sessionIds: analytics
-        )
     }
 
     /// 현재 회원 공개 식별자는 회원 세션이고 프로필이 도착했을 때만 확인된 것으로 봅니다.
@@ -423,6 +411,11 @@ final class AppServices {
     /// 앱이 다시 앞으로 왔습니다. 실패한 토큰 등록과 지우지 못한 기기 토큰을 다시 시도하고,
     /// 회원이면 떠나 있는 동안 끊긴 완성 요청의 결과를 확인합니다.
     func appBecameActive() {
+        // 스토어에서 돌아왔을 때도 여기서 다시 읽어 버전이 충족되면 필수 업데이트 화면을 걷습니다.
+        // 시작 판정 전(콜드 스타트의 첫 활성)에는 기기 ID를 읽기 전이라 `run()`이 판정 뒤에 읽습니다.
+        if sessionState != .pending {
+            Task { [appUpdates] in await appUpdates.check() }
+        }
         pushRegistrar.retry()
         resendUnfinishedPurchases()
         Task { [appleCredentials] in await appleCredentials.check() }
@@ -495,6 +488,9 @@ final class AppServices {
             // 정책은 인증 없는 공개 조회라 세션과 관계없이 읽습니다. 실패하면 로그인 화면이 자리표시 수치를 둡니다.
             // 기기 ID를 읽은 뒤에 보내야 요청이 기기 ID 없이 막히지 않습니다.
             group.addTask { _ = try? await self.creditPolicy.refresh() }
+            // 업데이트 정책도 같은 이유로 여기서 읽습니다. 결과를 기다리는 화면은 없어 시작을 늦추지 않습니다.
+            group.addTask { await self.appUpdates.check() }
+            group.addTask { await self.appUpdates.observeUpdateRequired() }
             #if DEBUG
                 group.addTask { await DebugAutopilot.run(self) }
             #endif
@@ -503,6 +499,32 @@ final class AppServices {
 }
 
 extension AppServices {
+    /// 무인증 요청 계층과 업데이트 판정입니다. 요청 계층의 426 통로를 먼저 열고 판정은 그 요청 계층으로 정책을 읽습니다.
+    fileprivate static func makeRequests(
+        _ http: HTTPConfiguration,
+        _ providers: ProviderSDK,
+        _ deviceIds: DeviceIdStore,
+        _ analytics: Analytics,
+        _ updates: (deviceDefaults: UserDefaults, clock: SystemClock)
+    ) -> (HTTPClient, AppUpdateGate) {
+        let (updateRequired, updateRequiredSink) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let client = HTTPClient(
+            configuration: http,
+            session: URLSession(configuration: makeSessionConfiguration(providers: providers)),
+            deviceIds: deviceIds,
+            sessionIds: analytics,
+            onUpdateRequired: { updateRequiredSink.yield() }
+        )
+        let appUpdates = AppUpdateGate(
+            currentVersion: http.appVersion,
+            policies: AppVersionPolicyAPI(client: client),
+            dismissals: AppUpdateDismissalRecord(defaults: updates.deviceDefaults),
+            clock: updates.clock,
+            updateRequired: updateRequired
+        )
+        return (client, appUpdates)
+    }
+
     fileprivate func makeCreditPurchases() -> CreditPurchases {
         CreditPurchases(
             billing: StoreKitBilling(),

@@ -12,6 +12,72 @@
         }
       }
     },
+    "app_update_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "업데이트"
+          }
+        }
+      }
+    },
+    "app_update_later": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나중에"
+          }
+        }
+      }
+    },
+    "app_update_recommended_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최신 버전으로 업데이트하고 더 나아진 마냑을 만나보세요."
+          }
+        }
+      }
+    },
+    "app_update_recommended_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새로운 버전이 나왔어요"
+          }
+        }
+      }
+    },
+    "app_update_required_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원활한 이용을 위해 최신 버전으로 업데이트해 주세요."
+          }
+        }
+      }
+    },
+    "app_update_required_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "업데이트가 필요해요"
+          }
+        }
+      }
+    },
     "main_tab_chat": {
       "extractionState": "manual",
       "localizations": {
