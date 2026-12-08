@@ -16,7 +16,8 @@ public enum ManyakToastLength: Sendable {
     }
 }
 
-/// 앱 전체의 토스트 하나를 관리합니다. 앱 조립 객체가 한 번 만들어 앱 루트의 `manyakToastOverlay(_:)`에 넘깁니다.
+/// 토스트 하나를 관리합니다. 앱 조립 객체가 한 번 만들어 앱 루트의 `manyakToastOverlay(_:)`에 넘기고,
+/// 앱 토스트 창보다 위에 있는 별도 창은 자기 인스턴스를 `manyakToastLayer(_:)`에 넘깁니다.
 ///
 /// 한 번에 하나만 보이고 새 토스트가 지금 토스트를 바로 대체합니다. 나타날 때 VoiceOver로 문구를 한 번
 /// 알리고 포커스는 옮기지 않습니다.
@@ -85,6 +86,14 @@ extension View {
         self
             .background(ToastWindowInstaller(center: center))
             .environment(\.manyakToast, center)
+    }
+
+    /// 토스트 창보다 위에 있는 별도 창의 루트에 둡니다. 그 창이 앱 토스트 창을 가리므로 이 창 안의 안내는
+    /// 따로 받은 `center`로 이 창 내용 위에 그립니다. 터치는 받지 않습니다.
+    public func manyakToastLayer(_ center: ManyakToastCenter) -> some View {
+        overlay {
+            ToastLayer(center: center).allowsHitTesting(false)
+        }
     }
 }
 
