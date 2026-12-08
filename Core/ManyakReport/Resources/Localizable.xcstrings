@@ -1,0 +1,149 @@
+{
+  "sourceLanguage": "ko",
+  "strings": {
+    "input_counter": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "story_report_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "신고하기"
+          }
+        }
+      }
+    },
+    "story_report_close": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "닫기"
+          }
+        }
+      }
+    },
+    "story_report_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "부적절하거나 불쾌한 내용이 있으면 알려주세요"
+          }
+        }
+      }
+    },
+    "story_report_detail_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자세한 내용 (선택)"
+          }
+        }
+      }
+    },
+    "story_report_detail_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어떤 점이 문제였는지 알려주세요"
+          }
+        }
+      }
+    },
+    "story_report_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "신고를 접수하지 못했어요"
+          }
+        }
+      }
+    },
+    "story_report_reason_etc": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기타"
+          }
+        }
+      }
+    },
+    "story_report_reason_inappropriate": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "부적절한 내용"
+          }
+        }
+      }
+    },
+    "story_report_reason_spam": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도배·홍보"
+          }
+        }
+      }
+    },
+    "story_report_submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "신고하기"
+          }
+        }
+      }
+    },
+    "story_report_submitted": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "신고가 접수되었어요"
+          }
+        }
+      }
+    },
+    "story_report_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 스토리를 신고할까요?"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

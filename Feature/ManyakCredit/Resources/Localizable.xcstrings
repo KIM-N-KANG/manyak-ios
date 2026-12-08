@@ -1,0 +1,336 @@
+{
+  "sourceLanguage": "ko",
+  "strings": {
+    "credit_attendance_claim": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출석 하기"
+          }
+        }
+      }
+    },
+    "credit_attendance_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출석 완료"
+          }
+        }
+      }
+    },
+    "credit_attendance_headline": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "매일 출석하고\n매일 %@ 이프 받으세요"
+          }
+        }
+      }
+    },
+    "credit_attendance_in_progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출석 체크 중"
+          }
+        }
+      }
+    },
+    "credit_attendance_note_expiry": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보상으로 받은 이프는 적립일로부터 30일 동안 사용할 수 있어요"
+          }
+        }
+      }
+    },
+    "credit_attendance_note_reset": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "매일 오전 00시에 초기화돼요"
+          }
+        }
+      }
+    },
+    "credit_charge_history": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내역"
+          }
+        }
+      }
+    },
+    "credit_charge_tab_free": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무료 충전"
+          }
+        }
+      }
+    },
+    "credit_charge_tab_purchase": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "구매"
+          }
+        }
+      }
+    },
+    "credit_charge_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이프 충전"
+          }
+        }
+      }
+    },
+    "credit_purchase_base": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 이프"
+          }
+        }
+      }
+    },
+    "credit_purchase_bonus": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%@ 이프"
+          }
+        }
+      }
+    },
+    "credit_purchase_credited": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 이프가 충전됐어요"
+          }
+        }
+      }
+    },
+    "credit_purchase_credited_unknown_amount": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "구매한 이프가 충전됐어요"
+          }
+        }
+      }
+    },
+    "credit_purchase_crediting_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "잠시만 기다려 주세요"
+          }
+        }
+      }
+    },
+    "credit_purchase_crediting_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "결제를 확인하고 있어요"
+          }
+        }
+      }
+    },
+    "credit_purchase_load_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "충전 상품을 불러오지 못했어요"
+          }
+        }
+      }
+    },
+    "credit_purchase_pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "결제 승인을 기다리고 있어요. 승인되면 이프가 충전돼요"
+          }
+        }
+      }
+    },
+    "credit_purchase_rejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "결제 확인에 실패했어요"
+          }
+        }
+      }
+    },
+    "credit_purchase_start_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "결제를 시작하지 못했어요"
+          }
+        }
+      }
+    },
+    "credit_purchase_terms_contact": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "환불과 취소는 App Store에서 요청하거나 contact@manyak.app으로 요청해 주세요"
+          }
+        }
+      }
+    },
+    "credit_purchase_terms_expired": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기간이 지난 이프는 사라지고 되돌릴 수 없어요"
+          }
+        }
+      }
+    },
+    "credit_purchase_terms_minor": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "만 19세 미만이 법정대리인 동의 없이 결제했다면 본인이나 법정대리인이 취소할 수 있어요"
+          }
+        }
+      }
+    },
+    "credit_purchase_terms_no_refund": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7일이 지났거나 구매한 이프를 조금이라도 썼다면 환불받을 수 없어요"
+          }
+        }
+      }
+    },
+    "credit_purchase_terms_order": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "만료일이 가까운 이프부터 먼저 써요"
+          }
+        }
+      }
+    },
+    "credit_purchase_terms_refund_window": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "결제일로부터 7일 안에 구매한 이프를 하나도 쓰지 않았다면 전액 환불받을 수 있어요"
+          }
+        }
+      }
+    },
+    "credit_purchase_terms_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "환불과 이프 이용 안내"
+          }
+        }
+      }
+    },
+    "credit_purchase_terms_validity": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "구매한 이프는 적립일로부터 5년, 무료로 받은 이프는 30일 동안 쓸 수 있어요"
+          }
+        }
+      }
+    },
+    "credit_purchase_terms_withdrawal": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "탈퇴하면 남은 이프는 사라져요"
+          }
+        }
+      }
+    },
+    "credit_purchase_unconfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 결제 확인이 안 됐어요"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

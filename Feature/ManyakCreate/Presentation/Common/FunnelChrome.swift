@@ -1,0 +1,231 @@
+import ManyakDesignSystem
+import SwiftUI
+
+/// 간편 제작 세 단계의 진행 표시입니다. VoiceOver는 단계 이름과 "3단계 중 1단계"로 읽습니다.
+///
+/// 처음 나타날 때 앞 단계 위치에서 지금 단계로 채워져, 화면을 넘길 때 진행이 이어지는 것처럼 보입니다.
+struct FunnelStepIndicator: View {
+    static let stepCount = 3
+    @Environment(\.manyakTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hasAppeared = false
+
+    let current: Int
+    let stepName: String
+
+    var body: some View {
+        let shown = hasAppeared || reduceMotion ? current : max(current - 1, 0)
+        indicator(shown)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(stepName)
+            .accessibilityValue(CreateText.format("create_step_progress_value", current + 1, Self.stepCount))
+            .task {
+                guard !hasAppeared else { return }
+                // 화면을 쌓는 전환이 끝날 즈음 채웁니다.
+                try? await Task.sleep(for: .milliseconds(theme.motion.elementEnterMillis))
+                withAnimation(theme.motion.expand) { hasAppeared = true }
+            }
+    }
+
+    /// 시스템 선형 진행 표시입니다. 주요 버튼만 브랜드 초록이라 채움은 글자색입니다.
+    private func indicator(_ shown: Int) -> some View {
+        ProgressView(value: Double(shown + 1), total: Double(Self.stepCount))
+            .progressViewStyle(.linear)
+            .tint(theme.colors.text)
+            .padding(.horizontal, theme.spacing.gutter)
+            .padding(.vertical, theme.spacing.compact)
+    }
+}
+
+/// 헤더의 임시 저장 버튼입니다.
+struct FunnelDraftSave {
+    let status: DraftSaveState.Status
+    let isEnabled: Bool
+    let action: () -> Void
+}
+
+extension View {
+    /// 제작과 수정 화면의 시스템 내비게이션 바입니다. 왼쪽에 닫기 버튼과 제목, 오른쪽에 임시 저장을 둡니다.
+    /// 임시 저장이 없는 화면(재제출, 수정)은 오른쪽을 비웁니다. 버튼의 바탕과 터치 영역은 시스템이 줍니다.
+    ///
+    /// 닫기 버튼은 시스템 뒤로 버튼 자리에 두고 어느 단계에서 누르든 `onClose`로 이탈 확인을 거쳐 제작 전체를 닫습니다.
+    /// 한 화면 복귀가 아니라 X입니다. 시스템 뒤로 버튼은 누르기를 가로챌 수 없어 숨깁니다.
+    func funnelNavigationBar(
+        title: String,
+        draftSave: FunnelDraftSave?,
+        onClose: @escaping () -> Void
+    ) -> some View {
+        navigationBarBackButtonHidden(true)
+            .toolbarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    ManyakToolbarBackButton(
+                        .close,
+                        accessibilityName: CreateText.text("create_close_funnel"),
+                        action: onClose
+                    )
+                }
+                createTitleItem(title)
+                if let draftSave {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        FunnelDraftSaveButton(draftSave: draftSave)
+                    }
+                }
+            }
+    }
+
+    /// 제작 화면의 막대 제목입니다. 가운데가 아니라 왼쪽에 두고, 시스템 뒤로 버튼이 있으면 그 옆에 둡니다.
+    func createLeadingTitle(_ title: String) -> some View {
+        toolbarTitleDisplayMode(.inline)
+            .toolbar { createTitleItem(title) }
+    }
+
+    /// 다른 곳에서 먼저 저장했을 때의 확인입니다. 닫으면 서버 내용을 남기고, 저장하면 지금 입력으로 덮어씁니다.
+    func funnelDraftConflictAlert(
+        isPresented: Bool,
+        onResolve: @escaping (_ overwrite: Bool) -> Void
+    ) -> some View {
+        manyakConfirmationAlert(
+            CreateText.text("general_editor_draft_conflict_title"),
+            // 두 버튼이 선택을 보내고 Store가 충돌을 지워 닫습니다.
+            isPresented: Binding(get: { isPresented }, set: { _ in }),
+            message: CreateText.text("general_editor_draft_conflict_description"),
+            confirmLabel: CreateText.text("general_editor_draft_conflict_save"),
+            isDestructive: true,
+            onCancel: { onResolve(false) },
+            onConfirm: { onResolve(true) }
+        )
+    }
+
+    /// 앱이 백그라운드로 가면 알립니다. 다른 탭의 스택에 남아 보이지 않는 화면도 받습니다.
+    func onEnterBackground(_ action: @escaping () -> Void) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            action()
+        }
+    }
+}
+
+/// 막대 왼쪽 제목 항목입니다. 같은 `toolbar` 안에서 뒤로 버튼 다음에 두면 그 옆에 놓입니다.
+@ToolbarContentBuilder
+private func createTitleItem(_ title: String) -> some ToolbarContent {
+    ToolbarItem(placement: .topBarLeading) {
+        CreateBarTitle(title: title)
+    }
+    // 제목은 버튼이 아니라 시스템이 조작 요소에 두르는 바탕을 두지 않습니다.
+    .sharedBackgroundVisibility(.hidden)
+}
+
+/// 막대 왼쪽 제목입니다. 다른 화면의 시스템 막대 제목과 같은 글꼴과 세로 위치가 되도록 앱 글자 스타일을 풀고
+/// 시스템 막대 글꼴에 제목 굵기만 줍니다. 앱 글꼴은 행간 안에서 글자가 위로 치우쳐 버튼보다 높아 보입니다.
+private struct CreateBarTitle: View {
+    @Environment(\.manyakTheme) private var theme
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(nil)
+            .lineHeight(nil)
+            .tracking(0)
+            .fontWeight(.semibold)
+            .foregroundStyle(theme.colors.text)
+            .lineLimit(1)
+            // 막대가 앞쪽 항목에 주는 폭은 글자 폭보다 좁아 그대로 두면 말줄임되므로 글자 폭을 그대로 씁니다.
+            .fixedSize()
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// 임시 저장 버튼입니다. 요청 중에는 같은 폭에 진행 표시를 겹쳐, 버튼 폭이 바뀌어 막대 항목이 흔들리지 않게 합니다.
+private struct FunnelDraftSaveButton: View {
+    @Environment(\.manyakTheme) private var theme
+    let draftSave: FunnelDraftSave
+
+    var body: some View {
+        let isSaving = draftSave.status == .saving
+        Button(action: draftSave.action) {
+            Text(CreateText.text("create_draft_save"))
+                .foregroundStyle(draftSave.isEnabled ? theme.colors.text : theme.colors.textDisabled)
+                .opacity(isSaving ? 0 : 1)
+                .overlay {
+                    if isSaving { ProgressView() }
+                }
+        }
+        .font(nil)
+        .lineHeight(nil)
+        .tracking(0)
+        .disabled(!draftSave.isEnabled)
+    }
+}
+
+/// 하단 버튼 하나입니다.
+struct FunnelAction {
+    let label: String
+    var isLoading = false
+    let action: () -> Void
+}
+
+/// 간편 제작 하단의 같은 폭 두 버튼입니다. 왼쪽 보조 버튼은 없을 수 있습니다.
+struct FunnelFooter: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let error: String?
+    let secondary: FunnelAction?
+    let primary: FunnelAction
+    let isEnabled: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.compact) {
+            if let error {
+                Text(error)
+                    .manyakTextStyle(theme.typography.bodyMedium)
+                    .foregroundStyle(theme.colors.textDanger)
+            }
+            HStack(spacing: theme.spacing.compact) {
+                if let secondary {
+                    ManyakButton(secondary.label, role: .neutral, fillsWidth: true, action: secondary.action)
+                        .disabled(!isEnabled)
+                }
+                ManyakButton(primary.label, isInProgress: primary.isLoading, fillsWidth: true, action: primary.action)
+                    .disabled(!isEnabled)
+            }
+        }
+    }
+}
+
+/// 키워드 칩입니다. 고른 칩은 브랜드 색이고 상한에 닿으면 고르지 않은 칩을 흐리게 막습니다.
+/// 한 줄 칩은 캡슐이고, 폭을 채우는 칩(추가 정보 추천)은 문구를 여러 줄로 다 보이도록 둥근 사각형입니다.
+struct KeywordChip: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let label: String
+    let isSelected: Bool
+    let isEnabled: Bool
+    var fillsWidth = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .manyakTextStyle(theme.typography.bodyMedium)
+                .lineLimit(fillsWidth ? nil : 1)
+                .multilineTextAlignment(.leading)
+        }
+        .buttonStyle(.manyakChip(isSelected: isSelected, fillsWidth: fillsWidth))
+        .disabled(!isEnabled)
+    }
+}
+
+/// 입력 묶음 제목입니다. 필수면 뒤에 위험색 `*`를 붙입니다.
+struct KeywordSectionLabel: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let text: String
+    var isRequired = false
+
+    var body: some View {
+        (Text(text) + Text(isRequired ? " *" : "").foregroundStyle(theme.colors.textDanger))
+            .manyakTextStyle(theme.typography.labelLarge)
+            .foregroundStyle(theme.colors.text)
+            .accessibilityAddTraits(.isHeader)
+    }
+}

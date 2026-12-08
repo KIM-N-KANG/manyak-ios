@@ -1,0 +1,171 @@
+{
+  "sourceLanguage": "ko",
+  "strings": {
+    "app_logo_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마냑"
+          }
+        }
+      }
+    },
+    "app_update_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "업데이트"
+          }
+        }
+      }
+    },
+    "app_update_checking_store": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토어 링크를 확인하는 중"
+          }
+        }
+      }
+    },
+    "app_update_later": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나중에"
+          }
+        }
+      }
+    },
+    "app_update_recommended_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최신 버전으로 업데이트하고 더 나아진 마냑을 만나보세요."
+          }
+        }
+      }
+    },
+    "app_update_recommended_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새로운 버전이 나왔어요"
+          }
+        }
+      }
+    },
+    "app_update_required_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원활한 이용을 위해 최신 버전으로 업데이트해 주세요."
+          }
+        }
+      }
+    },
+    "app_update_required_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "업데이트가 필요해요"
+          }
+        }
+      }
+    },
+    "app_update_store_unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토어를 열 수 없어요. App Store에서 마냑을 업데이트해 주세요."
+          }
+        }
+      }
+    },
+    "main_tab_chat": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채팅"
+          }
+        }
+      }
+    },
+    "main_tab_explore": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "탐색"
+          }
+        }
+      }
+    },
+    "main_tab_home": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "홈"
+          }
+        }
+      }
+    },
+    "main_tab_my": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마이"
+          }
+        }
+      }
+    },
+    "main_tab_studio": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제작"
+          }
+        }
+      }
+    },
+    "session_cleanup_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전 로그인 정보를 정리하지 못했어요. 다시 시도해주세요"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

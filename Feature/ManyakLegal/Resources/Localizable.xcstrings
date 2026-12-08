@@ -1,0 +1,281 @@
+{
+  "sourceLanguage": "ko",
+  "strings": {
+    "consent_agree_all": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전체 동의"
+          }
+        }
+      }
+    },
+    "consent_error_retryable": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "약관 동의 내역을 저장하지 못했어요"
+          }
+        }
+      }
+    },
+    "consent_error_version_mismatch": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "약관이 갱신되어 최신 내용으로 다시 확인해주세요"
+          }
+        }
+      }
+    },
+    "consent_forbidden_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계정 상태를 확인할 수 없어 이용이 제한됐어요"
+          }
+        }
+      }
+    },
+    "consent_forbidden_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 계정으로는 서비스를 이용할 수 없어요"
+          }
+        }
+      }
+    },
+    "consent_item_age14": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[필수] 만 14세 이상입니다"
+          }
+        }
+      }
+    },
+    "consent_item_marketing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[선택] 광고성 알림 수신 동의"
+          }
+        }
+      }
+    },
+    "consent_item_marketing_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이벤트·혜택 소식과 출석 리마인드를 알림으로 받아요"
+          }
+        }
+      }
+    },
+    "consent_item_privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[필수] 개인정보 처리방침 동의"
+          }
+        }
+      }
+    },
+    "consent_item_terms": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[필수] 서비스 이용약관 동의"
+          }
+        }
+      }
+    },
+    "consent_load_failed_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "확인이 끝나야 서비스를 이용할 수 있어요"
+          }
+        }
+      }
+    },
+    "consent_load_failed_retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 시도하기"
+          }
+        }
+      }
+    },
+    "consent_load_failed_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "약관 동의 내역을 불러오지 못했어요"
+          }
+        }
+      }
+    },
+    "consent_logout": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그아웃"
+          }
+        }
+      }
+    },
+    "consent_logout_confirm_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그아웃할까요?"
+          }
+        }
+      }
+    },
+    "consent_reconsent_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계속 이용하려면 아래 약관에 동의가 필요해요"
+          }
+        }
+      }
+    },
+    "consent_reconsent_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "약관을 다시 확인해주세요"
+          }
+        }
+      }
+    },
+    "consent_submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동의하기"
+          }
+        }
+      }
+    },
+    "consent_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서비스 이용을 위해 동의가 필요해요"
+          }
+        }
+      }
+    },
+    "consent_view_document": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보기"
+          }
+        }
+      }
+    },
+    "consent_view_document_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 보기"
+          }
+        }
+      }
+    },
+    "legal_external_open_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "링크를 열 수 있는 브라우저가 없어요"
+          }
+        }
+      }
+    },
+    "legal_load_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문서를 불러오지 못했어요. 네트워크 상태를 확인해주세요"
+          }
+        }
+      }
+    },
+    "legal_privacy_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개인정보 처리방침"
+          }
+        }
+      }
+    },
+    "legal_terms_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서비스 이용약관"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

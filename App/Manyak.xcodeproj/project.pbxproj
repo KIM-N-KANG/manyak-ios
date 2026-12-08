@@ -1,0 +1,645 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A2FC43249CA80A1E3D77D584 /* ManyakCommon in Frameworks */ = {isa = PBXBuildFile; productRef = 2FF6678D38AA98E40F91BB00 /* ManyakCommon */; };
+		540A3928577C2B7887753940 /* ManyakDesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 36E5DACB1F9542B36C862CEC /* ManyakDesignSystem */; };
+		5761244EE1279F46509C494C /* ManyakNavigation in Frameworks */ = {isa = PBXBuildFile; productRef = B539C76F51DEB80EDBF5B9BC /* ManyakNavigation */; };
+		6B791FAD981A9DE8BB972918 /* ManyakNetwork in Frameworks */ = {isa = PBXBuildFile; productRef = E7F3CE77C502D4CEF8A1FECA /* ManyakNetwork */; };
+		223612544058685993F492B1 /* ManyakAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 01AA010F470E659AE46DFA36 /* ManyakAnalytics */; };
+		59E970F5C8EC3842706FC5F7 /* ManyakAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 3D9588A4297C44451446B61F /* ManyakAuth */; };
+		2927A7F8D0D9FB4DCF114E26 /* ManyakReport in Frameworks */ = {isa = PBXBuildFile; productRef = 08659777FA1BAB559FAA4163 /* ManyakReport */; };
+		F4AFDD10226B2B367378729F /* ManyakChat in Frameworks */ = {isa = PBXBuildFile; productRef = 3BF6CF640717168FC7243157 /* ManyakChat */; };
+		2D387B1C07B1E88874332952 /* ManyakCreate in Frameworks */ = {isa = PBXBuildFile; productRef = 7024B9222D9602E9DE9883BA /* ManyakCreate */; };
+		E736F8E9F0B243530EEC6964 /* ManyakCredit in Frameworks */ = {isa = PBXBuildFile; productRef = E40A0CC35AD565AD0657C9EB /* ManyakCredit */; };
+		D58D6591EE7247DC888AE1E4 /* ManyakHome in Frameworks */ = {isa = PBXBuildFile; productRef = 11D1A15BF74150B850E97E05 /* ManyakHome */; };
+		D408222CE91730B74C1D3572 /* ManyakLegal in Frameworks */ = {isa = PBXBuildFile; productRef = 71D9DDFAE094D376553B62B9 /* ManyakLegal */; };
+		B8701CE35C59680751C2042F /* ManyakLogin in Frameworks */ = {isa = PBXBuildFile; productRef = 2BEF5106E09BB28F91211224 /* ManyakLogin */; };
+		62BC908492CFB29D7BCB1DBA /* ManyakMy in Frameworks */ = {isa = PBXBuildFile; productRef = 578B2FFA5B72C824697F3523 /* ManyakMy */; };
+		863F56F3AEC69385C3CB5CD8 /* ManyakNotice in Frameworks */ = {isa = PBXBuildFile; productRef = 9764C67B097383CA9965A0D8 /* ManyakNotice */; };
+		0E8EC80DA84E167211AA876D /* ManyakNotification in Frameworks */ = {isa = PBXBuildFile; productRef = 41A00CAE408C28A4CCB16628 /* ManyakNotification */; };
+		FACA11B82D1D54044873BB38 /* ManyakOnboarding in Frameworks */ = {isa = PBXBuildFile; productRef = 6FAFA3BB588B49C5FEDDED8D /* ManyakOnboarding */; };
+		AE06B13441D3FB7F188B8571 /* ManyakStory in Frameworks */ = {isa = PBXBuildFile; productRef = FE3D7F6D8530455262193646 /* ManyakStory */; };
+		34B5BD5F50B5E1786EB4BD67 /* ManyakStudio in Frameworks */ = {isa = PBXBuildFile; productRef = 3C87960E8B3D823FA1CE83B3 /* ManyakStudio */; };
+		116DD4EBC969AD785F02F1B0 /* AmplitudeSwift in Frameworks */ = {isa = PBXBuildFile; productRef = ACD1F67F7B23C6EC7AA83C18 /* AmplitudeSwift */; };
+		D60CF92562BE0AA98B5A8964 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8873AE3FD776398486384A63 /* FirebaseCore */; };
+		2D6471ECEB0DE23DA9D7D635 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = BD694B82A3B0311BBD043A1E /* FirebaseCrashlytics */; };
+		A7F3C2D19E4B5A6C7D8E9F01 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = B8E4D3C2AF5B6C7D8E9F0A12 /* FirebaseMessaging */; };
+		9CF5FC70A7CD98D984288693 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = E514CAA26B9E000AA8DAF6CE /* GoogleSignIn */; };
+		0430A8E3CC4470E70E9A6147 /* KakaoSDKAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 14A0371FB0EA23D40D3BCFA7 /* KakaoSDKAuth */; };
+		6AA5608C34599BCD486BB680 /* KakaoSDKUser in Frameworks */ = {isa = PBXBuildFile; productRef = 906E395EF89A47647206E5DC /* KakaoSDKUser */; };
+		FB254C0C63F29F7C25A5D8F8 /* KakaoSDKCommon in Frameworks */ = {isa = PBXBuildFile; productRef = FECE8B2373C11359FD7EC743 /* KakaoSDKCommon */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5A1C0E7B2F3D4A6B8C9D0E1A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 42AEFBAE01D2DFD981F7DA7D;
+			remoteInfo = Manyak;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		5D5B871DD1DFAF2B8A7EB99E /* Manyak.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Manyak.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3023C4846C534F601D006E22 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
+		EEE059734ACBB2232A2B20E3 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		CB6DA2A680CA62EECF9BEA2E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		6BC0063A2082C329316F2D09 /* Secrets.example.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.example.xcconfig; sourceTree = "<group>"; };
+		E97B84B6A3EDBEADC1340289 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		5A1C0E7B2F3D4A6B8C9D0E12 /* ManyakAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ManyakAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		FDA31503C7EA89B18AA63554 /* Manyak */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Manyak;
+			sourceTree = "<group>";
+		};
+		5A1C0E7B2F3D4A6B8C9D0E13 /* ManyakAppTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ManyakAppTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4F6F5CC3FCCF73F75AE9CCF4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A2FC43249CA80A1E3D77D584 /* ManyakCommon in Frameworks */,
+				540A3928577C2B7887753940 /* ManyakDesignSystem in Frameworks */,
+				5761244EE1279F46509C494C /* ManyakNavigation in Frameworks */,
+				6B791FAD981A9DE8BB972918 /* ManyakNetwork in Frameworks */,
+				223612544058685993F492B1 /* ManyakAnalytics in Frameworks */,
+				59E970F5C8EC3842706FC5F7 /* ManyakAuth in Frameworks */,
+				2927A7F8D0D9FB4DCF114E26 /* ManyakReport in Frameworks */,
+				F4AFDD10226B2B367378729F /* ManyakChat in Frameworks */,
+				2D387B1C07B1E88874332952 /* ManyakCreate in Frameworks */,
+				E736F8E9F0B243530EEC6964 /* ManyakCredit in Frameworks */,
+				D58D6591EE7247DC888AE1E4 /* ManyakHome in Frameworks */,
+				D408222CE91730B74C1D3572 /* ManyakLegal in Frameworks */,
+				B8701CE35C59680751C2042F /* ManyakLogin in Frameworks */,
+				62BC908492CFB29D7BCB1DBA /* ManyakMy in Frameworks */,
+				863F56F3AEC69385C3CB5CD8 /* ManyakNotice in Frameworks */,
+				0E8EC80DA84E167211AA876D /* ManyakNotification in Frameworks */,
+				FACA11B82D1D54044873BB38 /* ManyakOnboarding in Frameworks */,
+				AE06B13441D3FB7F188B8571 /* ManyakStory in Frameworks */,
+				34B5BD5F50B5E1786EB4BD67 /* ManyakStudio in Frameworks */,
+				116DD4EBC969AD785F02F1B0 /* AmplitudeSwift in Frameworks */,
+				D60CF92562BE0AA98B5A8964 /* FirebaseCore in Frameworks */,
+				2D6471ECEB0DE23DA9D7D635 /* FirebaseCrashlytics in Frameworks */,
+				A7F3C2D19E4B5A6C7D8E9F01 /* FirebaseMessaging in Frameworks */,
+				9CF5FC70A7CD98D984288693 /* GoogleSignIn in Frameworks */,
+				0430A8E3CC4470E70E9A6147 /* KakaoSDKAuth in Frameworks */,
+				6AA5608C34599BCD486BB680 /* KakaoSDKUser in Frameworks */,
+				FB254C0C63F29F7C25A5D8F8 /* KakaoSDKCommon in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A1C0E7B2F3D4A6B8C9D0E15 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		8D3FC6DB5D0827F168A73277 = {
+			isa = PBXGroup;
+			children = (
+				FDA31503C7EA89B18AA63554 /* Manyak */,
+				5A1C0E7B2F3D4A6B8C9D0E13 /* ManyakAppTests */,
+				7173545D75AC56744F55E81B /* Config */,
+				86024CAD1E83101D97359D73 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		86024CAD1E83101D97359D73 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5D5B871DD1DFAF2B8A7EB99E /* Manyak.app */,
+				5A1C0E7B2F3D4A6B8C9D0E12 /* ManyakAppTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		7173545D75AC56744F55E81B /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				3023C4846C534F601D006E22 /* Shared.xcconfig */,
+				EEE059734ACBB2232A2B20E3 /* Debug.xcconfig */,
+				CB6DA2A680CA62EECF9BEA2E /* Release.xcconfig */,
+				6BC0063A2082C329316F2D09 /* Secrets.example.xcconfig */,
+				E97B84B6A3EDBEADC1340289 /* Info.plist */,
+			);
+			name = Config;
+			path = ../Config;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		42AEFBAE01D2DFD981F7DA7D /* Manyak */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DD5B959833E219C36151D647 /* Build configuration list for PBXNativeTarget "Manyak" */;
+			buildPhases = (
+				9D6D664209ABE738390AF710 /* 포맷과 린트 검사 */,
+				F2AB5FB218DA8B84623F4557 /* Sources */,
+				4F6F5CC3FCCF73F75AE9CCF4 /* Frameworks */,
+				55B558C7EF820E6E00E5993B /* Resources */,
+				A7C1E0F2B3D4C5E6F7081920 /* 오픈소스 고지 목록 생성 */,
+				C4D5E6F708192A3B4C5D6E7F /* Crashlytics dSYM 업로드 */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				FDA31503C7EA89B18AA63554 /* Manyak */,
+			);
+			name = Manyak;
+			packageProductDependencies = (
+				2FF6678D38AA98E40F91BB00 /* ManyakCommon */,
+				36E5DACB1F9542B36C862CEC /* ManyakDesignSystem */,
+				B539C76F51DEB80EDBF5B9BC /* ManyakNavigation */,
+				E7F3CE77C502D4CEF8A1FECA /* ManyakNetwork */,
+				01AA010F470E659AE46DFA36 /* ManyakAnalytics */,
+				3D9588A4297C44451446B61F /* ManyakAuth */,
+				08659777FA1BAB559FAA4163 /* ManyakReport */,
+				3BF6CF640717168FC7243157 /* ManyakChat */,
+				7024B9222D9602E9DE9883BA /* ManyakCreate */,
+				E40A0CC35AD565AD0657C9EB /* ManyakCredit */,
+				11D1A15BF74150B850E97E05 /* ManyakHome */,
+				71D9DDFAE094D376553B62B9 /* ManyakLegal */,
+				2BEF5106E09BB28F91211224 /* ManyakLogin */,
+				578B2FFA5B72C824697F3523 /* ManyakMy */,
+				9764C67B097383CA9965A0D8 /* ManyakNotice */,
+				41A00CAE408C28A4CCB16628 /* ManyakNotification */,
+				6FAFA3BB588B49C5FEDDED8D /* ManyakOnboarding */,
+				FE3D7F6D8530455262193646 /* ManyakStory */,
+				3C87960E8B3D823FA1CE83B3 /* ManyakStudio */,
+				ACD1F67F7B23C6EC7AA83C18 /* AmplitudeSwift */,
+				8873AE3FD776398486384A63 /* FirebaseCore */,
+				BD694B82A3B0311BBD043A1E /* FirebaseCrashlytics */,
+				B8E4D3C2AF5B6C7D8E9F0A12 /* FirebaseMessaging */,
+				E514CAA26B9E000AA8DAF6CE /* GoogleSignIn */,
+				14A0371FB0EA23D40D3BCFA7 /* KakaoSDKAuth */,
+				906E395EF89A47647206E5DC /* KakaoSDKUser */,
+				FECE8B2373C11359FD7EC743 /* KakaoSDKCommon */,
+			);
+			productName = Manyak;
+			productReference = 5D5B871DD1DFAF2B8A7EB99E /* Manyak.app */;
+			productType = "com.apple.product-type.application";
+		};
+		5A1C0E7B2F3D4A6B8C9D0E11 /* ManyakAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A1C0E7B2F3D4A6B8C9D0E19 /* Build configuration list for PBXNativeTarget "ManyakAppTests" */;
+			buildPhases = (
+				5A1C0E7B2F3D4A6B8C9D0E14 /* Sources */,
+				5A1C0E7B2F3D4A6B8C9D0E15 /* Frameworks */,
+				5A1C0E7B2F3D4A6B8C9D0E16 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5A1C0E7B2F3D4A6B8C9D0E1B /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5A1C0E7B2F3D4A6B8C9D0E13 /* ManyakAppTests */,
+			);
+			name = ManyakAppTests;
+			packageProductDependencies = (
+			);
+			productName = ManyakAppTests;
+			productReference = 5A1C0E7B2F3D4A6B8C9D0E12 /* ManyakAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					42AEFBAE01D2DFD981F7DA7D = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					5A1C0E7B2F3D4A6B8C9D0E11 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 42AEFBAE01D2DFD981F7DA7D;
+					};
+				};
+			};
+			buildConfigurationList = 2CA666E9AB7FD185F98B8152 /* Build configuration list for PBXProject "Manyak" */;
+			developmentRegion = ko;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				ko,
+				Base,
+			);
+			mainGroup = 8D3FC6DB5D0827F168A73277;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				715E1E3F015A64BA0327CAEF /* XCLocalSwiftPackageReference ".." */,
+				B1AEFB267FECCA2E4BFAEFD7 /* XCRemoteSwiftPackageReference "Amplitude-Swift" */,
+				8B10AA99435314F39209B974 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				7B9EE08C84BCA09F2AC9832B /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+				2BCDC68D62DE40F79E77AD00 /* XCRemoteSwiftPackageReference "kakao-ios-sdk" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 86024CAD1E83101D97359D73 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				42AEFBAE01D2DFD981F7DA7D /* Manyak */,
+				5A1C0E7B2F3D4A6B8C9D0E11 /* ManyakAppTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		55B558C7EF820E6E00E5993B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A1C0E7B2F3D4A6B8C9D0E16 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		9D6D664209ABE738390AF710 /* 포맷과 린트 검사 */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "포맷과 린트 검사";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/../scripts/lint.sh\"\n";
+		};
+		A7C1E0F2B3D4C5E6F7081920 /* 오픈소스 고지 목록 생성 */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "오픈소스 고지 목록 생성";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "python3 \"${SRCROOT}/../scripts/generate-licenses.py\" \"${SRCROOT}/Manyak.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved\" \"${SRCROOT}/../Core/ManyakDesignSystem/Resources/Licenses\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/OpenSourceLicenses.json\" \"${BUILD_DIR%/Build/*}/SourcePackages/checkouts\" \"${SRCROOT}/../build/SourcePackages/checkouts\"\n";
+		};
+		C4D5E6F708192A3B4C5D6E7F /* Crashlytics dSYM 업로드 */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}",
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${PRODUCT_NAME}",
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Crashlytics dSYM 업로드";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/../scripts/upload-crashlytics-symbols.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F2AB5FB218DA8B84623F4557 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A1C0E7B2F3D4A6B8C9D0E14 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5A1C0E7B2F3D4A6B8C9D0E1B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 42AEFBAE01D2DFD981F7DA7D /* Manyak */;
+			targetProxy = 5A1C0E7B2F3D4A6B8C9D0E1A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		F76F2F5070883F96D43CA7E8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = EEE059734ACBB2232A2B20E3 /* Debug.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		4E275D5B35DE93CBAFEFB34F /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CB6DA2A680CA62EECF9BEA2E /* Release.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		2A343E603A2D64755C73B150 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		3C5975784EB8C8C214FAC427 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		5A1C0E7B2F3D4A6B8C9D0E17 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_ENTITLEMENTS = "";
+				ENABLE_PREVIEWS = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.manyak.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Manyak.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Manyak";
+			};
+			name = Debug;
+		};
+		5A1C0E7B2F3D4A6B8C9D0E18 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_ENTITLEMENTS = "";
+				ENABLE_PREVIEWS = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.manyak.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Manyak.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Manyak";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2CA666E9AB7FD185F98B8152 /* Build configuration list for PBXProject "Manyak" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F76F2F5070883F96D43CA7E8 /* Debug */,
+				4E275D5B35DE93CBAFEFB34F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DD5B959833E219C36151D647 /* Build configuration list for PBXNativeTarget "Manyak" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2A343E603A2D64755C73B150 /* Debug */,
+				3C5975784EB8C8C214FAC427 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A1C0E7B2F3D4A6B8C9D0E19 /* Build configuration list for PBXNativeTarget "ManyakAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A1C0E7B2F3D4A6B8C9D0E17 /* Debug */,
+				5A1C0E7B2F3D4A6B8C9D0E18 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		715E1E3F015A64BA0327CAEF /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		B1AEFB267FECCA2E4BFAEFD7 /* XCRemoteSwiftPackageReference "Amplitude-Swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/amplitude/Amplitude-Swift.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.20.1;
+			};
+		};
+		8B10AA99435314F39209B974 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.2.0;
+			};
+		};
+		7B9EE08C84BCA09F2AC9832B /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 10.1.0;
+			};
+		};
+		2BCDC68D62DE40F79E77AD00 /* XCRemoteSwiftPackageReference "kakao-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/kakao/kakao-ios-sdk.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.30.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		2FF6678D38AA98E40F91BB00 /* ManyakCommon */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakCommon;
+		};
+		36E5DACB1F9542B36C862CEC /* ManyakDesignSystem */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakDesignSystem;
+		};
+		B539C76F51DEB80EDBF5B9BC /* ManyakNavigation */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakNavigation;
+		};
+		E7F3CE77C502D4CEF8A1FECA /* ManyakNetwork */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakNetwork;
+		};
+		01AA010F470E659AE46DFA36 /* ManyakAnalytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakAnalytics;
+		};
+		3D9588A4297C44451446B61F /* ManyakAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakAuth;
+		};
+		08659777FA1BAB559FAA4163 /* ManyakReport */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakReport;
+		};
+		3BF6CF640717168FC7243157 /* ManyakChat */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakChat;
+		};
+		7024B9222D9602E9DE9883BA /* ManyakCreate */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakCreate;
+		};
+		E40A0CC35AD565AD0657C9EB /* ManyakCredit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakCredit;
+		};
+		11D1A15BF74150B850E97E05 /* ManyakHome */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakHome;
+		};
+		71D9DDFAE094D376553B62B9 /* ManyakLegal */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakLegal;
+		};
+		2BEF5106E09BB28F91211224 /* ManyakLogin */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakLogin;
+		};
+		578B2FFA5B72C824697F3523 /* ManyakMy */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakMy;
+		};
+		9764C67B097383CA9965A0D8 /* ManyakNotice */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakNotice;
+		};
+		41A00CAE408C28A4CCB16628 /* ManyakNotification */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakNotification;
+		};
+		6FAFA3BB588B49C5FEDDED8D /* ManyakOnboarding */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakOnboarding;
+		};
+		FE3D7F6D8530455262193646 /* ManyakStory */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakStory;
+		};
+		3C87960E8B3D823FA1CE83B3 /* ManyakStudio */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ManyakStudio;
+		};
+		ACD1F67F7B23C6EC7AA83C18 /* AmplitudeSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B1AEFB267FECCA2E4BFAEFD7 /* XCRemoteSwiftPackageReference "Amplitude-Swift" */;
+			productName = AmplitudeSwift;
+		};
+		8873AE3FD776398486384A63 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8B10AA99435314F39209B974 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		BD694B82A3B0311BBD043A1E /* FirebaseCrashlytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8B10AA99435314F39209B974 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCrashlytics;
+		};
+		B8E4D3C2AF5B6C7D8E9F0A12 /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8B10AA99435314F39209B974 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
+		};
+		E514CAA26B9E000AA8DAF6CE /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7B9EE08C84BCA09F2AC9832B /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+		14A0371FB0EA23D40D3BCFA7 /* KakaoSDKAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2BCDC68D62DE40F79E77AD00 /* XCRemoteSwiftPackageReference "kakao-ios-sdk" */;
+			productName = KakaoSDKAuth;
+		};
+		906E395EF89A47647206E5DC /* KakaoSDKUser */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2BCDC68D62DE40F79E77AD00 /* XCRemoteSwiftPackageReference "kakao-ios-sdk" */;
+			productName = KakaoSDKUser;
+		};
+		FECE8B2373C11359FD7EC743 /* KakaoSDKCommon */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2BCDC68D62DE40F79E77AD00 /* XCRemoteSwiftPackageReference "kakao-ios-sdk" */;
+			productName = KakaoSDKCommon;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}

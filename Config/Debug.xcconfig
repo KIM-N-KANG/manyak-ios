@@ -1,0 +1,32 @@
+// Debug 구성입니다.
+
+#include "Shared.xcconfig"
+
+ONLY_ACTIVE_ARCH = YES
+DEBUG_INFORMATION_FORMAT = dwarf
+ENABLE_TESTABILITY = YES
+GCC_OPTIMIZATION_LEVEL = 0
+SWIFT_OPTIMIZATION_LEVEL = -Onone
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG $(inherited)
+
+// 기본 서버는 공용 개발 서버입니다.
+MANYAK_BASE_URL = https:/$()/dev-api.manyak.app/api/v1/
+
+// 제공자와 분석 키. 값이 없어도 빌드는 성공하고 해당 기능만 실행할 때 실패합니다.
+#include? "Secrets.xcconfig"
+MANYAK_GOOGLE_IOS_CLIENT_ID = $(GOOGLE_IOS_CLIENT_ID_DEBUG)
+MANYAK_GOOGLE_SERVER_CLIENT_ID = $(GOOGLE_SERVER_CLIENT_ID_DEBUG)
+MANYAK_KAKAO_NATIVE_APP_KEY = $(KAKAO_NATIVE_APP_KEY_DEBUG)
+MANYAK_AMPLITUDE_API_KEY = $(AMPLITUDE_API_KEY_DEBUG)
+
+// 시뮬레이터 빌드는 scripts/build.sh와 Xcode 실행 모두 팀과 인증서 없이 ad-hoc으로 서명합니다.
+// 서명하지 않은 앱은 Keychain을 쓰지 못해(-34018) 첫 실행의 재설치 정리와 로그인이 실패합니다.
+// 기기 빌드는 Shared.xcconfig의 자동 서명을 그대로 씁니다. 서명이 필요한 capability를 더하면 이 설정을 다시 봅니다.
+CODE_SIGN_STYLE[sdk=iphonesimulator*] = Manual
+CODE_SIGN_IDENTITY[sdk=iphonesimulator*] = -
+
+// 개발자별 덮어쓰기(로컬 서버 주소, 서명 팀). 커밋하지 않습니다.
+#include? "Local.xcconfig"
+
+// Local.xcconfig의 팀이 시뮬레이터 빌드에 섞이면 Keychain 접근 그룹 접두사가 기기마다 달라지므로 비웁니다.
+DEVELOPMENT_TEAM[sdk=iphonesimulator*] =
