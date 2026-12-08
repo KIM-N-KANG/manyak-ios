@@ -75,7 +75,8 @@ public final class AppUpdateGate {
         await task.value
     }
 
-    /// 정책을 한 번 읽어 안내에 반영합니다. 취소되면 `false`입니다.
+    /// 정책을 한 번 읽어 안내에 반영합니다. 정책 소스가 취소 오류를 던지면 `false`입니다.
+    /// 조회는 부른 쪽과 따로 도는 작업이라 부른 쪽을 취소해도 끝까지 읽습니다. 앱 수명 객체라 멈출 일이 없습니다.
     private func readPolicy() async -> Bool {
         let result: DomainResult<AppVersionPolicy>
         do {
