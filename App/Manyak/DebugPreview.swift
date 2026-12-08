@@ -278,6 +278,8 @@
     }
 
     /// 홈 탭 루트를 서버 없이 띄웁니다. 섹션 둘에 표지가 있는 카드를 다섯 장씩 둡니다.
+    ///
+    /// 실행 인자 `-homeScenario empty`는 빈 목록, `failed`는 조회 실패를 돌려줍니다.
     private struct HomePreview: View {
         var body: some View {
             NavigationStack {
@@ -298,6 +300,11 @@
         private struct PreviewSections: HomeSectionsSource {
             func homeSections() async throws(CancellationError) -> DomainResult<[HomeSection]> {
                 try await debugPreviewLoadDelay()
+                switch UserDefaults.standard.string(forKey: "homeScenario") {
+                case "empty": return .success([])
+                case "failed": return .failure(.network)
+                default: break
+                }
                 let sections = ["지금 인기 있는 스토리", "새로 올라온 스토리"].enumerated().map { position, name in
                     HomeSection(
                         serverId: "preview-\(position)",
