@@ -6,20 +6,12 @@ set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-# Xcode 빌드 단계는 Homebrew 경로를 PATH에 넣지 않습니다.
-PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-export PATH
-
 TARGETS="App/Manyak Core Feature Tests Package.swift"
 
 echo "swift-format 검사"
 # shellcheck disable=SC2086
 xcrun swift-format lint --strict --recursive --parallel $TARGETS
 
-if ! command -v swiftlint >/dev/null 2>&1; then
-    echo "error: SwiftLint가 없습니다. brew install swiftlint로 설치합니다." >&2
-    exit 1
-fi
-
+# 로컬과 Xcode Cloud가 같은 버전을 쓰도록 scripts/swiftlint.sh의 고정 버전을 씁니다.
 echo "SwiftLint 검사"
-swiftlint lint --quiet
+"$ROOT/scripts/swiftlint.sh" lint --quiet

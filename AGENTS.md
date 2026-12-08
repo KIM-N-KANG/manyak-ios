@@ -82,6 +82,7 @@
 
 ```bash
 scripts/lint.sh                      # swift-format 검사와 SwiftLint. 위반이 있으면 실패
+scripts/swiftlint.sh                 # 고정 버전 SwiftLint(0.65.1)를 받아 체크섬 확인 후 실행
 scripts/format.sh                    # swift-format 자동 수정
 scripts/test.sh                      # 시뮬레이터 단위 테스트 전체
 scripts/test.sh ManyakCommonTests    # 한 테스트 타깃만
@@ -92,16 +93,16 @@ scripts/import-android-icons.py      # Android 아이콘 리소스를 Asset Cata
 ```
 
 - 포맷 규칙은 swift-format(`.swift-format`), 코드 스멜은 SwiftLint(`.swiftlint.yml`)가 봅니다. 앱 타깃의 빌드 단계가 `scripts/lint.sh`를 실행하므로 위반이 있으면 Xcode 빌드와 `scripts/build.sh`도 실패합니다.
-- SwiftLint는 `brew install swiftlint`로 설치합니다. swift-format은 Xcode에 들어 있습니다.
+- SwiftLint는 0.65.1로 고정하고 `scripts/swiftlint.sh`가 GitHub 릴리스 바이너리를 받아 SHA-256을 확인해 씁니다(로컬과 Xcode Cloud 공통, brew 설치 불필요). 버전을 올릴 때는 그 스크립트의 버전과 체크섬을 함께 바꾸고 `scripts/verify.sh`를 통과시킵니다. swift-format은 Xcode에 들어 있습니다.
 - 시뮬레이터는 사용할 수 있는 첫 iPhone을 씁니다. `MANYAK_SIMULATOR="iPhone 18 Pro" scripts/test.sh`처럼 기기를 지정할 수 있습니다.
 - 제공자와 분석 키는 `Config/Secrets.xcconfig`에서 읽습니다. `cp Config/Secrets.example.xcconfig Config/Secrets.xcconfig` 후 채우고, 값이 없어도 빌드는 되며 해당 기능만 실행할 때 실패합니다.
 - 서버 주소는 구성별 빌드 설정 `MANYAK_BASE_URL`입니다. Debug는 dev 서버(`https://dev-api.manyak.app/api/v1/`)가 기본이고 `Config/Local.xcconfig`로 덮어쓰며, Release는 운영 서버(`https://api.manyak.app/api/v1/`) 고정입니다.
-- 버전은 `Config/Shared.xcconfig`의 `MARKETING_VERSION`과 `CURRENT_PROJECT_VERSION` 한 곳에서 바꿉니다.
-- 실기기 실행과 Archive에 필요한 서명 팀은 `Config/Local.xcconfig`의 `DEVELOPMENT_TEAM`에 둡니다. 서명, Archive와 App Store Connect 업로드는 릴리스 담당자의 Mac에서 사람이 합니다.
+- 마케팅 버전은 `Config/Shared.xcconfig`의 `MARKETING_VERSION` 한 곳에서 바꿉니다. 출시 빌드의 빌드 번호는 Xcode Cloud 빌드 번호이고 `CURRENT_PROJECT_VERSION`은 로컬 빌드용이라 올리지 않습니다.
+- 실기기 실행에 필요한 서명 팀은 `Config/Local.xcconfig`의 `DEVELOPMENT_TEAM`에 둡니다. 출시 빌드의 Archive, 서명과 TestFlight 업로드는 Xcode Cloud가 `main` 변경마다 합니다(하네스 I-193). Xcode Cloud에서는 `App/ci_scripts/ci_post_clone.sh`가 워크플로 환경 변수로 `Local.xcconfig`와 `Secrets.xcconfig`를 만들고 Release 값 네 개나 서명 팀이 비면 빌드를 멈춥니다. Xcode Cloud 워크플로는 Xcode 27.2를 고릅니다. 다르면 `ci_post_clone.sh`가 멈춥니다(swift-format이 Xcode에 들어 있어 로컬과 검사 결과를 맞춥니다).
 
 ## 검증
 
-- CI는 두지 않습니다. 자동 검증은 로컬 `scripts/verify.sh`(린트, 전체 단위 테스트, 앱 빌드, 앱 호스트 테스트) 하나입니다. 이유는 하네스 platform iOS 결정 I-184에 있습니다.
+- PR 검증 CI는 두지 않습니다(Xcode Cloud는 `main`의 출시 빌드만 만듭니다). 자동 검증은 로컬 `scripts/verify.sh`(린트, 전체 단위 테스트, 앱 빌드, 앱 호스트 테스트) 하나입니다. 이유는 하네스 platform iOS 결정 I-184에 있습니다.
 - 커밋 전에는 `scripts/lint.sh`와 바꾼 타깃의 `scripts/test.sh <타깃>Tests`를 돌립니다. **PR을 올리기 전과 PR에 코드를 push하기 전에는 `scripts/verify.sh`를 돌려 통과시키고 출력을 PR 본문 검증 절에 남깁니다.** 머지는 그 기록이 PR의 끝 커밋에 대한 것인지 확인한 뒤에만 합니다.
 - `.githooks/pre-push` 훅이 push 전 관문입니다. push하려는 커밋이 문서와 스킬만 바꿨으면 통과시키고, `scripts/verify.sh` 통과 기록이 없으면 그 자리에서 돌려 실패하면 push를 막습니다. 클론마다 한 번 `git config core.hooksPath .githooks`로 켭니다. `git push --no-verify`로 훅을 건너뛰지 않습니다. 건너뛰어야 하면 사용자에게 이유를 알리고 확인받습니다.
 - 단위 테스트는 Swift Testing, UI 테스트는 XCUITest로 씁니다. XCUITest는 로컬에서만 돌립니다.
