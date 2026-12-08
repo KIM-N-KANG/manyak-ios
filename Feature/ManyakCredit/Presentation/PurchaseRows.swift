@@ -16,7 +16,11 @@ struct PurchaseRows: View {
     var body: some View {
         switch offers {
         case .loading:
-            box { OfferSkeleton() }
+            // 골격도 상품과 같은 행 상자에 둬 상품을 받은 뒤 상자 높이가 바뀌지 않습니다.
+            ForEach(0..<OfferSkeleton.rowCount, id: \.self) { index in
+                OfferSkeleton()
+                    .offerListRow(isFirst: index == 0, isLast: index == OfferSkeleton.rowCount - 1)
+            }
         case .failed:
             ManyakLoadFailedView(
                 message: String(localized: "credit_purchase_load_failed", bundle: .module),
@@ -25,17 +29,18 @@ struct PurchaseRows: View {
             .manyakStateRow(height: stateHeight)
         case .loaded(let offers):
             if case .crediting = progress {
-                box { CreditingStatus() }
+                CreditingStatus()
+                    .padding(.horizontal, theme.spacing.groupedRowInset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(theme.colors.surfaceGroupedRow, in: theme.shapes.groupedRow)
+                    .padding(.horizontal, theme.spacing.gutter)
+                    .padding(.top, theme.spacing.gutter)
+                    .manyakPlainRow()
             }
-            box {
-                VStack(spacing: 0) {
-                    ForEach(Array(offers.enumerated()), id: \.element.id) { index, offer in
-                        if index > 0 {
-                            Divider()
-                        }
-                        OfferRow(offer: offer, progress: progress) { onPurchase(offer.id) }
-                    }
-                }
+            let prices = offers.map(\.displayPrice)
+            ForEach(Array(offers.enumerated()), id: \.element.id) { index, offer in
+                OfferRow(offer: offer, prices: prices, progress: progress) { onPurchase(offer.id) }
+                    .offerListRow(isFirst: index == 0, isLast: index == offers.count - 1)
             }
             PurchaseTerms()
                 .padding(.horizontal, theme.spacing.gutter)
@@ -44,16 +49,45 @@ struct PurchaseRows: View {
                 .manyakPlainRow()
         }
     }
+}
 
-    /// 출석 상자와 같은 회색 상자입니다.
-    private func box(@ViewBuilder _ content: () -> some View) -> some View {
-        content()
-            .padding(.horizontal, theme.spacing.gutter)
+extension View {
+    /// 상품 행을 마이 메뉴(시스템 묶음 목록)의 행처럼 놓습니다. 행 위아래 여백과 구분선은 시스템 목록이 주고, 좌우는
+    /// 묶음 행 상자와 같은 자리입니다. 바탕을 행마다 그려 이어 붙이면 모서리가 둥근 상자 하나로 보입니다.
+    /// 첫 행은 위 세그먼트와 `gutter`만큼 띄웁니다.
+    fileprivate func offerListRow(isFirst: Bool, isLast: Bool) -> some View {
+        modifier(OfferListRow(isFirst: isFirst, isLast: isLast))
+    }
+}
+
+private struct OfferListRow: ViewModifier {
+    @Environment(\.manyakTheme) private var theme
+
+    let isFirst: Bool
+    let isLast: Bool
+
+    func body(content: Content) -> some View {
+        let radius = theme.shapes.groupedRow.cornerSize.width
+        let top = isFirst ? theme.spacing.gutter : 0
+        content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(theme.colors.surfaceGroupedRow, in: theme.shapes.groupedRow)
-            .padding(.horizontal, theme.spacing.gutter)
-            .padding(.top, theme.spacing.gutter)
-            .manyakPlainRow()
+            // 구분선이 행 상자 오른쪽 안쪽 여백에서 끝나게 합니다. 마이 메뉴의 구분선과 같은 자리입니다.
+            .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
+            .padding(.top, top)
+            .listRowInsets(.horizontal, theme.spacing.gutter + theme.spacing.groupedRowInset)
+            .listRowSeparator(isFirst ? .hidden : .visible, edges: .top)
+            .listRowSeparator(isLast ? .hidden : .visible, edges: .bottom)
+            .listRowBackground(
+                UnevenRoundedRectangle(
+                    topLeadingRadius: isFirst ? radius : 0,
+                    bottomLeadingRadius: isLast ? radius : 0,
+                    bottomTrailingRadius: isLast ? radius : 0,
+                    topTrailingRadius: isFirst ? radius : 0
+                )
+                .fill(theme.colors.surfaceGroupedRow)
+                .padding(.horizontal, theme.spacing.gutter)
+                .padding(.top, top)
+            )
     }
 }
 
@@ -64,6 +98,8 @@ private struct OfferRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let offer: CreditOffer
+    /// 화면의 모든 가격입니다. 가격 버튼은 이 중 가장 긴 가격의 너비로 맞춥니다.
+    let prices: [String]
     let progress: PurchaseProgress
     let onPurchase: () -> Void
 
@@ -73,20 +109,19 @@ private struct OfferRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.compact))
             : AnyLayout(HStackLayout(spacing: theme.spacing.gutter))
         layout {
-            // VoiceOver는 가격 버튼 하나로 수량과 가격을 함께 읽어, 버튼만 탐색해도 무엇을 사는지 알 수 있게 합니다.
-            OfferAmount(product: offer.product)
+            OfferAmount(product: offer.product, reservesBonusLine: !dynamicTypeSize.isAccessibilitySize)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityHidden(true)
-            ManyakButton(
-                offer.displayPrice,
+            PriceButton(
+                price: offer.displayPrice,
+                prices: prices,
                 isInProgress: progress == .paying(productID: offer.id),
-                controlSize: .small,
+                // VoiceOver는 가격 버튼 하나로 수량과 가격을 함께 읽어, 버튼만 탐색해도 무엇을 사는지 알 수 있게 합니다.
+                accessibilityLabel: accessibilityLabel,
                 action: onPurchase
             )
             .disabled(progress.isBusy)
-            .accessibilityLabel(accessibilityLabel)
         }
-        .padding(.vertical, theme.spacing.compact)
     }
 
     private var accessibilityLabel: String {
@@ -100,15 +135,61 @@ private struct OfferRow: View {
     }
 }
 
+/// 가격 버튼입니다. 가격마다 글자 수가 달라도 모든 버튼이 가장 긴 가격의 버튼 너비로 같게 보입니다.
+///
+/// 보이지 않는 가격 버튼들이 너비와 높이를 정하고, 보이는 버튼이 그 자리를 채웁니다. 통화와 글자 크기가 바뀌어도
+/// 그려진 버튼 기준이라 따로 재지 않습니다.
+private struct PriceButton: View {
+    let price: String
+    let prices: [String]
+    let isInProgress: Bool
+    let accessibilityLabel: String
+    let action: () -> Void
+
+    var body: some View {
+        ZStack {
+            ForEach(prices.indices, id: \.self) { index in
+                ManyakButton(prices[index], controlSize: .regular) {}
+                    .hidden()
+            }
+        }
+        .accessibilityHidden(true)
+        .overlay {
+            ManyakButton(
+                price,
+                isInProgress: isInProgress,
+                fillsWidth: true,
+                fillsHeight: true,
+                controlSize: .regular,
+                action: action
+            )
+            .accessibilityLabel(accessibilityLabel)
+        }
+    }
+}
+
 private struct OfferAmount: View {
     @Environment(\.manyakTheme) private var theme
 
     let product: CreditProduct
+    /// 보너스가 없는 상품도 보너스가 있는 상품과 행 높이가 같도록 두 줄 자리를 잡고 한 줄을 그 가운데에 둡니다.
+    /// 가격 버튼을 아래로 내리는 접근성 글자 크기에서는 빈 줄이 버튼과 수량 사이를 벌리므로 잡지 않습니다.
+    let reservesBonusLine: Bool
 
     var body: some View {
+        ZStack(alignment: .leading) {
+            if product.bonusCredits == 0 && reservesBonusLine {
+                lines(bonus: 0).hidden()
+            }
+            lines(bonus: product.bonusCredits > 0 ? product.bonusCredits : nil)
+        }
+    }
+
+    /// `bonus`가 없으면 기본 이프 한 줄입니다.
+    private func lines(bonus: Int?) -> some View {
         let style = theme.typography.bodyLargeStrong
         // 마크는 기본 이프 줄의 가운데에 두고, 보너스는 기본 이프 숫자의 시작선에 맞춥니다.
-        VStack(alignment: .amountStart, spacing: theme.spacing.hairline) {
+        return VStack(alignment: .amountStart, spacing: theme.spacing.hairline) {
             HStack(spacing: theme.spacing.inline) {
                 ManyakCreditMark(sizedLike: style)
                 Text(Self.base(product.baseCredits))
@@ -116,9 +197,11 @@ private struct OfferAmount: View {
                     .manyakTextStyle(style)
                     .foregroundStyle(theme.colors.text)
                     .alignmentGuide(.amountStart) { $0[.leading] }
+                    // 구분선이 마크 아래가 아니라 숫자 시작에서 시작하게 합니다.
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             }
-            if product.bonusCredits > 0 {
-                Text(Self.bonus(product.bonusCredits))
+            if let bonus {
+                Text(Self.bonus(bonus))
                     .monospacedDigit()
                     .manyakTextStyle(theme.typography.bodyMediumStrong)
                     .foregroundStyle(theme.colors.textBrand)
@@ -143,28 +226,39 @@ private struct OfferAmount: View {
     }
 }
 
-/// 상품 행과 같은 자리의 골격입니다.
+/// 상품 행 하나 자리의 골격입니다. 상품 행과 같은 배치에 기본 이프와 보너스 두 줄, 가격 버튼 자리를 둬
+/// 상품을 받은 뒤 행 높이와 구분선 시작이 바뀌지 않습니다.
 private struct OfferSkeleton: View {
     @Environment(\.manyakTheme) private var theme
-    private static let rowCount = 6
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    static let rowCount = 6
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<Self.rowCount, id: \.self) { index in
-                if index > 0 {
-                    Divider()
-                }
-                ManyakSkeleton {
-                    HStack(spacing: theme.spacing.gutter) {
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.compact))
+            : AnyLayout(HStackLayout(spacing: theme.spacing.gutter))
+        let amountStyle = theme.typography.bodyLargeStrong
+        ManyakSkeleton {
+            layout {
+                HStack(alignment: .top, spacing: theme.spacing.inline) {
+                    ManyakCreditMark(sizedLike: amountStyle).hidden()
+                    VStack(alignment: .leading, spacing: theme.spacing.hairline) {
                         Text(verbatim: "0,000 이프")
-                            .manyakTextStyle(theme.typography.bodyLargeStrong)
+                            .manyakTextStyle(amountStyle)
                             .manyakSkeletonPlaceholder()
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(verbatim: "₩00,000")
-                            .manyakTextStyle(theme.typography.labelLarge)
+                        Text(verbatim: "+000 이프")
+                            .manyakTextStyle(theme.typography.bodyMediumStrong)
                             .manyakSkeletonPlaceholder()
                     }
-                    .padding(.vertical, theme.spacing.gutter)
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                ZStack {
+                    ManyakButton("₩00,000", controlSize: .regular) {}.hidden()
+                    Text(verbatim: "₩00,000")
+                        .manyakTextStyle(theme.typography.labelLarge)
+                        .manyakSkeletonPlaceholder()
                 }
             }
         }

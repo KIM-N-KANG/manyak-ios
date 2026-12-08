@@ -24,6 +24,9 @@ public struct ManyakSpacing: Sendable {
     public let sheetGutter: CGFloat
     /// 20pt. 읽는 본문 블록의 세로 여백과 블록 안 조각 사이
     public let passage: CGFloat
+    /// 20pt. 시스템 묶음 목록(insetGrouped) 행 상자의 좌우 안쪽 여백. 묶음 목록 밖에서 같은 행 상자를 그릴 때 내용을
+    /// 마이 메뉴 행과 같은 자리에 둡니다.
+    public let groupedRowInset: CGFloat
     /// 24pt. 섹션 사이
     public let section: CGFloat
     /// 32pt. 큰 구획 사이
@@ -45,6 +48,7 @@ public struct ManyakSpacing: Sendable {
         gutter: 16,
         sheetGutter: 20,
         passage: 20,
+        groupedRowInset: 20,
         section: 24,
         block: 32,
         screenTop: 64,
