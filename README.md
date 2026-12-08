@@ -53,8 +53,8 @@ manyak-ios/
 
 ### 사전 요구사항
 
-- **Xcode 27 이상**과 iOS 26 이상 시뮬레이터
-- **SwiftLint**: `brew install swiftlint`. 앱 타깃의 빌드 단계가 실행하므로 없으면 빌드가 실패합니다.
+- **Xcode 27 이상**과 iOS 26 이상 시뮬레이터. swift-format이 Xcode에 들어 있어 포맷 검사 결과를 Xcode Cloud와 맞추려면 27.2를 씁니다.
+- **SwiftLint**: 0.65.1로 고정합니다. `scripts/swiftlint.sh`가 처음 실행될 때 GitHub 릴리스의 바이너리를 받아 SHA-256을 확인한 뒤 `build/tools/`에 두므로 따로 설치하지 않습니다. 로컬과 Xcode Cloud가 같은 버전을 씁니다.
 - 백엔드 서버는 따로 띄우지 않아도 됩니다. 기본값이 공용 개발 서버(`https://dev-api.manyak.app`)입니다.
 
 ### 설치 및 실행
@@ -90,7 +90,7 @@ open App/Manyak.xcodeproj
 | `scripts/test-app.sh` | 앱 호스트 테스트. 로컬 StoreKit 구성 파일(`Config/Manyak.storekit`)로 결제 구현 확인 |
 | `scripts/verify.sh` | PR 전 전체 검증(린트, 전체 단위 테스트, 앱 빌드, 앱 호스트 테스트) |
 
-CI는 두지 않습니다. PR을 올리기 전에 `scripts/verify.sh`를 로컬에서 통과시키고 출력을 PR 본문에 남깁니다. 저장소를 받은 뒤 한 번 `git config core.hooksPath .githooks`를 실행하면 `pre-push` 훅이 검증 기록이 없는 코드 push를 막고 그 자리에서 `scripts/verify.sh`를 돌립니다. Archive, 서명과 App Store Connect 업로드는 릴리스 담당자의 Mac에서 합니다.
+PR 검증 CI는 두지 않습니다. PR을 올리기 전에 `scripts/verify.sh`를 로컬에서 통과시키고 출력을 PR 본문에 남깁니다. 저장소를 받은 뒤 한 번 `git config core.hooksPath .githooks`를 실행하면 `pre-push` 훅이 검증 기록이 없는 코드 push를 막고 그 자리에서 `scripts/verify.sh`를 돌립니다. 출시 빌드는 Xcode Cloud가 `main` 변경마다 Archive하고 서명해 TestFlight 내부 테스트에 올립니다. 커밋하지 않는 xcconfig는 `App/ci_scripts/ci_post_clone.sh`가 워크플로 환경 변수로 만듭니다. Xcode Cloud 워크플로는 Xcode 27.2를 고릅니다. 다르면 `ci_post_clone.sh`가 멈춥니다.
 
 ## 문서
 
