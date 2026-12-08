@@ -56,6 +56,13 @@ public enum AppUpdatePrompt: Equatable, Sendable {
     case recommended(version: AppVersion, storeURL: URL)
 }
 
+/// 필수 업데이트 화면의 버튼을 누른 결과입니다.
+public enum RequiredUpdateAction: Equatable, Sendable {
+    case openStore(URL)
+    /// 정책을 다시 읽어도 링크를 받지 못했습니다. 스토어 앱에서 직접 업데이트하라고 안내합니다.
+    case storeUnavailable
+}
+
 /// 권장 업데이트 안내를 닫은 기록입니다.
 public struct AppUpdateDismissal: Equatable, Sendable {
     public let version: AppVersion

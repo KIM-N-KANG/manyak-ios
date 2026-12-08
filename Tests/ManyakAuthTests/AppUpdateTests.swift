@@ -293,14 +293,105 @@ struct AppUpdateGateTests {
     }
 
     @Test("필수 화면 버튼은 링크가 없으면 정책을 다시 읽어 받은 링크를 연다")
-    func requiredButtonRefetches() async {
+    func requiredButtonRefetches() async throws {
         policies.set(.success(policy(minimum: "2.0.0", hasStore: false)))
         let gate = gate()
         await gate.check()
-        #expect(await gate.requiredUpdateURL() == nil)
 
         policies.set(.success(policy(minimum: "2.0.0")))
-        #expect(await gate.requiredUpdateURL() == store)
+        #expect(await gate.requiredUpdateAction() == .openStore(try #require(store)))
+        #expect(policies.callCount == 2)
+
+        // 링크를 받은 뒤에는 다시 읽지 않습니다.
+        #expect(await gate.requiredUpdateAction() == .openStore(try #require(store)))
+        #expect(policies.callCount == 2)
+    }
+
+    @Test(
+        "필수 화면 버튼은 다시 읽어도 링크를 받지 못하면 스토어를 열 수 없다고 알린다",
+        arguments: [
+            DomainResult<AppVersionPolicy>.success(
+                AppVersionPolicy(minimumVersion: AppVersion("2.0.0"), recommendedVersion: nil, storeURL: nil)
+            ),
+            .failure(.network),
+        ]
+    )
+    func requiredButtonWithoutLink(reread: DomainResult<AppVersionPolicy>) async {
+        policies.set(.success(policy(minimum: "2.0.0", hasStore: false)))
+        let gate = gate()
+        await gate.check()
+
+        policies.set(reread)
+        #expect(await gate.requiredUpdateAction() == .storeUnavailable)
+        #expect(gate.prompt == .required(storeURL: nil))
+        #expect(policies.callCount == 2)
+    }
+
+    @Test("다시 읽은 정책이 더는 막지 않으면 스토어를 열지 않고 알리지도 않는다")
+    func requiredButtonAfterLifted() async {
+        policies.set(.success(policy(minimum: "2.0.0", hasStore: false)))
+        let gate = gate()
+        await gate.check()
+
+        policies.set(.success(policy(minimum: "1.0.0", hasStore: false)))
+        #expect(await gate.requiredUpdateAction() == nil)
+        #expect(gate.prompt == nil)
+    }
+
+    @Test("필수 화면 버튼을 연달아 눌러도 정책은 한 번만 다시 읽고 결과도 한 번만 낸다")
+    func requiredButtonCollapsesTaps() async {
+        policies.set(.success(policy(minimum: "2.0.0", hasStore: false)))
+        let gate = gate()
+        await gate.check()
+        let latch = policies.hold()
+
+        let first = Task { await gate.requiredUpdateAction() }
+        #expect(await waitUntil { policies.callCount == 2 })
+        #expect(gate.isChecking)
+        #expect(await gate.requiredUpdateAction() == nil)
+        latch.open()
+
+        #expect(await first.value == .storeUnavailable)
+        #expect(policies.callCount == 2)
+        #expect(!gate.isChecking)
+    }
+
+    @Test("필수 화면 버튼은 진행 중인 조회를 기다려 그 조회가 받은 링크를 연다")
+    func requiredButtonJoinsReading() async throws {
+        policies.set(.success(policy(minimum: "2.0.0", hasStore: false)))
+        let gate = gate()
+        await gate.check()
+        let latch = policies.hold()
+        policies.set(.success(policy(minimum: "2.0.0")))
+
+        let foreground = Task { await gate.check() }
+        #expect(await waitUntil { policies.callCount == 2 })
+        let tap = Task { await gate.requiredUpdateAction() }
+        await Task.yield()
+        latch.open()
+
+        #expect(await tap.value == .openStore(try #require(store)))
+        await foreground.value
+        #expect(policies.callCount == 2)
+    }
+
+    @Test("필수 화면 버튼은 진행 중인 조회도 링크를 받지 못하면 한 번 더 읽는다")
+    func requiredButtonRereadsAfterJoinedReading() async throws {
+        policies.set(.success(policy(minimum: "2.0.0", hasStore: false)))
+        let gate = gate()
+        await gate.check()
+        let latch = policies.hold()
+
+        let foreground = Task { await gate.check() }
+        #expect(await waitUntil { policies.callCount == 2 })
+        let tap = Task { await gate.requiredUpdateAction() }
+        await Task.yield()
+        policies.stopHolding()
+        policies.set(.success(policy(minimum: "2.0.0")))
+        latch.open()
+
+        #expect(await tap.value == .openStore(try #require(store)))
+        await foreground.value
         #expect(policies.callCount == 3)
     }
 
@@ -337,8 +428,15 @@ struct AppUpdateDismissalRecordTests {
     }
 }
 
+/// 부른 순간의 `set` 값을 돌려줍니다. `hold()` 뒤의 조회는 그 문이 열릴 때까지 응답을 붙잡습니다.
 private final class FakePolicies: AppVersionPolicySource {
-    private let state = Mutex<(result: DomainResult<AppVersionPolicy>, calls: Int)>((.failure(.network), 0))
+    private struct State {
+        var result: DomainResult<AppVersionPolicy> = .failure(.network)
+        var calls = 0
+        var latch: Latch?
+    }
+
+    private let state = Mutex(State())
 
     var callCount: Int {
         state.withLock { $0.calls }
@@ -348,11 +446,24 @@ private final class FakePolicies: AppVersionPolicySource {
         state.withLock { $0.result = result }
     }
 
+    func hold() -> Latch {
+        let latch = Latch()
+        state.withLock { $0.latch = latch }
+        return latch
+    }
+
+    /// 이미 붙잡은 조회는 그대로 두고 그 뒤 조회부터 바로 답합니다.
+    func stopHolding() {
+        state.withLock { $0.latch = nil }
+    }
+
     func policy() async throws(CancellationError) -> DomainResult<AppVersionPolicy> {
-        state.withLock { state in
+        let (result, latch) = state.withLock { state in
             state.calls += 1
-            return state.result
+            return (state.result, state.latch)
         }
+        await latch?.wait()
+        return result
     }
 }
 
