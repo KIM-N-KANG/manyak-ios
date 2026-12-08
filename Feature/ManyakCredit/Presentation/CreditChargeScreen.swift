@@ -193,11 +193,6 @@ struct CreditChargeContent<InviteEntry: View>: View {
         } action: { _, progress in
             if isSelected { headerBalance.progress = progress }
         }
-        .onScrollGeometryChange(for: CGFloat.self) { [restTop = layout.tabsRestTop(gap: theme.spacing.compact)] in
-            restTop - ($0.contentOffset.y + $0.contentInsets.top)
-        } action: { _, top in
-            if isSelected { tabsPosition.top = top }
-        }
     }
 
     private static var balanceRow: String { "balance" }
@@ -213,12 +208,17 @@ struct CreditChargeContent<InviteEntry: View>: View {
         // 세그먼트를 겹쳐 그리는 자리입니다.
         Color.clear
             .frame(height: layout.tabsHeight)
-            // 스크롤할 때마다가 아니라 붙고 떨어지는 순간에만 화면을 다시 그리도록 닿았는지만 넘깁니다.
+            // 세그먼트는 스크롤 위치가 아니라 이 자리를 따릅니다. 당겨서 새로고침하는 동안 시스템이 위 여백을 늘려 행을
+            // 내리는데, 스크롤 위치로 세면 그만큼 세그먼트가 잔액 상자 쪽으로 어긋납니다.
             // 막대를 붙여도 목록의 스크롤 위치는 그대로라 세그먼트 자리도 움직이지 않습니다.
-            .onGeometryChange(for: Bool.self) { [barTop = layout.barTop] in
-                $0.frame(in: .global).minY <= barTop
-            } action: {
-                if isSelected { layout.isPinned = $0 }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.frame(in: .global).minY
+            } action: { minY in
+                guard isSelected else { return }
+                tabsPosition.top = minY - layout.barTop
+                // 스크롤할 때마다가 아니라 붙고 떨어지는 순간에만 화면을 다시 그립니다.
+                let isPinned = minY <= layout.barTop
+                if layout.isPinned != isPinned { layout.isPinned = isPinned }
             }
             // 목록 안에서만 잔액 상자와 띄웁니다. 막대에 붙으면 다른 화면의 고정 줄처럼 헤더 아래 간격이 세그먼트 여백뿐입니다.
             .padding(.top, theme.spacing.compact)
