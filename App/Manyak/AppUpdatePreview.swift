@@ -11,7 +11,8 @@
     ///
     /// `-appUpdateScenario required`(기본), `requiredNoLink`, `recommended`로 고르고
     /// `-appUpdateOverSheet YES`면 아래에 시트를 연 채로 띄워 시트 위에도 덮이는지 봅니다.
-    /// 필수 화면의 버튼은 링크가 없으면 정책을 다시 읽고 2초 뒤 실패해 진행 표시를 봅니다.
+    /// `requiredNoLink`에서 필수 화면의 버튼을 누르면 2초 동안 진행 표시를 둔 뒤 다시 읽기가 실패해
+    /// 스토어를 열 수 없다는 토스트가 뜹니다.
     struct AppUpdatePreview: View {
         @State private var gate = AppUpdateGate(
             currentVersion: "1.0.0",

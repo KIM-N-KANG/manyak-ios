@@ -86,6 +86,14 @@ extension View {
             .background(ToastWindowInstaller(center: center))
             .environment(\.manyakToast, center)
     }
+
+    /// 토스트 창보다 위에 있는 별도 창의 루트에 둡니다. 그 창이 앱 토스트 창을 가리므로 이 창 안의 안내는
+    /// 따로 받은 `center`로 이 창 내용 위에 그립니다. 터치는 받지 않습니다.
+    public func manyakToastLayer(_ center: ManyakToastCenter) -> some View {
+        overlay {
+            ToastLayer(center: center).allowsHitTesting(false)
+        }
+    }
 }
 
 private struct ToastWindowInstaller: UIViewRepresentable {

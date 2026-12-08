@@ -30,6 +30,8 @@ private struct AppUpdateWindowInstaller: UIViewRepresentable {
 /// 앱 창 안에 놓여 같은 장면에 업데이트 창을 만들고, 띄울 안내가 있을 때만 그 창을 보입니다.
 private final class AppUpdateAnchorView: UIView {
     private let gate: AppUpdateGate
+    /// 이 창이 앱 토스트 창을 가리므로 필수 화면의 안내는 이 창 안에 띄웁니다.
+    private let toast = ManyakToastCenter()
     private var updateWindow: UIWindow?
     private var host: UIHostingController<AppUpdateLayer>?
     private var observation: Task<Void, Never>?
@@ -61,7 +63,7 @@ private final class AppUpdateAnchorView: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         guard updateWindow == nil, let scene = window?.windowScene else { return }
-        let host = UIHostingController(rootView: AppUpdateLayer(gate: gate, prompt: nil))
+        let host = UIHostingController(rootView: AppUpdateLayer(gate: gate, toast: toast, prompt: nil))
         host.view.backgroundColor = .clear
         // 보이는 동안 VoiceOver가 아래 앱 창으로 넘어가지 않게 합니다.
         host.view.accessibilityViewIsModal = true
@@ -93,7 +95,7 @@ private final class AppUpdateAnchorView: UIView {
             window?.endEditing(true)
             updateWindow.makeKeyAndVisible()
         }
-        host.rootView = AppUpdateLayer(gate: gate, prompt: shown)
+        host.rootView = AppUpdateLayer(gate: gate, toast: toast, prompt: shown)
         if shown == nil, !updateWindow.isHidden {
             updateWindow.isHidden = true
             window?.makeKey()
@@ -106,20 +108,20 @@ private struct AppUpdateLayer: View {
     @Environment(\.openURL) private var openURL
 
     let gate: AppUpdateGate
+    let toast: ManyakToastCenter
     let prompt: AppUpdatePrompt?
 
     var body: some View {
         Group {
             if case .required = prompt {
                 RequiredUpdateScreen(isChecking: gate.isChecking) {
-                    Task {
-                        if let url = await gate.requiredUpdateURL() { openURL(url) }
-                    }
+                    Task { await update() }
                 }
             } else {
                 Color.clear
             }
         }
+        .manyakToastLayer(toast)
         .background {
             Color.clear
                 .alert(
@@ -141,6 +143,22 @@ private struct AppUpdateLayer: View {
         .manyakTheme()
     }
 
+    /// 링크를 받지 못했거나 열지 못하면 닫을 수 없는 화면에서 버튼이 반응 없이 끝나지 않게 안내합니다.
+    private func update() async {
+        switch await gate.requiredUpdateAction() {
+        case .openStore(let url):
+            openURL(url) { opened in
+                if !opened { showStoreUnavailable() }
+            }
+        case .storeUnavailable: showStoreUnavailable()
+        case nil: break
+        }
+    }
+
+    private func showStoreUnavailable() {
+        toast.show(String(localized: "app_update_store_unavailable"), length: .long)
+    }
+
     private var recommendedURL: URL? {
         guard case .recommended(_, let url) = prompt else { return nil }
         return url
@@ -160,6 +178,7 @@ struct RequiredUpdateScreen: View {
             description: String(localized: "app_update_required_message")
         ) {
             ManyakButton(String(localized: "app_update_action"), isInProgress: isChecking, action: onUpdate)
+                .accessibilityValue(isChecking ? String(localized: "app_update_checking_store") : "")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.colors.surface)
