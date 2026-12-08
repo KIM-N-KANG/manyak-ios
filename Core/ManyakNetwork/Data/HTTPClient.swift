@@ -10,17 +10,22 @@ public struct HTTPClient: Sendable {
     private let session: URLSession
     private let deviceIds: any DeviceIdAccess
     private let sessionIds: any SessionIdAccess
+    private let onUpdateRequired: @Sendable () -> Void
 
+    /// - Parameter onUpdateRequired: 응답이 426(최소 버전보다 낮은 앱)이면 부릅니다. 인증 요청과 재발급 요청도 이 타입을
+    ///   거치므로 모든 요청의 426이 여기로 모입니다. 요청 결과는 그대로 `server` 실패로 돌려줍니다.
     public init(
         configuration: HTTPConfiguration,
         session: URLSession,
         deviceIds: any DeviceIdAccess,
-        sessionIds: any SessionIdAccess
+        sessionIds: any SessionIdAccess,
+        onUpdateRequired: @escaping @Sendable () -> Void = {}
     ) {
         self.configuration = configuration
         self.session = session
         self.deviceIds = deviceIds
         self.sessionIds = sessionIds
+        self.onUpdateRequired = onUpdateRequired
     }
 
     /// 성공 본문을 `Response`로 해석합니다. 본문이 없거나 형식이 다르면 `serialization`입니다.
@@ -62,6 +67,8 @@ public struct HTTPClient: Sendable {
         do {
             let (body, response) = try await Payload.load(urlRequest, from: session)
             guard let http = response as? HTTPURLResponse else { return .failure(.unknown) }
+            // 서버는 426을 최소 버전 판정에만 씁니다. 흘려 받는 응답은 본문을 읽기 전이라 상태 코드로만 판정합니다.
+            if http.statusCode == 426 { onUpdateRequired() }
             return .success(HTTPExchange(payload: body, response: http))
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
