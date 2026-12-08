@@ -226,26 +226,40 @@ private struct OfferAmount: View {
     }
 }
 
-/// 상품 행 하나 자리의 골격입니다. 기본 이프와 보너스 두 줄, 가격 버튼 자리로 상품 행과 높이가 같습니다.
+/// 상품 행 하나 자리의 골격입니다. 상품 행과 같은 배치에 기본 이프와 보너스 두 줄, 가격 버튼 자리를 둬
+/// 상품을 받은 뒤 행 높이와 구분선 시작이 바뀌지 않습니다.
 private struct OfferSkeleton: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     static let rowCount = 6
 
     var body: some View {
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.compact))
+            : AnyLayout(HStackLayout(spacing: theme.spacing.gutter))
+        let amountStyle = theme.typography.bodyLargeStrong
         ManyakSkeleton {
-            HStack(spacing: theme.spacing.gutter) {
-                VStack(alignment: .leading, spacing: theme.spacing.hairline) {
-                    Text(verbatim: "0,000 이프")
-                        .manyakTextStyle(theme.typography.bodyLargeStrong)
-                        .manyakSkeletonPlaceholder()
-                    Text(verbatim: "+000 이프")
-                        .manyakTextStyle(theme.typography.bodyMediumStrong)
-                        .manyakSkeletonPlaceholder()
+            layout {
+                HStack(alignment: .top, spacing: theme.spacing.inline) {
+                    ManyakCreditMark(sizedLike: amountStyle).hidden()
+                    VStack(alignment: .leading, spacing: theme.spacing.hairline) {
+                        Text(verbatim: "0,000 이프")
+                            .manyakTextStyle(amountStyle)
+                            .manyakSkeletonPlaceholder()
+                        Text(verbatim: "+000 이프")
+                            .manyakTextStyle(theme.typography.bodyMediumStrong)
+                            .manyakSkeletonPlaceholder()
+                    }
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(verbatim: "₩00,000")
-                    .manyakTextStyle(theme.typography.labelLarge)
-                    .manyakSkeletonPlaceholder()
+                ZStack {
+                    ManyakButton("₩00,000", controlSize: .regular) {}.hidden()
+                    Text(verbatim: "₩00,000")
+                        .manyakTextStyle(theme.typography.labelLarge)
+                        .manyakSkeletonPlaceholder()
+                }
             }
         }
         .accessibilityHidden(true)
