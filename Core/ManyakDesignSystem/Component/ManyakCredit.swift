@@ -49,24 +49,32 @@ public struct ManyakCreditAmount: View {
     }
 }
 
-/// 이프 수치 앞에 두는 이프 마크입니다. 곁 글자의 글자 크기와 같은 정사각형이라 글자 크기 설정을 함께 따릅니다.
+/// 이프 수치 앞에 두는 이프 마크입니다. 정사각형이고 곁 글자와 같은 비율로 글자 크기 설정을 따릅니다.
 ///
-/// 원본 색 그대로 그리고, 장식이라 VoiceOver가 읽지 않습니다. 수치와의 간격은 쓰는 쪽이 `inline`으로 둡니다.
+/// 원본 색 그대로 그리고, 장식이라 VoiceOver가 읽지 않습니다. 수치와의 간격은 쓰는 쪽이 둡니다.
 public struct ManyakCreditMark: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
+    private let side: CGFloat
     private let style: ManyakTextStyle
 
+    /// 곁 수치의 글자 크기와 같은 한 변으로 수치 바로 앞에 붙여 씁니다.
     /// - Parameter style: 마크 옆 수치의 글자 스타일입니다.
     public init(sizedLike style: ManyakTextStyle) {
+        self.init(side: style.size, scaledLike: style)
+    }
+
+    /// 여러 줄 묶음 앞의 행 아이콘처럼 글자 크기와 다른 한 변으로 씁니다.
+    /// - Parameters:
+    ///   - side: 기본 글자 크기에서의 한 변입니다.
+    ///   - style: 마크 옆 주 글자의 글자 스타일입니다.
+    public init(side: CGFloat, scaledLike style: ManyakTextStyle) {
+        self.side = side
         self.style = style
     }
 
     public var body: some View {
-        let side = style.metrics(for: dynamicTypeSize).size
         Image(ManyakIcon.ifCreditMark)
             .resizable()
-            .frame(width: side, height: side)
+            .manyakIconFrame(side, scaledLike: style)
             .accessibilityHidden(true)
     }
 }

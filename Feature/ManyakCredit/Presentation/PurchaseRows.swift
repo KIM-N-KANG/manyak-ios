@@ -44,7 +44,7 @@ struct PurchaseRows: View {
             }
             PurchaseTerms()
                 .padding(.horizontal, theme.spacing.gutter)
-                .padding(.top, theme.spacing.gutter)
+                .padding(.top, theme.spacing.section)
                 .padding(.bottom, theme.spacing.screenBottom)
                 .manyakPlainRow()
         }
@@ -109,7 +109,7 @@ private struct OfferRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.compact))
             : AnyLayout(HStackLayout(spacing: theme.spacing.gutter))
         layout {
-            OfferAmount(product: offer.product, reservesBonusLine: !dynamicTypeSize.isAccessibilitySize)
+            OfferAmount(product: offer.product, keepsTwoLineHeight: !dynamicTypeSize.isAccessibilitySize)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityHidden(true)
             PriceButton(
@@ -168,47 +168,37 @@ private struct PriceButton: View {
     }
 }
 
+/// 이프 마크와 기본 이프, 보너스가 있으면 그 아래 보너스 이프입니다. 마크는 마이 메뉴 행의 아이콘처럼 글자 묶음의
+/// 세로 가운데에 둡니다.
 private struct OfferAmount: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let product: CreditProduct
-    /// 보너스가 없는 상품도 보너스가 있는 상품과 행 높이가 같도록 두 줄 자리를 잡고 한 줄을 그 가운데에 둡니다.
-    /// 가격 버튼을 아래로 내리는 접근성 글자 크기에서는 빈 줄이 버튼과 수량 사이를 벌리므로 잡지 않습니다.
-    let reservesBonusLine: Bool
+    /// 보너스가 없는 상품도 보너스가 있는 상품과 행 높이가 같도록 두 줄 높이를 최소 높이로 잡고 한 줄을 그 가운데에
+    /// 둡니다. 가격 버튼을 아래로 내리는 접근성 글자 크기에서는 빈 높이가 버튼과 수량 사이를 벌리므로 잡지 않습니다.
+    let keepsTwoLineHeight: Bool
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            if product.bonusCredits == 0 && reservesBonusLine {
-                lines(bonus: 0).hidden()
-            }
-            lines(bonus: product.bonusCredits > 0 ? product.bonusCredits : nil)
-        }
-    }
-
-    /// `bonus`가 없으면 기본 이프 한 줄입니다.
-    private func lines(bonus: Int?) -> some View {
-        let style = theme.typography.bodyLargeStrong
-        // 마크는 기본 이프 줄의 가운데에 두고, 보너스는 기본 이프 숫자의 시작선에 맞춥니다.
-        return VStack(alignment: .amountStart, spacing: theme.spacing.hairline) {
-            HStack(spacing: theme.spacing.inline) {
-                ManyakCreditMark(sizedLike: style)
-                Text(Self.base(product.baseCredits))
-                    .monospacedDigit()
-                    .manyakTextStyle(style)
-                    .foregroundStyle(theme.colors.text)
-                    .alignmentGuide(.amountStart) { $0[.leading] }
-                    // 구분선이 마크 아래가 아니라 숫자 시작에서 시작하게 합니다.
-                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-            }
-            if let bonus {
-                Text(Self.bonus(bonus))
+        OfferAmountLayout {
+            Text(Self.base(product.baseCredits))
+                .monospacedDigit()
+                .manyakTextStyle(theme.typography.bodyLargeStrong)
+                .foregroundStyle(theme.colors.text)
+            if product.bonusCredits > 0 {
+                Text(Self.bonus(product.bonusCredits))
                     .monospacedDigit()
                     .manyakTextStyle(theme.typography.bodyMediumStrong)
                     .foregroundStyle(theme.colors.textBrand)
-                    .alignmentGuide(.amountStart) { $0[.leading] }
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: keepsTwoLineHeight ? twoLineHeight : nil)
+    }
+
+    /// 기본 이프 줄, 줄 사이, 보너스 줄을 더한 높이입니다.
+    private var twoLineHeight: CGFloat {
+        theme.typography.bodyLargeStrong.metrics(for: dynamicTypeSize).lineHeight + theme.spacing.hairline
+            + theme.typography.bodyMediumStrong.metrics(for: dynamicTypeSize).lineHeight
     }
 
     static func base(_ credits: Int) -> String {
@@ -226,6 +216,30 @@ private struct OfferAmount: View {
     }
 }
 
+/// 상품 행 왼쪽의 배치입니다. 상품 행과 골격이 같은 마크 크기, 간격과 구분선 시작을 쓰도록 한곳에 둡니다.
+private struct OfferAmountLayout<Lines: View>: View {
+    @Environment(\.manyakTheme) private var theme
+
+    private let hidesMark: Bool
+    private let lines: Lines
+
+    init(hidesMark: Bool = false, @ViewBuilder lines: () -> Lines) {
+        self.hidesMark = hidesMark
+        self.lines = lines()
+    }
+
+    var body: some View {
+        HStack(spacing: theme.spacing.component) {
+            ManyakCreditMark(side: theme.sizes.icon, scaledLike: theme.typography.bodyLargeStrong)
+                .opacity(hidesMark ? 0 : 1)
+            VStack(alignment: .leading, spacing: theme.spacing.hairline) { lines }
+                .fixedSize(horizontal: false, vertical: true)
+                // 구분선이 마크 아래가 아니라 숫자 시작에서 시작하게 합니다.
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+        }
+    }
+}
+
 /// 상품 행 하나 자리의 골격입니다. 상품 행과 같은 배치에 기본 이프와 보너스 두 줄, 가격 버튼 자리를 둬
 /// 상품을 받은 뒤 행 높이와 구분선 시작이 바뀌지 않습니다.
 private struct OfferSkeleton: View {
@@ -238,20 +252,15 @@ private struct OfferSkeleton: View {
             dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.compact))
             : AnyLayout(HStackLayout(spacing: theme.spacing.gutter))
-        let amountStyle = theme.typography.bodyLargeStrong
         ManyakSkeleton {
             layout {
-                HStack(alignment: .top, spacing: theme.spacing.inline) {
-                    ManyakCreditMark(sizedLike: amountStyle).hidden()
-                    VStack(alignment: .leading, spacing: theme.spacing.hairline) {
-                        Text(verbatim: "0,000 이프")
-                            .manyakTextStyle(amountStyle)
-                            .manyakSkeletonPlaceholder()
-                        Text(verbatim: "+000 이프")
-                            .manyakTextStyle(theme.typography.bodyMediumStrong)
-                            .manyakSkeletonPlaceholder()
-                    }
-                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                OfferAmountLayout(hidesMark: true) {
+                    Text(verbatim: "0,000 이프")
+                        .manyakTextStyle(theme.typography.bodyLargeStrong)
+                        .manyakSkeletonPlaceholder()
+                    Text(verbatim: "+000 이프")
+                        .manyakTextStyle(theme.typography.bodyMediumStrong)
+                        .manyakSkeletonPlaceholder()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 ZStack {
@@ -350,15 +359,4 @@ extension PurchaseNotice {
         case .credited, .rejected, .failed: .short
         }
     }
-}
-
-extension HorizontalAlignment {
-    /// 상품 행의 기본 이프 숫자가 시작하는 선입니다.
-    fileprivate enum AmountStart: AlignmentID {
-        static func defaultValue(in context: ViewDimensions) -> CGFloat {
-            context[.leading]
-        }
-    }
-
-    fileprivate static let amountStart = HorizontalAlignment(AmountStart.self)
 }
