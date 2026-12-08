@@ -268,6 +268,30 @@ struct AppUpdateGateTests {
         #expect(await waitUntil { gate.prompt == .required(storeURL: store) })
     }
 
+    @Test("정책을 읽는 동안 426을 받으면 그 전에 보낸 응답으로 필수 화면을 걷지 않고 다시 읽는다")
+    func updateRequiredWhileReading() async {
+        let held = HeldPolicies(first: .success(policy()), then: .success(policy(minimum: "1.0.1")))
+        let gate = AppUpdateGate(
+            currentVersion: "1.0.0",
+            policies: held,
+            dismissals: dismissals,
+            clock: clock,
+            updateRequired: signals.stream
+        )
+        let observing = Task { await gate.observeUpdateRequired() }
+        defer { observing.cancel() }
+        let checking = Task { await gate.check() }
+        #expect(await waitUntil { held.callCount == 1 })
+
+        signals.continuation.yield()
+        #expect(await waitUntil { gate.prompt == .required(storeURL: nil) })
+        held.releaseFirst()
+        await checking.value
+
+        #expect(gate.prompt == .required(storeURL: store))
+        #expect(held.callCount == 2)
+    }
+
     @Test("필수 화면 버튼은 링크가 없으면 정책을 다시 읽어 받은 링크를 연다")
     func requiredButtonRefetches() async {
         policies.set(.success(policy(minimum: "2.0.0", hasStore: false)))
@@ -329,6 +353,36 @@ private final class FakePolicies: AppVersionPolicySource {
             state.calls += 1
             return state.result
         }
+    }
+}
+
+/// 첫 조회는 `releaseFirst()`까지 응답을 붙잡고, 그 뒤 조회는 바로 `then`을 줍니다.
+private final class HeldPolicies: AppVersionPolicySource {
+    private let first: DomainResult<AppVersionPolicy>
+    private let then: DomainResult<AppVersionPolicy>
+    private let release = AsyncStream<Void>.makeStream()
+    private let calls = Mutex(0)
+
+    init(first: DomainResult<AppVersionPolicy>, then: DomainResult<AppVersionPolicy>) {
+        (self.first, self.then) = (first, then)
+    }
+
+    var callCount: Int {
+        calls.withLock { $0 }
+    }
+
+    func releaseFirst() {
+        release.continuation.yield()
+    }
+
+    func policy() async throws(CancellationError) -> DomainResult<AppVersionPolicy> {
+        let call = calls.withLock { count in
+            count += 1
+            return count
+        }
+        guard call == 1 else { return then }
+        for await _ in release.stream { break }
+        return first
     }
 }
 

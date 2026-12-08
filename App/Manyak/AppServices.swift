@@ -412,7 +412,10 @@ final class AppServices {
     /// 회원이면 떠나 있는 동안 끊긴 완성 요청의 결과를 확인합니다.
     func appBecameActive() {
         // 스토어에서 돌아왔을 때도 여기서 다시 읽어 버전이 충족되면 필수 업데이트 화면을 걷습니다.
-        Task { [appUpdates] in await appUpdates.check() }
+        // 시작 판정 전(콜드 스타트의 첫 활성)에는 기기 ID를 읽기 전이라 `run()`이 판정 뒤에 읽습니다.
+        if sessionState != .pending {
+            Task { [appUpdates] in await appUpdates.check() }
+        }
         pushRegistrar.retry()
         resendUnfinishedPurchases()
         Task { [appleCredentials] in await appleCredentials.check() }

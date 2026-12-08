@@ -34,6 +34,8 @@ public final class AppUpdateGate {
     @ObservationIgnored private let updateRequired: AsyncStream<Void>
     /// 마지막으로 받은 정책의 스토어 링크입니다. 426으로 필수 업데이트를 띄울 때 씁니다.
     @ObservationIgnored private var storeURL: URL?
+    /// 정책을 읽는 동안 426을 받았습니다. 그 응답은 426 전의 정책일 수 있어 따르지 않고 다시 읽습니다.
+    @ObservationIgnored private var requiredWhileReading = false
 
     /// - Parameters:
     ///   - currentVersion: 이 앱의 마케팅 버전입니다. 형식이 아니면 정책으로 판정하지 않고 426만 따릅니다.
@@ -57,28 +59,41 @@ public final class AppUpdateGate {
         guard !isChecking else { return }
         isChecking = true
         defer { isChecking = false }
+        repeat {
+            requiredWhileReading = false
+            guard await readPolicy() else { return }
+        } while requiredWhileReading
+    }
+
+    /// 정책을 한 번 읽어 안내에 반영합니다. 취소되면 `false`입니다.
+    private func readPolicy() async -> Bool {
         let result: DomainResult<AppVersionPolicy>
         do {
             result = try await policies.policy()
         } catch {
-            return
+            return false
         }
+        // 서버를 순차 배포하는 동안에는 인스턴스마다 정책이 다를 수 있어 426보다 앞선 응답으로 필수 화면을 걷지 않습니다.
+        guard !requiredWhileReading else { return true }
         // 네트워크 오류, 404, 5xx와 해석 실패는 지금 안내를 그대로 둡니다. 426으로 띄운 화면도 남습니다.
-        guard case .success(let policy) = result else { return }
+        guard case .success(let policy) = result else { return true }
         storeURL = policy.storeURL
         guard let currentVersion else {
             if case .required = prompt { prompt = .required(storeURL: policy.storeURL) }
-            return
+            return true
         }
         prompt = prompt(for: policy, current: currentVersion)
+        return true
     }
 
     /// 요청 계층의 426을 앱 수명 동안 받습니다.
     public func observeUpdateRequired() async {
         for await _ in updateRequired {
+            if isChecking { requiredWhileReading = true }
             if case .required = prompt { continue }
             prompt = .required(storeURL: storeURL)
             // 정책을 읽지 못했거나 그 뒤 최소 버전이 생겼으면 스토어 링크를 받으려고 다시 읽습니다.
+            // 이미 읽는 중이면 그 읽기가 끝난 뒤 한 번 더 읽습니다.
             await check()
         }
     }
