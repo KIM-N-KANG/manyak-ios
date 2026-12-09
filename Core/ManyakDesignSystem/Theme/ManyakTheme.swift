@@ -2,7 +2,10 @@ import CoreText
 import SwiftUI
 
 /// 화면이 디자인 값을 읽는 유일한 통로입니다. `@Environment(\.manyakTheme)`로 읽습니다.
-public struct ManyakTheme: Sendable {
+///
+/// 테마를 읽는 뷰는 이 값을 하나씩 들고 있으므로 참조 하나 크기의 클래스로 둡니다. 여섯 묶음을 값으로 담은 구조체는
+/// 2KB가 넘어, 그런 하위 뷰가 많은 목록에서 실기기의 메인 스레드 스택이 넘칩니다.
+public final class ManyakTheme: Sendable {
     public let colors: ManyakColors
     public let typography: ManyakTypography
     public let spacing: ManyakSpacing
@@ -10,14 +13,16 @@ public struct ManyakTheme: Sendable {
     public let sizes: ManyakSizes
     public let motion: ManyakMotion
 
-    public static let standard = ManyakTheme(
-        colors: .standard,
-        typography: .standard,
-        spacing: .standard,
-        shapes: .standard,
-        sizes: .standard,
-        motion: .standard
-    )
+    public static let standard = ManyakTheme()
+
+    private init() {
+        colors = .standard
+        typography = .standard
+        spacing = .standard
+        shapes = .standard
+        sizes = .standard
+        motion = .standard
+    }
 }
 
 extension EnvironmentValues {

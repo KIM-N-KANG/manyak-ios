@@ -92,6 +92,11 @@ struct ManyakThemeTests {
         #expect(theme.colors.brand.resolve(in: light) == theme.colors.brand.resolve(in: dark))
     }
 
+    @Test("테마 값은 참조 하나 크기라 테마를 읽는 뷰마다 토큰 묶음을 통째로 들지 않는다")
+    func themeValueIsOneReference() {
+        #expect(MemoryLayout<ManyakTheme>.size <= MemoryLayout<AnyObject>.size)
+    }
+
     @Test("작은 조작의 보이는 크기와 관계없이 최소 터치 영역은 44pt다")
     func minimumTouchTargetIsAppleRecommendation() {
         #expect(theme.sizes.minimumTouchTarget == 44)
