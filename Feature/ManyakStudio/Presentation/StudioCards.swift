@@ -54,16 +54,17 @@ struct StudioCover<Content: View>: View {
     }
 }
 
-/// 원격 표지입니다. 없거나 불러오기 전에는 기본 심벌을 둡니다.
+/// 원격 표지입니다. 없거나 불러오기 전이나 불러오지 못하면 기본 심벌을 둡니다.
 struct StudioRemoteCover: View {
     let url: String?
+    /// 불러온 표지 아래에는 기본 심벌을 남기지 않습니다. 남기면 카드를 한 요소로 읽을 때 심벌의 "썸네일 없음"까지 읽습니다.
+    @State private var loadedURL: URL?
 
     var body: some View {
+        let url = url.flatMap(URL.init(string:))
         ZStack {
-            ManyakStoryCoverPlaceholder()
-            if let url = url.flatMap(URL.init(string:)) {
-                ManyakRemoteImage(url: url)
-            }
+            if url == nil || loadedURL != url { ManyakStoryCoverPlaceholder() }
+            if let url { ManyakRemoteImage(url: url, onLoad: { _ in loadedURL = url }) }
         }
     }
 }
