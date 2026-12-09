@@ -75,7 +75,41 @@ struct HomeStoreTests {
         await store.awaitDispatchedEvents()
         #expect(store.state.loadCompletions == 2)
         #expect(store.state.sections.count == 1)
+        // 보던 가로 줄 위치도 그대로 둡니다.
+        #expect(store.state.refreshes == 0)
         #expect(!analytics.names.contains("client_storyList_loadError_shown"))
+    }
+
+    @Test("새로고침 성공은 받은 섹션으로 바꾸고 가로 줄을 첫 카드로 되돌릴 횟수를 올린다")
+    func refreshSuccess() async {
+        let (store, effects) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { sections.calls.waitingCount == 1 })
+        sections.calls.resolve(.success([section(0, stories: [story(1)])]))
+        #expect(await waitUntil { store.state.loadCompletions == 1 })
+        #expect(store.state.refreshes == 0)
+        store.send(.pullToRefresh)
+        #expect(await waitUntil { sections.calls.waitingCount == 1 })
+        sections.calls.resolve(.success([section(1, stories: [story(2)])]))
+        #expect(await waitUntil { store.state.loadCompletions == 2 })
+        #expect(store.state.refreshes == 1)
+        #expect(store.state.sections.map(\.name) == ["섹션1"])
+        #expect(effects.received.isEmpty)
+    }
+
+    @Test("가로 줄 되돌림 횟수는 새로고침으로 섹션을 받을 때만 오르고 첫 조회와 새로고침 실패는 두지 않는다")
+    func refreshesOnlyCountRefreshSuccess() {
+        let first = HomeStore.reduce(HomeState(), .loaded([section(0, stories: [story(1)])]))
+        #expect(first.refreshes == 0)
+        let refreshed = HomeStore.reduce(first, .refreshed([section(1, stories: [story(2)]), section(2, stories: [])]))
+        #expect(refreshed.refreshes == 1)
+        #expect(refreshed.sections.map(\.name) == ["섹션1"])
+        #expect(refreshed.content == .sections)
+        #expect(refreshed.loadCompletions == 2)
+        let failed = HomeStore.reduce(refreshed, .refreshFinished)
+        #expect(failed.refreshes == 1)
+        #expect(failed.sections == refreshed.sections)
+        #expect(failed.loadCompletions == 3)
     }
 
     @Test("카드를 누르면 섹션 안 순번과 section original로 기록하고 상세를 연다")

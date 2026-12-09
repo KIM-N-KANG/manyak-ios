@@ -16,6 +16,7 @@
     import ManyakStory
     import ManyakStudio
     import SwiftUI
+    import Synchronization
 
     /// 앱 셸과 라우터가 붙기 전의 화면을 실제 앱 창에서 바로 띄우는 Debug 전용 진입입니다. 출시 빌드에는 들어가지 않습니다.
     ///
@@ -279,7 +280,7 @@
 
     /// 홈 탭 루트를 서버 없이 띄웁니다. 섹션 둘에 표지가 있는 카드를 다섯 장씩 둡니다.
     ///
-    /// 실행 인자 `-homeScenario empty`는 빈 목록, `failed`는 조회 실패를 돌려줍니다.
+    /// 실행 인자 `-homeScenario empty`는 빈 목록, `failed`는 조회 실패, `refreshFailed`는 새로고침에만 실패를 돌려줍니다.
     private struct HomePreview: View {
         var body: some View {
             NavigationStack {
@@ -298,11 +299,15 @@
         }
 
         private struct PreviewSections: HomeSectionsSource {
+            private static let hasLoaded = Atomic(false)
+
             func homeSections() async throws(CancellationError) -> DomainResult<[HomeSection]> {
                 try await debugPreviewLoadDelay()
+                let isRefresh = Self.hasLoaded.exchange(true, ordering: .relaxed)
                 switch UserDefaults.standard.string(forKey: "homeScenario") {
                 case "empty": return .success([])
                 case "failed": return .failure(.network)
+                case "refreshFailed" where isRefresh: return .failure(.network)
                 default: break
                 }
                 let sections = ["지금 인기 있는 스토리", "새로 올라온 스토리"].enumerated().map { position, name in
