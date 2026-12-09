@@ -271,7 +271,7 @@ private struct KeywordsButton: View {
     }
 }
 
-/// 좋아요와 별로예요 토글입니다. 시스템 채운 원형 버튼이고 꺼지면 중립 바탕, 켜지면 좋아요는 글자색, 별로예요는 위험색 채움입니다.
+/// 좋아요와 별로예요 토글입니다. 지름 40pt의 시스템 채운 원형 버튼이고 꺼지면 중립 바탕, 켜지면 좋아요는 글자색, 별로예요는 위험색 채움입니다.
 ///
 /// 켜고 끌 때 버튼 스타일을 바꾸지 않고 채움 색만 바꿔, 같은 버튼으로 남아 VoiceOver 초점과 전환 애니메이션이 유지됩니다.
 private struct RatingButton: View {
@@ -291,6 +291,11 @@ private struct RatingButton: View {
         .tint(fillColor)
         .buttonBorderShape(.circle)
         .controlSize(.large)
+        // 시스템 원은 아이콘에 크기별 여백을 더해 large에서 46pt이고 어떤 크기에서도 40pt가 나오지 않습니다.
+        // 넘치는 원을 40pt 칸 가운데에서 원으로 잘라 시스템 채움과 누름 모양을 그대로 둡니다.
+        .frame(width: theme.sizes.input, height: theme.sizes.input)
+        .clipShape(.circle)
+        .manyakMinimumTouchTarget()
         .accessibilityLabel(
             CreateText.text(key: rating == .good ? "create_storyline_rating_good" : "create_storyline_rating_bad")
         )
