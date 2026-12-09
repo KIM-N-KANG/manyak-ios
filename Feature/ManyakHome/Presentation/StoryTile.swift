@@ -161,8 +161,6 @@ struct StoryTileCaption: View {
     @Environment(\.manyakTheme) private var theme
 
     let story: StorySummary
-    /// 골격 칸에서 장르 배지를 배지 크기의 조각으로 칠합니다.
-    var isSkeleton = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -180,16 +178,8 @@ struct StoryTileCaption: View {
             .manyakTextStyle(theme.typography.bodySmall)
             .foregroundStyle(theme.colors.textOnImageSubtle)
             .padding(.top, theme.spacing.hairline)
-            Group {
-                if isSkeleton {
-                    ManyakGenreBadgeRow(story.genres, scale: .tiny, tone: .onImage)
-                        .hidden()
-                        .overlay { theme.shapes.pill.fill(theme.colors.borderStrong) }
-                } else {
-                    ManyakGenreBadgeRow(story.genres, scale: .tiny, tone: .onImage)
-                }
-            }
-            .padding(.top, theme.spacing.dense)
+            ManyakGenreBadgeRow(story.genres, scale: .tiny, tone: .onImage)
+                .padding(.top, theme.spacing.dense)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding([.horizontal, .bottom], theme.spacing.component)
@@ -197,16 +187,17 @@ struct StoryTileCaption: View {
     }
 }
 
-/// 조회 중 자리를 잡는 칸입니다. 표지와 글 영역을 한 면으로 채우고, 실제 글 영역을 자리 표시 값으로 그려 글 줄과
-/// 장르 배지 자리에 조각을 둡니다. 맥박은 쓰는 쪽이 면과 조각에 함께 겁니다.
+/// 조회 중 자리를 잡는 칸입니다. 표지와 글 영역을 한 면으로 채우고 글 줄 조각은 두지 않습니다. 칸이 작아 조각이
+/// 촘촘히 깜빡이면 산만하고 표지가 먼저 눈에 들어오는 화면이라 면 하나로 충분합니다. 글 영역은 자리 표시 값으로
+/// 숨겨 그려 실제 타일과 같은 높이를 잡습니다. 맥박은 쓰는 쪽이 겁니다.
 struct StoryTileSkeleton: View {
     @Environment(\.manyakTheme) private var theme
 
     var body: some View {
         VStack(spacing: 0) {
             Color.clear.aspectRatio(3 / 4, contentMode: .fit)
-            StoryTileCaption(story: Self.placeholder, isSkeleton: true)
-                .manyakSkeletonPlaceholder(barColor: theme.colors.borderStrong)
+            StoryTileCaption(story: Self.placeholder)
+                .hidden()
                 .padding(.top, -theme.spacing.section)
         }
         .background(theme.colors.border)
