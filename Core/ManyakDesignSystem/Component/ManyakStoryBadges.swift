@@ -180,7 +180,7 @@ public struct ManyakOriginalTag: View {
 
     private let width: CGFloat
 
-    /// `width`는 그림의 폭입니다. 태그는 그림 왼쪽에 둔 여백만큼 더 넓습니다.
+    /// `width`는 그림의 폭입니다. 태그는 그림 양옆에 둔 여백만큼 더 넓습니다.
     public init(width: CGFloat) {
         self.width = width
     }
@@ -190,8 +190,9 @@ public struct ManyakOriginalTag: View {
             .resizable()
             .aspectRatio(600 / 216, contentMode: .fit)
             .frame(width: width)
-            // 도안의 왼쪽 여백만으로는 둥근 표지 모서리에 심벌이 붙어 보여 조금 더 띄웁니다.
-            .padding(.leading, theme.spacing.inline)
+            // 도안의 여백만으로는 둥근 표지 모서리에 심벌이 붙어 보여 조금 더 띄웁니다. 도안의 좌우 여백이 같아
+            // 오른쪽에도 같은 만큼 더해 글자 뒤 여백을 심벌 앞 여백과 맞춥니다.
+            .padding(.horizontal, theme.spacing.inline)
             .manyakCoverBadgeBackground(
                 in: UnevenRoundedRectangle(bottomTrailingRadius: theme.sizes.originalTagCornerRadius)
             )
