@@ -173,14 +173,28 @@ public struct ManyakGenreBadgeRow: View {
     }
 }
 
-/// 오리지널 스토리 표시입니다. 원본 색 그림이라 색을 칠하지 않습니다. 폭은 쓰는 쪽이 정합니다.
+/// 오리지널 스토리 표시입니다. 원본 색 그림이라 색을 칠하지 않고, 밝은 표지에서도 흰 글자가 읽히게 표지 위 뱃지 바탕을 깝니다.
+/// 바탕은 오른쪽 아래만 둥글고 왼쪽 위는 표지 모서리에 맞춰 쓰는 쪽이 표지와 함께 자릅니다.
 public struct ManyakOriginalTag: View {
-    public init() {}
+    @Environment(\.manyakTheme) private var theme
+
+    private let width: CGFloat
+
+    /// `width`는 그림의 폭입니다. 태그는 그림 왼쪽에 둔 여백만큼 더 넓습니다.
+    public init(width: CGFloat) {
+        self.width = width
+    }
 
     public var body: some View {
         Image(ManyakIcon.storyOriginalTag)
             .resizable()
             .aspectRatio(600 / 216, contentMode: .fit)
+            .frame(width: width)
+            // 도안의 왼쪽 여백만으로는 둥근 표지 모서리에 심벌이 붙어 보여 조금 더 띄웁니다.
+            .padding(.leading, theme.spacing.inline)
+            .manyakCoverBadgeBackground(
+                in: UnevenRoundedRectangle(bottomTrailingRadius: theme.sizes.originalTagCornerRadius)
+            )
             .accessibilityLabel(Self.label)
     }
 
@@ -210,7 +224,7 @@ public struct ManyakStoryCoverPlaceholder: View {
     }
 }
 
-/// 표지 오른쪽 아래의 수 뱃지(턴 수, 좋아요 수)입니다. 뒤 표지를 흐리는 재질 위에 어두운 바탕을 덮어 어떤 표지에서도 읽힙니다.
+/// 표지 오른쪽 아래의 수 뱃지(턴 수, 좋아요 수)입니다. ORIGINAL 태그와 같은 표지 위 뱃지 바탕이라 어떤 표지에서도 읽힙니다.
 public struct ManyakCoverCountBadge: View {
     public enum Kind: Sendable {
         case turns
@@ -242,8 +256,7 @@ public struct ManyakCoverCountBadge: View {
         .padding(.horizontal, scale.horizontalPadding(theme))
         .padding(.vertical, scale.verticalPadding(theme))
         .frame(minHeight: scale.minHeight(theme))
-        .background(theme.colors.backgroundOnImage, in: theme.shapes.pill)
-        .background(.ultraThinMaterial, in: theme.shapes.pill)
+        .manyakCoverBadgeBackground(in: theme.shapes.pill)
         // 크기가 정해진 표지 위에 얹혀 접근성 글자 크기에서는 표지를 덮지 않게 첫 단계에서 멈춥니다.
         .dynamicTypeSize(...ManyakStoryBadgeScale.coverBadgeMaximum)
         .accessibilityElement(children: .ignore)
@@ -259,5 +272,28 @@ public struct ManyakCoverCountBadge: View {
 
     private var iconSize: CGFloat {
         scale == .large ? theme.sizes.iconSmall : theme.sizes.coverBadgeIconCompact
+    }
+}
+
+/// 표지 위 태그와 뱃지의 바탕입니다. 뒤 표지를 흐린 재질 위에 옅은 어두운 색을 덮습니다.
+private struct ManyakCoverBadgeBackground<S: Shape>: ViewModifier {
+    @Environment(\.manyakTheme) private var theme
+
+    let shape: S
+
+    func body(content: Content) -> some View {
+        content
+            .background(theme.colors.backgroundCoverBadge, in: shape)
+            .background {
+                // 라이트의 재질은 흰 막을 더해 흰 글자를 묻으므로 그림 위 색처럼 라이트와 다크 모두 어두운 재질을 씁니다.
+                shape.fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
+            }
+    }
+}
+
+extension View {
+    /// 표지 위에 얹는 태그와 뱃지의 바탕을 `shape` 모양으로 깝니다. 흰 글자를 쓰는 뱃지에만 씁니다.
+    public func manyakCoverBadgeBackground(in shape: some Shape) -> some View {
+        modifier(ManyakCoverBadgeBackground(shape: shape))
     }
 }

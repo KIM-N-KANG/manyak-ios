@@ -15,6 +15,8 @@ public enum HomeIntent: Sendable {
 public enum HomeEvent: Sendable {
     case loadStarted
     case loaded([HomeSection])
+    /// 당겨서 새로고침으로 받은 섹션입니다. 받은 섹션은 첫 조회와 같게 두고 가로 줄은 첫 카드로 되돌립니다.
+    case refreshed([HomeSection])
     case loadFailed
     case refreshFinished
 }
@@ -33,6 +35,8 @@ public struct HomeState: Equatable, Sendable {
     var loadFailed = false
     /// 첫 조회나 새로고침이 끝난 횟수입니다. 당겨서 새로고침 표시자는 이 값이 오를 때까지 둡니다.
     var loadCompletions = 0
+    /// 당겨서 새로고침으로 섹션을 받은 횟수입니다. 오르면 화면이 모든 가로 줄을 첫 카드로 되돌립니다.
+    var refreshes = 0
 
     var content: HomeContent {
         if hasLoaded { return sections.isEmpty ? .empty : .sections }
@@ -47,7 +51,8 @@ enum HomeContent: Equatable {
     case sections
 }
 
-/// 홈 탭의 Store입니다. 섹션 목록을 메모리에 둡니다. 섹션마다 가로 줄의 스크롤 위치는 화면 상태입니다.
+/// 홈 탭의 Store입니다. 섹션 목록을 메모리에 둡니다. 섹션마다 가로 줄의 스크롤 위치는 화면 상태이고, 새로고침으로
+/// 섹션을 받으면 `refreshes`를 올려 화면이 첫 카드로 되돌립니다.
 @MainActor
 public final class HomeStore: MviStore<HomeIntent, HomeEvent, HomeState, HomeEffect> {
     private enum Work: Hashable {
@@ -95,12 +100,13 @@ public final class HomeStore: MviStore<HomeIntent, HomeEvent, HomeState, HomeEff
         case .loadStarted:
             state.isLoading = true
             state.loadFailed = false
-        case .loaded(let sections):
+        case .loaded(let sections), .refreshed(let sections):
             state.sections = sections.filter { !$0.stories.isEmpty }
             state.hasLoaded = true
             state.isLoading = false
             state.loadFailed = false
             state.loadCompletions += 1
+            if case .refreshed = event { state.refreshes += 1 }
         case .loadFailed:
             state.sections = []
             state.hasLoaded = false
@@ -113,7 +119,7 @@ public final class HomeStore: MviStore<HomeIntent, HomeEvent, HomeState, HomeEff
         return state
     }
 
-    /// 새로고침은 진행 중인 조회를 새로 시작합니다. 새로고침 실패는 보던 섹션을 두고 토스트로만 알립니다.
+    /// 새로고침은 진행 중인 조회를 새로 시작합니다. 새로고침 실패는 보던 섹션과 가로 줄 위치를 두고 토스트로만 알립니다.
     private func load(isRefresh: Bool) {
         let sections = sections
         let analytics = analytics
@@ -121,7 +127,7 @@ public final class HomeStore: MviStore<HomeIntent, HomeEvent, HomeState, HomeEff
         launch(Work.load, policy: .restart) { output throws(CancellationError) in
             switch try await sections.homeSections() {
             case .success(let list):
-                await output.send(.loaded(list))
+                await output.send(isRefresh ? .refreshed(list) : .loaded(list))
             case .failure where isRefresh:
                 await output.send(.refreshFinished)
                 await output.emit(.refreshFailed)

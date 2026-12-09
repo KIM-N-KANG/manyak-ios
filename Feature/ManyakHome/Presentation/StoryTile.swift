@@ -131,8 +131,7 @@ private struct StoryTileCover: View {
             }
             .overlay(alignment: .topLeading) {
                 if story.isOriginal {
-                    ManyakOriginalTag()
-                        .frame(width: theme.sizes.exploreOriginalTagWidth)
+                    ManyakOriginalTag(width: theme.sizes.exploreOriginalTagWidth)
                 }
             }
             .clipped()

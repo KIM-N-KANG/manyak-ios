@@ -206,10 +206,12 @@ public struct ManyakSizes: Sendable {
     public let storyBadgeTiny: CGFloat
     public let storyBadgeCompact: CGFloat
     public let storyBadgeLarge: CGFloat
-    /// 탐색 타일 왼쪽 위 ORIGINAL 태그의 폭입니다.
+    /// 탐색 타일 왼쪽 위 ORIGINAL 태그 그림의 폭입니다. 태그는 왼쪽 여백만큼 더 넓습니다.
     public let exploreOriginalTagWidth: CGFloat
-    /// 홈 카드 표지 왼쪽 위 ORIGINAL 태그의 폭입니다. 태그 도안의 왼쪽 위 곡률이 카드 표지 곡률과 맞는 폭입니다.
+    /// 홈 카드 표지 왼쪽 위 ORIGINAL 태그 그림의 폭입니다. 태그는 왼쪽 여백만큼 더 넓습니다.
     public let homeOriginalTagWidth: CGFloat
+    /// 6pt. ORIGINAL 태그 바탕의 오른쪽 아래 곡률입니다. 웹 도안, Android와 같은 값입니다.
+    public let originalTagCornerRadius: CGFloat
     /// 지울 수 있는 칩의 x 아이콘과 최근 검색어 칩 글자의 최대 폭입니다.
     public let chipCloseIcon: CGFloat
     public let recentSearchChipTextMaxWidth: CGFloat
@@ -290,6 +292,7 @@ public struct ManyakSizes: Sendable {
         storyBadgeLarge: 28,
         exploreOriginalTagWidth: 72,
         homeOriginalTagWidth: 78,
+        originalTagCornerRadius: 6,
         chipCloseIcon: 14,
         recentSearchChipTextMaxWidth: 192,
         coverBadgeIconCompact: 14,

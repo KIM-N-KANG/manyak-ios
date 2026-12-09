@@ -58,6 +58,7 @@ public struct HomeScreen<Footer: View>: View {
                             HomeSectionRow(
                                 section: section,
                                 cardWidth: cardWidth,
+                                refreshes: state.refreshes,
                                 onTap: { store.send(.storyTapped(storyId: $0.id, position: $1)) },
                                 onImpressed: {
                                     store.send(.storyImpressed(sectionId: section.id, storyId: $0.id, position: $1))
@@ -104,13 +105,18 @@ public struct HomeScreen<Footer: View>: View {
 }
 
 /// 섹션 하나입니다. 이름 한 줄 아래 카드를 손으로 끌어 넘기고 손을 떼면 카드 앞 끝에 맞춰 멈춥니다. 가장자리 페이드는 없습니다.
+///
+/// 상세에서 돌아오면 넘기던 위치를 두고, 당겨서 새로고침으로 섹션을 받으면 첫 카드로 되돌립니다.
 private struct HomeSectionRow: View {
     @Environment(\.manyakTheme) private var theme
     /// 카드의 보임은 가장 가까운 가로 줄 기준이라 세로로 화면 밖인 섹션도 보인다고 할 수 있습니다. 줄이 세로로도 보일 때만 셉니다.
     @State private var isRowVisible = false
+    @State private var position = ScrollPosition(edge: .leading)
 
     let section: HomeSection
     let cardWidth: CGFloat
+    /// 당겨서 새로고침으로 섹션을 받은 횟수입니다.
+    let refreshes: Int
     let onTap: (StorySummary, Int) -> Void
     let onImpressed: (StorySummary, Int) -> Void
 
@@ -138,6 +144,8 @@ private struct HomeSectionRow: View {
             }
             .contentMargins(.horizontal, theme.spacing.gutter, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
+            .scrollPosition($position)
+            .onChange(of: refreshes) { position.scrollTo(edge: .leading) }
             .onScrollVisibilityChange(threshold: 0.5) { isRowVisible = $0 }
         }
     }
