@@ -276,6 +276,7 @@ private struct KeywordsButton: View {
 /// 켜고 끌 때 버튼 스타일을 바꾸지 않고 채움 색만 바꿔, 같은 버튼으로 남아 VoiceOver 초점과 전환 애니메이션이 유지됩니다.
 private struct RatingButton: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let rating: StorylineRating
     let isActive: Bool
     let action: () -> Void
@@ -292,14 +293,21 @@ private struct RatingButton: View {
         .buttonBorderShape(.circle)
         .controlSize(.large)
         // 시스템 원은 아이콘에 크기별 여백을 더해 large에서 46pt이고 어떤 크기에서도 40pt가 나오지 않습니다.
-        // 넘치는 원을 40pt 칸 가운데에서 원으로 잘라 시스템 채움과 누름 모양을 그대로 둡니다.
-        .frame(width: theme.sizes.input, height: theme.sizes.input)
+        // 넘치는 원을 지름 칸 가운데에서 원으로 잘라 시스템 채움과 누름 모양을 그대로 둡니다.
+        .frame(width: diameter, height: diameter)
         .clipShape(.circle)
         .manyakMinimumTouchTarget()
         .accessibilityLabel(
             CreateText.text(key: rating == .good ? "create_storyline_rating_good" : "create_storyline_rating_bad")
         )
         .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    /// 40pt이고, 접근성 글자 크기에서 아이콘이 커져 안쪽 여백이 compact보다 좁아지면 아이콘을 따라 커집니다.
+    /// 시스템 원은 언제나 이보다 커서 잘라 낸 원이 비지 않습니다.
+    private var diameter: CGFloat {
+        let icon = theme.typography.bodyMedium.scaled(theme.sizes.iconSmall, for: dynamicTypeSize)
+        return max(theme.sizes.input, icon + theme.spacing.compact * 2)
     }
 
     private var fillColor: Color {
