@@ -54,8 +54,8 @@ private enum Palette {
     static let kakaoYellow: UInt32 = 0xFEE500
     static let googleGray: UInt32 = 0xF2F2F2
 
-    // ORIGINAL 태그 도안의 바탕 필드 색입니다. 웹 도안, Android와 같은 값입니다.
-    static let originalTagField: UInt32 = 0x111414
+    // 표지 위 태그와 뱃지의 바탕 필드 색입니다. ORIGINAL 태그의 웹 도안, Android와 같은 값입니다.
+    static let coverBadgeField: UInt32 = 0x111414
 }
 
 /// 화면이 쓰는 색입니다. 각 색은 라이트와 다크 값을 함께 가지고 놓인 자리의 모양에 따라 바뀝니다.
@@ -105,8 +105,8 @@ public struct ManyakColors: Sendable {
     public let backgroundOnImageLight: Color
     /// 밝은 그림 위에서도 흰 글자가 읽히는 어두운 뱃지(화풍 이름)입니다. 그림 위라 라이트와 다크가 같습니다.
     public let backgroundOnImageDark: Color
-    /// 표지 위 ORIGINAL 태그 뒤에 흐림과 함께 까는 옅은 바탕입니다. 그림 위라 라이트와 다크가 같습니다.
-    public let backgroundOriginalTag: Color
+    /// 표지 위 태그와 뱃지(ORIGINAL, 턴 수, 좋아요 수, 비공개) 뒤에 흐림과 함께 까는 옅은 바탕입니다. 그림 위라 라이트와 다크가 같습니다.
+    public let backgroundCoverBadge: Color
     public let textOnImageLight: Color
     public let tourScrim: Color
     /// 기능 카드 아래의 옅은 그림자입니다. 다크에서는 바탕이 어두워 더 진하게 둡니다.
@@ -182,9 +182,9 @@ extension ManyakColors {
         backgroundOnImage: .token(Palette.white, Palette.white, lightAlpha: 0.15, darkAlpha: 0.15),
         backgroundOnImageLight: .token(Palette.white, Palette.white, lightAlpha: 0.9, darkAlpha: 0.9),
         backgroundOnImageDark: .token(Palette.black, Palette.black, lightAlpha: 0.5, darkAlpha: 0.5),
-        backgroundOriginalTag: .token(
-            Palette.originalTagField,
-            Palette.originalTagField,
+        backgroundCoverBadge: .token(
+            Palette.coverBadgeField,
+            Palette.coverBadgeField,
             lightAlpha: 0.2,
             darkAlpha: 0.2
         ),

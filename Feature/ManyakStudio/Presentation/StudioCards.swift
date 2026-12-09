@@ -323,14 +323,26 @@ struct StudioStoryCard: View {
     }
 }
 
-/// 표지 왼쪽 위의 공개 범위 뱃지입니다. 공개는 밝은 바탕, 비공개는 어두운 바탕입니다.
+/// 표지 왼쪽 위의 공개 범위 뱃지입니다. 공개는 밝은 바탕, 비공개는 수 뱃지와 같은 표지 위 뱃지 바탕입니다.
 struct StudioVisibilityBadge: View {
     @Environment(\.manyakTheme) private var theme
 
     let visibility: StudioStory.Visibility
 
     var body: some View {
-        let isPublic = visibility == .public
+        if visibility == .public {
+            label(isPublic: true)
+                .background(theme.colors.backgroundOnImageLight, in: theme.shapes.pill)
+                .background(.ultraThinMaterial, in: theme.shapes.pill)
+                .accessibilityElement(children: .combine)
+        } else {
+            label(isPublic: false)
+                .manyakCoverBadgeBackground(in: theme.shapes.pill)
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func label(isPublic: Bool) -> some View {
         HStack(spacing: theme.spacing.hairline) {
             Image(isPublic ? ManyakIcon.globeOutline : ManyakIcon.lockOutline)
                 .resizable()
@@ -344,12 +356,6 @@ struct StudioVisibilityBadge: View {
         .padding(.vertical, theme.spacing.hairline)
         .frame(minHeight: theme.sizes.storyBadgeCompact)
         .dynamicTypeSize(...ManyakStoryBadgeScale.coverBadgeMaximum)
-        .background(
-            isPublic ? theme.colors.backgroundOnImageLight : theme.colors.backgroundOnImage,
-            in: theme.shapes.pill
-        )
-        .background(.ultraThinMaterial, in: theme.shapes.pill)
-        .accessibilityElement(children: .combine)
     }
 }
 
