@@ -16,6 +16,12 @@ import SwiftUI
             "막차가 멈추고 문이 열렸다.\n\n[[https://dev-cdn.manyak.app/scenes/originals/"
             + "cca6358a-0ef3-4709-88d1-100b9faeeca8/01-프롤로그1-막차의빈자리_378b6ed5.webp]]\n\n객실 안은 조용했다."
 
+        /// `-storyPreviewCharacters <수>`로 인물 수를 정합니다. 둘 이상이면 썸네일 줄이 보입니다.
+        private static var characters: [StoryDetail.Character] {
+            let count = max(1, UserDefaults.standard.integer(forKey: "storyPreviewCharacters"))
+            return (1...count).map { StoryDetail.Character(name: "인물 \($0)", imageURL: nil, description: "인물 소개") }
+        }
+
         func storyDetail(id: String) async throws(CancellationError) -> DomainResult<StoryDetail> {
             try await debugPreviewLoadDelay()
             return .success(
@@ -41,7 +47,7 @@ import SwiftUI
                         StoryDetail.StartSetting(id: "b", name: "두 번째 상황", startSituation: "상황 설명", endings: []),
                     ],
                     reachedEndings: ["엔딩"],
-                    characters: [StoryDetail.Character(name: "서린", imageURL: nil, description: "인물 소개")],
+                    characters: Self.characters,
                     isOwner: isOwner,
                     visibility: .private
                 )

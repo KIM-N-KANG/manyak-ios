@@ -7,15 +7,31 @@ public struct ManyakSegment: Equatable, Sendable {
     public let isEnabled: Bool
     /// 칸 이름을 위험색으로 그립니다. 입력 오류가 있는 탭에 씁니다.
     public let hasError: Bool
+    /// 이름 뒤에 위험색 별표를 붙입니다. 필수 입력이 있는 탭에 씁니다.
+    public let isRequired: Bool
     /// VoiceOver가 칸 이름 대신 읽을 문구입니다. 안 읽음처럼 칸 글자에 없는 상태를 함께 읽힐 때 씁니다.
     public let accessibilityLabel: String?
 
-    public init(_ title: String, isEnabled: Bool = true, hasError: Bool = false, accessibilityLabel: String? = nil) {
+    public init(
+        _ title: String,
+        isEnabled: Bool = true,
+        hasError: Bool = false,
+        isRequired: Bool = false,
+        accessibilityLabel: String? = nil
+    ) {
         self.title = title
         self.isEnabled = isEnabled
         self.hasError = hasError
+        self.isRequired = isRequired
         self.accessibilityLabel = accessibilityLabel
     }
+
+    /// 칸에 보이는 글자입니다. 필수 칸은 별표까지입니다.
+    var displayTitle: String {
+        isRequired ? title + Self.requiredMark : title
+    }
+
+    static let requiredMark = " *"
 }
 
 /// 화면 안 탭에 쓰는 시스템 세그먼트 컨트롤입니다. 앱의 모든 세그먼트가 이 하나를 써서 높이와 글자가 같습니다.
@@ -53,10 +69,11 @@ public struct ManyakSegmentedControl: View {
         let traits = UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light)
         SegmentedControlRepresentable(
             segments: segments,
-            widths: segments.map { Self.width($0.title, font: font, padding: theme.spacing.controlHorizontal) },
+            widths: segments.map { Self.width($0.displayTitle, font: font, padding: theme.spacing.controlHorizontal) },
             style: SegmentStyle(
                 font: font,
                 errorColor: UIColor(theme.colors.textDanger).resolvedColor(with: traits),
+                titleColor: UIColor.label.resolvedColor(with: traits),
                 track: UIColor(theme.colors.surface).resolvedColor(with: traits),
                 selected: UIColor(theme.colors.segmentSelected).resolvedColor(with: traits)
             ),
@@ -86,6 +103,8 @@ public struct ManyakSegmentedControl: View {
 private struct SegmentStyle: Equatable {
     let font: UIFont
     let errorColor: UIColor
+    /// 시스템이 켜진 칸 글자에 쓰는 색입니다. 필수 칸 그림의 이름을 옆 글자 칸과 같은 색으로 그립니다.
+    let titleColor: UIColor
     /// 트랙 밑에 까는 화면 바탕입니다.
     let track: UIColor
     let selected: UIColor
@@ -102,7 +121,7 @@ private struct SegmentedControlRepresentable: UIViewRepresentable {
     let onSelect: (Int) -> Void
 
     func makeUIView(context: Context) -> SegmentScrollView {
-        let control = ScrollableSegmentedControl(items: segments.map(\.title))
+        let control = ScrollableSegmentedControl(items: segments.map(\.displayTitle))
         control.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
         return SegmentScrollView(control: control)
     }
@@ -113,12 +132,12 @@ private struct SegmentedControlRepresentable: UIViewRepresentable {
         if control.numberOfSegments != segments.count {
             control.removeAllSegments()
             for (index, segment) in segments.enumerated() {
-                control.insertSegment(withTitle: segment.title, at: index, animated: false)
+                control.insertSegment(withTitle: segment.displayTitle, at: index, animated: false)
             }
             context.coordinator.rendered = nil
             context.coordinator.revealed = nil
         }
-        let rendered = Rendering(segments: segments, style: style)
+        let rendered = Rendering(segments: segments, style: style, isEnabled: isEnabled)
         if context.coordinator.rendered != rendered {
             // 시스템 트랙과 고른 칸은 반투명이라 상단 막대에 붙으면 뒤로 지나가는 내용이 비칩니다. 트랙 밑에는 화면 바탕을 깔아
             // 시스템이 그 위에 얹는 트랙 색이 바탕 위에서와 같고, 고른 칸은 같은 색의 불투명 색으로 칠합니다.
@@ -127,7 +146,7 @@ private struct SegmentedControlRepresentable: UIViewRepresentable {
             control.setTitleTextAttributes([.font: style.font], for: .normal)
             control.setTitleTextAttributes([.font: style.font], for: .selected)
             for (index, segment) in segments.enumerated() {
-                if let image = Self.image(segment, style: style) {
+                if let image = Self.image(segment, style: style, isEnabled: isEnabled) {
                     control.setImage(image, forSegmentAt: index)
                 } else {
                     control.setTitle(segment.title, forSegmentAt: index)
@@ -154,17 +173,25 @@ private struct SegmentedControlRepresentable: UIViewRepresentable {
         Coordinator(onSelect: onSelect)
     }
 
-    /// 글자를 그린 칸 그림입니다. 오류 칸은 위험색 그대로, 읽을 문구만 다른 칸은 시스템이 글자색을 입히는 틀 그림입니다.
+    /// 글자를 그린 칸 그림입니다. 오류 칸은 별표까지 위험색, 켜진 필수 칸은 시스템 글자색 이름에 위험색 별표이고 둘 다 색 그대로
+    /// 둡니다. 잠긴 필수 칸과 읽을 문구만 다른 칸은 시스템이 칸 상태의 글자색을 입히는 틀 그림이라 잠기면 별표도 함께 흐려집니다.
     /// 글자로 둘 수 있는 칸은 `nil`입니다.
-    private static func image(_ segment: ManyakSegment, style: SegmentStyle) -> UIImage? {
-        guard segment.hasError || segment.accessibilityLabel != nil else { return nil }
-        let attributes: [NSAttributedString.Key: Any] = [.font: style.font, .foregroundColor: style.errorColor]
-        let text = segment.title as NSString
-        let image = UIGraphicsImageRenderer(size: text.size(withAttributes: attributes)).image { _ in
-            text.draw(at: .zero, withAttributes: attributes)
+    private static func image(_ segment: ManyakSegment, style: SegmentStyle, isEnabled: Bool) -> UIImage? {
+        guard segment.hasError || segment.isRequired || segment.accessibilityLabel != nil else { return nil }
+        let colorsMark = segment.isRequired && !segment.hasError && segment.isEnabled && isEnabled
+        let text = NSMutableAttributedString(
+            string: segment.displayTitle,
+            attributes: [.font: style.font, .foregroundColor: segment.hasError ? style.errorColor : style.titleColor]
+        )
+        if colorsMark {
+            let mark = (segment.displayTitle as NSString).range(of: ManyakSegment.requiredMark, options: .backwards)
+            text.addAttribute(.foregroundColor, value: style.errorColor, range: mark)
         }
-        .withRenderingMode(segment.hasError ? .alwaysOriginal : .alwaysTemplate)
-        image.accessibilityLabel = segment.accessibilityLabel ?? segment.title
+        let image = UIGraphicsImageRenderer(size: text.size()).image { _ in
+            text.draw(at: .zero)
+        }
+        .withRenderingMode(segment.hasError || colorsMark ? .alwaysOriginal : .alwaysTemplate)
+        image.accessibilityLabel = segment.accessibilityLabel ?? segment.displayTitle
         return image
     }
 
@@ -172,6 +199,8 @@ private struct SegmentedControlRepresentable: UIViewRepresentable {
     struct Rendering: Equatable {
         let segments: [ManyakSegment]
         let style: SegmentStyle
+        /// 전체 잠금이 바뀌면 필수 칸 별표의 색이 바뀝니다.
+        let isEnabled: Bool
     }
 
     @MainActor
