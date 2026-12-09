@@ -105,7 +105,7 @@
             // 상태는 `-additionalInfoScenario`로 고릅니다.
             case .additionalInfo: AdditionalInfoPreview()
             case .explore: ExplorePreview()
-            // 표지, 소유, 좋아요는 `-storyPreviewCover`, `-storyPreviewOwner`, `-storyPreviewLiked`로 고릅니다.
+            // 표지, 소유, 좋아요, 인물 수는 `-storyPreviewCover`, `-storyPreviewOwner`, `-storyPreviewLiked`, `-storyPreviewCharacters`로 고릅니다.
             case .storyDetail: StoryDetailPreviewScreen()
             // 상세의 시작 시트에서 채팅을 시작해 같은 스택에 채팅방을 쌓습니다. `-storyDetailOpenStartSheet closed`와
             // `-storyDetailStartChat YES`로 시트를 열고 시작을 누릅니다.
