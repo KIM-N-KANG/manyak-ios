@@ -89,15 +89,15 @@ struct HomeStoryCard: View {
                         ManyakStoryCoverPlaceholder()
                     }
                 }
+                // 태그 바탕의 왼쪽 위가 표지 곡률을 따르도록 표지와 함께 자릅니다.
+                .overlay(alignment: .topLeading) {
+                    if story.isOriginal {
+                        ManyakOriginalTag()
+                            .frame(width: theme.sizes.homeOriginalTagWidth)
+                    }
+                }
                 .clipShape(inner)
                 .padding(theme.sizes.borderWidth)
-            }
-            .overlay(alignment: .topLeading) {
-                if story.isOriginal {
-                    ManyakOriginalTag()
-                        .frame(width: theme.sizes.homeOriginalTagWidth)
-                        .padding(theme.sizes.borderWidth)
-                }
             }
             .overlay(alignment: .bottomTrailing) {
                 ManyakCoverCountBadge(.turns, count: story.turnCount, scale: .compact)

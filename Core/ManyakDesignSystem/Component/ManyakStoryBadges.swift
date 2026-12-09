@@ -173,14 +173,23 @@ public struct ManyakGenreBadgeRow: View {
     }
 }
 
-/// 오리지널 스토리 표시입니다. 원본 색 그림이라 색을 칠하지 않습니다. 폭은 쓰는 쪽이 정합니다.
+/// 오리지널 스토리 표시입니다. 원본 색 그림이라 색을 칠하지 않고, 밝은 표지에서도 흰 글자가 읽히게 뒤 표지를 흐린 바탕을
+/// 깝니다. 바탕은 오른쪽 아래만 둥글고 왼쪽 위는 표지 모서리에 맞춰 쓰는 쪽이 표지와 함께 자릅니다. 폭은 쓰는 쪽이 정합니다.
 public struct ManyakOriginalTag: View {
+    @Environment(\.manyakTheme) private var theme
+
     public init() {}
 
     public var body: some View {
+        let field = UnevenRoundedRectangle(bottomTrailingRadius: theme.sizes.originalTagCornerRadius)
         Image(ManyakIcon.storyOriginalTag)
             .resizable()
             .aspectRatio(600 / 216, contentMode: .fit)
+            .background(theme.colors.backgroundOriginalTag, in: field)
+            .background {
+                // 라이트의 재질은 흰 막을 더해 흰 글자를 묻으므로 그림 위 색처럼 라이트와 다크 모두 어두운 재질을 씁니다.
+                field.fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
+            }
             .accessibilityLabel(Self.label)
     }
 
