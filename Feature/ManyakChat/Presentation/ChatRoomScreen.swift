@@ -7,10 +7,8 @@ import SwiftUI
 public enum ChatRoomDestination: Equatable, Sendable {
     /// 같은 탭 스택에 이프 충전 화면(무료 충전 탭)을 쌓습니다.
     case creditCharge
-    /// 지금 방을 새 방으로 바꿉니다.
+    /// 지금 방을 새 채팅이나 포크로 만든 방으로 바꿉니다. 뒤로 가면 지금 방을 열었던 화면입니다.
     case replaceChat(chatId: String)
-    /// 포크한 새 방을 같은 탭 스택의 지금 방 위에 쌓습니다.
-    case forkedChat(chatId: String)
     /// 지운 방을 걷고 채팅 탭 루트로 갑니다.
     case chatDeleted
 }
@@ -111,7 +109,6 @@ public struct ChatRoomScreen: View {
                     case .openCreditCharge: onNavigate(.creditCharge)
                     case .openChat(let chatId): onNavigate(.replaceChat(chatId: chatId))
                     case .newChatFailed: toast?.show(ChatText.newChatFailed, length: .short)
-                    case .openForkedChat(let chatId): onNavigate(.forkedChat(chatId: chatId))
                     case .forkFailed: toast?.show(ChatText.forkFailed, length: .short)
                     case .share(let message): shareMessage = message
                     case .shareFailed: toast?.show(ChatText.shareFailed, length: .short)
@@ -404,7 +401,7 @@ public struct ChatRoomScreen: View {
                 items: state.transcript,
                 anchor: state.transcriptAnchor,
                 keepsSpaceAfterGeneration: state.lastGenerationConfirmed,
-                isLocked: state.isGenerating,
+                isLocked: state.isLocked,
                 isForkLocked: state.isForkLocked,
                 regenerableTurnId: state.regenerableTurnId,
                 editing: state.editing,
@@ -430,7 +427,7 @@ public struct ChatRoomScreen: View {
                     if !state.isEditorOpen {
                         ChatComposer(
                             draft: state.composer,
-                            isLocked: state.isGenerating,
+                            isLocked: state.isLocked,
                             randomSendAvailability: state.randomSendAvailability,
                             cost: ChatCostSummary(
                                 cost: store.nextTurnCost,

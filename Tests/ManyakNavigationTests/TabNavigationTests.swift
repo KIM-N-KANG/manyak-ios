@@ -254,4 +254,29 @@ struct TabNavigationTests {
         navigation.replaceTop(with: .createStoryline(draftId: "d", resume: nil), in: .studio)
         #expect(navigation.stack(for: .studio) == [.createMethod, .createStoryline(draftId: "d", resume: nil)])
     }
+
+    @Test("채팅방을 바꾸면 같은 자리에서 바뀌고 위아래 화면은 그대로다")
+    func replaceChatRoom() {
+        var navigation = TabNavigation(selectedTab: .chat)
+        navigation.push([.storyDetail(storyId: "s"), .chatRoom(chatId: "a")], in: .chat)
+        navigation.replace(.chatRoom(chatId: "a"), with: .chatRoom(chatId: "b"), in: .chat)
+        #expect(navigation.stack(for: .chat) == [.storyDetail(storyId: "s"), .chatRoom(chatId: "b")])
+
+        navigation.push([.creditCharge(initialTab: .purchase)], in: .chat)
+        navigation.replace(.chatRoom(chatId: "b"), with: .chatRoom(chatId: "c"), in: .chat)
+        #expect(
+            navigation.stack(for: .chat) == [
+                .storyDetail(storyId: "s"), .chatRoom(chatId: "c"), .creditCharge(initialTab: .purchase),
+            ]
+        )
+    }
+
+    @Test("바꿀 채팅방을 이미 떠났으면 보고 있는 화면을 바꾸지 않는다")
+    func replaceLeftChatRoom() {
+        var navigation = TabNavigation(selectedTab: .chat)
+        navigation.push([.storyDetail(storyId: "s"), .chatRoom(chatId: "a")], in: .chat)
+        navigation.pop(in: .chat)
+        navigation.replace(.chatRoom(chatId: "a"), with: .chatRoom(chatId: "b"), in: .chat)
+        #expect(navigation.stack(for: .chat) == [.storyDetail(storyId: "s")])
+    }
 }

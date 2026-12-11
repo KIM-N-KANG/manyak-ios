@@ -102,11 +102,9 @@ public enum ChatRoomEffect: Equatable, Sendable {
     case streamFailed
     /// 이프 충전 화면을 같은 탭 스택에 쌓습니다. 채팅방은 그 아래에 남습니다.
     case openCreditCharge
-    /// 새 채팅으로 지금 방을 바꿉니다.
+    /// 새 채팅이나 포크로 만든 방으로 지금 방을 바꿉니다.
     case openChat(chatId: String)
     case newChatFailed
-    /// 포크한 새 채팅을 지금 방 위에 쌓습니다. 뒤로 가면 지금 방입니다.
-    case openForkedChat(chatId: String)
     case forkFailed
     /// 시스템 공유 시트를 엽니다.
     case share(ChatShareMessage)
@@ -153,7 +151,7 @@ public struct ChatRoomState: Equatable, Sendable {
         guard let editing else { return false }
         return generation?.kind != .edit(turnId: editing.turnId)
     }
-    /// 포크 요청 중입니다. 포크 버튼만 잠급니다.
+    /// 포크 요청 중입니다. 성공하면 이 방이 새 방으로 바뀝니다.
     var isForking = false
     /// 시작한 생성의 수입니다. 앞 생성이 끝나자마자 같은 자리에서 다음 생성을 이어받아도 새 생성으로 알아봅니다.
     var generationSerial = 0
@@ -415,7 +413,9 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         case .cancelBlockRemoval:
             dispatch(.composer(.blockRemovalRequested(id: nil)))
         case .lockedInputTapped:
-            emit(.inputLocked)
+            // 안내 문구는 응답을 만드는 중이라는 뜻이라, 방을 바꾸는 중에 잠긴 입력칸에서는 띄우지 않습니다.
+            await awaitDispatchedEvents()
+            if !state.isChangingRoom { emit(.inputLocked) }
         }
     }
 
