@@ -171,36 +171,25 @@ struct ChatSettingsSheetContent: View {
     }
 
     /// 강조는 실시간 이미지 행이 차지한 묶음 상자 칸 그대로입니다. 가로는 행을 담은 상자의 양 끝, 세로는 행의 위아래 끝이고
-    /// 상자 끝에 닿은 모서리만 상자와 같게 둥급니다. 둘 다 그려진 자리에서 재므로 글자 크기나 기기 폭이 바뀌어도 어긋나지 않습니다.
+    /// 네 모서리를 상자와 같게 둥급니다. 그려진 자리에서 재므로 글자 크기나 기기 폭이 바뀌어도 어긋나지 않습니다.
     private func highlight(
         row anchor: Anchor<CGRect>,
         boxes: [Anchor<CGRect>],
         in proxy: GeometryProxy
-    ) -> ChatGuideHighlight {
+    ) -> CGRect {
         let row = proxy[anchor]
         let box = boxes.map { proxy[$0] }.first { $0.contains(CGPoint(x: row.midX, y: row.midY)) } ?? row
-        let radius = theme.shapes.groupedRow.cornerSize.width
-        let rect = CGRect(x: box.minX, y: row.minY, width: box.width, height: row.height)
-        return ChatGuideHighlight(
-            rect: rect,
-            radii: RectangleCornerRadii(
-                topLeading: abs(rect.minY - box.minY) < 1 ? radius : 0,
-                bottomLeading: abs(rect.maxY - box.maxY) < 1 ? radius : 0,
-                bottomTrailing: abs(rect.maxY - box.maxY) < 1 ? radius : 0,
-                topTrailing: abs(rect.minY - box.minY) < 1 ? radius : 0
-            )
-        )
+        return CGRect(x: box.minX, y: row.minY, width: box.width, height: row.height)
     }
 
     /// 덮개는 내용 바깥 여백까지 덮고 시트의 스크롤 영역이 자릅니다.
     /// `visible`은 시트 스크롤 영역에서 지금 보이는 범위입니다. 카드는 그 아래 끝을 넘지 않고 넘치는 글만 카드 안에서 스크롤합니다.
-    private func guide(highlight hole: ChatGuideHighlight, in size: CGSize, visible: CGRect?) -> some View {
+    private func guide(highlight: CGRect, in size: CGSize, visible: CGRect?) -> some View {
         let gutter = theme.spacing.sheetGutter
-        let highlight = hole.rect
         let cover = Path { path in
             // 위아래로 내용 높이만큼 넉넉히 넓혀 아래 여백과 스크롤 영역 끝까지 덮습니다.
             path.addRect(CGRect(origin: .zero, size: size).insetBy(dx: -gutter, dy: -size.height))
-            path.addPath(UnevenRoundedRectangle(cornerRadii: hole.radii).path(in: highlight))
+            path.addPath(theme.shapes.groupedRow.path(in: highlight))
         }
         return ZStack(alignment: .topLeading) {
             cover
@@ -235,12 +224,6 @@ struct ChatSettingsSheetContent: View {
         // VoiceOver의 두 손가락 문지르기는 뒤로가기처럼 안내만 닫습니다.
         .accessibilityAction(.escape) { onIntent(.closeImageGuide) }
     }
-}
-
-/// 안내가 뚫는 자리와 모서리입니다.
-private struct ChatGuideHighlight {
-    let rect: CGRect
-    let radii: RectangleCornerRadii
 }
 
 /// 실시간 이미지 행과 설정 묶음 상자들의 자리입니다. 안내가 행을 담은 상자 칸을 뚫고 바로 아래에 카드를 둡니다.
