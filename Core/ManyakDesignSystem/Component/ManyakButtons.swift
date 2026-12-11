@@ -344,7 +344,7 @@ public struct ManyakIconButton: View {
                 .foregroundStyle(isEnabled ? theme.colors[keyPath: tint] : theme.colors.textDisabled)
                 .frame(width: side, height: side)
         }
-        .buttonStyle(.manyakPressable(theme.shapes.menuItem))
+        .buttonStyle(.manyakPressable(Circle()))
         .accessibilityLabel(accessibilityName)
     }
 }

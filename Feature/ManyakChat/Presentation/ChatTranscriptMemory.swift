@@ -15,6 +15,8 @@ extension ChatTranscript {
         var hasSettled = false
         /// 턴이 있는 방에 들어와 끝에 붙여 둔 동안입니다. 사용자가 움직이거나 새 턴을 보내면 풀립니다.
         var isPinnedToEnd = false
+        /// 끝에 붙여 둔 동안 이번 배치가 끝나면 끝 위치를 다시 맞추려고 걸어 둔 작업입니다.
+        var endAlignment: Task<Void, Never>?
         /// 보이는 높이가 바뀌면 앵커 항목을 다시 맨 위로 올립니다. 사용자가 움직이면 이번 앵커에서는 풀립니다.
         var followsAnchor = false
         /// 지금 붙인 생성입니다.

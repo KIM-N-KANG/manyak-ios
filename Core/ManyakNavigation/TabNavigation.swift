@@ -68,6 +68,17 @@ public struct TabNavigation: Equatable, Sendable {
         setStack(stack, for: tab)
     }
 
+    /// `tab`에 쌓인 `route`를 같은 자리에서 `newRoute`로 바꿉니다. 그 위에 쌓인 화면은 그대로 둡니다.
+    ///
+    /// 서버 응답을 기다린 뒤 바꿀 때 씁니다. 그 사이 사용자가 `route`를 떠났으면 바꾸지 않아, 보고 있는 다른 화면이
+    /// 대신 바뀌지 않습니다.
+    public mutating func replace(_ route: Route, with newRoute: Route, in tab: MainTab) {
+        var stack = stack(for: tab)
+        guard let index = stack.lastIndex(of: route) else { return }
+        stack[index] = newRoute
+        setStack(stack, for: tab)
+    }
+
     /// `tab`에서 한 화면 돌아갑니다. 탭 루트에서는 변화가 없습니다.
     public mutating func pop(in tab: MainTab) {
         var stack = stack(for: tab)
