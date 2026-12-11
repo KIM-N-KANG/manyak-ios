@@ -5,7 +5,7 @@ import SwiftUI
 
 /// 채팅 탭 루트의 채팅 목록입니다. 탭 루트 헤더와 종 버튼은 앱이 붙입니다.
 ///
-/// 카드의 더보기와 길게 누르기는 옵션 시트이고 카드를 왼쪽으로 밀면 삭제하기가 나옵니다.
+/// 카드의 더보기와 길게 누르기는 옵션 시트이고 카드를 왼쪽으로 밀면 삭제하기와 신고하기, 오른쪽으로 밀면 공유가 나옵니다.
 public struct ChatListScreen: View {
     @Environment(\.manyakToast) private var toast
     @State private var store: ChatListStore
@@ -173,6 +173,11 @@ enum ChatListCardOption: Hashable {
         case .delete: isDeleting
         }
     }
+
+    /// 왼쪽으로 밀면 나오는 항목입니다. 첫 항목이 화면 끝에 놓이고 끝까지 밀면 실행됩니다.
+    static func trailingSwipe(for chat: ChatSummary) -> [Self] {
+        chat.hasStory ? [.delete, .report] : [.delete]
+    }
 }
 
 /// 카드가 Store로 보내는 조작입니다. 위치는 0부터입니다.
@@ -225,7 +230,6 @@ struct ChatListContentView: View {
         List {
             ForEach(Array(state.chats.enumerated()), id: \.element.id) { position, chat in
                 let isDeleting = state.deletingChatId == chat.id
-                let anyDeleting = state.deletingChatId != nil
                 ChatListCard(
                     chat: chat,
                     now: now,
@@ -236,16 +240,13 @@ struct ChatListContentView: View {
                 .manyakImpression(id: chat.id) { actions.shown(chat, position) }
                 // 지우는 중인 카드는 길게 눌러도 옵션을 열지 않습니다.
                 .manyakLongPressOptions(isEnabled: !isDeleting) { actions.options(chat) }
-                // 확인 알림창을 거치므로 끝까지 밀어 바로 지우지 않습니다. 파괴 역할을 주면 확인 전에 행이 사라져 보입니다.
-                // 한 번에 한 카드만 지우므로 지우는 동안에는 밀어도 반응하지 않습니다.
-                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    if !anyDeleting {
-                        ManyakSwipeActionButton(
-                            ChatText.delete,
-                            icon: .delete,
-                            tint: theme.colors.backgroundDangerBold
-                        ) { actions.choose(chat, .delete) }
-                    }
+                // 끝까지 밀어도 확인 알림창을 거칩니다. 파괴 역할을 주면 확인 전에 행이 사라져 보입니다.
+                .swipeActions(edge: .trailing) {
+                    swipeButtons(ChatListCardOption.trailingSwipe(for: chat), for: chat)
+                }
+                // 공유는 누르면 공유 링크를 바로 발급하므로 끝까지 밀어 실행하지 않습니다.
+                .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                    swipeButtons([.share], for: chat)
                 }
                 .manyakFeedRow()
             }
@@ -255,6 +256,18 @@ struct ChatListContentView: View {
         // 서버 순서가 바뀌면 카드가 새 자리로 옮겨 갑니다. 동작 줄이기에서는 옮기지 않고 바꿉니다.
         .animation(reduceMotion ? nil : .default, value: state.chats.map(\.id))
         .manyakRefreshable(action: onRefresh)
+    }
+
+    /// 공유하거나 지우는 동안에도 버튼을 두고 Store가 요청을 버립니다. 버튼을 빼면 미는 동작이 카드 누르기가 되어
+    /// 채팅방이 열리고, 비활성으로 두면 끝까지 민 행이 밀린 채 멈춥니다.
+    private func swipeButtons(_ options: [ChatListCardOption], for chat: ChatSummary) -> some View {
+        ForEach(options, id: \.self) { option in
+            ManyakSwipeActionButton(
+                option.label,
+                icon: option.icon,
+                tint: option == .delete ? theme.colors.backgroundDangerBold : theme.colors.backgroundNeutralBold
+            ) { actions.choose(chat, option) }
+        }
     }
 }
 

@@ -97,7 +97,7 @@ extension View {
         modifier(StudioListRow())
     }
 
-    /// 길게 눌러 여는 옵션 시트와 뒤쪽으로 밀면 나오는 삭제입니다.
+    /// 길게 눌러 여는 옵션 시트, 왼쪽으로 밀면 나오는 삭제와 오른쪽으로 밀면 나오는 수정입니다.
     fileprivate func studioCardActions(
         _ card: StudioCard,
         state: StudioState,
@@ -129,21 +129,24 @@ private struct StudioCardActions: ViewModifier {
 
     func body(content: Content) -> some View {
         let isDeleting = state.deletingCardId == card.id
-        let anyDeleting = state.deletingCardId != nil
         content
             // 지우는 중인 카드는 길게 눌러도 옵션을 열지 않습니다.
             .manyakLongPressOptions(isEnabled: !isDeleting) { openOptions(card) }
-            // 확인 알림창을 거치므로 끝까지 밀어 바로 지우지 않습니다. 파괴 역할을 주면 확인 전에 행이 사라져 보입니다.
-            // 한 번에 한 카드만 지우므로 지우는 동안에는 밀어도 반응하지 않습니다.
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                if !anyDeleting {
-                    ManyakSwipeActionButton(
-                        card.label(for: .delete),
-                        icon: .delete,
-                        tint: theme.colors.backgroundDangerBold
-                    ) { choose(card, .delete) }
+            // 끝까지 밀어도 확인 알림창을 거칩니다. 파괴 역할을 주면 확인 전에 행이 사라져 보입니다.
+            // 한 번에 한 카드만 지우지만 지우는 동안에도 버튼을 두고 Store가 요청을 버립니다. 버튼을 빼면 미는 동작이
+            // 카드 누르기가 되어 상세가 열릴 수 있습니다.
+            .swipeActions(edge: .trailing) {
+                swipeButton(.delete, tint: theme.colors.backgroundDangerBold)
+            }
+            .swipeActions(edge: .leading) {
+                if card.options.contains(.edit) {
+                    swipeButton(.edit, tint: theme.colors.backgroundNeutralBold)
                 }
             }
             .studioListRow()
+    }
+
+    private func swipeButton(_ option: StudioCardOption, tint: Color) -> some View {
+        ManyakSwipeActionButton(card.label(for: option), icon: option.icon, tint: tint) { choose(card, option) }
     }
 }
