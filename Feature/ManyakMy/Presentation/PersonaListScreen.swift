@@ -5,7 +5,7 @@ import SwiftUI
 
 /// 페르소나 관리 목록입니다. 응답 순서로 이름과 특징 요약을 두고, 행을 누르면 펼치며 옵션 시트에서 수정과 삭제를 합니다.
 ///
-/// 더보기와 길게 누르기는 옵션 시트이고 행을 왼쪽으로 밀면 삭제하기가 나옵니다.
+/// 더보기와 길게 누르기는 옵션 시트이고 행을 왼쪽으로 밀면 삭제하기, 오른쪽으로 밀면 수정하기가 나옵니다.
 /// 추가와 수정은 `onNavigate`로 경로만 넘깁니다. 목록은 들어올 때마다 다시 읽습니다.
 public struct PersonaListScreen: View {
     @Environment(\.manyakToast) private var toast
@@ -29,6 +29,7 @@ public struct PersonaListScreen: View {
                 if expanded.contains(id) { expanded.remove(id) } else { expanded.insert(id) }
             },
             onOptions: { optionsTarget = $0 },
+            onEdit: { store.send(.edit($0)) },
             onDelete: { store.send(.requestDelete($0)) },
             onAdd: { store.send(.add) },
             onRetry: { store.send(.retry) }
@@ -92,6 +93,7 @@ struct PersonaListContentView: View {
     let expanded: Set<String>
     let onToggle: (String) -> Void
     let onOptions: (Persona) -> Void
+    let onEdit: (Persona) -> Void
     let onDelete: (Persona) -> Void
     let onAdd: () -> Void
     let onRetry: () -> Void
@@ -123,13 +125,21 @@ struct PersonaListContentView: View {
                         // 삭제 요청 중에는 다른 행의 수정과 삭제를 막습니다.
                         .disabled(state.isDeleting)
                         .plainListRow(theme)
-                        // 확인창을 거치므로 끝까지 밀어 바로 지우지 않습니다. 파괴 역할을 주면 확인 전에 행이 사라져 보입니다.
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        // 끝까지 밀어도 확인창을 거칩니다. 파괴 역할을 주면 확인 전에 행이 사라져 보입니다.
+                        // 삭제 요청 중에도 버튼을 두고 Store가 버립니다. 버튼을 빼면 미는 동작이 뒤로가기가 됩니다.
+                        .swipeActions(edge: .trailing) {
                             ManyakSwipeActionButton(
                                 MyText.personaDeleteAction,
                                 icon: .delete,
                                 tint: theme.colors.backgroundDangerBold
                             ) { onDelete(persona) }
+                        }
+                        .swipeActions(edge: .leading) {
+                            ManyakSwipeActionButton(
+                                MyText.personaEditAction,
+                                icon: .edit,
+                                tint: theme.colors.backgroundNeutralBold
+                            ) { onEdit(persona) }
                         }
                     }
                     PersonaAddButton(action: onAdd)

@@ -318,6 +318,13 @@ struct ChatListOptionsTests {
         #expect(deleting.map(\.group.title) == ["채팅", "관리", "관리"])
     }
 
+    @Test("왼쪽으로 밀면 삭제를 화면 끝에 두고 참조 스토리가 있으면 그 옆에 신고를 둔다")
+    func swipeItems() {
+        // 끝까지 밀면 첫 항목이 실행되므로 첫 항목은 늘 삭제입니다.
+        #expect(ChatListCardOption.trailingSwipe(for: chatSummary("a")) == [.delete, .report])
+        #expect(ChatListCardOption.trailingSwipe(for: chatSummary("a", title: nil)) == [.delete])
+    }
+
     @Test("채팅 메뉴는 새 채팅과 공유를 채팅 묶음, 신고와 삭제를 관리 묶음에 둔다")
     func menuGroups() {
         let options = ChatMenuItem.options(hasStory: true, menu: ChatMenuState(), isForking: false)

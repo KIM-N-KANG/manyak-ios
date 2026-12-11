@@ -68,8 +68,8 @@ struct PersonaListStoreTests {
         #expect(analytics.names.last == "client_personaList_persona_deleted")
     }
 
-    @Test("삭제 요청 중에는 다른 페르소나의 삭제하기를 받지 않는다")
-    func ignoresDeleteWhileDeleting() async {
+    @Test("삭제 요청 중에는 다른 페르소나의 수정하기와 삭제하기를 받지 않는다")
+    func ignoresEditAndDeleteWhileDeleting() async {
         let personas = FakePersonas(personas: [persona(1), persona(2)])
         let pending = PendingCalls<Void>()
         personas.pendingDeletes = pending
@@ -79,8 +79,9 @@ struct PersonaListStoreTests {
         store.send(.confirmDelete(persona(1)))
         #expect(await waitUntil { pending.waitingCount == 1 && store.state.isDeleting })
         let refreshes = personas.refreshCount
+        store.send(.edit(persona(2)))
         store.send(.requestDelete(persona(2)))
-        // Intent는 순서대로 처리되므로 뒤에 보낸 다시 읽기가 시작되면 앞 삭제하기도 처리가 끝났습니다.
+        // Intent는 순서대로 처리되므로 뒤에 보낸 다시 읽기가 시작되면 앞 조작도 처리가 끝났습니다.
         store.send(.retry)
         #expect(await waitUntil { personas.refreshCount > refreshes })
         #expect(store.state.deleteTarget == persona(1))

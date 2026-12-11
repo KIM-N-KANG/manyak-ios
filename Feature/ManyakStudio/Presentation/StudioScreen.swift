@@ -8,7 +8,8 @@ import SwiftUI
 /// 탭 루트 헤더와 오른쪽 버튼 줄은 앱이 다른 탭과 같은 방식으로 붙입니다. 만들기 글자 버튼(`StudioCreateButton`)과
 /// 그 버튼을 둘지(`StudioStore.showsCreateButton`)는 이 타깃이 정하고 앱이 탭 전용 버튼 자리에 둡니다.
 /// `refreshToken`이 바뀌면 보이는지와 관계없이 목록을 바로 다시 읽습니다.
-/// 카드의 더보기와 길게 누르기는 옵션 시트이고 카드를 왼쪽으로 밀면 삭제하기(검토 중 제출본은 등록 취소)가 나옵니다.
+/// 카드의 더보기와 길게 누르기는 옵션 시트입니다. 카드를 왼쪽으로 밀면 삭제하기(검토 중 제출본은 등록 취소),
+/// 오른쪽으로 밀면 수정하기가 나옵니다.
 public struct StudioScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
