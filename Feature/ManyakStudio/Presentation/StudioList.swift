@@ -2,7 +2,7 @@ import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
 
-/// 제작 탭 목록 본문입니다. 카드 모양은 그대로 두고 시스템 목록에 올려 밀어서 삭제와 길게 눌러 옵션 열기를 줍니다.
+/// 제작 탭 목록 본문입니다. 카드 모양은 그대로 두고 시스템 목록에 올려 밀어서 삭제와 수정, 길게 눌러 옵션 열기를 줍니다.
 struct StudioListView: View {
     @Environment(\.manyakTheme) private var theme
 
