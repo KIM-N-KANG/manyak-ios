@@ -401,7 +401,7 @@ public struct ChatRoomScreen: View {
                 items: state.transcript,
                 anchor: state.transcriptAnchor,
                 keepsSpaceAfterGeneration: state.lastGenerationConfirmed,
-                isLocked: state.isGenerating,
+                isLocked: state.isLocked,
                 isForkLocked: state.isForkLocked,
                 regenerableTurnId: state.regenerableTurnId,
                 editing: state.editing,
@@ -427,7 +427,7 @@ public struct ChatRoomScreen: View {
                     if !state.isEditorOpen {
                         ChatComposer(
                             draft: state.composer,
-                            isLocked: state.isGenerating,
+                            isLocked: state.isLocked,
                             randomSendAvailability: state.randomSendAvailability,
                             cost: ChatCostSummary(
                                 cost: store.nextTurnCost,

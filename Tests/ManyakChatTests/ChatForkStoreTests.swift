@@ -105,6 +105,53 @@ struct ChatForkStoreTests {
         #expect(effects.received.isEmpty)
     }
 
+    /// 새 턴을 시작하는 조작을 모두 보냅니다. 마지막 Intent가 반영되면 앞의 Intent도 처리를 마쳤습니다.
+    private func tryStartingTurns(_ store: ChatRoomStore) async {
+        store.send(.composer(.editBlock(id: store.state.composer.blocks[0].id, text: "쓰던 입력")))
+        store.send(.send)
+        store.send(.suggestion(.send(position: 0)))
+        store.send(.turn(.regenerate(turnId: 3)))
+        store.send(.turn(.confirm(.regenerate(turnId: 3))))
+        store.send(.turn(.edit(turnId: 1)))
+        store.send(.turn(.confirm(.edit(turnId: 1, userInput: "고친 입력", laterTurnCount: 2))))
+        store.send(.composer(.lockedInputTapped))
+        store.send(.menu(.openHistory))
+        #expect(await waitUntil { store.state.menu.history != nil })
+        await store.awaitDispatchedEvents()
+    }
+
+    @Test("포크 요청 중에는 새 턴을 시작하지 않고, 실패하면 쓰던 입력을 그대로 두고 다시 보낼 수 있다")
+    func turnsLockedWhileForking() async {
+        let (store, effects) = await opened()
+        await confirmFork(store)
+        #expect(store.state.isLocked)
+        await tryStartingTurns(store)
+        #expect(streams.requests.isEmpty)
+        #expect(!store.state.isGenerating)
+        #expect(store.state.editing == nil)
+        #expect(store.state.pendingTurnConfirmation == nil)
+        // 잠긴 입력칸 안내는 응답을 만드는 중이라는 문구라 띄우지 않습니다.
+        #expect(effects.received.isEmpty)
+        menu.actions.forks.resolve(.failure(.server(status: 404, code: nil, requestId: nil)))
+        #expect(await waitUntil { !store.state.isLocked })
+        #expect(store.state.composer.userInput.contains("쓰던 입력"))
+        store.send(.send)
+        #expect(await waitUntil { store.state.isGenerating })
+    }
+
+    @Test("새 채팅을 만드는 중에는 새 턴을 시작하지 않는다")
+    func turnsLockedWhileStartingNewChat() async {
+        let (store, effects) = await opened()
+        store.send(.menu(.newChat))
+        #expect(await waitUntil { store.state.menu.isStartingNewChat })
+        #expect(store.state.isLocked)
+        await tryStartingTurns(store)
+        #expect(streams.requests.isEmpty)
+        #expect(!store.state.isGenerating)
+        #expect(store.state.editing == nil)
+        #expect(effects.received.isEmpty)
+    }
+
     @Test("생성 중에는 포크 확인 창을 열지 않고 확정도 요청하지 않는다")
     func lockedWhileGenerating() async {
         let (store, effects) = await opened()

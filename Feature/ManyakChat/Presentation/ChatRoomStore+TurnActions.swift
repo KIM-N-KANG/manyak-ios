@@ -110,7 +110,7 @@ extension ChatRoomStore {
 
     /// 사용자 입력은 다시 보내지 않고 쓰던 입력칸도 건드리지 않습니다. 응답 자리에 진행 블록을 둡니다.
     private func regenerate(turnId: Int64) {
-        guard let detail = state.detail, state.regenerableTurnId == turnId, !state.isGenerating,
+        guard let detail = state.detail, state.regenerableTurnId == turnId, !state.isLocked,
             !isRunning(Work.generation)
         else { return }
         cancel(Work.choices)
@@ -135,7 +135,7 @@ extension ChatRoomStore {
     /// 클릭은 편집기를 여는 순간 셉니다. 다른 턴을 고치던 중이면 그 편집을 버리고 이 턴을 엽니다.
     private func openEditor(turnId: Int64) async {
         await awaitDispatchedEvents()
-        guard !state.isGenerating, !isRunning(Work.generation), let detail = state.detail,
+        guard !state.isLocked, !isRunning(Work.generation), let detail = state.detail,
             let index = detail.turns.firstIndex(where: { $0.id == turnId }), !detail.turns[index].userInput.isBlank
         else { return }
         analytics.track(.chatEditButtonClicked(chatId: chatId, turnNumber: index + 1))
@@ -159,7 +159,7 @@ extension ChatRoomStore {
     /// 고친 턴 자리에 진행 블록을 두고 뒤 턴은 숨깁니다. 편집은 남겨 실패와 거절에 고치던 입력을 다시 보입니다.
     private func edit(turnId: Int64, userInput: String) {
         guard let detail = state.detail, let index = detail.turns.firstIndex(where: { $0.id == turnId }),
-            !state.isGenerating, !isRunning(Work.generation)
+            !state.isLocked, !isRunning(Work.generation)
         else { return }
         cancel(Work.choices)
         let realtimeImage = state.realtimeImageEnabled
@@ -219,10 +219,10 @@ extension ChatRoomStore {
 
     // MARK: 확인 전 점검
 
-    /// 이프를 쓰는 생성의 확인 창을 열어도 되는지입니다. 생성 중이면 버리고, 이프가 확실히 모자라면 확인 없이
+    /// 이프를 쓰는 생성의 확인 창을 열어도 되는지입니다. 잠긴 동안은 버리고, 이프가 확실히 모자라면 확인 없이
     /// 이프 부족을 알립니다. 확인한 뒤에 모자란다고 알리면 조작 하나를 헛되이 시킵니다.
     private func canConfirmGeneration() -> Bool {
-        guard !state.isGenerating, !isRunning(Work.generation) else { return false }
+        guard !state.isLocked, !isRunning(Work.generation) else { return false }
         if isKnownCreditShort {
             openCreditShortage()
             return false
@@ -239,10 +239,20 @@ extension ChatRoomStore {
 }
 
 extension ChatRoomState {
-    /// 포크 버튼을 잠급니다. 생성과 이어받기 중, 포크 요청 중이거나 새 채팅이나 삭제가 방을 바꾸는 중입니다.
-    /// 방을 바꾸는 요청이 겹치면 어느 방이 남을지 정할 수 없습니다.
+    /// 포크나 새 채팅이 이 방을 새 방으로 바꾸는 중입니다.
+    var isChangingRoom: Bool {
+        isForking || menu.isStartingNewChat
+    }
+
+    /// 입력, 전송과 턴 조작을 잠급니다. 방을 바꾸는 중에 새 턴을 시작하면 방이 바뀌며 받던 응답과 쓰던 입력이 화면에서
+    /// 사라집니다.
+    var isLocked: Bool {
+        isGenerating || isChangingRoom
+    }
+
+    /// 포크 버튼을 잠급니다. 방을 바꾸거나 지우는 요청이 겹치면 어느 방이 남을지 정할 수 없습니다.
     var isForkLocked: Bool {
-        isGenerating || isForking || menu.isStartingNewChat || menu.isDeleting
+        isLocked || menu.isDeleting
     }
 
     /// 고치던 턴이 상세에서 사라졌으면 편집을 비웁니다. 수정이 끝나면 서버가 그 턴을 새 턴으로 바꾸므로 여기서 함께 비워집니다.

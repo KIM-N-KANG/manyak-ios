@@ -104,6 +104,11 @@ final class AppRouter {
         navigation.replaceTop(with: route, in: tab)
     }
 
+    /// `tab`에 쌓인 화면 하나를 같은 자리에서 바꿉니다. 그 화면이 스택에 없으면 바꾸지 않습니다.
+    func replace(_ route: Route, with newRoute: Route, in tab: MainTab) {
+        navigation.replace(route, with: newRoute, in: tab)
+    }
+
     func pop(in tab: MainTab) {
         navigation.pop(in: tab)
     }
@@ -120,6 +125,7 @@ final class AppRouter {
             push: { [weak self] in self?.push([$0], in: tab) },
             pushRoutes: { [weak self] in self?.push($0, in: tab) },
             replaceTop: { [weak self] in self?.replaceTop(with: $0, in: tab) },
+            replace: { [weak self] in self?.replace($0, with: $1, in: tab) },
             pop: { [weak self] in self?.pop(in: tab) },
             switchTab: { [weak self] in self?.switchTab(to: $0) },
             returnToRoot: { [weak self] in self?.returnToRoot(of: $0, removingFrom: $1, in: tab) }
@@ -161,6 +167,8 @@ struct TabNavigator {
     let pushRoutes: ([Route]) -> Void
     /// 맨 위 화면을 바꿉니다. 간편 제작 키워드에서 스토리라인으로 넘어갈 때 씁니다.
     let replaceTop: (Route) -> Void
+    /// 쌓인 화면 하나를 같은 자리에서 바꿉니다. 응답을 기다린 뒤 바꾸는 채팅방 교체에 씁니다.
+    let replace: (_ route: Route, _ newRoute: Route) -> Void
     let pop: () -> Void
     let switchTab: (MainTab) -> Void
     let returnToRoot: (_ tab: MainTab, _ flowStart: Route) -> Void

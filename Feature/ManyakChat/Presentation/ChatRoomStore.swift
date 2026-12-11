@@ -151,7 +151,7 @@ public struct ChatRoomState: Equatable, Sendable {
         guard let editing else { return false }
         return generation?.kind != .edit(turnId: editing.turnId)
     }
-    /// 포크 요청 중입니다. 포크 버튼만 잠급니다.
+    /// 포크 요청 중입니다. 성공하면 이 방이 새 방으로 바뀝니다.
     var isForking = false
     /// 시작한 생성의 수입니다. 앞 생성이 끝나자마자 같은 자리에서 다음 생성을 이어받아도 새 생성으로 알아봅니다.
     var generationSerial = 0
@@ -413,7 +413,9 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         case .cancelBlockRemoval:
             dispatch(.composer(.blockRemovalRequested(id: nil)))
         case .lockedInputTapped:
-            emit(.inputLocked)
+            // 안내 문구는 응답을 만드는 중이라는 뜻이라, 방을 바꾸는 중에 잠긴 입력칸에서는 띄우지 않습니다.
+            await awaitDispatchedEvents()
+            if !state.isChangingRoom { emit(.inputLocked) }
         }
     }
 

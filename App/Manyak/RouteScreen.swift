@@ -202,7 +202,8 @@ struct RouteScreen: View {
             ) { destination in
                 switch destination {
                 case .creditCharge: navigator.push(.creditCharge(initialTab: .purchase))
-                case .replaceChat(let newChatId): navigator.replaceTop(.chatRoom(chatId: newChatId))
+                case .replaceChat(let newChatId):
+                    navigator.replace(.chatRoom(chatId: chatId), .chatRoom(chatId: newChatId))
                 // 지운 방과 그 위 화면을 걷고 채팅 탭 루트에서 목록을 봅니다.
                 case .chatDeleted: navigator.returnToRoot(.chat, .chatRoom(chatId: chatId))
                 }
