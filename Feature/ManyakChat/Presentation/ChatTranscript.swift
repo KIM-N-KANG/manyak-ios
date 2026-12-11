@@ -49,17 +49,18 @@ struct ChatTranscript: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 0) {
-                let dimmed = dimmedItemIds
-                ForEach(items) { item in
-                    row(item)
-                        // 고치는 턴의 응답과 그 뒤 턴, 추천은 흐리게 보입니다.
-                        .opacity(dimmed.contains(item.id) ? theme.sizes.chatEditingDimmedOpacity : 1)
-                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { rowHeights[item.id] = $0 }
+            VStack(spacing: 0) {
+                LazyVStack(spacing: 0) {
+                    let dimmed = dimmedItemIds
+                    ForEach(items) { item in
+                        row(item)
+                            // 고치는 턴의 응답과 그 뒤 턴, 추천은 흐리게 보입니다.
+                            .opacity(dimmed.contains(item.id) ? theme.sizes.chatEditingDimmedOpacity : 1)
+                            .onGeometryChange(for: CGFloat.self, of: \.size.height) { rowHeights[item.id] = $0 }
+                    }
                 }
-                Color.clear
-                    .frame(height: padHeight)
-                    .accessibilityHidden(true)
+                // 지연 목록 안에 두면 그리기 전 높이를 다른 항목의 평균으로 짐작해, 맨 아래로 맞춘 자리가 끝을 지나쳐 화면이 비었습니다.
+                Color.clear.frame(height: padHeight).accessibilityHidden(true)
             }
         }
         .scrollPosition($position)
@@ -227,9 +228,7 @@ struct ChatTranscript: View {
             if position.isPositionedByUser {
                 memory.isPinnedToEnd = false
             } else if new.hasContentBelow(pad: padHeight) {
-                // 마지막 항목 ID로 다시 옮기면 막대가 위 여백을 늘린 뒤 시스템이 그 ID를 짐작한 자리로 되돌려, 두 위치를
-                // 끝없이 오갔습니다. 이미 잰 높이로 끝 위치를 직접 줍니다. 끝 빈 공간이 아니라 마지막 항목 아래 끝입니다.
-                position.scrollTo(y: new.scrollYAtEnd(pad: padHeight))
+                alignToEndAfterLayout()
                 return
             }
         }
@@ -319,6 +318,19 @@ struct ChatTranscript: View {
     private func scrollToEnd() {
         guard let last = items.last?.id else { return }
         position.scrollTo(id: last, anchor: .bottom)
+    }
+
+    /// 끝에 붙여 둔 대화를 이번 배치가 끝난 뒤 마지막 항목 아래 끝으로 옮깁니다. 높이가 바뀐 콜백에서 바로 옮기면 지연 목록이
+    /// 옮긴 자리에서 높이를 다시 짐작해, 한 배치가 두 위치를 끝없이 오가며 화면이 멈췄습니다.
+    private func alignToEndAfterLayout() {
+        guard memory.endAlignment == nil else { return }
+        memory.endAlignment = Task {
+            memory.endAlignment = nil
+            guard memory.isPinnedToEnd, !position.isPositionedByUser, let frame = memory.frame else { return }
+            guard frame.hasContentBelow(pad: padHeight) else { return }
+            // 마지막 항목 ID로 옮기면 막대가 위 여백을 늘린 뒤 시스템이 그 ID를 짐작한 자리로 되돌립니다.
+            position.scrollTo(y: frame.scrollYAtEnd(pad: padHeight))
+        }
     }
 
     private func updateScrollToBottom(_ frame: ChatScrollFrame) {

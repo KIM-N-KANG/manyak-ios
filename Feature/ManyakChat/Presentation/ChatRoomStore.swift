@@ -102,11 +102,9 @@ public enum ChatRoomEffect: Equatable, Sendable {
     case streamFailed
     /// 이프 충전 화면을 같은 탭 스택에 쌓습니다. 채팅방은 그 아래에 남습니다.
     case openCreditCharge
-    /// 새 채팅으로 지금 방을 바꿉니다.
+    /// 새 채팅이나 포크로 만든 방으로 지금 방을 바꿉니다.
     case openChat(chatId: String)
     case newChatFailed
-    /// 포크한 새 채팅을 지금 방 위에 쌓습니다. 뒤로 가면 지금 방입니다.
-    case openForkedChat(chatId: String)
     case forkFailed
     /// 시스템 공유 시트를 엽니다.
     case share(ChatShareMessage)

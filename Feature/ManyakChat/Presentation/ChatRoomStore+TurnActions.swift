@@ -27,7 +27,7 @@ public enum ChatTurnConfirmation: Equatable, Sendable {
     case regenerate(turnId: Int64)
     /// 고친 입력(앞뒤 공백을 뺌)으로 그 턴부터 새 턴 하나를 만듭니다. 뒤에 이어진 턴 수만큼 사라진다고 알립니다.
     case edit(turnId: Int64, userInput: String, laterTurnCount: Int)
-    /// 그 턴의 응답까지 복사한 새 채팅을 만들어 지금 방 위에 엽니다. 지금 방은 바뀌지 않습니다.
+    /// 그 턴의 응답까지 복사한 새 채팅을 만들어 지금 방 자리에 엽니다. 지금 채팅의 내용은 바뀌지 않습니다.
     case fork(turnId: Int64)
 }
 
@@ -188,7 +188,7 @@ extension ChatRoomStore {
         dispatch(.turnConfirmationChanged(.fork(turnId: turnId)))
     }
 
-    /// 지금 방은 새 방 아래에 남으므로 성공해도 잠금을 풉니다. 돌아왔을 때 포크 버튼이 잠겨 있으면 안 됩니다.
+    /// 성공하면 이 방이 새 방으로 바뀌므로 새 채팅처럼 잠금을 풀지 않습니다.
     private func fork(turnId: Int64) {
         guard canFork, forkableIndex(of: turnId) != nil else { return }
         let actions = menuServices.actions
@@ -196,11 +196,11 @@ extension ChatRoomStore {
         let started = launch(Work.fork) { output throws(CancellationError) in
             switch try await actions.forkChat(chatId: chatId, turnId: turnId) {
             case .success(let forkedChatId):
-                await output.emit(.openForkedChat(chatId: forkedChatId))
+                await output.emit(.openChat(chatId: forkedChatId))
             case .failure:
+                await output.send(.forkChanged(inProgress: false))
                 await output.emit(.forkFailed)
             }
-            await output.send(.forkChanged(inProgress: false))
         }
         if started { dispatch(.forkChanged(inProgress: true)) }
     }
@@ -240,7 +240,7 @@ extension ChatRoomStore {
 
 extension ChatRoomState {
     /// 포크 버튼을 잠급니다. 생성과 이어받기 중, 포크 요청 중이거나 새 채팅이나 삭제가 방을 바꾸는 중입니다.
-    /// 방을 바꾸는 중에 새 방을 쌓으면 어느 방이 남을지 정할 수 없습니다.
+    /// 방을 바꾸는 요청이 겹치면 어느 방이 남을지 정할 수 없습니다.
     var isForkLocked: Bool {
         isGenerating || isForking || menu.isStartingNewChat || menu.isDeleting
     }

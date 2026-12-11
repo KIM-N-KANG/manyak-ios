@@ -58,15 +58,19 @@ struct ChatForkStoreTests {
         #expect(menu.actions.forkedTurnIds.isEmpty)
     }
 
-    @Test("확정하면 그 턴으로 포크하고 201의 새 채팅으로 이동한 뒤 잠금을 풀며 지금 방은 그대로다")
+    @Test("확정하면 그 턴으로 포크하고 201의 새 채팅으로 이 방을 바꾸므로 잠금을 풀지 않는다")
     func success() async {
         let (store, effects) = await opened()
         let before = store.state.detail
         await confirmFork(store)
         #expect(menu.actions.forkedTurnIds == [2])
         menu.actions.forks.resolve(.success("chat-2"))
-        #expect(await waitUntil { effects.received == [.openForkedChat(chatId: "chat-2")] })
-        #expect(await waitUntil { !store.state.isForking })
+        #expect(await waitUntil { effects.received == [.openChat(chatId: "chat-2")] })
+        // 작업이 끝나며 보낸 Event까지 반영된 뒤에 봐야 늦게 풀리는 잠금을 놓치지 않습니다.
+        #expect(await waitUntil { !store.isRunning(ChatRoomStore.Work.fork) })
+        await store.awaitDispatchedEvents()
+        #expect(store.state.isForking)
+        #expect(store.state.isForkLocked)
         #expect(store.state.detail == before)
         #expect(streams.requests.isEmpty)
     }
@@ -76,8 +80,7 @@ struct ChatForkStoreTests {
         let (store, effects) = await opened()
         await confirmFork(store)
         menu.actions.forks.resolve(.failure(.server(status: 404, code: nil, requestId: nil)))
-        #expect(await waitUntil { effects.received == [.forkFailed] })
-        #expect(await waitUntil { !store.state.isForking })
+        #expect(await waitUntil { effects.received == [.forkFailed] && !store.state.isForking })
         #expect(store.state.content == .room)
         await confirmFork(store)
         #expect(menu.actions.forkedTurnIds == [2, 2])
