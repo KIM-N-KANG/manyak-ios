@@ -64,7 +64,7 @@ public struct ManyakShapes: Sendable {
     public let thumbnail: RoundedRectangle
     /// 18pt. 셀렉트 칸, 입력창, 탭과 앱이 그리는 버튼
     public let control: RoundedRectangle
-    /// 20pt. 제작 안내 대화창. 웹, Android와 같은 값입니다
+    /// 34pt. 제작 안내 대화창. 시스템 알림창과 같은 곡률입니다
     public let dialog: RoundedRectangle
     /// 22pt. 카드, 목록 항목, 목록 카드의 표지
     public let card: RoundedRectangle
@@ -84,7 +84,7 @@ public struct ManyakShapes: Sendable {
         menuItem: RoundedRectangle(cornerRadius: 12),
         thumbnail: RoundedRectangle(cornerRadius: 14),
         control: RoundedRectangle(cornerRadius: 18),
-        dialog: RoundedRectangle(cornerRadius: 20),
+        dialog: RoundedRectangle(cornerRadius: 34),
         card: RoundedRectangle(cornerRadius: 22),
         overlay: RoundedRectangle(cornerRadius: 26),
         groupedRow: RoundedRectangle(cornerRadius: 26),

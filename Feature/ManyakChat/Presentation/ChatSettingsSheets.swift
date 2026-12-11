@@ -268,9 +268,10 @@ private struct ChatImageGuideCard: View {
             }
         }
         .padding(theme.spacing.gutter)
-        .background(theme.colors.surfaceRaised, in: theme.shapes.card)
+        // 바로 위 강조한 칸과 나란히 보이므로 모서리가 같습니다.
+        .background(theme.colors.surfaceRaised, in: theme.shapes.groupedRow)
         // 다크에서 덮개와 카드 바탕의 명암 차가 작아 경계를 한 줄 긋습니다.
-        .overlay(theme.shapes.card.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth))
+        .overlay(theme.shapes.groupedRow.strokeBorder(theme.colors.border, lineWidth: theme.sizes.borderWidth))
         .accessibilityElement(children: .contain)
     }
 
