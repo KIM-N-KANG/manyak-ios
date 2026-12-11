@@ -20,6 +20,7 @@ public struct ChatRoomScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @State private var store: ChatRoomStore
     /// 키보드 위에 남은 채팅방 높이입니다. 입력 영역은 이 높이의 일부까지만 자라고 넘으면 그 안에서 스크롤합니다.
     @State private var visibleHeight: CGFloat = 0
@@ -71,6 +72,8 @@ public struct ChatRoomScreen: View {
                 }
                 withAnimation(theme.motion.toolbarItemMorph) { barModel = model }
             }
+            // 시스템 막대는 뒤로 어두운 이미지가 지나가면 라이트 모드에서도 막대만 다크 모양으로 바뀝니다. 앱의 모양에 고정합니다.
+            .toolbarColorScheme(colorScheme, for: .navigationBar)
             // 메뉴는 방을 열기 전에도 두어 화면이 쌓일 때 막대가 뒤로 버튼과 함께 변형하며 들입니다. 모델 이름은 방을 연 뒤에
             // 메뉴 버튼에서 갈라져 나옵니다.
             .toolbar {
@@ -82,10 +85,10 @@ public struct ChatRoomScreen: View {
                     ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    ManyakToolbarButton(.moreHorizontal, accessibilityName: ChatText.menu) {
-                        store.send(.menu(.open))
-                    }
-                    .disabled(state.content != .room || state.menu.isDeleting)
+                    ManyakToolbarButton(.moreHorizontal, accessibilityName: ChatText.menu) { store.send(.menu(.open)) }
+                        .disabled(state.content != .room || state.menu.isDeleting)
+                        // 막대의 모양은 테마를 바꾼 뒤 늦게 따라와, 아이콘이 바꾸기 전 색으로 남습니다.
+                        .environment(\.colorScheme, colorScheme)
                 }
             }
             .sensoryFeedback(.impact(flexibility: .soft), trigger: state.sentCount)
@@ -456,6 +459,8 @@ public struct ChatRoomScreen: View {
                     }
                 }
                 .animation(composerMotion(isShowing: !state.isEditorOpen), value: state.isEditorOpen)
+                // 헤더와 같은 이유로, 다크로 바뀐 하단 막대가 넘기는 모양 대신 화면의 모양을 씁니다.
+                .environment(\.colorScheme, colorScheme)
             }
             // 불러온 대화와 입력 영역은 진행 표시가 다 사라진 뒤 함께 나타납니다.
             .transition(
