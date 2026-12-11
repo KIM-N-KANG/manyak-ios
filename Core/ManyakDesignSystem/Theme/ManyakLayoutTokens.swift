@@ -58,7 +58,7 @@ public struct ManyakSpacing: Sendable {
 
 /// 모서리 모양입니다. `pill`은 큰 반지름이 아니라 캡슐이라 값 대신 모양으로 둡니다.
 public struct ManyakShapes: Sendable {
-    /// 12pt. 셀렉트 메뉴 항목과 콘텐츠 안 작은 아이콘 버튼
+    /// 12pt. 셀렉트 메뉴 항목과 콘텐츠 안 작은 글자 버튼
     public let menuItem: RoundedRectangle
     /// 14pt. 작은 썸네일과 작은 아이콘 컨테이너
     public let thumbnail: RoundedRectangle

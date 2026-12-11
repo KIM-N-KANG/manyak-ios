@@ -63,6 +63,8 @@ struct ChatTranscript: View {
                 Color.clear.frame(height: padHeight).accessibilityHidden(true)
             }
         }
+        // 헤더의 가장자리 흐림은 막대 아래까지 내려옵니다. 맨 위에 붙인 사용자 입력이 흐려지지 않게 그만큼 띄웁니다.
+        .contentMargins(.top, theme.spacing.section, for: .scrollContent)
         .scrollPosition($position)
         // 메시지 앱처럼 대화를 끌어 내리면 키보드가 손가락을 따라 내려갑니다.
         .scrollDismissesKeyboard(.interactively)
@@ -403,7 +405,6 @@ struct ChatTranscript: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, theme.spacing.gutter)
-                .padding(.top, theme.spacing.passage)
         case .prologue(let prologue):
             ChatAIOutput(content: prologue, endingName: nil, onOpenImage: onOpenImage)
         case .turn(let turn):
@@ -467,7 +468,7 @@ struct ChatUserBand: View {
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, theme.spacing.gutter)
-            // 버튼은 본문 여백보다 안쪽이라 글리프가 아니라 눌리는 사각형이 오른쪽 끝에 섭니다.
+            // 버튼은 본문 여백보다 안쪽이라 글리프가 아니라 눌리는 원이 오른쪽 끝에 섭니다.
             ChatEditButton(isLocked: isEditLocked, action: onEdit)
                 .padding(.trailing, theme.spacing.component)
                 .padding(.top, theme.spacing.passage)
@@ -543,7 +544,7 @@ struct ChatAIOutput: View {
 
 /// AI 응답 아래 왼쪽의 버튼 행입니다. 마지막 턴의 다시 생성, 여기서 새 채팅 순입니다.
 ///
-/// 왼쪽 여백은 본문 여백보다 안쪽이라 글리프가 아니라 눌리는 사각형이 본문 옆에 섭니다.
+/// 왼쪽 여백은 본문 여백보다 안쪽이라 글리프가 아니라 눌리는 원이 본문 옆에 섭니다.
 /// 아래 여백은 뒤따르는 추천 영역의 위 여백과 합쳐 응답과 추천 사이를 엽니다.
 struct ChatTurnActionRow: View {
     @Environment(\.manyakTheme) private var theme
@@ -579,22 +580,5 @@ struct ChatTurnActionRow: View {
             tint: \.textSubtle,
             action: action
         )
-    }
-}
-
-/// 이 턴에서 도달한 엔딩입니다. 서버가 확정한 턴에만 그립니다. 긴 이름은 줄을 바꿉니다.
-struct ChatEndingBadge: View {
-    @Environment(\.manyakTheme) private var theme
-
-    let name: String
-
-    var body: some View {
-        Text(ChatText.endingBadge(name))
-            .manyakTextStyle(theme.typography.labelLarge)
-            .foregroundStyle(theme.colors.textBrand)
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal, theme.spacing.controlVertical)
-            .padding(.vertical, theme.spacing.inline)
-            .background(theme.colors.backgroundBrandSubtle, in: theme.shapes.pill)
     }
 }
