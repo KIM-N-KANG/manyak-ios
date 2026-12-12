@@ -121,6 +121,7 @@ struct ChatTranscript: View {
             // 사라진 항목의 높이를 지워 같은 ID로 다시 생기는 진행 블록이 지난 높이를 쓰지 않게 합니다.
             rowHeights = rowHeights.filter { ids.contains($0.key) }
         }
+        .overlay { ChatEdgeVeil() }
         .overlay(alignment: .bottom) { scrollToBottomButton }
         // 턴이 있으면 끝에서, 없으면 맨 위 프롤로그에서 엽니다. 진행 중 생성이 있으면 앵커가 위치를 다시 정합니다.
         // 끝은 내용 높이가 아니라 마지막 항목의 ID로 잡습니다. 지연 목록은 그리지 않은 항목 높이를 짐작으로 잡아, 짐작한
@@ -360,15 +361,17 @@ struct ChatTranscript: View {
                         // 보이는 원은 기본 글자 크기의 도구 줄 버튼과 같은 크기이고 터치 영역만 44pt로 넓힙니다.
                         .frame(width: theme.sizes.controlSmall, height: theme.sizes.controlSmall)
                         .glassEffect(.regular.interactive(), in: Circle())
+                        // 유리는 뒤가 어두우면 스스로 다크 모양으로 바뀝니다. 화면 바탕색을 깔아 뒤 내용과 상관없이 같은 모양으로 둡니다.
+                        .background(theme.colors.surface, in: Circle())
                         .frame(width: theme.sizes.minimumTouchTarget, height: theme.sizes.minimumTouchTarget)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(ChatText.scrollToBottom)
-                // 넓힌 터치 영역만큼 빼서 보이는 원을 전처럼 입력 영역 위 끝에서 gutter만큼 띄웁니다.
+                // 넓힌 터치 영역만큼 빼서 보이는 원을 입력 영역 위 끝에서 component만큼 띄웁니다.
                 .padding(
                     .bottom,
-                    theme.spacing.gutter - (theme.sizes.minimumTouchTarget - theme.sizes.controlSmall) / 2
+                    theme.spacing.component - (theme.sizes.minimumTouchTarget - theme.sizes.controlSmall) / 2
                 )
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
