@@ -52,8 +52,6 @@ struct StoryCharacterSection: View {
 private struct StoryCharacterPicker: View {
     @Environment(\.manyakTheme) private var theme
     @State private var width: CGFloat = 0
-    /// 왼쪽, 오른쪽에 더 볼 썸네일이 남았는지입니다. 남은 쪽 가장자리를 투명하게 지워 줄이 이어짐을 알립니다.
-    @State private var edges = ScrollEdges()
 
     let characters: [StoryDetail.Character]
     let selected: Int
@@ -84,25 +82,6 @@ private struct StoryCharacterPicker: View {
             .contentMargins(.horizontal, theme.spacing.gutter - border, for: .scrollContent)
             // 손을 떼면 썸네일 하나의 앞 끝에 맞춰 멈춥니다.
             .scrollTargetBehavior(.viewAligned)
-            .onScrollGeometryChange(for: ScrollEdges.self) { geometry in
-                ScrollEdges(
-                    hasLeading: geometry.visibleRect.minX > 1,
-                    hasTrailing: geometry.visibleRect.maxX < geometry.contentSize.width - 1
-                )
-            } action: { _, value in
-                withAnimation(.easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000)) { edges = value }
-            }
-            .mask {
-                // 가리개는 불투명도만 씁니다. 색은 아무 불투명 토큰이나 같습니다.
-                let opaque = theme.colors.text
-                HStack(spacing: 0) {
-                    LinearGradient(colors: [opaque.opacity(0), opaque], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: edges.hasLeading ? theme.sizes.edgeFadeWidth : 0)
-                    opaque
-                    LinearGradient(colors: [opaque, opaque.opacity(0)], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: edges.hasTrailing ? theme.sizes.edgeFadeWidth : 0)
-                }
-            }
             .onChange(of: selected) { _, index in
                 withAnimation(.easeInOut(duration: Double(theme.motion.elementExitMillis) / 1000)) {
                     proxy.scrollTo(index, anchor: .center)
@@ -111,11 +90,6 @@ private struct StoryCharacterPicker: View {
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
     }
-}
-
-private struct ScrollEdges: Equatable {
-    var hasLeading = false
-    var hasTrailing = false
 }
 
 private struct StoryCharacterThumbnail: View {

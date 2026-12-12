@@ -29,7 +29,7 @@ enum ChatMenuItem: Hashable {
     ///
     /// - Parameters:
     ///   - hasStory: 참조 스토리가 있을 때만 새 채팅과 신고를 둡니다.
-    ///   - isForking: 포크한 방이 쌓이는 중에는 방을 바꾸는 새 채팅과 삭제를 막습니다.
+    ///   - isForking: 포크한 방으로 바꾸는 중에는 새 채팅과 삭제를 막습니다.
     static func options(hasStory: Bool, menu: ChatMenuState, isForking: Bool) -> [ManyakOption<ChatMenuItem>] {
         let changesRoom = menu.isStartingNewChat || isForking
         let chat = ManyakOptionGroup(ChatText.optionsGroupChat)

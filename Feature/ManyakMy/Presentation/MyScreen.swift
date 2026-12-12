@@ -170,8 +170,6 @@ struct MyContent: View {
                     )
                     MyMenuRow(MyText.withdrawal, icon: .userX, tone: .danger) { onNavigate(.withdrawal) }
                 }
-                // 푸터는 위쪽 구분선과 여백을 직접 가지므로 목록의 섹션 간격은 좁힙니다.
-                .listSectionSpacing(.compact)
                 Section {
                     ManyakBusinessInfoFooter(
                         onOpenTerms: { onNavigate(.legal(.terms)) },
@@ -179,13 +177,16 @@ struct MyContent: View {
                     )
                     .manyakGroupedBareRow()
                 }
+                // 푸터가 위쪽 48pt와 좌우 gutter를 직접 가지므로 목록의 섹션 간격과 좌우 여백을 걷어 홈 푸터와 같은 자리에 둡니다.
+                .listSectionSpacing(0)
+                .listSectionMargins(.horizontal, 0)
             }
             // 로그아웃은 되돌리지 않으므로 정리가 끝나 루트가 바뀔 때까지 다른 이동도 받지 않습니다. 스크롤은 둡니다.
             .disabled(state.isLoggingOut)
         }
         .manyakGroupedList()
-        // 프로필 머리가 제목 바로 아래 오도록 첫 섹션 위의 기본 여백을 없앱니다. 머리는 자기 여백을 가집니다.
-        .contentMargins(.top, 0, for: .scrollContent)
+        // 프로필 머리가 제목 바로 아래, 푸터가 목록 끝에 오도록 위아래 기본 여백을 없앱니다. 둘 다 자기 여백을 가집니다.
+        .contentMargins(.vertical, 0, for: .scrollContent)
     }
 
     /// 행을 누르면 세 값의 시스템 메뉴가 열리고 지금 값에 체크가 붙습니다.

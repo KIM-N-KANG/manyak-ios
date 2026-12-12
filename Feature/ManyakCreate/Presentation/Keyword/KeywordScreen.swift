@@ -209,7 +209,7 @@ extension KeywordTarget: Identifiable {
     }
 }
 
-/// 장르, 주인공, 주변 인물 탭입니다. 시스템 세그먼트 컨트롤이고 필수 탭은 이름 뒤에 `*`를 붙입니다.
+/// 장르, 주인공, 주변 인물 탭입니다. 시스템 세그먼트 컨트롤이고 필수 탭은 이름 뒤에 위험색 별표를 붙입니다.
 /// 앞 탭을 마치지 않은 칸은 시스템 비활성 모양으로 잠급니다. 헤더 아래 고정 줄에 두어 내용이 그 뒤로 지나갑니다.
 private struct KeywordCategoryTabs: View {
     @Environment(\.manyakTheme) private var theme
@@ -220,7 +220,11 @@ private struct KeywordCategoryTabs: View {
         let categories = StoryTagCategory.allCases
         ManyakSegmentedControl(
             categories.map {
-                ManyakSegment(KeywordText.tabLabel($0) + ($0.isRequired ? " *" : ""), isEnabled: state.isUnlocked($0))
+                ManyakSegment(
+                    KeywordText.tabLabel($0),
+                    isEnabled: state.isUnlocked($0),
+                    isRequired: $0.isRequired
+                )
             },
             selectedIndex: categories.firstIndex(of: state.activeCategory) ?? 0,
             horizontalInset: theme.spacing.gutter

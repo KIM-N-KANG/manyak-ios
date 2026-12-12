@@ -8,12 +8,13 @@
     /// `-studioScenario`로 고릅니다. `loading`(기본)은 목록을 끝내 받지 않아 골격에 머물고, `list`는 표지 없는
     /// 내 스토리 여섯 개, `empty`는 빈 목록, `completing`은 내 스토리 앞에 완성 중 카드 하나를 둡니다.
     /// `cards`는 만들던 스토리, 검토 중과 반려 제출본과 내 스토리 세 개입니다. 삭제 요청은 진행 중 모양을
-    /// 캡처하도록 끝나지 않습니다.
+    /// 캡처하도록 끝나지 않습니다. `covers`는 표지를 불러오는 것, 표지 주소가 없는 것, 불러오지 못하는 것 순서의
+    /// 내 스토리 세 개입니다.
     /// `-createTutorialStage additional-info`를 함께 주면 완성 중 카드 위에 첫 진입 안내의 마지막 단계를 엽니다.
     /// 안내 기록은 기기에 읽거나 쓰지 않습니다.
     public enum StudioPreview {
         private enum Scenario: String {
-            case loading, list, empty, completing, cards
+            case loading, list, empty, completing, cards, covers
         }
 
         @MainActor
@@ -35,6 +36,13 @@
 
         private static let date = Date(timeIntervalSince1970: 1_796_000_000)
 
+        /// dev 공개 표지 하나, 주소 없음, dev에 없는 표지 순서입니다.
+        private static let coverURLs: [String?] = [
+            "https://dev-cdn.manyak.app/thumbnails/originals/cca6358a-0ef3-4709-88d1-100b9faeeca8_6af3bd83.webp",
+            nil,
+            "https://dev-cdn.manyak.app/thumbnails/originals/preview-missing-cover.webp",
+        ]
+
         /// `-studioListDelay 1.5`처럼 주면 목록 응답을 그만큼 늦춰 서버를 기다리는 동안과 도착하는 순간을 녹화합니다.
         private static func networkDelay() async throws(CancellationError) {
             let seconds = UserDefaults.standard.double(forKey: "studioListDelay")
@@ -55,16 +63,16 @@
                     return try await StudioPreview.never()
                 case .empty:
                     return .success([])
-                case .list, .completing, .cards:
+                case .list, .completing, .cards, .covers:
                     try await StudioPreview.networkDelay()
                     return .success(
-                        (1...(scenario == .cards ? 3 : 6)).map { index in
+                        (1...(scenario == .list || scenario == .completing ? 6 : 3)).map { index in
                             StudioStory(
                                 id: "preview-\(index)",
                                 title: "자정의 0호선 \(index)",
                                 oneLineIntro: "막차가 끊긴 밤, 존재하지 않는 역에서 낯선 안내 방송이 들린다.",
                                 genres: ["괴담", "미스터리"],
-                                thumbnailURL: nil,
+                                thumbnailURL: scenario == .covers ? StudioPreview.coverURLs[index - 1] : nil,
                                 likeCount: index * 3,
                                 turnCount: index * 12,
                                 createdAt: StudioPreview.date,

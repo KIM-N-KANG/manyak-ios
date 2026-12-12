@@ -129,7 +129,7 @@ extension ChatRoomStore {
 
     func send() async {
         await awaitDispatchedEvents()
-        guard state.detail != nil, !state.isGenerating, !isRunning(Work.generation) else { return }
+        guard state.detail != nil, !state.isLocked, !isRunning(Work.generation) else { return }
         let composer = state.composer
         if composer.hasInput {
             let userInput = composer.userInput
@@ -329,7 +329,7 @@ extension ChatRoomStore {
 
     func handleSuggestion(_ intent: ChatSuggestionIntent) async {
         await awaitDispatchedEvents()
-        guard !state.isGenerating else { return }
+        guard !state.isLocked else { return }
         switch intent {
         case .send(let position):
             guard !isRunning(Work.generation), state.detail != nil else { return }

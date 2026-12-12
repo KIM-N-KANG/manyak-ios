@@ -49,19 +49,22 @@ struct ChatTranscript: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 0) {
-                let dimmed = dimmedItemIds
-                ForEach(items) { item in
-                    row(item)
-                        // 고치는 턴의 응답과 그 뒤 턴, 추천은 흐리게 보입니다.
-                        .opacity(dimmed.contains(item.id) ? theme.sizes.chatEditingDimmedOpacity : 1)
-                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { rowHeights[item.id] = $0 }
+            VStack(spacing: 0) {
+                LazyVStack(spacing: 0) {
+                    let dimmed = dimmedItemIds
+                    ForEach(items) { item in
+                        row(item)
+                            // 고치는 턴의 응답과 그 뒤 턴, 추천은 흐리게 보입니다.
+                            .opacity(dimmed.contains(item.id) ? theme.sizes.chatEditingDimmedOpacity : 1)
+                            .onGeometryChange(for: CGFloat.self, of: \.size.height) { rowHeights[item.id] = $0 }
+                    }
                 }
-                Color.clear
-                    .frame(height: padHeight)
-                    .accessibilityHidden(true)
+                // 지연 목록 안에 두면 그리기 전 높이를 다른 항목의 평균으로 짐작해, 맨 아래로 맞춘 자리가 끝을 지나쳐 화면이 비었습니다.
+                Color.clear.frame(height: padHeight).accessibilityHidden(true)
             }
         }
+        // 헤더의 가장자리 흐림은 막대 아래까지 내려옵니다. 맨 위에 붙인 사용자 입력이 흐려지지 않게 그만큼 띄웁니다.
+        .contentMargins(.top, theme.spacing.section, for: .scrollContent)
         .scrollPosition($position)
         // 메시지 앱처럼 대화를 끌어 내리면 키보드가 손가락을 따라 내려갑니다.
         .scrollDismissesKeyboard(.interactively)
@@ -227,9 +230,7 @@ struct ChatTranscript: View {
             if position.isPositionedByUser {
                 memory.isPinnedToEnd = false
             } else if new.hasContentBelow(pad: padHeight) {
-                // 마지막 항목 ID로 다시 옮기면 막대가 위 여백을 늘린 뒤 시스템이 그 ID를 짐작한 자리로 되돌려, 두 위치를
-                // 끝없이 오갔습니다. 이미 잰 높이로 끝 위치를 직접 줍니다. 끝 빈 공간이 아니라 마지막 항목 아래 끝입니다.
-                position.scrollTo(y: new.scrollYAtEnd(pad: padHeight))
+                alignToEndAfterLayout()
                 return
             }
         }
@@ -321,6 +322,19 @@ struct ChatTranscript: View {
         position.scrollTo(id: last, anchor: .bottom)
     }
 
+    /// 끝에 붙여 둔 대화를 이번 배치가 끝난 뒤 마지막 항목 아래 끝으로 옮깁니다. 높이가 바뀐 콜백에서 바로 옮기면 지연 목록이
+    /// 옮긴 자리에서 높이를 다시 짐작해, 한 배치가 두 위치를 끝없이 오가며 화면이 멈췄습니다.
+    private func alignToEndAfterLayout() {
+        guard memory.endAlignment == nil else { return }
+        memory.endAlignment = Task {
+            memory.endAlignment = nil
+            guard memory.isPinnedToEnd, !position.isPositionedByUser, let frame = memory.frame else { return }
+            guard frame.hasContentBelow(pad: padHeight) else { return }
+            // 마지막 항목 ID로 옮기면 막대가 위 여백을 늘린 뒤 시스템이 그 ID를 짐작한 자리로 되돌립니다.
+            position.scrollTo(y: frame.scrollYAtEnd(pad: padHeight))
+        }
+    }
+
     private func updateScrollToBottom(_ frame: ChatScrollFrame) {
         let showsButton = frame.hasContentBelow(pad: padHeight)
         if showsScrollToBottom != showsButton { showsScrollToBottom = showsButton }
@@ -391,7 +405,6 @@ struct ChatTranscript: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, theme.spacing.gutter)
-                .padding(.top, theme.spacing.passage)
         case .prologue(let prologue):
             ChatAIOutput(content: prologue, endingName: nil, onOpenImage: onOpenImage)
         case .turn(let turn):
@@ -455,7 +468,7 @@ struct ChatUserBand: View {
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, theme.spacing.gutter)
-            // 버튼은 본문 여백보다 안쪽이라 글리프가 아니라 눌리는 사각형이 오른쪽 끝에 섭니다.
+            // 버튼은 본문 여백보다 안쪽이라 글리프가 아니라 눌리는 원이 오른쪽 끝에 섭니다.
             ChatEditButton(isLocked: isEditLocked, action: onEdit)
                 .padding(.trailing, theme.spacing.component)
                 .padding(.top, theme.spacing.passage)
@@ -531,7 +544,7 @@ struct ChatAIOutput: View {
 
 /// AI 응답 아래 왼쪽의 버튼 행입니다. 마지막 턴의 다시 생성, 여기서 새 채팅 순입니다.
 ///
-/// 왼쪽 여백은 본문 여백보다 안쪽이라 글리프가 아니라 눌리는 사각형이 본문 옆에 섭니다.
+/// 왼쪽 여백은 본문 여백보다 안쪽이라 글리프가 아니라 눌리는 원이 본문 옆에 섭니다.
 /// 아래 여백은 뒤따르는 추천 영역의 위 여백과 합쳐 응답과 추천 사이를 엽니다.
 struct ChatTurnActionRow: View {
     @Environment(\.manyakTheme) private var theme
@@ -567,22 +580,5 @@ struct ChatTurnActionRow: View {
             tint: \.textSubtle,
             action: action
         )
-    }
-}
-
-/// 이 턴에서 도달한 엔딩입니다. 서버가 확정한 턴에만 그립니다. 긴 이름은 줄을 바꿉니다.
-struct ChatEndingBadge: View {
-    @Environment(\.manyakTheme) private var theme
-
-    let name: String
-
-    var body: some View {
-        Text(ChatText.endingBadge(name))
-            .manyakTextStyle(theme.typography.labelLarge)
-            .foregroundStyle(theme.colors.textBrand)
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal, theme.spacing.controlVertical)
-            .padding(.vertical, theme.spacing.inline)
-            .background(theme.colors.backgroundBrandSubtle, in: theme.shapes.pill)
     }
 }

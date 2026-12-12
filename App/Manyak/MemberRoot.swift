@@ -99,6 +99,7 @@ private struct StoryOnboardingRoot: View {
                 if !stack.isEmpty { stack.removeLast() }
                 if stack.last != $0 { stack.append($0) }
             },
+            replace: { if let index = stack.lastIndex(of: $0) { stack[index] = $1 } },
             pop: { if !stack.isEmpty { stack.removeLast() } },
             switchTab: { _ in },
             returnToRoot: { _, _ in stack.removeAll() }
