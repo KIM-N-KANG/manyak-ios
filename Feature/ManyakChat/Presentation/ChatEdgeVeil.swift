@@ -5,11 +5,13 @@ import SwiftUI
 ///
 /// 시스템 가장자리 효과는 뒤 내용을 흐리기만 하고 색을 정하지 않아, 어두운 이미지가 지나가면 라이트 모드에서도 막대 둘레가
 /// 검게 보입니다. 흐림은 그대로 두고 그 위를 화면 바탕색 쪽으로 당겨 뒤 내용과 상관없이 화면의 모양을 따르게 합니다.
-/// 막대 높이(안전 영역)만큼은 고르게 깔고 안쪽으로 `section`만큼 걸쳐 사라집니다.
+/// 막대 높이만큼은 고르게 깔고 안쪽으로 `section`만큼 걸쳐 사라집니다.
 struct ChatEdgeVeil: View {
     @Environment(\.manyakTheme) private var theme
 
     var body: some View {
+        // 이 뷰의 틀은 헤더 아래 끝부터 하단 막대 위 끝까지이고, 안전 영역 값은 그 바깥에 놓인 막대와 키보드의 높이입니다.
+        // 띠를 틀 끝에 붙여 바깥으로 그만큼 내밀어, 키보드가 올라와도 하단 막대 위 끝에서 사라지게 합니다.
         GeometryReader { proxy in
             let fade = theme.spacing.section
             let top = proxy.safeAreaInsets.top
@@ -17,11 +19,12 @@ struct ChatEdgeVeil: View {
             VStack(spacing: 0) {
                 band(solidUntil: top / (top + fade), towards: .bottom)
                     .frame(height: top + fade)
+                    .offset(y: -top)
                 Spacer(minLength: 0)
                 band(solidUntil: bottom / (bottom + fade), towards: .top)
                     .frame(height: bottom + fade)
+                    .offset(y: bottom)
             }
-            .ignoresSafeArea()
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
