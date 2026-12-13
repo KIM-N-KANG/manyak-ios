@@ -45,6 +45,7 @@ struct ChatResponseSheet: View {
                         Text(model.name)
                             .manyakTextStyle(theme.typography.bodyLargeStrong)
                             .foregroundStyle(theme.colors.text)
+                            .chatCapCentered(theme.typography.bodyLargeStrong)
                         ChatCostBadge(item: cost)
                     }
                     if let description = ChatText.modelDescription(code: model.code) {
@@ -391,6 +392,7 @@ private struct ChatSettingRow<Accessory: View>: View {
                     Text(label)
                         .manyakTextStyle(theme.typography.bodyLarge)
                         .foregroundStyle(theme.colors.text)
+                        .chatCapCentered(theme.typography.bodyLarge)
                         .accessibilityHidden(true)
                     accessory
                 }
@@ -410,6 +412,25 @@ private struct ChatSettingRow<Accessory: View>: View {
         }
         .padding(.vertical, theme.spacing.compact)
         .frame(minHeight: theme.sizes.control)
+    }
+}
+
+extension View {
+    /// 옆에 나란히 둔 배지와 버튼이 글자 높이의 가운데에 오도록 이 글자의 세로 가운데를 첫 줄 대문자 높이의 가운데로 옮깁니다.
+    /// 글자 틀 아래쪽에는 내림 자리가 있어 틀 가운데에 맞추면 배지가 글자보다 아래로 처져 보입니다.
+    fileprivate func chatCapCentered(_ style: ManyakTextStyle) -> some View {
+        modifier(CapCenteredText(style: style))
+    }
+}
+
+private struct CapCenteredText: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let style: ManyakTextStyle
+
+    func body(content: Content) -> some View {
+        let capHeight = style.capHeight(for: dynamicTypeSize)
+        content.alignmentGuide(VerticalAlignment.center) { $0[.firstTextBaseline] - capHeight / 2 }
     }
 }
 

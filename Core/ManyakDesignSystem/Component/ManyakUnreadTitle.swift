@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// 목록 행의 제목과 제목 바로 뒤 안 읽음 점입니다. 공지 목록과 알림함이 씁니다.
 ///
@@ -36,16 +35,10 @@ public struct ManyakUnreadTitle: View {
                     .fill(theme.colors.backgroundDangerBold)
                     .frame(width: side, height: side)
                     .alignmentGuide(.firstTextBaseline) { dot in
-                        dot[VerticalAlignment.center] + capHeight / 2
+                        dot[VerticalAlignment.center] + style.capHeight(for: dynamicTypeSize) / 2
                     }
                     .accessibilityLabel(unreadLabel)
             }
         }
-    }
-
-    /// 제목 글꼴의 대문자 높이입니다. 점 가운데를 첫 줄 기준선에서 이 높이의 절반 위에 둡니다.
-    private var capHeight: CGFloat {
-        let size = style.metrics(for: dynamicTypeSize).size
-        return UIFont(name: style.face.rawValue, size: size)?.capHeight ?? size * 0.7
     }
 }

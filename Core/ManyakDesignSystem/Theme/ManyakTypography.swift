@@ -60,6 +60,12 @@ public struct ManyakTextStyle: Sendable, Equatable {
         )
     }
 
+    /// 글자 크기 설정에 맞춰 키운 글꼴의 대문자 높이입니다. 글자 옆에 둔 점이나 배지를 첫 줄 글자 높이의 가운데에 맞출 때 씁니다.
+    public func capHeight(for dynamicTypeSize: DynamicTypeSize) -> CGFloat {
+        let size = metrics(for: dynamicTypeSize).size
+        return UIFont(name: face.rawValue, size: size)?.capHeight ?? size * 0.7
+    }
+
     /// 기본 글자 크기에서 `value`인 길이를 이 글자 역할과 같은 비율로 키운 값입니다.
     /// 아이콘처럼 글자 옆에 놓여 글자와 함께 커져야 하는 길이에 씁니다.
     public func scaled(_ value: CGFloat, for dynamicTypeSize: DynamicTypeSize) -> CGFloat {
