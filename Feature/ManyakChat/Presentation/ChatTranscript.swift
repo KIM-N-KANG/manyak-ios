@@ -42,7 +42,6 @@ struct ChatTranscript: View {
     @State private var memory = ScrollMemory()
     /// 맨 아래로 이동 버튼을 보입니다.
     @State private var showsScrollToBottom = false
-    /// 바꾸면 대화의 지연 목록을 새로 만듭니다.
     @State private var listIdentity = 0
     /// 그려진 항목의 높이입니다. 앵커 항목부터 끝까지의 높이를 셉니다.
     @State private var rowHeights: [String: CGFloat] = [:]
@@ -122,11 +121,12 @@ struct ChatTranscript: View {
         }
         .onDisappear { memory.editorReveal?.cancel() }
         .onChange(of: dynamicTypeSize) {
-            // 끝에 있던 대화는 글자 크기가 바뀌면 지연 목록이 높이를 다시 재다 보이는 자리의 항목을 그리지 않은 채 멈춰 비었습니다.
-            // 목록을 새로 만들고 끝에 다시 붙입니다. 열린 편집기는 초점과 키보드를 잃고, 생성 중에는 앵커가 위치를 정해 두지 않습니다.
+            // 끝에 있던 대화는 글자 크기가 바뀌면 지연 목록이 보이는 자리의 항목을 그리지 않은 채 멈춰 비어, 목록을 새로 만들고 끝에 다시 붙입니다.
+            // 입력을 바꿨거나 손으로 옮긴 위치는 고정이 곧 풀려 새 목록이 중간에 멈추고, 편집기는 초점을 잃고, 생성 중은 앵커가 정하므로 둡니다.
             let atEnd = memory.isPinnedToEnd || memory.frame?.hasContentBelow(pad: padHeight) == false
-            guard atEnd, anchor == nil, editorItemId == nil else { return }
-            if !position.isPositionedByUser { memory.isPinnedToEnd = true }
+            guard atEnd, !hasEditedComposer, !position.isPositionedByUser else { return }
+            guard anchor == nil, editorItemId == nil else { return }
+            memory.isPinnedToEnd = true
             listIdentity += 1
         }
         .onChange(of: items.map(\.id)) { _, ids in
