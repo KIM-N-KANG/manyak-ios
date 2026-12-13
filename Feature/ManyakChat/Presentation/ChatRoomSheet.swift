@@ -15,6 +15,12 @@ enum ChatRoomSheet: Equatable {
 }
 
 extension ChatRoomState {
+    /// 채팅방 시트 가운데 하나가 떠 있습니다. 바깥을 눌러 닫은 시트는 닫히는 애니메이션이 끝나야 닫힘이 반영되고 그 사이
+    /// 뒤의 막대 버튼이 탭을 받으므로, 시트를 여는 Intent는 이 값으로 겹쳐 열지 않습니다.
+    var presentsSheet: Bool {
+        menu.isPresented || menu.history != nil || settings.sheet != nil
+    }
+
     func presents(_ sheet: ChatRoomSheet) -> Bool {
         switch sheet {
         case .menu: menu.isPresented

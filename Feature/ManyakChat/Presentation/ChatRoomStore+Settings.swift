@@ -74,10 +74,10 @@ extension ChatRoomStore {
         await awaitDispatchedEvents()
         switch intent {
         case .openResponse:
-            guard state.settings.sheet == nil, !state.menu.isPresented, state.selectedModel != nil else { return }
+            guard !state.presentsSheet, state.selectedModel != nil else { return }
             dispatch(.settings(.sheetChanged(.response)))
         case .openSettings:
-            guard state.settings.sheet == nil, !state.menu.isPresented else { return }
+            guard !state.presentsSheet else { return }
             dispatch(.settings(.sheetChanged(.settings)))
         case .close:
             dispatch(.settings(.sheetChanged(nil)))
