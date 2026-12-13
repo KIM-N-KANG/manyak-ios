@@ -178,4 +178,15 @@ struct ImageViewerZoomTests {
         let shrunkDismissed = zoom.endDrag(predictedTranslation: 300)
         #expect(!shrunkDismissed)
     }
+
+    @Test("1배보다 크게 확대한 동안만 확대 상태이고 1배 아래로 줄이면 1배로 돌아와 확대 상태가 아니다")
+    func zoomedOnlyAboveMinimumScale() {
+        var zoom = squareInTallViewport()
+        #expect(!zoom.isZoomed)
+        zoom.setScale(1.01)
+        #expect(zoom.isZoomed)
+        zoom.setScale(0.5)
+        #expect(zoom.scale == ImageViewerZoom.minimumScale)
+        #expect(!zoom.isZoomed)
+    }
 }

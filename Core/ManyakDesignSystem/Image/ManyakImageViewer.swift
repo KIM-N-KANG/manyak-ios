@@ -129,6 +129,9 @@ struct ManyakImageViewer: View {
         // 바로 이어 뜨는 시트까지 어두운 모양이 남았습니다. 상태 바는 시스템이 아래 내용의 밝기에 맞춥니다.
         .environment(\.colorScheme, .dark)
         .presentationBackground(.clear)
+        // 확대한 채 손가락을 모으면 zoom 전환의 핀치로 닫기가 먼저 잡혀 그림 대신 뷰어 전체가 줄어듭니다. 확대한 동안에만
+        // 시스템 닫기를 막아 핀치를 그림 축소로 받고, 원래 크기에서는 핀치로 닫기를 그대로 둡니다.
+        .interactiveDismissDisabled(zoom.isZoomed)
     }
 
     private var magnify: some Gesture {
@@ -190,6 +193,7 @@ struct ImageViewerZoom: Equatable {
     }
     private(set) var scale: CGFloat = minimumScale
     private(set) var offset: CGSize = .zero
+    var isZoomed: Bool { scale > Self.minimumScale }
     /// 확대하지 않은 그림을 세로로 끈 거리입니다. 그만큼 그림을 옮기고 바탕을 옅게 합니다.
     private(set) var dismissDrag: CGFloat = 0
     private var pendingImageTap: ContinuousClock.Instant?
@@ -218,7 +222,7 @@ struct ImageViewerZoom: Equatable {
 
     /// 확대한 동안에는 그림을 옮기고, 확대하지 않았으면 닫으려고 끄는 것으로 봅니다.
     mutating func pan(by delta: CGSize) {
-        if scale > Self.minimumScale {
+        if isZoomed {
             offset = clamped(CGSize(width: offset.width + delta.width, height: offset.height + delta.height))
         } else {
             dismissDrag += delta.height
@@ -269,7 +273,7 @@ struct ImageViewerZoom: Equatable {
     }
 
     private mutating func toggle(at location: CGPoint) {
-        if scale > Self.minimumScale {
+        if isZoomed {
             scale = Self.minimumScale
             offset = .zero
         } else {
