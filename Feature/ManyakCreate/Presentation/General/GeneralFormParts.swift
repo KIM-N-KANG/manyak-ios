@@ -218,7 +218,7 @@ struct GeneralImageField: View {
         isPickerPresented = true
     }
 
-    /// 누르면 버튼과 같이 사진을 고르지만 같은 동작이 둘이라 VoiceOver에서는 뺍니다.
+    /// 고른 이미지나 빈 자리를 보여 주기만 하는 장식용 미리보기라 VoiceOver에서는 뺍니다. 사진은 옆의 버튼으로 고릅니다.
     private func preview(_ image: GeneralStoryImage?, isBusy: Bool, isInvalid: Bool) -> some View {
         let ratio = slot.kind.ratio
         return Color.clear
