@@ -9,6 +9,7 @@ import SwiftUI
 struct ChatTranscript: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let items: [ChatTranscriptItem]
     /// 맨 위에 붙일 진행 항목입니다. 생성이 시작되면 생기고 끝나면 사라집니다.
@@ -59,6 +60,9 @@ struct ChatTranscript: View {
                             .onGeometryChange(for: CGFloat.self, of: \.size.height) { rowHeights[item.id] = $0 }
                     }
                 }
+                // 글자 크기를 바꾸면 지연 목록을 새로 만듭니다. 앞서 다른 글자 크기를 거친 목록은 바뀐 높이로 위치를 고치는 사이
+                // 보이는 자리의 항목을 다시 그리지 않아, 스크롤하기 전까지 대화가 빈 화면으로 남았습니다.
+                .id(dynamicTypeSize)
                 // 지연 목록 안에 두면 그리기 전 높이를 다른 항목의 평균으로 짐작해, 맨 아래로 맞춘 자리가 끝을 지나쳐 화면이 비었습니다.
                 Color.clear.frame(height: padHeight).accessibilityHidden(true)
             }
