@@ -168,6 +168,24 @@ struct ChatMenuStoreTests {
         #expect(store.state.menu.history?.content == .loading)
     }
 
+    @Test("내역을 닫으면 그 뒤로 내역이 열린 상태를 다시 내보내지 않는다")
+    func closeHistoryPublishesClosedFirst() async {
+        let menu = ChatMenuFakes()
+        let (store, _) = await opened(menu: menu)
+        store.send(.menu(.openHistory))
+        #expect(await waitUntil { menu.transactions.calls.waitingCount == 1 })
+        menu.transactions.calls.resolve(.success(CreditTransactionPage(items: [], nextCursor: nil)))
+        #expect(await waitUntil { if case .loaded = store.state.menu.history?.content { true } else { false } })
+
+        // 시트는 바깥 탭으로 닫히며 바인딩을 끈 뒤 화면을 다시 그립니다. 그때 내역이 아직 열린 상태로 보이면 시트를 다시 띄웁니다.
+        let published = PublishedValues { store.state.menu.history != nil }
+        store.send(.menu(.closeHistory))
+        #expect(await waitUntil { store.state.menu.history == nil })
+        await store.awaitDispatchedEvents()
+        #expect(published.values.first == false)
+        #expect(!published.values.contains(true))
+    }
+
     // MARK: 새 채팅, 공유, 신고, 삭제
 
     @Test("새 채팅은 같은 스토리로 만들어 방을 바꾸고, 실패하면 진행을 풀고 알린다")
@@ -308,5 +326,30 @@ struct ChatMenuStoreTests {
                     && !store.state.menu.isDeleteConfirmPresented
             }
         )
+    }
+}
+
+/// Store의 `state`가 바뀔 때마다 바뀐 뒤의 값을 차례로 모읍니다. 화면이 다시 그려지며 읽는 값과 같습니다.
+@MainActor
+private final class PublishedValues<Value> {
+    private(set) var values: [Value] = []
+    private let read: @MainActor () -> Value
+
+    init(_ read: @escaping @MainActor () -> Value) {
+        self.read = read
+        track()
+    }
+
+    private func track() {
+        withObservationTracking {
+            _ = read()
+        } onChange: { [weak self] in
+            // 바뀌기 직전에 불리므로 바뀐 값은 다음 차례에 읽습니다.
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                values.append(read())
+                track()
+            }
+        }
     }
 }
