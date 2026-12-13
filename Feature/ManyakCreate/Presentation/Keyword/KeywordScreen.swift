@@ -87,7 +87,7 @@ public struct KeywordScreen: View {
             .task {
                 guard UserDefaults.standard.bool(forKey: "debugAddKeyword") else { return }
                 try? await Task.sleep(for: .seconds(2))
-                addKeywordTarget = .protagonist
+                openAddKeyword(.protagonist)
             }
             // 키보드가 칸을 가리지 않는지 녹화하도록 `-debugFocusLastName <초>`면 그 뒤 마지막 주변 인물 이름 칸에 초점을 둡니다.
             .task {
@@ -156,7 +156,7 @@ public struct KeywordScreen: View {
                 state: state,
                 focusedField: $focusedField,
                 onIntent: { store.send($0) },
-                onAddKeyword: { addKeywordTarget = .protagonist }
+                onAddKeyword: { openAddKeyword(.protagonist) }
             )
             .padding([.horizontal, .top], theme.spacing.gutter)
         case .supportingCharacter:
@@ -164,9 +164,15 @@ public struct KeywordScreen: View {
                 state: state,
                 focusedField: $focusedField,
                 onIntent: { store.send($0) },
-                onAddKeyword: { addKeywordTarget = $0 }
+                onAddKeyword: { openAddKeyword($0) }
             )
         }
+    }
+
+    /// 시트가 닫히면 시스템이 열기 전 초점을 되살려 이름 칸에 커서가 돌아가므로, 열기 전에 초점을 비웁니다.
+    private func openAddKeyword(_ target: KeywordTarget) {
+        focusedField = nil
+        addKeywordTarget = target
     }
 
     private func footer(_ state: KeywordState) -> some View {
