@@ -36,8 +36,8 @@ extension View {
     /// 브랜드 색은 주 동작 버튼처럼 쓰는 쪽이 직접 칠한 곳과 알림창 기본 버튼에만 나타납니다.
     public func manyakTheme() -> some View {
         ManyakFonts.register()
+        ManyakAlertTint.applyOnce()
         let theme = ManyakTheme.standard
-        ManyakAlertTint.apply(theme.colors.brand)
         return
             self
             .manyakTextStyle(theme.typography.bodyMedium)
@@ -54,8 +54,15 @@ extension View {
 /// 취소는 시스템 글자 색이고 파괴 역할은 빨간 글자 그대로입니다.
 @MainActor
 enum ManyakAlertTint {
-    static func apply(_ color: Color) {
-        UIView.appearance(whenContainedInInstancesOf: [UIAlertController.self]).tintColor = UIColor(color)
+    private static var isApplied = false
+
+    /// appearance는 프로세스 전역 설정이라 뷰 본문이 다시 그려질 때마다 쓰지 않고 처음 한 번만 씁니다.
+    /// brand는 동적 색이라 한 번 둔 값이 라이트와 다크 전환을 따릅니다.
+    static func applyOnce() {
+        guard !isApplied else { return }
+        isApplied = true
+        UIView.appearance(whenContainedInInstancesOf: [UIAlertController.self]).tintColor =
+            UIColor(ManyakTheme.standard.colors.brand)
     }
 }
 

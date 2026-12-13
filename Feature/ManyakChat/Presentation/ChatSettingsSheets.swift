@@ -429,8 +429,7 @@ private struct CapCenteredText: ViewModifier {
     let style: ManyakTextStyle
 
     func body(content: Content) -> some View {
-        let size = style.metrics(for: dynamicTypeSize).size
-        let capHeight = UIFont(name: style.face.rawValue, size: size)?.capHeight ?? size * 0.7
+        let capHeight = style.capHeight(for: dynamicTypeSize)
         content.alignmentGuide(VerticalAlignment.center) { $0[.firstTextBaseline] - capHeight / 2 }
     }
 }
