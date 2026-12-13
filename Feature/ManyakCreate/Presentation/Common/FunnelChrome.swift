@@ -167,6 +167,7 @@ struct FunnelAction {
 /// 간편 제작 하단의 같은 폭 두 버튼입니다. 왼쪽 보조 버튼은 없을 수 있습니다.
 struct FunnelFooter: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let error: String?
     let secondary: FunnelAction?
@@ -180,7 +181,12 @@ struct FunnelFooter: View {
                     .manyakTextStyle(theme.typography.bodyMedium)
                     .foregroundStyle(theme.colors.textDanger)
             }
-            HStack(spacing: theme.spacing.compact) {
+            // 접근성 글자 크기에서는 두 버튼 문구가 꺾이지 않게 세로로 쌓습니다.
+            let layout =
+                dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: theme.spacing.compact))
+                : AnyLayout(HStackLayout(spacing: theme.spacing.compact))
+            layout {
                 if let secondary {
                     ManyakButton(secondary.label, role: .neutral, fillsWidth: true, action: secondary.action)
                         .disabled(!isEnabled)
