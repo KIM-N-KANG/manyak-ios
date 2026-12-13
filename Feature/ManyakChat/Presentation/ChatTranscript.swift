@@ -42,6 +42,8 @@ struct ChatTranscript: View {
     @State private var memory = ScrollMemory()
     /// 맨 아래로 이동 버튼을 보입니다.
     @State private var showsScrollToBottom = false
+    /// 바꾸면 대화의 지연 목록을 새로 만듭니다.
+    @State private var listIdentity = 0
     /// 그려진 항목의 높이입니다. 앵커 항목부터 끝까지의 높이를 셉니다.
     @State private var rowHeights: [String: CGFloat] = [:]
     /// 키보드 애니메이션이 끝난 뒤 스크롤 영역 크기가 마저 바뀌는 데 걸리는 여유이자, 보이는 높이 변화 뒤 키보드 알림을
@@ -60,6 +62,7 @@ struct ChatTranscript: View {
                             .onGeometryChange(for: CGFloat.self, of: \.size.height) { rowHeights[item.id] = $0 }
                     }
                 }
+                .id(listIdentity)
                 // 지연 목록 안에 두면 그리기 전 높이를 다른 항목의 평균으로 짐작해, 맨 아래로 맞춘 자리가 끝을 지나쳐 화면이 비었습니다.
                 Color.clear.frame(height: padHeight).accessibilityHidden(true)
             }
@@ -119,12 +122,12 @@ struct ChatTranscript: View {
         }
         .onDisappear { memory.editorReveal?.cancel() }
         .onChange(of: dynamicTypeSize) {
-            // 끝에 붙여 둔 채 글자 크기가 바뀌면 지연 목록이 높이를 다시 재며 끝 위치를 고치다 보이는 자리의 항목을 그리지 않은
-            // 채 멈춰, 스크롤하기 전까지 대화가 비었습니다. 고침이 끝난 뒤 마지막 항목으로 다시 옮겨 그 자리를 그리게 합니다.
-            Task {
-                guard memory.isPinnedToEnd, !position.isPositionedByUser else { return }
-                scrollToEnd()
-            }
+            // 끝에 있던 대화는 글자 크기가 바뀌면 지연 목록이 높이를 다시 재다 보이는 자리의 항목을 그리지 않은 채 멈춰 비었습니다.
+            // 목록을 새로 만들고 끝에 다시 붙입니다. 열린 편집기는 초점과 키보드를 잃고, 생성 중에는 앵커가 위치를 정해 두지 않습니다.
+            let atEnd = memory.isPinnedToEnd || memory.frame?.hasContentBelow(pad: padHeight) == false
+            guard atEnd, anchor == nil, editorItemId == nil else { return }
+            if !position.isPositionedByUser { memory.isPinnedToEnd = true }
+            listIdentity += 1
         }
         .onChange(of: items.map(\.id)) { _, ids in
             // 사라진 항목의 높이를 지워 같은 ID로 다시 생기는 진행 블록이 지난 높이를 쓰지 않게 합니다.
