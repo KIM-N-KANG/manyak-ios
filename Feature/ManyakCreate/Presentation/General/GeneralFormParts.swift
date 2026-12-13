@@ -137,6 +137,7 @@ struct GeneralBasicInfo: View {
 struct GeneralImageField: View {
     @Environment(\.manyakTheme) private var theme
     @State private var item: PhotosPickerItem?
+    @State private var isPickerPresented = false
     let context: GeneralFormContext
     let slot: GeneralImageSlot
     let label: String
@@ -155,7 +156,9 @@ struct GeneralImageField: View {
                 preview(image, isBusy: isBusy, isInvalid: isInvalid)
                 VStack(alignment: .leading, spacing: theme.spacing.compact) {
                     HStack(spacing: theme.spacing.compact) {
-                        PhotosPicker(selection: $item, matching: .images, preferredItemEncoding: .compatible) {
+                        Button {
+                            openPicker()
+                        } label: {
                             GeneralImageButtonLabel(
                                 text: CreateText.text(key: image == nil ? "general_image_add" : "general_image_change"),
                                 isEnabled: isEnabled
@@ -195,11 +198,24 @@ struct GeneralImageField: View {
             }
         }
         .id(slot.reviewTarget)
+        .photosPicker(
+            isPresented: $isPickerPresented,
+            selection: $item,
+            matching: .images,
+            preferredItemEncoding: .compatible
+        )
         .onChange(of: item) { _, picked in
             guard let picked else { return }
             item = nil
             context.send(.pickImage(slot) { try? await picked.loadTransferable(type: Data.self) })
         }
+    }
+
+    /// 사진 선택기와 이어지는 자르기 시트가 닫히면 시스템이 열기 전 초점을 되살려 입력하던 칸에 커서가 돌아가므로,
+    /// 열기 전에 초점을 비웁니다.
+    private func openPicker() {
+        context.focus.wrappedValue = nil
+        isPickerPresented = true
     }
 
     /// 누르면 버튼과 같이 사진을 고르지만 같은 동작이 둘이라 VoiceOver에서는 뺍니다.
