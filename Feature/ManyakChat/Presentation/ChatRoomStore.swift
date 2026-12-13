@@ -159,6 +159,8 @@ public struct ChatRoomState: Equatable, Sendable {
     var lastGenerationConfirmed = false
     /// 사용자가 보낸 입력의 수입니다. 보낼 때마다 햅틱을 한 번 줍니다.
     var sentCount = 0
+    /// 메뉴, 이프 내역과 설정 시트를 연 수입니다. 시스템이 닫은 시트를 다시 열었는지 알아봅니다.
+    var sheetSerial = 0
     /// 고를 수 있는 모델입니다. 받지 못했으면 비어 있고 헤더에 모델 버튼을 두지 않습니다.
     var models: [ChatModel] = []
     /// 채팅별 응답 설정과 채팅 설정 시트, 실시간 이미지 안내입니다.
@@ -476,6 +478,7 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
         var reduced = reduced(state, event)
         reduced.closeViewerIfImageGone(since: state)
         reduced.dropEditingIfTargetGone()
+        reduced.countSheetPresentation(since: state)
         return reduced
     }
 
