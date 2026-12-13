@@ -178,4 +178,33 @@ struct ImageViewerZoomTests {
         let shrunkDismissed = zoom.endDrag(predictedTranslation: 300)
         #expect(!shrunkDismissed)
     }
+
+    @Test("1배보다 크게 확대한 동안만 확대 상태이고 1배 아래로 줄이면 1배로 돌아와 확대 상태가 아니다")
+    func zoomedOnlyAboveMinimumScale() {
+        var zoom = squareInTallViewport()
+        #expect(!zoom.isZoomed)
+        zoom.setScale(1.01)
+        #expect(zoom.isZoomed)
+        zoom.setScale(0.5)
+        #expect(zoom.scale == ImageViewerZoom.minimumScale)
+        #expect(!zoom.isZoomed)
+    }
+
+    @Test("1배를 조금 넘긴 채 핀치를 끝내면 1배로 돌아와 아래로 끌어 닫을 수 있고 더 크게 확대했으면 그대로 둔다")
+    func pinchEndingJustAboveMinimumSnapsBack() {
+        var zoom = squareInTallViewport()
+        zoom.setScale(1.03)
+        zoom.endPinch()
+        #expect(zoom.scale == ImageViewerZoom.minimumScale)
+        #expect(!zoom.isZoomed)
+        zoom.pan(by: CGSize(width: 0, height: 30))
+        let dismissed = zoom.endDrag(predictedTranslation: 90)
+        #expect(dismissed)
+
+        var zoomed = squareInTallViewport()
+        zoomed.setScale(ImageViewerZoom.minimumScaleSnapLimit)
+        zoomed.endPinch()
+        #expect(zoomed.scale == ImageViewerZoom.minimumScaleSnapLimit)
+        #expect(zoomed.isZoomed)
+    }
 }
