@@ -174,6 +174,8 @@ public struct ManyakSizes: Sendable {
     public let chatComposerMaxHeightRatio: CGFloat
     /// 0.4. 채팅 입력 수정 중 고치는 턴의 응답, 뒤 턴과 추천 영역의 불투명도
     public let chatEditingDimmedOpacity: CGFloat
+    /// 0.8. 채팅방 헤더와 입력 영역 뒤 가장자리에 덧까는 화면 바탕색의 불투명도
+    public let chatEdgeVeilOpacity: CGFloat
     /// 1pt. 카드, 버튼, 칩, 이미지 테두리와 구분선
     public let borderWidth: CGFloat
     /// 1pt. 입력과 검색 메뉴의 경계
@@ -273,6 +275,7 @@ public struct ManyakSizes: Sendable {
         choiceListMaxHeight: 284,
         chatComposerMaxHeightRatio: 0.3,
         chatEditingDimmedOpacity: 0.4,
+        chatEdgeVeilOpacity: 0.8,
         borderWidth: 1,
         inputBorderWidth: 1,
         underlineTabIndicator: 1.5,
