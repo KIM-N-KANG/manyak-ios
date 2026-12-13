@@ -108,6 +108,11 @@ struct ChatComposer: View {
                                 blockRow(block)
                             }
                             .id(block.id)
+                            // 상자 밖으로 밀려난 칸도 입력 영역의 크기로 잡혀, 대화 아래 가장자리 흐림이 상자 위 허공까지 올라왔습니다.
+                            // 보이지 않는 칸은 투명하게 둬 흐림이 보이는 칸까지만 닿게 합니다.
+                            .visualEffect { content, proxy in
+                                content.opacity(proxy.isVisibleInScrollView ? 1 : 0)
+                            }
                             .transition(.asymmetric(insertion: .move(edge: .bottom), removal: .opacity))
                         }
                     }
@@ -526,5 +531,13 @@ private struct ChatInputBox: ViewModifier {
                     lineWidth: theme.sizes.inputBorderWidth
                 )
             }
+    }
+}
+
+extension GeometryProxy {
+    /// 감싼 스크롤 영역에 조금이라도 보입니다.
+    fileprivate var isVisibleInScrollView: Bool {
+        guard let visible = bounds(of: .scrollView) else { return true }
+        return CGRect(origin: .zero, size: size).intersects(visible)
     }
 }
