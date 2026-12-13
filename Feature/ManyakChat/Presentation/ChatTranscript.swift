@@ -60,9 +60,6 @@ struct ChatTranscript: View {
                             .onGeometryChange(for: CGFloat.self, of: \.size.height) { rowHeights[item.id] = $0 }
                     }
                 }
-                // 글자 크기를 바꾸면 지연 목록을 새로 만듭니다. 앞서 다른 글자 크기를 거친 목록은 바뀐 높이로 위치를 고치는 사이
-                // 보이는 자리의 항목을 다시 그리지 않아, 스크롤하기 전까지 대화가 빈 화면으로 남았습니다.
-                .id(dynamicTypeSize)
                 // 지연 목록 안에 두면 그리기 전 높이를 다른 항목의 평균으로 짐작해, 맨 아래로 맞춘 자리가 끝을 지나쳐 화면이 비었습니다.
                 Color.clear.frame(height: padHeight).accessibilityHidden(true)
             }
@@ -121,6 +118,14 @@ struct ChatTranscript: View {
             }
         }
         .onDisappear { memory.editorReveal?.cancel() }
+        .onChange(of: dynamicTypeSize) {
+            // 끝에 붙여 둔 채 글자 크기가 바뀌면 지연 목록이 높이를 다시 재며 끝 위치를 고치다 보이는 자리의 항목을 그리지 않은
+            // 채 멈춰, 스크롤하기 전까지 대화가 비었습니다. 고침이 끝난 뒤 마지막 항목으로 다시 옮겨 그 자리를 그리게 합니다.
+            Task {
+                guard memory.isPinnedToEnd, !position.isPositionedByUser else { return }
+                scrollToEnd()
+            }
+        }
         .onChange(of: items.map(\.id)) { _, ids in
             // 사라진 항목의 높이를 지워 같은 ID로 다시 생기는 진행 블록이 지난 높이를 쓰지 않게 합니다.
             rowHeights = rowHeights.filter { ids.contains($0.key) }
