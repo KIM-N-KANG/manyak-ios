@@ -109,9 +109,10 @@ struct ChatComposer: View {
                             }
                             .id(block.id)
                             // 상자 밖으로 밀려난 칸도 입력 영역의 크기로 잡혀, 대화 아래 가장자리 흐림이 상자 위 허공까지 올라왔습니다.
-                            // 보이지 않는 칸은 투명하게 둬 흐림이 보이는 칸까지만 닿게 합니다.
+                            // 보이지 않는 칸은 투명하게 둬 흐림이 보이는 칸까지만 닿게 합니다. 완전히 투명하면 VoiceOver가 그 칸의
+                            // 입력칸을 건너뛰므로, 흐림 범위에서는 빠지고 접근성에는 남는 거의 투명한 값을 씁니다.
                             .visualEffect { content, proxy in
-                                content.opacity(proxy.isVisibleInScrollView ? 1 : 0)
+                                content.opacity(proxy.isVisibleInScrollView ? 1 : 0.01)
                             }
                             .transition(.asymmetric(insertion: .move(edge: .bottom), removal: .opacity))
                         }
