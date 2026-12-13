@@ -43,6 +43,8 @@ public struct ChatRoomScreen: View {
     @State private var tourTargets = ChatTourTargets()
     /// 투어 덮개의 표시입니다. Store의 투어를 따라가되 덮개가 시트처럼 올라오지 않게 모션 없이 바꿉니다.
     @State private var isTourPresented = false
+    /// 시스템이 닫았지만 Store에 아직 반영되지 않은 시트입니다.
+    @State private var sheetDismissal = ChatSheetDismissal()
     private let onNavigate: (ChatRoomDestination) -> Void
     #if DEBUG
         @MainActor private static var debugChatSendUsed = false
@@ -163,10 +165,7 @@ public struct ChatRoomScreen: View {
                 store.send(.menu(.confirmDelete))
             }
             .manyakOptionsSheet(
-                isPresented: Binding(
-                    get: { store.state.menu.isPresented },
-                    set: { if !$0 { store.send(.menu(.close)) } }
-                ),
+                isPresented: sheetBinding(.menu),
                 title: ChatText.menu,
                 options: ChatMenuItem.options(
                     hasStory: state.detail?.hasStory == true,
@@ -178,19 +177,14 @@ public struct ChatRoomScreen: View {
                     ChatMenuCreditCard(balance: store.credits.memberCredit?.balance, onChoose: choose)
                 }
             )
-            .sheet(
-                isPresented: Binding(
-                    get: { store.state.menu.history != nil },
-                    set: { if !$0 { store.send(.menu(.closeHistory)) } }
-                )
-            ) {
+            .sheet(isPresented: sheetBinding(.history)) {
                 if let history = store.state.menu.history {
                     ChatCreditHistorySheet(history: history, refreshCount: store.state.menu.historyRefreshCount) {
                         store.send(.menu($0))
                     }
                 }
             }
-            .sheet(isPresented: settingsSheetBinding(.response)) {
+            .sheet(isPresented: sheetBinding(.settings(.response))) {
                 ChatResponseSheet(
                     models: store.state.models,
                     selectedCode: store.state.selectedModel?.code,
@@ -203,7 +197,7 @@ public struct ChatRoomScreen: View {
                 }
                 .manyakSheetContent(title: ChatText.responseTitle) { store.send(.settings(.close)) }
             }
-            .sheet(isPresented: settingsSheetBinding(.settings)) {
+            .sheet(isPresented: sheetBinding(.settings(.settings))) {
                 let state = store.state
                 ChatSettingsSheetContent(
                     realtimeImage: state.realtimeImageEnabled,
@@ -379,10 +373,15 @@ public struct ChatRoomScreen: View {
             : .easeIn(duration: Double(theme.motion.elementExitMillis) / 1000)
     }
 
-    private func settingsSheetBinding(_ sheet: ChatSettingsSheet) -> Binding<Bool> {
+    private func sheetBinding(_ sheet: ChatRoomSheet) -> Binding<Bool> {
         Binding(
-            get: { store.state.settings.sheet == sheet },
-            set: { if !$0, store.state.settings.sheet == sheet { store.send(.settings(.close)) } }
+            get: { sheetDismissal.isPresented(sheet, in: store.state) },
+            set: {
+                // 두 설정 시트는 한 상태를 나눠 쓰므로 다른 시트로 바뀌어 닫힌 쪽은 보내지 않습니다.
+                guard !$0, store.state.presents(sheet) else { return }
+                sheetDismissal.dismiss(sheet, in: store.state)
+                store.send(sheet.close)
+            }
         )
     }
 

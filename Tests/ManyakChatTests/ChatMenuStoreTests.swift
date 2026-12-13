@@ -186,6 +186,41 @@ struct ChatMenuStoreTests {
         #expect(!published.values.contains(true))
     }
 
+    @Test("시스템이 닫은 시트는 Store가 닫힘을 반영하기 전에도 닫힌 것으로 읽고, 반영 전에 다시 열면 그대로 연다")
+    func dismissedSheetStaysClosedUntilReopened() async {
+        let (store, _) = await opened(menu: ChatMenuFakes())
+        store.send(.menu(.open))
+        #expect(await waitUntil { store.state.menu.isPresented })
+        var dismissal = ChatSheetDismissal()
+        #expect(dismissal.isPresented(.menu, in: store.state))
+
+        // 닫기는 대기열을 거치므로 Store는 아직 열린 상태입니다. 그사이 다시 그려도 닫힌 것으로 읽어야 시트가 다시 뜨지 않습니다.
+        dismissal.dismiss(.menu, in: store.state)
+        store.send(ChatRoomSheet.menu.close)
+        #expect(store.state.menu.isPresented)
+        #expect(!dismissal.isPresented(.menu, in: store.state))
+
+        // 닫힘과 다시 열기가 화면이 그리기 전에 연달아 반영돼도 다시 연 시트는 엽니다.
+        let serial = store.state.sheetSerial
+        store.send(.menu(.open))
+        #expect(await waitUntil { store.state.sheetSerial == serial + 1 })
+        await store.awaitDispatchedEvents()
+        #expect(store.state.menu.isPresented)
+        #expect(dismissal.isPresented(.menu, in: store.state))
+    }
+
+    @Test("닫은 시트만 닫힌 것으로 읽고 함께 떠 있는 다른 시트는 그대로 둔다")
+    func dismissalKeepsOtherSheet() {
+        var state = ChatRoomState()
+        state.menu.history = CreditHistoryState()
+        state.settings.sheet = .response
+        var dismissal = ChatSheetDismissal()
+        dismissal.dismiss(.history, in: state)
+        #expect(!dismissal.isPresented(.history, in: state))
+        #expect(dismissal.isPresented(.settings(.response), in: state))
+        #expect(!dismissal.isPresented(.settings(.settings), in: state))
+    }
+
     // MARK: 새 채팅, 공유, 신고, 삭제
 
     @Test("새 채팅은 같은 스토리로 만들어 방을 바꾸고, 실패하면 진행을 풀고 알린다")
