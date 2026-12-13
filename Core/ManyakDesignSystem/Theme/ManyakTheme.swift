@@ -33,16 +33,29 @@ extension View {
     /// 앱 루트에 한 번 둡니다. SwiftUI 기본 강조색, 글꼴과 글자 색이 앱 내용에 나타나지 않게 합니다.
     ///
     /// 강조색은 글자색입니다. 시스템 부품(막대 글자 버튼, 탭 선택, 메뉴 아이콘)이 브랜드 초록으로 칠해지지 않고,
-    /// 브랜드 색은 주 동작 버튼처럼 쓰는 쪽이 직접 칠한 곳에만 나타납니다.
+    /// 브랜드 색은 주 동작 버튼처럼 쓰는 쪽이 직접 칠한 곳과 알림창 기본 버튼에만 나타납니다.
     public func manyakTheme() -> some View {
         ManyakFonts.register()
         let theme = ManyakTheme.standard
+        ManyakAlertTint.apply(theme.colors.brand)
         return
             self
             .manyakTextStyle(theme.typography.bodyMedium)
             .foregroundStyle(theme.colors.text)
             .tint(theme.colors.text)
             .environment(\.manyakTheme, theme)
+    }
+}
+
+/// 시스템 알림창의 기본 버튼 바탕색입니다.
+///
+/// 알림창 기본 버튼의 바탕은 SwiftUI tint가 아니라 알림창 뷰의 UIKit tintColor를 따르고, 그 값은 창의 강조색(AccentColor)을
+/// 물려받습니다. 강조색은 앱 전체에서 글자색이라 알림창 안에서만 brand로 바꿉니다. 글자는 시스템 값이라 기본 버튼은 흰 글자,
+/// 취소는 시스템 글자 색이고 파괴 역할은 빨간 글자 그대로입니다.
+@MainActor
+enum ManyakAlertTint {
+    static func apply(_ color: Color) {
+        UIView.appearance(whenContainedInInstancesOf: [UIAlertController.self]).tintColor = UIColor(color)
     }
 }
 
