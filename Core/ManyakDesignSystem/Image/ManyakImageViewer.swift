@@ -141,7 +141,10 @@ struct ManyakImageViewer: View {
                 pinchStartScale = start
                 zoom.setScale(start * value.magnification)
             }
-            .onEnded { _ in pinchStartScale = nil }
+            .onEnded { _ in
+                pinchStartScale = nil
+                withAnimation(theme.motion.expand) { zoom.endPinch() }
+            }
     }
 
     private var pan: some Gesture {
@@ -183,6 +186,9 @@ struct ImageViewerZoom: Equatable {
     static let doubleTapInterval: Duration = .milliseconds(300)
     /// 손을 뗀 뒤 멈출 자리가 화면 높이의 이 비율보다 아래면 닫습니다.
     static let dismissDistanceRatio: CGFloat = 0.2
+    /// 핀치를 끝낸 배율이 이보다 작으면 1배로 맞춥니다. 1배로 되돌리려다 조금 넘겨 손을 떼면 눈으로는 원래 크기인데
+    /// 확대 상태로 남아 끌어서 닫기와 핀치로 닫기가 막혔습니다.
+    static let minimumScaleSnapLimit: CGFloat = 1.05
 
     var viewport: CGSize = .zero {
         didSet { offset = clamped(offset) }
@@ -220,6 +226,13 @@ struct ImageViewerZoom: Equatable {
         dismissDrag = 0
     }
 
+    /// 핀치를 마칩니다. 1배에 아주 가까우면 1배로 맞춥니다.
+    mutating func endPinch() {
+        if scale < Self.minimumScaleSnapLimit {
+            setScale(Self.minimumScale)
+        }
+    }
+
     /// 확대한 동안에는 그림을 옮기고, 확대하지 않았으면 닫으려고 끄는 것으로 봅니다.
     mutating func pan(by delta: CGSize) {
         if isZoomed {
@@ -232,7 +245,7 @@ struct ImageViewerZoom: Equatable {
     /// 끌기를 마칩니다. 손을 뗀 뒤 멈출 자리가 아래로 화면 높이의 일정 비율을 넘으면 닫으라고 `true`를 돌려주고,
     /// 아니면 끈 거리를 되돌립니다.
     mutating func endDrag(predictedTranslation: CGFloat) -> Bool {
-        if scale == Self.minimumScale, dismissDrag != 0,
+        if !isZoomed, dismissDrag != 0,
             predictedTranslation > viewport.height * Self.dismissDistanceRatio
         {
             return true

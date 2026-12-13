@@ -189,4 +189,22 @@ struct ImageViewerZoomTests {
         #expect(zoom.scale == ImageViewerZoom.minimumScale)
         #expect(!zoom.isZoomed)
     }
+
+    @Test("1배를 조금 넘긴 채 핀치를 끝내면 1배로 돌아와 아래로 끌어 닫을 수 있고 더 크게 확대했으면 그대로 둔다")
+    func pinchEndingJustAboveMinimumSnapsBack() {
+        var zoom = squareInTallViewport()
+        zoom.setScale(1.03)
+        zoom.endPinch()
+        #expect(zoom.scale == ImageViewerZoom.minimumScale)
+        #expect(!zoom.isZoomed)
+        zoom.pan(by: CGSize(width: 0, height: 30))
+        let dismissed = zoom.endDrag(predictedTranslation: 90)
+        #expect(dismissed)
+
+        var zoomed = squareInTallViewport()
+        zoomed.setScale(ImageViewerZoom.minimumScaleSnapLimit)
+        zoomed.endPinch()
+        #expect(zoomed.scale == ImageViewerZoom.minimumScaleSnapLimit)
+        #expect(zoomed.isZoomed)
+    }
 }
