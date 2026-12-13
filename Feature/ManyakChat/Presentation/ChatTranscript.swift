@@ -360,9 +360,10 @@ struct ChatTranscript: View {
                         .foregroundStyle(theme.colors.text)
                         // 보이는 원은 기본 글자 크기의 도구 줄 버튼과 같은 크기이고 터치 영역만 44pt로 넓힙니다.
                         .frame(width: theme.sizes.controlSmall, height: theme.sizes.controlSmall)
-                        .glassEffect(.regular.interactive(), in: Circle())
                         // 유리는 뒤가 어두우면 스스로 다크 모양으로 바뀝니다. 화면 바탕색을 깔아 뒤 내용과 상관없이 같은 모양으로 둡니다.
+                        // 유리 안쪽 내용으로 깔아야 누르는 동안 유리가 커질 때 바탕색 원도 함께 커집니다.
                         .background(theme.colors.surface, in: Circle())
+                        .glassEffect(.regular.interactive(), in: Circle())
                         .frame(width: theme.sizes.minimumTouchTarget, height: theme.sizes.minimumTouchTarget)
                         .contentShape(Circle())
                 }
