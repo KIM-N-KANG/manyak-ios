@@ -45,6 +45,25 @@ struct ChatSettingsStoreTests {
 
     // MARK: 응답 설정
 
+    @Test("이프 내역이 닫힘을 반영하기 전에는 모델 버튼, 설정 버튼, 메뉴 버튼이 다른 시트를 열지 않는다")
+    func otherSheetsWaitForHistoryClose() async {
+        let (store, _) = await opened()
+        store.send(.menu(.openHistory))
+        #expect(await waitUntil { store.state.menu.history != nil })
+
+        // 바깥을 눌러 닫은 시트는 닫히는 애니메이션이 끝나야 닫힘을 보내고, 그 사이 막대 버튼이 탭을 받습니다.
+        store.send(.settings(.openResponse))
+        store.send(.settings(.openSettings))
+        store.send(.menu(.open))
+        store.send(.menu(.closeHistory))
+        #expect(await waitUntil { store.state.menu.history == nil })
+        #expect(store.state.settings.sheet == nil)
+        #expect(!store.state.menu.isPresented)
+
+        store.send(.settings(.openResponse))
+        #expect(await waitUntil { store.state.settings.sheet == .response })
+    }
+
     @Test("모델을 고르면 화면을 먼저 바꾸고 바꾼 필드만 저장하며 이미 고른 모델은 저장하지 않는다")
     func selectModel() async {
         let (store, _) = await opened()
