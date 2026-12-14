@@ -25,6 +25,7 @@
     /// 첫 채팅 투어는 `-chatPreviewTurns 0 -chatPreviewTour YES`, 스텝은 `-debugChatTourStep <순번>`, 추천 안내는
     /// `-chatPreviewTurns 0 -chatPreviewHint YES`로 엽니다.
     /// 입력 영역은 `-chatPreviewBlocks`, `-chatPreviewGrowBlocks`(아래 설명)와 `-debugChatFocus YES`(첫 입력칸에 초점, 키보드)로 캡처합니다.
+    /// 첫 칸을 여러 줄로 채우려면 `-chatPreviewBlockLines <줄 수>`, 입력 영역이 내려가고 올라오는 전환은 `-chatPreviewEditCycle`(아래 설명)을 씁니다.
     public struct ChatRoomPreview: View {
         @State private var store: ChatRoomStore
 
@@ -96,6 +97,32 @@
             .task { await openViewerIfRequested() }
             .task { await fillBlocksIfRequested() }
             .task { await openMenuAfterViewerIfRequested() }
+            .task { try? await cycleEditorIfRequested() }
+        }
+
+        /// `-chatPreviewEditCycle <cancel|confirm>`은 방을 연 3초 뒤부터 2초 간격으로 끝에서 두 번째 턴의 입력 수정을 열고
+        /// 닫기를 두 번 해 입력 영역이 내려가고 올라오는 모습을 녹화합니다. cancel은 취소로 닫고, confirm은 고친 입력을 보내
+        /// 생성 중에 입력 영역이 다시 올라오게 합니다(`-chatPreviewFails YES`면 실패 뒤 편집기가 돌아와 다시 내려갑니다).
+        private func cycleEditorIfRequested() async throws {
+            guard let mode = UserDefaults.standard.string(forKey: "chatPreviewEditCycle") else { return }
+            while store.state.detail == nil { try await Task.sleep(for: .milliseconds(100)) }
+            try await Task.sleep(for: .seconds(3))
+            for _ in 0..<2 {
+                guard let turns = store.state.detail?.turns, turns.count >= 2 else { return }
+                let turnId = turns[turns.count - 2].id
+                store.send(.turn(.edit(turnId: turnId)))
+                try await Task.sleep(for: .seconds(2))
+                if mode == "confirm" {
+                    let edited = "고친 입력"
+                    store.send(.turn(.editDraft(turnId: turnId, text: edited)))
+                    store.send(.turn(.submitEdit))
+                    store.send(.turn(.confirm(.edit(turnId: turnId, userInput: edited, laterTurnCount: 1))))
+                    try await Task.sleep(for: .seconds(15))
+                } else {
+                    store.send(.turn(.cancelEdit))
+                    try await Task.sleep(for: .seconds(2))
+                }
+            }
         }
 
         private var room: some View {

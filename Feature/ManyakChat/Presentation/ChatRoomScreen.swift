@@ -452,20 +452,31 @@ public struct ChatRoomScreen: View {
                             onSend: { store.send(.send) }
                         )
                         .environment(\.chatTourTargets, tourTargets)
-                        .transition(
-                            reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)
-                        )
+                        .transition(composerTransition)
                     }
                 }
                 .animation(composerMotion(isShowing: !state.isEditorOpen), value: state.isEditorOpen)
                 // 헤더와 같은 이유로, 다크로 바뀐 하단 막대가 넘기는 모양 대신 화면의 모양을 씁니다.
                 .environment(\.colorScheme, colorScheme)
             }
+            // 칸 목록은 막대 안에 두면 잘린 칸까지 가장자리 효과의 모양에 들어가므로 막대 밖에 겹쳐 그립니다.
+            .chatComposerBlockListHost(
+                isComposerShown: !state.isEditorOpen,
+                removal: composerTransition,
+                animation: composerMotion(isShowing: !state.isEditorOpen)
+            )
             // 불러온 대화와 입력 영역은 진행 표시가 다 사라진 뒤 함께 나타납니다.
             .transition(
                 .opacity.animation(reduceMotion ? nil : .easeIn(duration: revealSeconds).delay(revealSeconds))
             )
         }
+    }
+}
+
+extension ChatRoomScreen {
+    /// 입력 영역이 숨거나 다시 나타나는 전환입니다. 막대 밖에 겹쳐 그리는 칸 목록도 같은 전환을 씁니다.
+    fileprivate var composerTransition: AnyTransition {
+        reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)
     }
 }
 
