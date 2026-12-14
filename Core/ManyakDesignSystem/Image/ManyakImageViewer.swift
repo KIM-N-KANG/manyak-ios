@@ -129,6 +129,9 @@ struct ManyakImageViewer: View {
         // 바로 이어 뜨는 시트까지 어두운 모양이 남았습니다. 상태 바는 시스템이 아래 내용의 밝기에 맞춥니다.
         .environment(\.colorScheme, .dark)
         .presentationBackground(.clear)
+        // 확대한 채 손가락을 모으면 zoom 전환의 핀치로 닫기가 먼저 잡혀 그림 대신 뷰어 전체가 줄어듭니다. 확대한 동안에만
+        // 시스템 닫기를 막아 핀치를 그림 축소로 받고, 원래 크기에서는 핀치로 닫기를 그대로 둡니다.
+        .interactiveDismissDisabled(zoom.isZoomed)
     }
 
     private var magnify: some Gesture {
@@ -138,7 +141,10 @@ struct ManyakImageViewer: View {
                 pinchStartScale = start
                 zoom.setScale(start * value.magnification)
             }
-            .onEnded { _ in pinchStartScale = nil }
+            .onEnded { _ in
+                pinchStartScale = nil
+                withAnimation(theme.motion.expand) { zoom.endPinch() }
+            }
     }
 
     private var pan: some Gesture {
@@ -180,6 +186,9 @@ struct ImageViewerZoom: Equatable {
     static let doubleTapInterval: Duration = .milliseconds(300)
     /// 손을 뗀 뒤 멈출 자리가 화면 높이의 이 비율보다 아래면 닫습니다.
     static let dismissDistanceRatio: CGFloat = 0.2
+    /// 핀치를 끝낸 배율이 이보다 작으면 1배로 맞춥니다. 1배로 되돌리려다 조금 넘겨 손을 떼면 눈으로는 원래 크기인데
+    /// 확대 상태로 남아 끌어서 닫기와 핀치로 닫기가 막혔습니다.
+    static let minimumScaleSnapLimit: CGFloat = 1.05
 
     var viewport: CGSize = .zero {
         didSet { offset = clamped(offset) }
@@ -190,6 +199,7 @@ struct ImageViewerZoom: Equatable {
     }
     private(set) var scale: CGFloat = minimumScale
     private(set) var offset: CGSize = .zero
+    var isZoomed: Bool { scale > Self.minimumScale }
     /// 확대하지 않은 그림을 세로로 끈 거리입니다. 그만큼 그림을 옮기고 바탕을 옅게 합니다.
     private(set) var dismissDrag: CGFloat = 0
     private var pendingImageTap: ContinuousClock.Instant?
@@ -216,9 +226,16 @@ struct ImageViewerZoom: Equatable {
         dismissDrag = 0
     }
 
+    /// 핀치를 마칩니다. 1배에 아주 가까우면 1배로 맞춥니다.
+    mutating func endPinch() {
+        if scale < Self.minimumScaleSnapLimit {
+            setScale(Self.minimumScale)
+        }
+    }
+
     /// 확대한 동안에는 그림을 옮기고, 확대하지 않았으면 닫으려고 끄는 것으로 봅니다.
     mutating func pan(by delta: CGSize) {
-        if scale > Self.minimumScale {
+        if isZoomed {
             offset = clamped(CGSize(width: offset.width + delta.width, height: offset.height + delta.height))
         } else {
             dismissDrag += delta.height
@@ -228,7 +245,7 @@ struct ImageViewerZoom: Equatable {
     /// 끌기를 마칩니다. 손을 뗀 뒤 멈출 자리가 아래로 화면 높이의 일정 비율을 넘으면 닫으라고 `true`를 돌려주고,
     /// 아니면 끈 거리를 되돌립니다.
     mutating func endDrag(predictedTranslation: CGFloat) -> Bool {
-        if scale == Self.minimumScale, dismissDrag != 0,
+        if !isZoomed, dismissDrag != 0,
             predictedTranslation > viewport.height * Self.dismissDistanceRatio
         {
             return true
@@ -269,7 +286,7 @@ struct ImageViewerZoom: Equatable {
     }
 
     private mutating func toggle(at location: CGPoint) {
-        if scale > Self.minimumScale {
+        if isZoomed {
             scale = Self.minimumScale
             offset = .zero
         } else {

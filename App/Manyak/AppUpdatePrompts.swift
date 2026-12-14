@@ -137,7 +137,7 @@ private struct AppUpdateLayer: View {
                 } message: {
                     Text("app_update_recommended_message")
                 }
-                // 앱 확인 알림창(`manyakConfirmationAlert`)과 같은 이유로 기본 버튼 색을 시스템 강조색으로 되돌립니다.
+                // 앱 확인 알림창(`manyakConfirmationAlert`)과 같은 이유로 버튼 글자 색을 시스템 기본으로 되돌립니다.
                 .tint(nil)
         }
         .manyakTheme()

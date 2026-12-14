@@ -164,8 +164,7 @@ extension ChatRoomStore {
         switch intent {
         case .open:
             // 모델 버튼과 더보기를 연달아 눌러도 시트 하나만 엽니다.
-            guard state.content == .room, !state.menu.isPresented, !state.menu.isDeleting, state.settings.sheet == nil
-            else { return }
+            guard state.content == .room, !state.presentsSheet, !state.menu.isDeleting else { return }
             dispatch(.menu(.presentedChanged(true)))
         case .close:
             guard state.menu.isPresented else { return }
@@ -179,11 +178,17 @@ extension ChatRoomStore {
             history(intent, state: current)
         case .closeHistory:
             guard let current = state.menu.history else { return }
-            history(.leave, state: current)
-            dispatch(.menu(.historyClosed))
+            closeHistory(current)
         default:
             break
         }
+    }
+
+    /// 닫힘을 조회 취소보다 먼저 반영합니다. 바깥 탭으로 닫힌 시트는 바인딩을 끈 뒤 화면을 다시 그리는데, 취소가 먼저 반영되면
+    /// 그 사이 내역이 아직 열린 상태로 보여 시스템이 시트를 다시 띄웁니다.
+    private func closeHistory(_ current: CreditHistoryState) {
+        dispatch(.menu(.historyClosed))
+        history(.leave, state: current)
     }
 
     private func history(_ intent: CreditHistoryIntent, state: CreditHistoryState) {
@@ -295,10 +300,7 @@ extension ChatRoomStore {
         }
         report.handle(.dismissForExternalEntry, state: state.report, store: self) { .report($0) }
         if state.menu.isPresented { dispatch(.menu(.presentedChanged(false))) }
-        if let current = state.menu.history {
-            history(.leave, state: current)
-            dispatch(.menu(.historyClosed))
-        }
+        if let current = state.menu.history { closeHistory(current) }
         if state.menu.isDeleteConfirmPresented { dispatch(.menu(.deleteConfirmationChanged(false))) }
         if state.settings.sheet != nil { dispatch(.settings(.sheetChanged(nil))) }
         dismissTourForExternalEntry()

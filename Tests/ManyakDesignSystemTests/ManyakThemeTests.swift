@@ -67,6 +67,21 @@ struct ManyakThemeTests {
         }
     }
 
+    @Test("대문자 높이는 글자 크기보다 작고 글자 크기 설정을 따라 같은 비율로 커진다")
+    func capHeightScalesWithText() {
+        ManyakFonts.register()
+
+        for style in allStyles {
+            let ratio = style.capHeight(for: .large) / style.size
+            #expect(ratio > 0.5 && ratio < 0.85)
+            for size in [DynamicTypeSize.xSmall, .xxxLarge, .accessibility5] {
+                let scaledRatio = style.capHeight(for: size) / style.metrics(for: size).size
+                #expect(abs(scaledRatio - ratio) < 0.001)
+            }
+            #expect(style.capHeight(for: .accessibility5) > style.capHeight(for: .large))
+        }
+    }
+
     @Test("읽는 본문 두 역할만 MaruBuri와 -2% 자간을 쓴다")
     func readingStylesUseMaruBuri() {
         let reading = [theme.typography.bodyReading, theme.typography.bodyReadingSmall]

@@ -121,8 +121,8 @@ extension View {
 
     /// 시스템 알림창으로 확인을 받습니다. 왼쪽은 취소 역할 "취소", 오른쪽은 확인 버튼입니다.
     ///
-    /// 확인은 기본 버튼이라 강조색을 채운 모양이고, 파괴 확인은 기본 버튼으로 두지 않고 빨간 글자로 둡니다.
-    /// 버튼 색은 앱 화면의 tint가 아니라 시스템 강조색(AccentColor)을 따릅니다.
+    /// 확인은 기본 버튼이라 brand를 채운 바탕에 흰 글자이고, 파괴 확인은 기본 버튼으로 두지 않고 빨간 글자로 둡니다.
+    /// 기본 버튼 바탕은 `manyakTheme()`이 알림창 안에서만 바꾼 UIKit 강조색을 따릅니다.
     ///
     /// - Parameters:
     ///   - isDestructive: 확인이 무언가를 잃게 하면 `true`. 확인 버튼이 파괴 역할이 됩니다.
@@ -151,8 +151,8 @@ extension View {
                         Text(message)
                     }
                 }
-                // 알림창 글자는 tint를, 기본 버튼 바탕은 창의 강조색을 따릅니다. 앱 화면의 tint(글자색)가 내려오면
-                // 기본 버튼 글자가 바탕과 같은 색이 되어 보이지 않으므로 시스템 기본으로 되돌립니다.
+                // 알림창 버튼 글자는 SwiftUI tint를 따릅니다. 앱 화면의 tint가 내려오면 기본 버튼 글자가 흰색 대신 그 색이 되고
+                // 바탕과 같은 색이면 보이지 않으므로 시스템 기본으로 되돌립니다.
                 .tint(nil)
         }
     }
@@ -197,6 +197,9 @@ private struct SheetContent<Actions: View>: ViewModifier {
                 bar(content.environment(\.manyakIsSheetContent, true))
             }
         }
+        // 앱 루트의 soft 지정은 시스템 시트로 띄운 화면까지 내려오지 않습니다. 그대로 두면 제목이 있는 위쪽 막대에서
+        // 시스템이 hard로 그려 띠와 구분선이 생기므로 시트 껍데기에서 다시 지정합니다.
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .interactiveDismissDisabled(isLocked || !isDismissible)
     }
 
