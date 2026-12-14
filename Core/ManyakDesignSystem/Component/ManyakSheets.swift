@@ -197,6 +197,9 @@ private struct SheetContent<Actions: View>: ViewModifier {
                 bar(content.environment(\.manyakIsSheetContent, true))
             }
         }
+        // 앱 루트의 soft 지정은 시스템 시트로 띄운 화면까지 내려오지 않습니다. 그대로 두면 제목이 있는 위쪽 막대에서
+        // 시스템이 hard로 그려 띠와 구분선이 생기므로 시트 껍데기에서 다시 지정합니다.
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .interactiveDismissDisabled(isLocked || !isDismissible)
     }
 
