@@ -44,7 +44,7 @@ struct ChatComposer: View {
     var body: some View {
         VStack(spacing: 0) {
             switch draft.mode {
-            case .block: blockList
+            case .block: blockListSlot
             case .plain: plainField
             }
             toolRow
@@ -52,6 +52,9 @@ struct ChatComposer: View {
         .chatInputBox(isFocused: focus != nil)
         .padding(.horizontal, theme.spacing.gutter)
         .padding(.vertical, theme.spacing.compact)
+        .transformAnchorPreference(key: ChatBlockListSlotKey.self, value: .bounds) { slot, bounds in
+            slot?.composer = bounds
+        }
         .onChange(of: endEditingRequest) { focus = nil }
         .onChange(of: focus != nil) { _, editing in onEditingChange(editing) }
         .onChange(of: draft.revision, initial: true) { _, revision in
@@ -72,6 +75,12 @@ struct ChatComposer: View {
             // `-debugChatFocus YES`는 화면을 누를 도구 없이 키보드가 올라온 입력 영역을 캡처하도록 첫 입력칸에 초점을 줍니다.
             .task {
                 let defaults = UserDefaults.standard
+                // `-chatPreviewBlockLines <줄 수>`는 첫 칸에 그 줄 수의 글자를 넣어 여러 줄 칸을 캡처합니다.
+                let lines = defaults.integer(forKey: "chatPreviewBlockLines")
+                if lines > 0, let first = draft.blocks.first {
+                    try? await Task.sleep(for: .seconds(1))
+                    blockBinding(first.id).wrappedValue = (1...lines).map { "\($0)번째 줄" }.joined(separator: "\n")
+                }
                 let sample = draft.mode == .plain ? defaults.string(forKey: "debugChatSituation") : nil
                 guard defaults.bool(forKey: "debugChatFocus") || sample != nil else { return }
                 try? await Task.sleep(for: .seconds(1))
@@ -93,50 +102,64 @@ struct ChatComposer: View {
 
     // MARK: 블럭 입력
 
-    /// 칸 목록입니다. 칸 사이는 구분선으로 나누고, 최대 높이를 넘으면 상자 안에서 스크롤합니다. 칸이 없으면 그리지 않습니다.
+    /// 상자 안에서 칸 목록이 차지할 자리와 아래 구분선입니다. 목록은 하단 막대 밖에서 이 자리 위에 겹쳐 그립니다
+    /// (`chatComposerBlockListHost`).
+    ///
+    /// 하단 막대 안의 글자, 입력칸과 버튼은 스크롤 영역에 잘려 보이지 않는 부분까지 대화 아래 가장자리 효과의 모양에 들어갑니다.
+    /// 목록을 막대 안에 두면 맨 위 칸이 일부만 보일 때 그 칸의 높이만큼 상자 위 대화가 흐려졌다가 칸이 다 가려지면 돌아옵니다.
     @ViewBuilder
-    private var blockList: some View {
+    private var blockListSlot: some View {
         if !draft.blocks.isEmpty {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(draft.blocks) { block in
-                            VStack(spacing: 0) {
-                                if block.id != draft.blocks.first?.id {
-                                    Divider().overlay(theme.colors.border)
-                                }
-                                blockRow(block)
-                            }
-                            .id(block.id)
-                            // 상자 밖으로 밀려난 칸도 입력 영역의 크기로 잡혀, 대화 아래 가장자리 흐림이 상자 위 허공까지 올라왔습니다.
-                            // 보이지 않는 칸은 투명하게 둬 흐림이 보이는 칸까지만 닿게 합니다. 완전히 투명하면 VoiceOver가 그 칸의
-                            // 입력칸을 건너뛰므로, 흐림 범위에서는 빠지고 접근성에는 남는 거의 투명한 값을 씁니다.
-                            .visualEffect { content, proxy in
-                                content.opacity(proxy.isVisibleInScrollView ? 1 : 0.01)
-                            }
-                            .transition(.asymmetric(insertion: .move(edge: .bottom), removal: .opacity))
-                        }
-                    }
-                    // 칸 추가와 삭제만 움직이고 내용을 통째로 바꿀 때(`revision`)는 칸별 모션 없이 바꿉니다.
-                    .animation(
-                        appliedRevision == draft.revision
-                            ? .easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000) : nil,
-                        value: draft.blocks.map(\.id)
-                    )
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { blockListHeight = $0 }
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                // 스크롤 영역의 이상 높이는 최대 높이를 넘을 수 있어 잰 내용 높이로 직접 정합니다.
+            // 스크롤 영역의 이상 높이는 최대 높이를 넘을 수 있어 잰 내용 높이로 직접 정합니다.
+            Color.clear
                 .frame(height: min(blockListHeight, maxInputHeight))
-                .onChange(of: draft.blocks.last?.id) { old, new in
-                    // 새 칸이 생기면 목록 끝까지 따라 내려갑니다.
-                    guard let new, let old, new > old else { return }
-                    withAnimation(.easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000)) {
-                        proxy.scrollTo(new, anchor: .bottom)
+                .anchorPreference(key: ChatBlockListSlotKey.self, value: .bounds) {
+                    ChatBlockListSlot(bounds: $0, list: AnyView(overlaidBlockList))
+                }
+            Divider().overlay(theme.colors.border)
+        }
+    }
+
+    /// 자리 위에 겹쳐 그리는 칸 목록입니다. 상자 테두리와 위 모서리 안쪽으로 자릅니다.
+    private var overlaidBlockList: some View {
+        let radius = theme.shapes.textArea.cornerSize.width
+        let top = UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius)
+        return blockList.clipShape(top.inset(by: theme.sizes.inputBorderWidth))
+    }
+
+    /// 칸 목록입니다. 칸 사이는 구분선으로 나누고, 최대 높이를 넘으면 목록 안에서 스크롤합니다.
+    private var blockList: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(draft.blocks) { block in
+                        VStack(spacing: 0) {
+                            if block.id != draft.blocks.first?.id {
+                                Divider().overlay(theme.colors.border)
+                            }
+                            blockRow(block)
+                        }
+                        .id(block.id)
+                        .transition(.asymmetric(insertion: .move(edge: .bottom), removal: .opacity))
                     }
+                }
+                // 칸 추가와 삭제만 움직이고 내용을 통째로 바꿀 때(`revision`)는 칸별 모션 없이 바꿉니다.
+                .animation(
+                    appliedRevision == draft.revision
+                        ? .easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000) : nil,
+                    value: draft.blocks.map(\.id)
+                )
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { blockListHeight = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: min(blockListHeight, maxInputHeight))
+            .onChange(of: draft.blocks.last?.id) { old, new in
+                // 새 칸이 생기면 목록 끝까지 따라 내려갑니다.
+                guard let new, let old, new > old else { return }
+                withAnimation(.easeOut(duration: Double(theme.motion.elementEnterMillis) / 1000)) {
+                    proxy.scrollTo(new, anchor: .bottom)
                 }
             }
-            Divider().overlay(theme.colors.border)
         }
     }
 
@@ -532,13 +555,5 @@ private struct ChatInputBox: ViewModifier {
                     lineWidth: theme.sizes.inputBorderWidth
                 )
             }
-    }
-}
-
-extension GeometryProxy {
-    /// 감싼 스크롤 영역에 조금이라도 보입니다.
-    fileprivate var isVisibleInScrollView: Bool {
-        guard let visible = bounds(of: .scrollView) else { return true }
-        return CGRect(origin: .zero, size: size).intersects(visible)
     }
 }
