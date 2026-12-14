@@ -121,7 +121,6 @@ struct ChatTranscript: View {
             // 사라진 항목의 높이를 지워 같은 ID로 다시 생기는 진행 블록이 지난 높이를 쓰지 않게 합니다.
             rowHeights = rowHeights.filter { ids.contains($0.key) }
         }
-        .overlay { ChatEdgeVeil() }
         .overlay(alignment: .bottom) { scrollToBottomButton }
         // 턴이 있으면 끝에서, 없으면 맨 위 프롤로그에서 엽니다. 진행 중 생성이 있으면 앵커가 위치를 다시 정합니다.
         // 끝은 내용 높이가 아니라 마지막 항목의 ID로 잡습니다. 지연 목록은 그리지 않은 항목 높이를 짐작으로 잡아, 짐작한
