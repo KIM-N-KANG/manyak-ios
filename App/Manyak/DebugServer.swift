@@ -42,6 +42,15 @@
             configuration.protocolClasses = [DebugServer.self]
         }
 
+        /// 실행 중에 답을 바꿉니다. 돌려주는 값은 바꾸기 전의 시나리오입니다.
+        @discardableResult
+        static func replaceScenario(with scenario: Scenario) -> Scenario {
+            self.scenario.withLock { current in
+                defer { current = scenario }
+                return current
+            }
+        }
+
         /// 처음 세 번의 정리를 실패시켜 정리 실패 화면을 띄웁니다. 재시도는 성공합니다.
         struct FailingCleanup: UserScopedStore {
             private static let failures = Mutex(3)
