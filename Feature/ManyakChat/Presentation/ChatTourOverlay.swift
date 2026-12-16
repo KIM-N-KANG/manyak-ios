@@ -40,6 +40,62 @@ private struct ChatTourTargetReporter: ViewModifier {
     }
 }
 
+extension View {
+    /// 투어가 열려 있는 동안 채팅방을 투어 덮개로 덮습니다.
+    func chatTourCover(
+        _ state: ChatRoomState,
+        targets: ChatTourTargets,
+        onIntent: @escaping (ChatTourIntent) -> Void
+    ) -> some View {
+        modifier(
+            ChatTourCover(
+                tour: state.tour,
+                isUndecided: state.isTourUndecided,
+                targets: targets,
+                onIntent: onIntent
+            )
+        )
+    }
+}
+
+private struct ChatTourCover: ViewModifier {
+    /// Store의 투어를 따라가되 덮개가 시트처럼 올라오지 않게 모션 없이 바꿉니다.
+    @State private var isPresented = false
+    /// 덮개가 화면에 있습니다. 다 내려간 뒤 거짓이 됩니다.
+    @State private var isOnScreen = false
+
+    let tour: ChatTourState?
+    let isUndecided: Bool
+    let targets: ChatTourTargets
+    let onIntent: (ChatTourIntent) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            // 덮개는 내비게이션 바와 상태 바까지 덮어야 해서 화면 안 덮개가 아니라 전체 화면 표시로 그립니다. 뒤 화면은 터치와
+            // VoiceOver에서 빠집니다.
+            .onChange(of: tour != nil, initial: true) { _, isOpen in
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { isPresented = isOpen }
+            }
+            .fullScreenCover(
+                isPresented: Binding(get: { isPresented }, set: { _ in }),
+                onDismiss: { isOnScreen = false },
+                content: {
+                    Group {
+                        if let tour {
+                            ChatTourOverlay(tour: tour, targets: targets, onIntent: onIntent)
+                        }
+                    }
+                    .presentationBackground(.clear)
+                    .onAppear { isOnScreen = true }
+                }
+            )
+            // 가입하고 바로 온 첫 채팅방에서는 투어가 셸의 가입 결과 안내와 겹칩니다.
+            .manyakHoldsShellNotices(isUndecided || tour != nil || isOnScreen)
+    }
+}
+
 /// 첫 채팅 투어의 덮개입니다. 대상 버튼 자리를 뚫은 딤과 설명 카드이고 모든 터치를 받아 뒤 화면을 막습니다.
 ///
 /// 지금 스텝은 Store가 갖고, 대상이 화면에 있는 스텝을 고르는 일은 자리를 아는 이 화면이 합니다. 대상이 없거나 화면 밖인

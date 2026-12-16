@@ -42,7 +42,7 @@ struct SessionStartTests {
         #expect(harness.journal.writes.isEmpty)
     }
 
-    @Test("설치 표시가 있고 토큰이 없으면 회원 suite를 지우고 로그인 화면으로 간다")
+    @Test("설치 표시가 있고 토큰이 없으면 회원 suite를 지우고 게스트로 시작한다")
     func clearsRestoredMemberSuite() async {
         let harness = TerminationHarness(tokens: .absent)
         harness.suites.member.set("cached", forKey: "profile")
@@ -53,7 +53,7 @@ struct SessionStartTests {
         #expect(harness.suites.member.string(forKey: "profile") == nil)
     }
 
-    @Test("첫 설치에 남은 토큰이 없으면 설치 표시를 남기고 로그인 화면으로 간다")
+    @Test("첫 설치에 남은 토큰이 없으면 설치 표시를 남기고 게스트로 시작한다")
     func recordsFirstInstallation() async {
         let harness = TerminationHarness(tokens: .absent, isInstalled: false)
 

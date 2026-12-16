@@ -12,6 +12,11 @@ protocol SignupConsenting: Sendable {
 
 extension SocialSignIn: SignupConsenting {}
 
+public enum ConsentEffect: Equatable, Sendable {
+    /// 가입 대기의 동의를 거절했습니다. 세션이 바뀌지 않아 루트는 이 알림으로만 압니다. 회원의 거절은 세션 종료로 나타납니다.
+    case signupDeclined
+}
+
 public enum ConsentIntent: Sendable {
     /// 루트가 보였습니다. 세션과 가입 대기 관찰은 한 번만 시작합니다.
     case started
@@ -181,7 +186,7 @@ public struct ConsentState: Equatable, Sendable {
 /// 완료 판정은 서버 기록 하나이고 시트를 보였다는 사실을 남기지 않습니다. 앱 수명이라 로그아웃 뒤 다른 회원이 로그인해도
 /// 살아 있으므로 세션 상태를 보고 회원이 될 때마다 다시 판정하고, 대상이 없어지면 이전 회원의 체크를 비웁니다.
 @MainActor
-public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentState, Never> {
+public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentState, ConsentEffect> {
     private enum Work: Hashable {
         case observe
         case load
@@ -508,6 +513,7 @@ public final class ConsentStore: MviStore<ConsentIntent, ConsentEvent, ConsentSt
         switch state.target {
         case .signup:
             signups.cancelSignup()
+            emit(.signupDeclined)
         case .member:
             let signOut = signOut
             guard launch(Work.signOut, operation: { _ throws(CancellationError) in await signOut() }) else { return }

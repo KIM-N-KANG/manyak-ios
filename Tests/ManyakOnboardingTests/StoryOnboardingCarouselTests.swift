@@ -5,7 +5,7 @@ import Testing
 @testable import ManyakOnboarding
 
 @MainActor
-@Suite("가입 온보딩 캐러셀")
+@Suite("온보딩 캐러셀")
 struct StoryOnboardingCarouselTests {
     private let theme = ManyakTheme.standard
 

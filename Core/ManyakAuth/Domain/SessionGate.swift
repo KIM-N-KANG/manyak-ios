@@ -127,15 +127,23 @@ public actor SessionGate {
         await Self.join(running, timeout: Self.workJoinTimeout, clock: clock)
     }
 
-    /// 종료 정리가 끝났습니다. 장벽을 열고 로그인 화면 상태를 공개합니다. 세대는 되돌리지 않습니다.
+    /// 종료 정리가 끝났습니다. 장벽을 열고 게스트를 공개합니다. 세대는 되돌리지 않습니다.
     public func reopen(notice: SessionEndNotice?) {
         isClosed = false
         publish(.guest(notice: notice))
     }
 
-    /// 종료 정리가 재시도를 다 쓰고도 끝나지 않았습니다. 루트는 로그인 화면 대신 재시도 화면을 보입니다. 장벽 상태는 바꾸지 않습니다.
+    /// 종료 정리가 재시도를 다 쓰고도 끝나지 않았습니다. 루트는 메인 화면 대신 재시도 화면을 보입니다. 장벽 상태는 바꾸지 않습니다.
     public func failCleanup() {
         publish(.cleanupFailed)
+    }
+
+    /// 세션이 끝난 이유를 사용자가 봤습니다. 안내만 지우고 게스트는 그대로 둡니다. 게스트가 아니면 아무것도 바꾸지 않습니다.
+    ///
+    /// 지우지 않으면 나중에 다른 일로 연 로그인 화면이 지난 안내를 다시 보입니다.
+    public func acknowledgeNotice() {
+        guard case .guest(.some) = state else { return }
+        publish(.guest(notice: nil))
     }
 
     func publish(_ newState: SessionState) {

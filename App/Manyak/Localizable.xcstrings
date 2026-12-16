@@ -100,6 +100,39 @@
         }
       }
     },
+    "guest_chat_login_prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인하면 채팅을 이어서 볼 수 있어요"
+          }
+        }
+      }
+    },
+    "guest_login": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인"
+          }
+        }
+      }
+    },
+    "guest_studio_login_prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인하면 나만의 스토리를 만들 수 있어요"
+          }
+        }
+      }
+    },
     "main_tab_chat": {
       "extractionState": "manual",
       "localizations": {

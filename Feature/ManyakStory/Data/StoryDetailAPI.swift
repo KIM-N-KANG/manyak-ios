@@ -2,11 +2,11 @@ import Foundation
 import ManyakCommon
 import ManyakNetwork
 
-/// 스토리 상세 요청입니다. 소유 판정과 좋아요 여부를 받으려고 토큰을 싣습니다.
+/// 스토리 상세 요청입니다. 회원이면 소유 판정과 좋아요 여부를 받으려고 토큰을 싣습니다.
 public struct StoryDetailAPI: StoryDetailSource {
-    private let client: AuthorizedHTTPClient
+    private let client: OptionalAuthHTTPClient
 
-    public init(client: AuthorizedHTTPClient) {
+    public init(client: OptionalAuthHTTPClient) {
         self.client = client
     }
 

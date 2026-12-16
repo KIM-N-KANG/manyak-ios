@@ -43,25 +43,24 @@ struct TabRootScreen: View {
             .tabRootHeader(.home)
             .tabRootTrailingBar(bar)
         case .chat:
-            ChatListRoute(
-                store: ChatListStore(
-                    source: ChatListAPI(client: services.authorizedClient),
-                    changes: services.chatListChanges,
-                    options: ChatListOptionServices(
-                        actions: ChatRoomAPI(client: services.authorizedClient, listChanges: services.chatListChanges),
-                        reports: services.reportSubmitter,
-                        webURL: services.webURL
-                    ),
-                    analytics: services.analytics,
-                    clock: services.clock
-                ),
-                onOpenChat: { navigator.push(.chatRoom(chatId: $0)) }
-            )
+            Group {
+                if services.access.isMember {
+                    chatList
+                } else {
+                    GuestTabPrompt(message: "guest_chat_login_prompt") { services.access.requestLogin() }
+                }
+            }
             .tabRootHeader(.chat)
             .tabRootTrailingBar(bar)
         case .studio:
-            // 만들기 버튼은 제작 목록 상태로 들고 나므로 Store를 쥔 경로가 다른 탭과 같은 오른쪽 버튼 줄을 붙입니다.
-            StudioRoute(store: studioStore, navigator: navigator, refreshToken: rootReturn, bar: bar)
+            if services.access.isMember {
+                // 만들기 버튼은 제작 목록 상태로 들고 나므로 Store를 쥔 경로가 다른 탭과 같은 오른쪽 버튼 줄을 붙입니다.
+                StudioRoute(store: studioStore, navigator: navigator, refreshToken: rootReturn, bar: bar)
+            } else {
+                GuestTabPrompt(message: "guest_studio_login_prompt") { services.access.requestLogin() }
+                    .tabRootHeader(.studio)
+                    .tabRootTrailingBar(bar)
+            }
         case .explore:
             ExploreScreen(
                 store: ExploreStore(pages: services.storyLists, analytics: services.analytics, clock: services.clock),
@@ -82,13 +81,48 @@ struct TabRootScreen: View {
                     policy: services.creditPolicy,
                     analytics: services.analytics,
                     appVersion: services.appVersion,
+                    isMember: { services.access.isMember },
                     signOut: { [termination = services.termination] in await termination.signOut() }
                 ),
                 hasNewNotice: services.noticeUnread.hasUnread,
+                onLogin: { services.access.requestLogin() },
                 onNavigate: { navigator.push($0) }
             )
             .tabRootHeader(.my)
         }
+    }
+
+    private var chatList: some View {
+        ChatListRoute(
+            store: ChatListStore(
+                source: ChatListAPI(client: services.authorizedClient),
+                changes: services.chatListChanges,
+                options: ChatListOptionServices(
+                    actions: ChatRoomAPI(client: services.authorizedClient, listChanges: services.chatListChanges),
+                    reports: services.reportSubmitter,
+                    webURL: services.webURL
+                ),
+                analytics: services.analytics,
+                clock: services.clock
+            ),
+            onOpenChat: { navigator.push(.chatRoom(chatId: $0)) }
+        )
+    }
+}
+
+/// 회원만 쓰는 탭에서 게스트가 보는 로그인 안내입니다.
+private struct GuestTabPrompt: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let message: LocalizedStringResource
+    let onLogin: () -> Void
+
+    var body: some View {
+        ManyakContentUnavailableView(String(localized: message)) {
+            ManyakButton(String(localized: "guest_login"), action: onLogin)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(theme.colors.surface)
     }
 }
 

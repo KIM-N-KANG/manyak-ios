@@ -36,12 +36,15 @@
         }
 
         public var body: some View {
-            LoginScreen(
-                store: store,
-                signupReward: signupReward,
-                isUnderSheet: isUnderSheet,
-                onOpenLegalDocument: { _ in }
-            )
+            NavigationStack {
+                LoginScreen(
+                    store: store,
+                    signupReward: signupReward,
+                    isUnderSheet: isUnderSheet,
+                    onClose: {},
+                    onOpenLegalDocument: { _ in }
+                )
+            }
             .task {
                 guard let signsInWith else { return }
                 // 세션 관찰의 첫 값이 닿기 전에는 로그인을 받지 않으므로 잠시 기다립니다.

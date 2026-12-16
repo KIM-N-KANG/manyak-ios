@@ -33,13 +33,13 @@ public enum ExternalEntry: Hashable, Sendable {
         self = .push(destination, recipientId: recipientId)
     }
 
-    /// 수신자가 없거나 현재 회원과 다른 푸시는 홈으로 바꿉니다.
-    public func destination(currentMemberId: String) -> EntryDestination {
+    /// 수신자가 없거나 현재 회원과 다른 푸시는 홈으로 바꿉니다. 게스트(`nil`)는 누구에게 온 푸시든 홈입니다.
+    public func destination(currentMemberId: String?) -> EntryDestination {
         switch self {
         case .appLink(let destination):
             destination
         case .push(let destination, let recipientId):
-            recipientId == currentMemberId ? destination : .home
+            recipientId != nil && recipientId == currentMemberId ? destination : .home
         }
     }
 }

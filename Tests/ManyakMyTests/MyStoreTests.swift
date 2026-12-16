@@ -24,6 +24,7 @@ struct MyStoreTests {
         policy: CreditPolicy? = .sample,
         linker: FakeLinker = FakeLinker(),
         themes: FakeThemes = FakeThemes(),
+        isMember: @escaping @MainActor () -> Bool = { true },
         signOut: @escaping @Sendable () async -> Void = {}
     ) -> Fixture {
         let stub = HTTPStub(handler: handler)
@@ -42,6 +43,7 @@ struct MyStoreTests {
             policy: StubPolicy(policy),
             analytics: analytics,
             appVersion: "1.0.0",
+            isMember: isMember,
             signOut: signOut
         )
         return Fixture(store: store, repository: repository, stub: stub, clock: clock, analytics: analytics)
@@ -198,6 +200,42 @@ struct MyStoreTests {
         #expect(await waitUntil { store.state.profile?.creditBalance == 1_900 })
     }
 
+    @Test("게스트는 회원 정보를 읽지 않고 로그인 버튼 머리글을 보며 누르면 기록한다")
+    func guestHeader() async throws {
+        let fixture = makeStore(isMember: { false })
+        let store = fixture.store
+
+        store.send(.appeared)
+        store.send(.enteredBackground)
+        store.send(.becameActive)
+        store.send(.retryProfile)
+        store.send(.loginTapped)
+
+        #expect(
+            await waitUntil {
+                fixture.analytics.names == ["client_account_viewed", "client_account_loginButton_clicked"]
+            }
+        )
+        #expect(store.state.header == .guest)
+        #expect(fixture.stub.requests.isEmpty)
+    }
+
+    @Test("마이를 보는 동안 회원이 되면 셸이 읽은 프로필을 머리글에 보인다")
+    func guestBecomesMember() async throws {
+        let member = MemberFlag()
+        let fixture = makeStore(isMember: { member.isMember })
+        let store = fixture.store
+        store.send(.appeared)
+        #expect(await waitUntil { fixture.analytics.names == ["client_account_viewed"] })
+        #expect(store.state.header == .guest)
+
+        member.isMember = true
+        #expect(await waitUntil { store.state.header == .loading })
+        _ = try await fixture.repository.refresh()
+        #expect(await waitUntil { store.state.profile != nil })
+        #expect(store.state.header == .loaded(try #require(store.state.profile)))
+    }
+
     @Test("충전은 진입 이벤트를 남기고 이동은 화면이 한다")
     func chargeTracksEvent() async throws {
         let fixture = makeStore()
@@ -228,6 +266,7 @@ struct MyStoreTests {
             policy: StubPolicy(.sample),
             analytics: analytics,
             appVersion: nil,
+            isMember: { true },
             signOut: {
                 calls.withLock { $0 += 1 }
                 seen.withLock { $0 = analytics.names }

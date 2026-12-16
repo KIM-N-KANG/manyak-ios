@@ -21,7 +21,7 @@
         public var body: some View {
             NavigationStack {
                 if let store {
-                    MyScreen(store: store, hasNewNotice: scenario == .newNotice) { _ in }
+                    MyScreen(store: store, hasNewNotice: scenario == .newNotice, onLogin: {}, onNavigate: { _ in })
                 }
             }
             .task {
@@ -35,6 +35,7 @@
                     policy: PreviewPolicy(inviteReward: scenario == .unknownPolicy ? nil : 2_000),
                     analytics: PreviewAnalytics(),
                     appVersion: "1.0.0",
+                    isMember: { [scenario] in scenario != .guest },
                     signOut: { try? await Task.sleep(for: .seconds(3600)) }
                 )
                 if scenario == .loggingOut {
@@ -46,6 +47,8 @@
     }
 
     enum MyScenario: String {
+        /// 로그인하지 않았습니다.
+        case guest
         /// Google로 가입했고 카카오와 Apple은 연동하지 않았습니다.
         case googleOnly
         /// Google과 카카오를 연동했고 Apple 점선 버튼만 남았습니다.

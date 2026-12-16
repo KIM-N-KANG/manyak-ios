@@ -13,6 +13,8 @@ public enum MyIntent: Sendable {
     case becameActive
     /// 프로필 조회 실패 자리의 다시 시도입니다.
     case retryProfile
+    /// 게스트 머리글의 로그인입니다. 로그인 화면은 앱이 띄웁니다.
+    case loginTapped
     /// 이프 카드의 충전입니다. 이동은 화면이 콜백으로 합니다.
     case chargeTapped
     case logout
@@ -45,6 +47,7 @@ public enum MyEffect: Equatable, Sendable {
 
 /// 마이가 앱 수명 저장소에서 비추는 값입니다.
 public struct MyInputs: Equatable, Sendable {
+    var isMember: Bool
     var profile: MemberProfile?
     var isRefreshing: Bool
     var lastRefreshFailed: Bool
@@ -67,7 +70,12 @@ public struct MyState: Equatable, Sendable {
         inputs.profile
     }
 
+    var isMember: Bool {
+        inputs.isMember
+    }
+
     var header: MyProfileHeaderModel {
+        guard inputs.isMember else { return .guest }
         if let profile = inputs.profile {
             return .loaded(profile)
         }
@@ -81,6 +89,7 @@ public struct MyState: Equatable, Sendable {
 
 /// 프로필 머리글이 그릴 상태입니다.
 enum MyProfileHeaderModel: Equatable {
+    case guest
     case loading
     case failed
     case loaded(MemberProfile)
@@ -90,6 +99,7 @@ enum MyProfileHeaderModel: Equatable {
 ///
 /// 다시 읽는 계기는 마이 탭 루트 표시입니다. 탭 선택, 하위 화면에서 루트로 복귀, 마이가 보이는 중의 포그라운드
 /// 복귀가 해당하고, 직전 조회 성공 뒤 5초 안이면 생략합니다. 보이는 동안 다시 불린 `onAppear`는 계기가 아닙니다.
+/// 게스트는 회원 정보를 읽지 않습니다. 보는 동안 회원이 되면 셸이 읽은 값을 그대로 비춥니다.
 @MainActor
 public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
     private enum Work: Hashable {
@@ -105,6 +115,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
     private let themes: any ThemeModeAccess
     private let policy: any CreditPolicyAccess
     private let analytics: any AnalyticsTracking
+    private let isMember: @MainActor () -> Bool
     private let signOut: @Sendable () async -> Void
     private var hasAppeared = false
     private var isVisible = false
@@ -112,7 +123,9 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
     /// 로그아웃은 되돌리지 않습니다. 정리가 끝나거나 실패하면 루트가 이 화면을 버리므로 잠금을 풀지 않습니다.
     private var isLoggingOut = false
 
-    /// - Parameter signOut: 세션 종료 조정자의 사용자 로그아웃입니다. 정리가 끝나 루트가 바뀔 때까지 돌아오지 않습니다.
+    /// - Parameters:
+    ///   - isMember: 지금 회원인지입니다. 화면을 보는 동안 로그인할 수 있어 관찰합니다.
+    ///   - signOut: 세션 종료 조정자의 사용자 로그아웃입니다. 정리가 끝나 메인 화면이 새로 만들어질 때까지 돌아오지 않습니다.
     public convenience init(
         profiles: MemberProfileRepository,
         linker: AccountLinker,
@@ -120,6 +133,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
         policy: any CreditPolicyAccess,
         analytics: any AnalyticsTracking,
         appVersion: String?,
+        isMember: @escaping @MainActor () -> Bool,
         signOut: @escaping @Sendable () async -> Void
     ) {
         self.init(
@@ -129,6 +143,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
             policy: policy,
             analytics: analytics,
             appVersion: appVersion,
+            isMember: isMember,
             signOut: signOut
         )
     }
@@ -140,6 +155,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
         policy: any CreditPolicyAccess,
         analytics: any AnalyticsTracking,
         appVersion: String?,
+        isMember: @escaping @MainActor () -> Bool,
         signOut: @escaping @Sendable () async -> Void
     ) {
         self.profiles = profiles
@@ -147,10 +163,12 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
         self.themes = themes
         self.policy = policy
         self.analytics = analytics
+        self.isMember = isMember
         self.signOut = signOut
         super.init(
             initialState: MyState(
                 inputs: MyInputs(
+                    isMember: isMember(),
                     profile: profiles.profile,
                     isRefreshing: profiles.isRefreshing,
                     lastRefreshFailed: profiles.lastRefreshFailed,
@@ -186,6 +204,8 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
             }
         case .retryProfile:
             refresh(forDisplay: false)
+        case .loginTapped:
+            analytics.track(.accountLoginButtonClicked)
         case .chargeTapped:
             analytics.track(.accountCreditChargeButtonClicked)
         case .logout:
@@ -246,8 +266,10 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
     private func observeInputs() {
         let profiles = profiles
         let policy = policy
+        let isMember = isMember
         let inputs = Observations {
             MyInputs(
+                isMember: isMember(),
                 profile: profiles.profile,
                 isRefreshing: profiles.isRefreshing,
                 lastRefreshFailed: profiles.lastRefreshFailed,
@@ -277,6 +299,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
     /// 화면 표시의 다시 읽기는 저장소가 간격을 봅니다. 다시 시도는 간격과 관계없이 읽습니다.
     /// 실패는 저장소가 기록하므로 결과를 따로 보내지 않습니다.
     private func refresh(forDisplay: Bool) {
+        guard isMember() else { return }
         let profiles = profiles
         launch(Work.refresh, policy: .restart) { _ throws(CancellationError) in
             if forDisplay {

@@ -81,6 +81,26 @@ struct CreateTutorialControllerTests {
         #expect(reports.isEmpty)
     }
 
+    @Test("화면이 준비되기 전부터 마지막 단계를 닫을 때까지 그 화면의 대화창을 기다린다")
+    func expectsDialogUntilClosed() async {
+        let (controller, _) = makeController(finished: nil)
+        #expect(controller.expectsDialog(at: .keyword))
+        #expect(!controller.expectsDialog(at: .storyline))
+
+        await open(controller, at: .keyword)
+        controller.primary()
+        #expect(controller.expectsDialog(at: .keyword))
+        controller.primary()
+        #expect(!controller.expectsDialog(at: .keyword))
+        #expect(controller.expectsDialog(at: .storyline))
+    }
+
+    @Test("안내를 모두 마친 기기에서는 어느 화면에서도 대화창을 기다리지 않는다")
+    func expectsNothingWhenDone() {
+        let (controller, _) = makeController(finished: "done")
+        #expect(CreateTutorialStage.allCases.allSatisfy { !controller.expectsDialog(at: $0) })
+    }
+
     @Test("시작하기는 대화창을 닫지 않고 키워드 단계로 바꾸며 인사를 마친 것으로 기록한다")
     func startMovesToKeyword() async {
         let (controller, progress) = makeController(finished: nil)

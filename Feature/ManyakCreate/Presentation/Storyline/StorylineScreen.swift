@@ -89,7 +89,9 @@ public struct StorylineScreen: View {
                 onClose: { store.send(.dismissKeywords) }
             )
         }
-        .createTutorial(store.tutorial, screen: isVisible ? state.tutorialScreen : nil) { store.tutorialGenres }
+        .createTutorial(store.tutorial, stage: .storyline, screen: isVisible ? state.tutorialScreen : nil) {
+            store.tutorialGenres
+        }
         .onAppear {
             isVisible = true
             store.send(.appeared)

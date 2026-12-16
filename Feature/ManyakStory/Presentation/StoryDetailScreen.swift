@@ -31,24 +31,28 @@ public struct StoryDetailScreen: View {
     private let onDeleted: () -> Void
     private let onOpenChat: (String) -> Void
     private let onCreatePersona: () -> Void
+    private let onLoginRequired: (_ onSignedIn: @escaping @MainActor () -> Void) -> Void
 
     /// - Parameters:
     ///   - onEdit: 소유자의 수정하기입니다. 스토리 ID를 받습니다.
     ///   - onDeleted: 삭제 뒤 이 상세와 위 화면을 걷고 제작 탭 루트로 갑니다.
     ///   - onOpenChat: 만든 채팅의 ID를 받아 같은 스택에 채팅방을 쌓습니다.
     ///   - onCreatePersona: 같은 스택에 이 스토리에서 여는 페르소나 생성을 쌓습니다.
+    ///   - onLoginRequired: 로그인 화면을 띄웁니다. 로그인과 동의를 마쳤을 때만 받은 일을 실행합니다.
     public init(
         store: StoryDetailStore,
         onEdit: @escaping (String) -> Void,
         onDeleted: @escaping () -> Void,
         onOpenChat: @escaping (String) -> Void,
-        onCreatePersona: @escaping () -> Void
+        onCreatePersona: @escaping () -> Void,
+        onLoginRequired: @escaping (_ onSignedIn: @escaping @MainActor () -> Void) -> Void
     ) {
         _store = State(wrappedValue: store)
         self.onEdit = onEdit
         self.onDeleted = onDeleted
         self.onOpenChat = onOpenChat
         self.onCreatePersona = onCreatePersona
+        self.onLoginRequired = onLoginRequired
     }
 
     public var body: some View {
@@ -145,6 +149,9 @@ public struct StoryDetailScreen: View {
                 isDestructive: true,
                 onConfirm: { store.send(.confirmDelete) }
             )
+            // 로그인을 마치고 돌아와 시트를 여는 때가 셸이 가입 결과를 알리는 때와 겹칩니다. 채팅을 만들었으면 채팅방이 다
+            // 올라와 자기 안내를 미룰 때까지 놓지 않습니다.
+            .manyakHoldsShellNotices(state.isStartSheetPresented || isStartSheetOnScreen || state.isStartingChat)
             .storyReportSheet(state.report) { store.send(.report($0)) }
             .manyakOnExternalEntry {
                 // 시트가 내려가는 사이 외부 진입이 연 화면 위에 채팅방을 쌓지 않습니다.
@@ -180,6 +187,8 @@ public struct StoryDetailScreen: View {
                     case .openPersonaCreate: onCreatePersona()
                     case .personaLimitReached: toast?.show(StoryDetailText.personaLimitReached, length: .short)
                     case .chatStartFailed: toast?.show(StoryDetailText.startChatFailed, length: .short)
+                    case .loginRequired(let opensStartSheet):
+                        onLoginRequired { if opensStartSheet { store.send(.openStartSheet) } }
                     }
                 }
             }

@@ -92,3 +92,9 @@ func makeSuites() -> UserDefaultsSuites {
     else { preconditionFailure("UserDefaults suite를 열지 못했습니다.") }
     return suites
 }
+
+/// 온보딩을 보는 동안 바뀌는 회원 여부입니다.
+@MainActor
+final class MemberFlag {
+    var isMember = true
+}

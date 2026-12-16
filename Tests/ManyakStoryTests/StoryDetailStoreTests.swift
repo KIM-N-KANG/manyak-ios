@@ -33,7 +33,8 @@ struct StoryDetailStoreTests {
             personas: personas,
             chats: chats,
             analytics: analytics,
-            clock: clock
+            clock: clock,
+            isMember: { true }
         )
     }
 

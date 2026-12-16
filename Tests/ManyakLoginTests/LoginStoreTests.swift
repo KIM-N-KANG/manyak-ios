@@ -75,7 +75,7 @@ struct LoginStoreTests {
         #expect(analytics.events.filter { $0.name == "client_login_oauthError_shown" }.count == 1)
     }
 
-    @Test("회원이 공개되면 동의 확인이 끝나 루트가 바뀔 때까지 누른 버튼의 진행 표시와 잠금을 유지한다")
+    @Test("회원이 공개되면 동의 확인이 끝나 로그인 화면이 닫힐 때까지 누른 버튼의 진행 표시와 잠금을 유지한다")
     func memberKeepsProgress() async throws {
         let store = await appearedStore()
         store.send(.signIn(.kakao))
@@ -125,6 +125,26 @@ struct LoginStoreTests {
         #expect(signIn.providers.isEmpty)
         #expect(store.state.areProvidersLocked)
         #expect(analytics.events.map(\.name) == ["client_login_viewed"])
+    }
+
+    @Test("닫기는 로그인 도중과 회원이 된 뒤에만 잠그고 실패하거나 동의를 기다리면 푼다")
+    func closeLocksWhileSigningIn() async throws {
+        let store = await appearedStore()
+        #expect(!store.state.isCloseLocked)
+
+        store.send(.signIn(.kakao))
+        #expect(await waitUntil { signIn.waitingCount == 1 && store.state.isCloseLocked })
+        signIn.finish(.failure(.network))
+        #expect(await waitUntil { !store.state.isCloseLocked })
+
+        store.send(.signIn(.kakao))
+        #expect(await waitUntil { signIn.waitingCount == 1 && store.state.isCloseLocked })
+        let pending = PendingSignup(required: [RequiredConsent(item: .terms, version: "v1")])
+        signIn.finish(.success(.consentRequired(pending)))
+        #expect(await waitUntil { !store.state.isCloseLocked })
+
+        session.send(.member)
+        #expect(await waitUntil { store.state.isCloseLocked })
     }
 
     @Test("종료 안내는 모두 문구가 있다")

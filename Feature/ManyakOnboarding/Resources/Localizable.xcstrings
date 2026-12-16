@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "ko",
   "strings": {
+    "story_onboarding_browse": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "둘러보기"
+          }
+        }
+      }
+    },
     "story_onboarding_create": {
       "extractionState": "manual",
       "localizations": {

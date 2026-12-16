@@ -41,8 +41,6 @@ public struct ChatRoomScreen: View {
     @State private var barModel: ChatModel?
     /// 투어가 가리키는 입력 영역 버튼의 자리입니다.
     @State private var tourTargets = ChatTourTargets()
-    /// 투어 덮개의 표시입니다. Store의 투어를 따라가되 덮개가 시트처럼 올라오지 않게 모션 없이 바꿉니다.
-    @State private var isTourPresented = false
     /// 시스템이 닫았지만 Store에 아직 반영되지 않은 시트입니다.
     @State private var sheetDismissal = ChatSheetDismissal()
     private let onNavigate: (ChatRoomDestination) -> Void
@@ -253,21 +251,7 @@ public struct ChatRoomScreen: View {
                 }
             }
             .manyakImageViewer(url: state.imageViewerURL) { store.send(.closeImageViewer) }
-            // 덮개는 내비게이션 바와 상태 바까지 덮어야 해서 화면 안 덮개가 아니라 전체 화면 표시로 그립니다. 뒤 화면은 터치와
-            // VoiceOver에서 빠집니다.
-            .onChange(of: state.tour != nil, initial: true) { _, isOpen in
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { isTourPresented = isOpen }
-            }
-            .fullScreenCover(isPresented: Binding(get: { isTourPresented }, set: { _ in })) {
-                Group {
-                    if let tour = store.state.tour {
-                        ChatTourOverlay(tour: tour, targets: tourTargets) { store.send(.tour($0)) }
-                    }
-                }
-                .presentationBackground(.clear)
-            }
+            .chatTourCover(state, targets: tourTargets) { store.send(.tour($0)) }
             .onChange(of: state.detail != nil) { _, hasDetail in
                 #if DEBUG
                     // 화면 누르기 도구 없이 실제 전송을 확인하도록 `-debugChatSend "<입력>"`이 방을 연 뒤 한 번 보냅니다.
