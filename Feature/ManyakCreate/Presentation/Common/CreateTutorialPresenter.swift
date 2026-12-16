@@ -6,14 +6,16 @@ extension View {
     /// 간편 제작 화면의 첫 진입 안내입니다. 앱이 활성인 동안 화면 조건을 안내 절차에 넘기고, 열린 단계를 대화창으로 띄웁니다.
     ///
     /// - Parameters:
+    ///   - stage: 이 화면이 받는 단계입니다.
     ///   - screen: 지금 이 화면이 안내를 받을 수 있으면 그 단계, 아니면 `nil`입니다. 화면이 띄운 시트도 여기서 막습니다.
     ///   - genres: 스토리라인 단계 문구에 넣을 장르 이름입니다. 단계가 열릴 때 읽습니다.
     func createTutorial(
         _ tutorial: CreateTutorialController,
+        stage: CreateTutorialStage,
         screen: CreateTutorialStage?,
         genres: @escaping () -> [String] = { [] }
     ) -> some View {
-        modifier(CreateTutorialPresenter(tutorial: tutorial, screen: screen, genres: genres))
+        modifier(CreateTutorialPresenter(tutorial: tutorial, stage: stage, screen: screen, genres: genres))
     }
 }
 
@@ -21,6 +23,7 @@ private struct CreateTutorialPresenter: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
 
     let tutorial: CreateTutorialController
+    let stage: CreateTutorialStage
     let screen: CreateTutorialStage?
     let genres: () -> [String]
 
@@ -31,6 +34,7 @@ private struct CreateTutorialPresenter: ViewModifier {
             .task(id: available) { await tutorial.drive(screen: available) }
             .manyakTutorialDialog(
                 tutorial.stage.flatMap { CreateTutorialText.content(for: $0, genres: genres()) },
+                isExpected: tutorial.expectsDialog(at: stage),
                 onPrimary: { tutorial.primary() },
                 onSecondary: { tutorial.secondary() }
             )

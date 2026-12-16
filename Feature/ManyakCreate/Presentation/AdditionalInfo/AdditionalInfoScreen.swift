@@ -101,7 +101,7 @@ public struct AdditionalInfoScreen: View {
             onClose: { store.send(.shortage(.close)) }
         )
         .manyakOnExternalEntry { store.send(.dismissForExternalEntry) }
-        .createTutorial(store.tutorial, screen: state.tutorialScreen)
+        .createTutorial(store.tutorial, stage: .additionalInfo, screen: state.tutorialScreen)
         .onAppear { store.send(.appeared) }
         .task {
             for await effect in store.effects() {
