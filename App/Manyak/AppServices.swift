@@ -35,6 +35,8 @@ final class AppServices {
     let appleCredentials: AppleCredentialWatch
     let consents: MemberConsentRepository
     let consentStore: ConsentStore
+    /// 회원인지와 로그인 화면이 떠 있는지를 아는 한 곳입니다. 루트가 세션과 동의 상태를 넣고 화면은 읽기만 합니다.
+    let access: MemberAccess
     let creditPolicy: CreditPolicyRepository
     /// 체험 잔여를 보이는 화면은 이 인스턴스를 받아야 로그아웃 정리가 같은 값을 비웁니다.
     let trials: TrialsRepository
@@ -162,8 +164,7 @@ final class AppServices {
         let (authorizedClient, optionalAuthClient) = Self.makeTokenClients(client, tokens: tokens, gate: gate)
         (self.authorizedClient, self.optionalAuthClient) = (authorizedClient, optionalAuthClient)
         let inviteOnboarding = InviteOnboardingRepository(suites: suites)
-        let storyOnboarding = StoryOnboardingRepository(suites: suites)
-        (self.inviteOnboarding, self.storyOnboarding) = (inviteOnboarding, storyOnboarding)
+        (self.inviteOnboarding, storyOnboarding) = (inviteOnboarding, StoryOnboardingRepository(suites: suites))
         let appleSignIns = AppleSignInRecord(defaults: suites.member)
         // 신규 가입 안내를 가진 기능은 `signupOnboarding`에 기록 구현을 넣습니다.
         signIn = SocialSignIn(
@@ -172,7 +173,7 @@ final class AppServices {
             client: client,
             identity: providers,
             appleSignIns: appleSignIns,
-            signupOnboarding: [inviteOnboarding, storyOnboarding]
+            signupOnboarding: [inviteOnboarding]
         )
         appleCredentials = AppleCredentialWatch(gate: gate, record: appleSignIns, states: SystemAppleCredentialStates())
         consents = MemberConsentRepository(client: authorizedClient, gate: gate)
@@ -200,7 +201,7 @@ final class AppServices {
             providers: providers,
             suites: suites,
             stores: [
-                consents, trials, memberProfiles, personas, inviteOnboarding, storyOnboarding, pushCleanup,
+                consents, trials, memberProfiles, personas, inviteOnboarding, pushCleanup,
                 creationProgress, creationSessions,
             ],
             imageLoader: imageLoader,
@@ -214,11 +215,17 @@ final class AppServices {
         consentStore = ConsentStore(consents: consents, signIn: signIn, gate: gate, holdsSheet: true) {
             await termination.signOut()
         }
+        access = Self.makeAccess(consentStore)
         foregroundNotifications.onForegroundArrival = { [weak self] in self?.notificationUnread.refresh() }
     }
 
-    /// 회원 프로필과 제작 기록입니다. 제작 탭 진행 카드는 프로필의 회원 ID로 기록을 거릅니다.
-    /// 완성 실행자는 완성을 확정하면 체험 사용량을 다시 읽고 분석을 보냅니다.
+    private static func makeAccess(_ consentStore: ConsentStore) -> MemberAccess {
+        #if DEBUG
+            if UserDefaults.standard.bool(forKey: "debugShell") { return .debugMember }
+        #endif
+        return MemberAccess { consentStore.state.isSatisfied }
+    }
+
     /// 토큰 저장과 회원 공개가 같은 격리 안이라 세션이 게스트면 저장된 토큰이 없습니다.
     private static func makeTokenClients(
         _ client: HTTPClient,
@@ -232,6 +239,8 @@ final class AppServices {
         return (authorized, optional)
     }
 
+    /// 회원 프로필과 제작 기록입니다. 제작 탭 진행 카드는 프로필의 회원 ID로 기록을 거릅니다.
+    /// 완성 실행자는 완성을 확정하면 체험 사용량을 다시 읽고 분석을 보냅니다.
     private static func makeMember(
         _ client: AuthorizedHTTPClient,
         _ gate: SessionGate,

@@ -1,6 +1,6 @@
 import Foundation
 
-/// 가입 온보딩의 문구입니다.
+/// 온보딩의 문구입니다.
 enum StoryOnboardingText {
     static var title: String { String(localized: "story_onboarding_title", bundle: .module) }
     static var loading: String { String(localized: "story_onboarding_loading", bundle: .module) }

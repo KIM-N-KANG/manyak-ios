@@ -6,7 +6,8 @@ import SwiftUI
 
 /// 메인 셸의 선택 탭과 탭별 스택을 바꾸는 유일한 곳입니다.
 ///
-/// 메인 셸이 나타날 때마다 새로 만들어 루트가 바뀌면 이전 스택과 선택 탭을 버립니다.
+/// 메인 셸이 나타날 때마다 새로 만들어 루트가 바뀌면 이전 스택과 선택 탭을 버립니다. 게스트가 회원이 될 때는 셸이 그대로라
+/// 스택과 선택 탭이 남습니다. 회원 화면인지는 화면마다 판정하지 않고 새 화면을 쌓는 `push`와 `open`만 봅니다.
 @MainActor
 @Observable
 final class AppRouter {
@@ -25,8 +26,11 @@ final class AppRouter {
     /// 탭마다 한 번 만들어 둡니다. 본문을 다시 그릴 때마다 새 값을 환경에 넣어 하위 화면을 무효화하지 않게 합니다.
     @ObservationIgnored private var navigators: [MainTab: TabNavigator] = [:]
     @ObservationIgnored private var reporters: [MainTab: ManyakExitBlockReporter] = [:]
+    /// 화면을 쌓아도 되는지 묻는 곳입니다. 게스트가 회원 화면을 열려 하면 로그인 화면을 띄우고 거절합니다.
+    @ObservationIgnored private let allows: @MainActor ([Route]) -> Bool
 
-    init(selectedTab: MainTab = .home) {
+    init(selectedTab: MainTab = .home, allows: @escaping @MainActor ([Route]) -> Bool) {
+        self.allows = allows
         navigation = TabNavigation(selectedTab: selectedTab)
     }
 
@@ -87,6 +91,7 @@ final class AppRouter {
 
     /// 외부 진입의 목적지를 엽니다. 탭 목적지는 그 탭을 고르고, 화면 목적지는 지금 선택한 탭 위에 쌓습니다.
     func open(_ destination: EntryDestination) {
+        if case .stack(let routes) = destination, !allows(routes) { return }
         navigation.open(destination)
     }
 
@@ -97,6 +102,12 @@ final class AppRouter {
 
     /// `tab`의 스택 위에 쌓습니다. 맨 위가 이미 같은 목적지이면 쌓지 않습니다.
     func push(_ routes: [Route], in tab: MainTab) {
+        guard allows(routes) else { return }
+        navigation.push(routes, in: tab)
+    }
+
+    /// 셸이 처음 나타날 때 쌓아 둘 화면입니다. 셸을 그리는 쪽이 이미 판정했으므로 다시 묻지 않습니다.
+    func restore(_ routes: [Route], in tab: MainTab) {
         navigation.push(routes, in: tab)
     }
 

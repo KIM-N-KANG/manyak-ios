@@ -323,7 +323,7 @@
         }
     }
 
-    /// 가입 온보딩을 서버 없이 띄웁니다. 오리지널 스토리 다섯 편을 돌려 보고 채팅 시작은 끝나지 않습니다.
+    /// 온보딩을 서버 없이 띄웁니다. 오리지널 스토리 다섯 편을 돌려 보고 채팅 시작은 끝나지 않습니다.
     private struct OnboardingPreview: View {
         var body: some View {
             NavigationStack {

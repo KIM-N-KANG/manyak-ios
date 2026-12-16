@@ -5,7 +5,8 @@ import ManyakDesignSystem
 import ManyakNavigation
 import SwiftUI
 
-/// 로그인 그래프의 루트 화면입니다. 로그인 뒤의 이동은 루트가 세션과 동의 상태로 정합니다.
+/// 로그인 덮개의 첫 화면입니다. 로그인 뒤 덮개를 닫고 이어 갈 일은 루트가 세션과 동의 상태로 정합니다.
+/// `NavigationStack` 안에 두면 왼쪽 위에 닫기 버튼이 생깁니다.
 ///
 /// 배경 그림을 전제로 한 화면이라 시스템 모양과 관계없이 다크로 그립니다.
 public struct LoginScreen: View {
@@ -13,6 +14,7 @@ public struct LoginScreen: View {
     @State private var store: LoginStore
     private let signupReward: Int?
     private let isUnderSheet: Bool
+    private let onClose: () -> Void
     private let onOpenLegalDocument: (LegalDocument) -> Void
 
     /// `signupReward`는 서버 이프 정책의 가입 보상이며 아직 받지 못했으면 `nil`입니다.
@@ -23,12 +25,14 @@ public struct LoginScreen: View {
         analytics: any AnalyticsTracking,
         signupReward: Int?,
         isUnderSheet: Bool,
+        onClose: @escaping () -> Void,
         onOpenLegalDocument: @escaping (LegalDocument) -> Void
     ) {
         self.init(
             store: LoginStore(signIn: signIn, gate: gate, analytics: analytics),
             signupReward: signupReward,
             isUnderSheet: isUnderSheet,
+            onClose: onClose,
             onOpenLegalDocument: onOpenLegalDocument
         )
     }
@@ -39,11 +43,13 @@ public struct LoginScreen: View {
         store: LoginStore,
         signupReward: Int?,
         isUnderSheet: Bool,
+        onClose: @escaping () -> Void,
         onOpenLegalDocument: @escaping (LegalDocument) -> Void
     ) {
         _store = State(wrappedValue: store)
         self.signupReward = signupReward
         self.isUnderSheet = isUnderSheet
+        self.onClose = onClose
         self.onOpenLegalDocument = onOpenLegalDocument
     }
 
@@ -76,6 +82,22 @@ public struct LoginScreen: View {
                 )
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        // 화면 안 색 환경은 시스템 막대에 닿지 않아 막대는 따로 다크로 맞춥니다.
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbar {
+            // 동의 시트가 떠 있는 동안에는 시트의 X만 남깁니다.
+            if !isUnderSheet {
+                ToolbarItem(placement: .topBarLeading) {
+                    ManyakToolbarBackButton(
+                        .close,
+                        accessibilityName: String(localized: "login_close", bundle: .module),
+                        action: onClose
+                    )
+                    .disabled(store.state.isCloseLocked)
+                }
+            }
         }
     }
 }
@@ -142,7 +164,7 @@ private struct LoginHeadline: View {
                 .resizable()
                 .scaledToFit()
                 .frame(height: theme.sizes.logo)
-                .padding(.top, theme.spacing.screenTop)
+                .padding(.top, theme.spacing.compact)
             Text("login_headline", bundle: .module)
                 .manyakTextStyle(theme.typography.headlineSmall)
                 .foregroundStyle(theme.colors.text)

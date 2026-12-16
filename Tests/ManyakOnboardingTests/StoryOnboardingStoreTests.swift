@@ -6,7 +6,7 @@ import Testing
 @testable import ManyakOnboarding
 
 @MainActor
-@Suite("가입 온보딩 Store")
+@Suite("온보딩 Store")
 struct StoryOnboardingStoreTests {
     private let stories = FakePopularOriginals()
     private let chats = FakeChats()

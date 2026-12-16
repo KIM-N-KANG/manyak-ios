@@ -11,6 +11,10 @@ public enum StoryOnboardingCompletion: Equatable, Sendable {
     /// 채팅 생성에 성공했습니다. 온보딩 위 상세에서 시작했으면 `fromDetail`입니다.
     case chat(storyId: String, chatId: String, fromDetail: Bool)
     case create
+    /// 로그인하지 않고 둘러봅니다.
+    case browse
+    /// 온보딩에서 로그인만 했습니다.
+    case login
 
     public var analyticsEvent: AnalyticsEvent {
         switch self {
@@ -26,6 +30,10 @@ public enum StoryOnboardingCompletion: Equatable, Sendable {
             )
         case .create:
             AnalyticsEvent("client_storyOnboarding_completed", ["action": .string("create")])
+        case .browse:
+            AnalyticsEvent("client_storyOnboarding_completed", ["action": .string("browse")])
+        case .login:
+            AnalyticsEvent("client_storyOnboarding_completed", ["action": .string("login")])
         }
     }
 }

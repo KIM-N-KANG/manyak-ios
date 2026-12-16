@@ -2,7 +2,7 @@ import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
 
-/// 가입 온보딩 화면입니다. 헤더와 탭 바 없이 오리지널 스토리를 돌려보며 하나를 골라 채팅을 시작하거나 직접 만듭니다.
+/// 온보딩 화면입니다. 헤더와 탭 바 없이 오리지널 스토리를 돌려보며 하나를 골라 채팅을 시작하거나 직접 만듭니다.
 ///
 /// 뒤로 조작과 건너뛰기가 없습니다. 상세는 앱이 온보딩 스택에 쌓고 채팅 생성과 직접 만들기는 앱이 온보딩을 마칩니다.
 public struct StoryOnboardingScreen: View {

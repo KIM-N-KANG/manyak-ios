@@ -21,7 +21,7 @@ struct RouteScreen: View {
     let route: Route
     let services: AppServices
     let navigator: TabNavigator
-    /// 가입 온보딩 스택의 상세는 채팅방을 쌓지 않고 온보딩을 마칩니다. 메인 셸에서는 `nil`입니다.
+    /// 온보딩 스택의 상세는 채팅방을 쌓지 않고 온보딩을 마칩니다. 메인 셸에서는 `nil`입니다.
     var onStoryChatStarted: ((_ storyId: String, _ chatId: String) -> Void)?
 
     var body: some View {

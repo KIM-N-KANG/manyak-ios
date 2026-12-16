@@ -1,58 +1,27 @@
 import Foundation
 import ManyakCommon
-import Observation
 
-/// 신규 가입 온보딩의 대기 표시입니다. 신규 가입 토큰을 저장한 인증 작업이 `markPending()`을 부릅니다.
+/// 기기에서 온보딩을 봤는지입니다. 온보딩은 로그인과 관계없이 기기마다 한 번만 보입니다.
 ///
-/// 표시는 회원 suite에 두어 완료 전에 앱이 꺼져도 다음 실행에서 온보딩으로 돌아옵니다. 이번 실행의 완료는 메모리에도
-/// 두어, 완료 기록이 디스크에 반영되기 전에 화면이 다시 그려져도 채팅방에 있던 회원을 온보딩으로 되돌리지 않습니다.
+/// 기기 suite에 두어 로그아웃과 탈퇴에도 남깁니다. 첫 잠금 해제 전에는 값이 비어 보이므로 세션 판정이 끝난 뒤에 읽습니다.
 @MainActor
-@Observable
-public final class StoryOnboardingRepository: SignupOnboardingWriter, UserScopedStore {
-    /// 온보딩을 보일지입니다. 읽기 전에는 `nil`이고 회원 루트는 그동안 메인 셸을 그리지 않습니다.
-    public private(set) var isPending: Bool?
+public final class StoryOnboardingRepository {
+    /// 출시 뒤 바꾸면 이미 온보딩을 본 기기가 온보딩을 다시 봅니다.
+    nonisolated static let seenKey = "story_onboarding_seen"
 
-    /// 출시 뒤 바꾸면 이미 가입하고 온보딩을 마치지 못한 회원이 온보딩으로 돌아오지 못합니다.
-    nonisolated static let pendingKey = "story_onboarding_pending"
-
-    @ObservationIgnored private let suites: UserDefaultsSuites
-    @ObservationIgnored private var finishedThisRun = false
+    private let defaults: UserDefaults
 
     public init(suites: UserDefaultsSuites) {
-        self.suites = suites
+        defaults = suites.device
     }
 
-    public nonisolated var storeName: String {
-        "story-onboarding"
+    /// 온보딩을 아직 보지 않은 기기입니다.
+    public var isPending: Bool {
+        !defaults.bool(forKey: Self.seenKey)
     }
 
-    /// 같은 실행에서 앞 회원이 온보딩을 마쳤어도 새 가입 회원은 온보딩을 봅니다.
-    public func markPending() async {
-        finishedThisRun = false
-        suites.member.set(true, forKey: Self.pendingKey)
-        isPending = true
-    }
-
-    /// 회원 suite의 표시를 읽습니다. 시작 판정이 이전 회원의 값을 지운 뒤에 읽어야 하므로 생성할 때 읽지 않고
-    /// 회원 루트가 처음 보일 때 부릅니다.
-    public func reload() {
-        isPending = suites.member.bool(forKey: Self.pendingKey) && !finishedThisRun
-    }
-
-    /// 온보딩을 마쳤습니다. 메모리 완료를 먼저 남긴 뒤 표시를 지웁니다. 온보딩 중이 아니면 아무것도 하지 않고 `false`입니다.
-    @discardableResult
-    public func complete() -> Bool {
-        guard isPending == true else { return false }
-        finishedThisRun = true
-        isPending = false
-        suites.member.removeObject(forKey: Self.pendingKey)
-        return true
-    }
-
-    /// 디스크의 표시는 회원 suite 정리가 지웁니다. 다음 회원 루트가 표시를 다시 읽도록 메모리를 비웁니다.
-    public func clearUserData() async -> Bool {
-        finishedThisRun = false
-        isPending = nil
-        return true
+    /// 온보딩을 본 것으로 적습니다. 여러 번 불러도 같습니다.
+    public func complete() {
+        defaults.set(true, forKey: Self.seenKey)
     }
 }

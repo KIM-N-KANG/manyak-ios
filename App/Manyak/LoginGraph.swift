@@ -3,11 +3,12 @@ import ManyakLogin
 import ManyakNavigation
 import SwiftUI
 
-/// 비로그인 루트입니다. 로그인 화면 위에 법적 문서를 쌓고 시스템 뒤로 버튼으로 돌아옵니다.
+/// 로그인 덮개입니다. 보던 화면 위에 전체 화면으로 뜨고, 로그인 화면 위에 법적 문서를 쌓았다가 시스템 뒤로 버튼으로 돌아옵니다.
 struct LoginGraph: View {
     let services: AppServices
     /// 동의 시트가 화면에 있는지입니다. 로그인 화면이 시트 뒤를 가립니다.
     let isUnderSheet: Bool
+    let onClose: () -> Void
     @State private var path: [Route] = []
 
     var body: some View {
@@ -18,9 +19,9 @@ struct LoginGraph: View {
                 analytics: services.analytics,
                 signupReward: services.creditPolicy.policy?.signupReward,
                 isUnderSheet: isUnderSheet,
+                onClose: onClose,
                 onOpenLegalDocument: { path.append(.legal($0)) }
             )
-            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
                 if case .legal(let document) = route {
                     LegalDocumentScreen(document: document, links: services.links, analytics: services.analytics)

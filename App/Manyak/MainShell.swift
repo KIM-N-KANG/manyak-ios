@@ -4,7 +4,9 @@ import ManyakNavigation
 import ManyakNotification
 import SwiftUI
 
-/// 동의를 마친 회원의 루트입니다. 홈, 채팅, 제작, 탐색, 마이 다섯 탭마다 화면 스택을 따로 둡니다.
+/// 게스트와 회원이 함께 쓰는 메인 화면입니다. 홈, 채팅, 제작, 탐색, 마이 다섯 탭마다 화면 스택을 따로 둡니다.
+///
+/// 게스트가 회원이 되어도 같은 셸이라 탭과 스택이 그대로 남고, 그때부터 회원 정보를 읽고 회원 안내를 띄웁니다.
 struct MainShell: View {
     @Environment(\.manyakToast) private var toast
     @Environment(\.scenePhase) private var scenePhase
@@ -30,16 +32,17 @@ struct MainShell: View {
     ) {
         self.services = services
         _lastSelectedTab = lastSelectedTab
-        let router = AppRouter(selectedTab: selectedTab)
-        router.push(initialStack, in: selectedTab)
+        let router = AppRouter(selectedTab: selectedTab, allows: services.access.allows)
+        router.restore(initialStack, in: selectedTab)
         _router = State(initialValue: router)
     }
 
     var body: some View {
         // 시트 조건을 본문에서 읽어야 권한 응답이나 대기 표시가 바뀔 때 본문이 다시 그려져 시트가 뜹니다.
         let presentsInviteOnboarding = presentsInviteOnboarding
+        let access = services.access
         let consent = services.marketingConsent
-        let asksMarketingConsent = consent.reask == .asking
+        let asksMarketingConsent = access.isMemberSettled && consent.reask == .asking
         TabView(selection: router.selection) {
             ForEach(MainTab.allCases, id: \.self) { tab in
                 Tab(value: tab) {
@@ -63,7 +66,7 @@ struct MainShell: View {
                     onDecline: { consent.decline() }
                 )
         }
-        .consentNoticeAlert(consent.notice) {
+        .consentNoticeAlert(access.isMemberSettled ? consent.notice : nil) {
             Task {
                 if await consent.dismissNotice() {
                     toast?.show(MarketingConsentFlow.deviceOffHint, length: .long)
@@ -96,14 +99,14 @@ struct MainShell: View {
                 analytics: services.analytics
             )
         }
-        // 실행에서 회원 화면이 처음 나타날 때만 묻습니다. 답할 때까지 초대 안내를 띄우지 않습니다.
-        .task { await services.notificationPermission.run() }
+        // 실행에서 처음 회원이 됐을 때만 묻습니다. 로그인 덮개 위에는 묻지 않고, 답할 때까지 초대 안내를 띄우지 않습니다.
+        .task(id: access.isMemberSettled) {
+            if access.isMemberSettled { await services.notificationPermission.run() }
+        }
         #if DEBUG
             .task { await DebugShellSteps.run(router) }
         #endif
-        // 셸은 회원 세션과 필수 동의가 준비된 뒤에만 나타납니다.
-        .task { services.pushRegistrar.open() }
-        // 동의가 철회돼 루트가 바뀌어도 세션은 회원으로 남으므로 셸이 사라질 때 닫습니다. 서버는 동의 전 등록을 거절합니다.
+        // 회원이 끝나거나 동의가 철회되면 루트가 바뀌어 셸이 사라지므로 그때 닫습니다. 서버는 동의 전 등록을 거절합니다.
         .onDisappear {
             services.pushRegistrar.close()
             services.noticeUnread.reset()
@@ -111,33 +114,35 @@ struct MainShell: View {
             // 동의 철회로 셸이 사라지면 세션은 회원이어도 재질문을 처음부터 다시 판정합니다.
             services.marketingConsent.reset()
         }
-        // 새 공지 배지는 셸이 처음 나타날 때, 하위 화면에서 탭 루트로 돌아올 때와 포그라운드 복귀 때 다시 읽습니다.
+        // 배지는 셸이 처음 나타날 때와 회원이 됐을 때, 하위 화면에서 탭 루트로 돌아올 때와 포그라운드 복귀 때 다시 읽습니다.
         // 탭 루트 사이 전환은 계기가 아닙니다.
-        .task { refreshBadges() }
+        .task(id: access.isMember) { refreshBadges() }
         .onChange(of: router.stack(for: router.selectedTab).isEmpty) { wasRoot, isRoot in
             if isRoot, !wasRoot { refreshBadges() }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { refreshBadges() }
         }
-        .task {
-            // 셸은 회원 확인과 필수 동의 뒤에만 나타나므로 이전 회원의 표시가 이미 지워진 뒤입니다.
+        // 회원 세션과 필수 동의가 준비된 뒤의 일입니다. 회원으로 시작했으면 셸이 나타날 때, 게스트였으면 로그인했을 때입니다.
+        .task(id: access.isMember) {
+            guard access.isMember else { return }
+            services.pushRegistrar.open()
+            // 이전 회원의 표시는 세션 종료 정리가 이미 지웠습니다.
             services.inviteOnboarding.reload()
-            // 체험 잔여는 회원 세션과 필수 동의가 준비될 때 읽습니다. 셸은 그 뒤에만 나타납니다.
             async let trials: Void? = try? services.trials.refresh()
-            // 외부 진입의 소비 조건인 프로필 도착과 푸시 수신자 비교에 쓸 회원 정보를 셸이 나타날 때 읽습니다.
+            // 외부 진입의 소비 조건인 프로필 도착과 푸시 수신자 비교에 쓸 회원 정보입니다.
             _ = try? await services.memberProfiles.refresh()
             _ = await trials
         }
         // 프로필을 읽지 못해 진입이 남아 있으면 앱이 다시 앞으로 올 때 다시 읽어 소비 계기를 만듭니다.
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active, services.entries.pending != nil, services.memberProfiles.profile == nil else {
-                return
-            }
+            guard phase == .active, access.isMember, services.entries.pending != nil,
+                services.memberProfiles.profile == nil
+            else { return }
             Task { _ = try? await services.memberProfiles.refresh() }
         }
         .onChange(
-            of: EntryReadiness(entry: services.entries.pending, memberId: services.memberProfiles.profile?.id),
+            of: EntryReadiness(state: services),
             initial: true
         ) {
             consumeExternalEntry()
@@ -158,34 +163,36 @@ struct MainShell: View {
         .onDisappear { toast?.bottomObstruction = 0 }
     }
 
-    /// 보류한 외부 진입을 엽니다. 메인 셸이 보이고 회원 프로필이 도착한 뒤에만 소비하고 칸을 비웁니다.
+    /// 보류한 외부 진입을 엽니다. 회원은 프로필이 도착한 뒤, 게스트는 바로 소비하고 칸을 비웁니다.
+    /// 로그인 화면이 떠 있는 동안에는 덮개 아래에서 열지 않고 닫힐 때까지 둡니다.
     ///
     /// 화면 목적지는 지금 선택한 탭(복원한 탭 포함) 위에 쌓고 탭 목적지는 그 탭을 고릅니다. 열기 전에 열린 시트와 덮개를
-    /// 닫도록 알립니다. 가입 온보딩 동안은 셸이 없어 보류가 유지되고, 마친 뒤 완료 계기의 탭과 스택 위에서 소비합니다.
+    /// 닫도록 알립니다. 온보딩 동안은 셸이 없어 보류가 유지되고, 마친 뒤 완료 계기의 탭과 스택 위에서 소비합니다.
     private func consumeExternalEntry() {
-        guard services.entries.pending != nil, let memberId = services.memberProfiles.profile?.id,
-            let entry = services.entries.take()
-        else { return }
+        guard EntryReadiness(state: services).canConsume, let entry = services.entries.take() else { return }
+        let memberId = services.access.isMember ? services.memberProfiles.profile?.id : nil
         entryArrivals += 1
         router.open(entry.destination(currentMemberId: memberId))
     }
 
-    /// 새 공지 배지와 헤더 종의 안 읽은 알림 수를 다시 읽습니다.
+    /// 새 공지 배지와 헤더 종의 안 읽은 알림 수를 다시 읽습니다. 공지는 공개 조회라 게스트도 읽습니다.
     private func refreshBadges() {
         services.noticeUnread.refresh()
-        services.notificationUnread.refresh()
+        if services.access.isMember { services.notificationUnread.refresh() }
     }
 
     /// 가입 뒤 초대 코드 안내는 홈 탭 루트에서만 띄웁니다. 다른 탭이나 하위 화면에서는 홈 루트로 돌아올 때까지 미룹니다.
     /// 알림 권한 단계가 끝난 뒤에만 띄웁니다. 홈 루트가 자기 시트를 갖게 되면 그 동안에도 띄우지 않도록 조건을 더합니다.
     private var presentsInviteOnboarding: Bool {
-        services.notificationPermission.isSettled && services.consentStore.state.marketingAnswer == nil
+        services.access.isMemberSettled && services.notificationPermission.isSettled
+            && services.consentStore.state.marketingAnswer == nil
             && !services.marketingConsent.isBusy && services.inviteOnboarding.isPending
             && router.selectedTab == .home && router.stack(for: .home).isEmpty
     }
 
     private var isReadyForReask: Bool {
-        services.notificationPermission.isSettled && services.consentStore.state.marketingAnswer == nil
+        services.access.isMemberSettled && services.notificationPermission.isSettled
+            && services.consentStore.state.marketingAnswer == nil
             && !services.marketingConsent.isBusy && !services.inviteOnboarding.isPending
     }
 
@@ -271,20 +278,29 @@ extension MainTab {
     }
 }
 
-/// 외부 진입을 소비할 수 있는지 다시 볼 때입니다. 새 진입이 오거나 회원 프로필이 도착하면 바뀝니다.
+/// 외부 진입을 소비할 수 있는지 다시 볼 때입니다. 새 진입이 오거나 로그인 화면이 닫히거나 회원 프로필이 도착하면 바뀝니다.
 private struct EntryReadiness: Equatable {
     let entry: ExternalEntry?
-    let memberId: String?
+    let canConsume: Bool
+
+    @MainActor
+    init(state services: AppServices) {
+        entry = services.entries.pending
+        let access = services.access
+        canConsume =
+            entry != nil && !access.isLoginShown && (!access.isMember || services.memberProfiles.profile != nil)
+    }
 }
 
 /// 필수 동의 시트의 광고성 알림 답을 넘길 때입니다. 권한 단계가 끝나거나 답이 생기면 바뀝니다.
+/// 권한 단계는 로그아웃 뒤에도 끝난 채로 남으므로 로그인 화면이 다 내려간 회원인지도 봅니다.
 private struct ConsentAnswerHandoff: Equatable {
     let isPermissionSettled: Bool
     let answer: Bool?
 
     @MainActor
     init(state services: AppServices) {
-        isPermissionSettled = services.notificationPermission.isSettled
+        isPermissionSettled = services.access.isMemberSettled && services.notificationPermission.isSettled
         answer = services.consentStore.state.marketingAnswer
     }
 }

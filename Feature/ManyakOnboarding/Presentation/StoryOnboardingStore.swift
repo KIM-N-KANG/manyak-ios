@@ -61,7 +61,7 @@ enum StoryOnboardingPhase: Equatable {
     case ready
 }
 
-/// 가입 온보딩의 Store입니다. 인기 오리지널 첫 페이지와 가운데 카드, 채팅 생성 잠금을 둡니다.
+/// 온보딩의 Store입니다. 인기 오리지널 첫 페이지와 가운데 카드, 채팅 생성 잠금을 둡니다.
 ///
 /// 이번 진입에서 가운데에 1초 넘게 둔 스토리를 모아 노출과 `browsed_count`로 씁니다.
 @MainActor
