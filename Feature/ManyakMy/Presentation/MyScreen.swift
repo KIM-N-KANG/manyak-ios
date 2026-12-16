@@ -4,7 +4,7 @@ import ManyakNavigation
 import SwiftUI
 
 /// 마이 탭 루트입니다. 프로필, 이프, 페르소나, 이벤트, 알림, 기타, 계정 순서이고 맨 아래에 사업자 정보를 둡니다.
-/// 게스트에게는 프로필 자리에 로그인 버튼을, 이프 자리에 충전 행을 두고 계정 묶음을 숨깁니다.
+/// 게스트에게는 프로필 자리에 로그인 버튼을 두고, 로그인해야 쓸 수 있는 이프, 페르소나, 이벤트, 알림 설정과 계정을 숨깁니다.
 ///
 /// 하위 화면은 `onNavigate`로 경로만 넘기고 앱 타깃 라우터가 마이 탭 스택에 쌓습니다. 머리글은 셸이 그립니다.
 public struct MyScreen: View {
@@ -22,7 +22,7 @@ public struct MyScreen: View {
     ///
     /// - Parameters:
     ///   - hasNewNotice: 공지사항 메뉴의 "새 공지" 배지입니다. 공지 읽음 상태를 가진 앱 타깃이 내립니다.
-    ///   - onLogin: 로그인 화면을 띄웁니다. 게스트가 회원 메뉴를 눌러 `onNavigate`로 온 경로는 라우터가 판정합니다.
+    ///   - onLogin: 게스트 머리글의 로그인 버튼입니다. 로그인 화면을 띄웁니다.
     public init(
         store: MyStore,
         hasNewNotice: Bool,
@@ -145,26 +145,28 @@ struct MyContent: View {
                 }
                 // 프로필 머리와 이프 묶음은 한 덩어리로 보이게 사이를 좁힙니다.
                 .listSectionSpacing(.compact)
-                // 옵션 시트의 잔액 상자와 같은 제목 없는 묶음입니다. 안쪽 여백은 잔액 상자가 둡니다.
-                ManyakGroupedSection(nil) {
-                    if state.isMember {
+                if state.isMember {
+                    // 옵션 시트의 잔액 상자와 같은 제목 없는 묶음입니다. 안쪽 여백은 잔액 상자가 둡니다.
+                    ManyakGroupedSection(nil) {
                         MyCreditCard(balance: state.profile?.creditBalance, onCharge: onCharge)
                             .listRowInsets(EdgeInsets())
-                    } else {
-                        MyMenuRow(MyText.creditChargeMenu, icon: .ifCreditMark, action: onCharge)
                     }
-                }
-                ManyakGroupedSection(MyText.sectionPersona) {
-                    MyMenuRow(MyText.personaManage, icon: .personalCard) { onNavigate(.personaList) }
-                }
-                ManyakGroupedSection(MyText.sectionEvent) {
-                    MyInviteMenuRow(inviteReward: state.inputs.inviteReward, layout: .listRow) { onNavigate(.invite) }
+                    ManyakGroupedSection(MyText.sectionPersona) {
+                        MyMenuRow(MyText.personaManage, icon: .personalCard) { onNavigate(.personaList) }
+                    }
+                    ManyakGroupedSection(MyText.sectionEvent) {
+                        MyInviteMenuRow(inviteReward: state.inputs.inviteReward, layout: .listRow) {
+                            onNavigate(.invite)
+                        }
+                    }
                 }
                 ManyakGroupedSection(MyText.sectionDisplay) {
                     themeRow
                 }
                 ManyakGroupedSection(MyText.sectionNotification) {
-                    MyMenuRow(MyText.notificationSettings, icon: .bell) { onNavigate(.notificationSettings) }
+                    if state.isMember {
+                        MyMenuRow(MyText.notificationSettings, icon: .bell) { onNavigate(.notificationSettings) }
+                    }
                     MyMenuRow(
                         MyText.notices,
                         icon: .megaphone,

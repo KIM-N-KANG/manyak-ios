@@ -551,17 +551,6 @@
         }
       }
     },
-    "my_credit_charge_menu": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이프 충전"
-          }
-        }
-      }
-    },
     "my_feedback": {
       "extractionState": "manual",
       "localizations": {
@@ -569,6 +558,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "피드백"
+          }
+        }
+      }
+    },
+    "my_guest": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게스트"
           }
         }
       }

@@ -15,7 +15,7 @@ public enum MyIntent: Sendable {
     case retryProfile
     /// 게스트 머리글의 로그인입니다. 로그인 화면은 앱이 띄웁니다.
     case loginTapped
-    /// 이프 카드나 게스트의 이프 충전 행입니다. 이동은 화면이 콜백으로 합니다.
+    /// 이프 카드의 충전입니다. 이동은 화면이 콜백으로 합니다.
     case chargeTapped
     case logout
     /// 화면 섹션의 테마 변경 메뉴에서 고른 값입니다.
