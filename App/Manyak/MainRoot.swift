@@ -58,7 +58,7 @@ struct MainRoot: View {
         services.analytics.track(completion.analyticsEvent)
     }
 
-    /// 채팅은 홈 탭에 채팅방(상세에서 시작했으면 상세와 채팅방), 직접 만들기는 제작 탭에 새 간편 제작, 둘러보기와 로그인은 홈입니다.
+    /// 채팅은 홈 탭에 채팅방(상세에서 시작했으면 상세와 채팅방), 직접 만들기는 제작 탭에 새 간편 제작, 둘러보기는 홈입니다.
     static func shellStart(_ completion: StoryOnboardingCompletion) -> (tab: MainTab, stack: [Route]) {
         switch completion {
         case .chat(let storyId, let chatId, let fromDetail):
@@ -66,7 +66,7 @@ struct MainRoot: View {
             return (.home, fromDetail ? [.storyDetail(storyId: storyId), chat] : [chat])
         case .create:
             return (.studio, [.createKeyword(draftId: UUID().uuidString.lowercased(), resume: nil)])
-        case .browse, .login:
+        case .browse:
             return (.home, [])
         }
     }
@@ -113,7 +113,7 @@ private struct StoryOnboardingRoot: View {
                 onOpenStory: { navigator.push(.storyDetail(storyId: $0)) },
                 onChatStarted: { onComplete(.chat(storyId: $0, chatId: $1, fromDetail: false)) },
                 onCreate: { onComplete(.create) },
-                onOpenHome: onComplete,
+                onBrowse: { onComplete(.browse) },
                 onLoginRequired: { services.access.requestLogin(then: $0) }
             )
             .navigationDestination(for: Route.self) { route in

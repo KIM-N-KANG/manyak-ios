@@ -67,17 +67,6 @@
         }
       }
     },
-    "story_onboarding_login": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "로그인하기"
-          }
-        }
-      }
-    },
     "story_onboarding_select_story": {
       "extractionState": "manual",
       "localizations": {

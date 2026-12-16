@@ -172,7 +172,6 @@ struct StoryOnboardingStoreTests {
         )
         #expect(StoryOnboardingCompletion.create.analyticsEvent.properties == ["action": .string("create")])
         #expect(StoryOnboardingCompletion.browse.analyticsEvent.properties == ["action": .string("browse")])
-        #expect(StoryOnboardingCompletion.login.analyticsEvent.properties == ["action": .string("login")])
     }
 
     @Test("게스트가 채팅을 시작하면 로그인을 요청하고, 로그인 뒤 고른 스토리로 만들며 누르기는 한 번만 센다")
@@ -199,22 +198,18 @@ struct StoryOnboardingStoreTests {
         #expect(await waitUntil { chats.calls.waitingCount == 1 })
     }
 
-    @Test("게스트의 직접 만들기와 로그인은 로그인 뒤에 이어 가고 둘러보기는 로그인 없이 홈으로 간다")
+    @Test("게스트의 직접 만들기는 로그인 뒤에 이어 가고 둘러보기는 로그인 없이 홈으로 간다")
     func guestActions() async {
         member.isMember = false
         let (store, effects) = await loadedStore()
         store.send(.create)
         #expect(await waitUntil { effects.received == [.loginRequired(.create)] })
-        store.send(.login)
-        #expect(await waitUntil { effects.received.last == .loginRequired(.login) })
         store.send(.browse)
-        #expect(await waitUntil { effects.received.last == .openHome(.browse) })
+        #expect(await waitUntil { effects.received.last == .openHome })
 
         member.isMember = true
         store.send(.signedIn(.create))
         #expect(await waitUntil { effects.received.last == .openCreate })
-        store.send(.signedIn(.login))
-        #expect(await waitUntil { effects.received.last == .openHome(.login) })
         #expect(analytics.names.count(where: { $0 == "client_storyOnboarding_createButton_clicked" }) == 1)
     }
 }

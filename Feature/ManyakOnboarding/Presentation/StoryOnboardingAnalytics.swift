@@ -13,8 +13,6 @@ public enum StoryOnboardingCompletion: Equatable, Sendable {
     case create
     /// 로그인하지 않고 둘러봅니다.
     case browse
-    /// 온보딩에서 로그인만 했습니다.
-    case login
 
     public var analyticsEvent: AnalyticsEvent {
         switch self {
@@ -32,8 +30,6 @@ public enum StoryOnboardingCompletion: Equatable, Sendable {
             AnalyticsEvent("client_storyOnboarding_completed", ["action": .string("create")])
         case .browse:
             AnalyticsEvent("client_storyOnboarding_completed", ["action": .string("browse")])
-        case .login:
-            AnalyticsEvent("client_storyOnboarding_completed", ["action": .string("login")])
         }
     }
 }

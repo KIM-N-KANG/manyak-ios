@@ -18,7 +18,7 @@
                     onOpenStory: { _ in },
                     onChatStarted: { _, _ in },
                     onCreate: {},
-                    onOpenHome: { _ in },
+                    onBrowse: {},
                     onLoginRequired: { $0() }
                 )
             }

@@ -17,7 +17,7 @@ public struct StoryOnboardingScreen: View {
     private let onOpenStory: (String) -> Void
     private let onChatStarted: (_ storyId: String, _ chatId: String) -> Void
     private let onCreate: () -> Void
-    private let onOpenHome: (StoryOnboardingCompletion) -> Void
+    private let onBrowse: () -> Void
     private let onLoginRequired: (_ onSignedIn: @escaping @MainActor () -> Void) -> Void
 
     /// - Parameter onLoginRequired: 로그인 화면을 띄웁니다. 로그인과 동의를 마쳤을 때만 받은 일을 실행합니다.
@@ -26,14 +26,14 @@ public struct StoryOnboardingScreen: View {
         onOpenStory: @escaping (String) -> Void,
         onChatStarted: @escaping (_ storyId: String, _ chatId: String) -> Void,
         onCreate: @escaping () -> Void,
-        onOpenHome: @escaping (StoryOnboardingCompletion) -> Void,
+        onBrowse: @escaping () -> Void,
         onLoginRequired: @escaping (_ onSignedIn: @escaping @MainActor () -> Void) -> Void
     ) {
         _store = State(wrappedValue: store)
         self.onOpenStory = onOpenStory
         self.onChatStarted = onChatStarted
         self.onCreate = onCreate
-        self.onOpenHome = onOpenHome
+        self.onBrowse = onBrowse
         self.onLoginRequired = onLoginRequired
     }
 
@@ -64,13 +64,8 @@ public struct StoryOnboardingScreen: View {
         .onGeometryChange(for: CGSize.self, of: \.size) { new in
             size = CGSize(width: new.width.isFinite ? new.width : 0, height: new.height.isFinite ? new.height : 0)
         }
-        .toolbarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                ManyakToolbarTextButton(StoryOnboardingText.browse) { store.send(.browse) }
-                    .disabled(store.state.isStartingChat)
-            }
-        }
+        // 막대에 둘 것이 없어 자리를 비우지 않고 카드에 돌려줍니다.
+        .toolbarVisibility(.hidden, for: .navigationBar)
         .onAppear { store.send(.appeared) }
         .task {
             for await effect in store.effects() {
@@ -78,7 +73,7 @@ public struct StoryOnboardingScreen: View {
                 case .openStory(let storyId): onOpenStory(storyId)
                 case .chatStarted(let storyId, let chatId): onChatStarted(storyId, chatId)
                 case .openCreate: onCreate()
-                case .openHome(let completion): onOpenHome(completion)
+                case .openHome: onBrowse()
                 case .loginRequired(let action): onLoginRequired { store.send(.signedIn(action)) }
                 case .chatStartFailed: toast?.show(StoryOnboardingText.startChatFailed, length: .short)
                 }
@@ -107,15 +102,11 @@ public struct StoryOnboardingScreen: View {
                 store.send(.startChat)
             }
             .disabled(state.selectedStory == nil)
-            // 로그인한 뒤 채팅 생성에 실패해 남아 있으면 이미 회원입니다.
-            if !store.isMember {
-                ManyakTextButton(StoryOnboardingText.login, tone: .subtlest) { store.send(.login) }
-                    .disabled(state.isStartingChat)
-            }
+            ManyakTextButton(StoryOnboardingText.browse, tone: .subtlest) { store.send(.browse) }
+                .disabled(state.isStartingChat)
         }
         .padding(.horizontal, theme.spacing.gutter)
         .padding(.top, theme.spacing.compact)
-        .padding(.bottom, store.isMember ? theme.spacing.gutter : 0)
     }
 
     private var header: some View {
@@ -137,7 +128,7 @@ public struct StoryOnboardingScreen: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, theme.spacing.gutter)
-        .padding(.top, theme.spacing.compact)
+        .padding(.top, theme.spacing.section)
     }
 
     private func carouselArea(_ state: StoryOnboardingState) -> some View {

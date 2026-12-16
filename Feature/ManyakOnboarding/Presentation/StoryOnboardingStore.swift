@@ -12,7 +12,6 @@ public enum StoryOnboardingIntent: Sendable {
     case startChat
     case create
     case browse
-    case login
     /// 로그인과 동의를 마쳤습니다. 로그인 전에 누른 일을 이어 갑니다.
     case signedIn(StoryOnboardingMemberAction)
 }
@@ -21,8 +20,6 @@ public enum StoryOnboardingIntent: Sendable {
 public enum StoryOnboardingMemberAction: Equatable, Sendable {
     case startChat
     case create
-    /// 로그인만 하고 홈으로 갑니다.
-    case login
 }
 
 public enum StoryOnboardingEvent: Sendable {
@@ -41,8 +38,8 @@ public enum StoryOnboardingEffect: Equatable, Sendable {
     case chatStartFailed
     /// 게스트입니다. 앱이 로그인 화면을 띄우고 마치면 같은 값으로 `signedIn`을 보냅니다.
     case loginRequired(StoryOnboardingMemberAction)
-    /// 둘러보기나 로그인을 마쳐 홈으로 갑니다.
-    case openHome(StoryOnboardingCompletion)
+    /// 스토리를 고르지 않고 홈으로 갑니다.
+    case openHome
 }
 
 public struct StoryOnboardingState: Equatable, Sendable {
@@ -98,7 +95,7 @@ public final class StoryOnboardingStore: MviStore<
     private let chats: any ChatStarter
     private let analytics: any AnalyticsTracking
     private let clock: any AppClock
-    private let checksMember: @MainActor () -> Bool
+    private let isMember: @MainActor () -> Bool
     private var hasAppeared = false
     private var browsed: Set<String> = []
 
@@ -114,11 +111,9 @@ public final class StoryOnboardingStore: MviStore<
         self.chats = chats
         self.analytics = analytics
         self.clock = clock
-        checksMember = isMember
+        self.isMember = isMember
         super.init(initialState: StoryOnboardingState())
     }
-
-    var isMember: Bool { checksMember() }
 
     public override func handle(_ intent: StoryOnboardingIntent) async {
         switch intent {
@@ -144,7 +139,7 @@ public final class StoryOnboardingStore: MviStore<
             let story = state.stories[index]
             analytics.track(.storyOnboardingDetailClicked(storyId: story.id, position: index, source: source))
             emit(.openStory(storyId: story.id))
-        case .startChat, .create, .browse, .login, .signedIn:
+        case .startChat, .create, .browse, .signedIn:
             await awaitDispatchedEvents()
             guard !isStartingChat else { return }
             handleLeaving(intent)
@@ -160,10 +155,8 @@ public final class StoryOnboardingStore: MviStore<
             analytics.track(.storyOnboardingCreateClicked(browsedCount: browsed.count))
             continueAsMember(.create)
         case .browse:
-            emit(.openHome(.browse))
-        case .login:
-            continueAsMember(.login)
-        case .signedIn(let action) where isMember:
+            emit(.openHome)
+        case .signedIn(let action) where isMember():
             perform(action)
         default:
             break
@@ -171,7 +164,7 @@ public final class StoryOnboardingStore: MviStore<
     }
 
     private func continueAsMember(_ action: StoryOnboardingMemberAction) {
-        if isMember {
+        if isMember() {
             perform(action)
         } else {
             emit(.loginRequired(action))
@@ -182,7 +175,6 @@ public final class StoryOnboardingStore: MviStore<
         switch action {
         case .startChat: createChat()
         case .create: emit(.openCreate)
-        case .login: emit(.openHome(.login))
         }
     }
 
