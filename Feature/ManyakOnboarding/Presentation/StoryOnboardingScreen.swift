@@ -107,11 +107,9 @@ public struct StoryOnboardingScreen: View {
                 store.send(.startChat)
             }
             .disabled(state.selectedStory == nil)
-            // 다른 화면의 하단 고정 버튼과 같은 유리 버튼입니다.
-            .manyakGlassButtons()
             // 로그인한 뒤 채팅 생성에 실패해 남아 있으면 이미 회원입니다.
             if !store.isMember {
-                ManyakTextButton(StoryOnboardingText.login, tone: .subtle) { store.send(.login) }
+                ManyakTextButton(StoryOnboardingText.login, tone: .subtlest) { store.send(.login) }
                     .disabled(state.isStartingChat)
             }
         }

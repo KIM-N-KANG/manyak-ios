@@ -18,12 +18,6 @@ extension View {
             .scrollEdgeEffectStyle(.soft, for: .bottom)
     }
 
-    /// 하단 고정 버튼처럼 본문 위에 떠 있는 자리의 `ManyakButton`을 Liquid Glass 버튼으로 그립니다.
-    /// 주 동작과 파괴 동작은 색을 입힌 `glassProminent`, 중립은 `glass`입니다. 비활성은 재질과 상관없이 불투명 채움입니다.
-    public func manyakGlassButtons() -> some View {
-        environment(\.manyakButtonMaterial, .glass)
-    }
-
     /// 하단 막대 안 내용의 여백과 버튼 재질입니다. 폼 스크롤 뷰처럼 막대를 직접 붙이는 공용 부품이 함께 씁니다.
     func manyakBottomBarContent() -> some View {
         modifier(BottomBarContent())
@@ -49,6 +43,6 @@ private struct BottomBarContent: ViewModifier {
         content
             .padding(.horizontal, theme.spacing.gutter)
             .padding(.vertical, theme.spacing.compact)
-            .manyakGlassButtons()
+            .environment(\.manyakButtonMaterial, .glass)
     }
 }
