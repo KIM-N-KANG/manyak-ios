@@ -64,6 +64,13 @@ struct RootView: View {
                     access.serverConsentChanged(isSatisfied)
                 }
             }
+            .task {
+                for await effect in services.consentStore.effects() {
+                    switch effect {
+                    case .signupDeclined: access.discardContinuation()
+                    }
+                }
+            }
             // 분석 사용자는 회원 세션, 필수 동의와 프로필이 모두 준비된 뒤에 연결합니다.
             // 해제는 로그아웃 정리가 기기 ID를 바꾸기 전에 합니다.
             .onChange(of: analyticsUserId, initial: true) { _, userId in

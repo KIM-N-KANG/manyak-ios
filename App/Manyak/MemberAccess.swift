@@ -15,13 +15,13 @@ enum AppRoot: Equatable {
 /// 로그인 화면을 연 요청입니다. 로그인 덮개의 표시 항목이면서 로그인 뒤 이어 갈 일을 들고 있습니다.
 struct LoginRequest: Identifiable {
     let id = UUID()
-    let onSignedIn: @MainActor () -> Void
+    fileprivate(set) var onSignedIn: @MainActor () -> Void
 }
 
 /// 회원인지, 로그인 화면이 떠 있는지를 앱에서 한 곳만 압니다. 앱 조립 객체가 하나만 만듭니다.
 ///
 /// 화면은 회원인지 따로 기억하지 않고 여기에 묻습니다. 이어 갈 일은 로그인과 동의를 모두 마쳐 닫힌 로그인 화면에서만 실행하고,
-/// X와 세션 종료는 버립니다. 버리지 않으면 나중에 다른 이유로 로그인했을 때 예전에 누른 채팅방이 갑자기 열립니다.
+/// X, 동의 거절과 세션 종료는 버립니다. 버리지 않으면 나중에 다른 이유로 로그인했을 때 예전에 누른 채팅방이 갑자기 열립니다.
 @MainActor
 @Observable
 final class MemberAccess {
@@ -112,6 +112,11 @@ final class MemberAccess {
     /// X와 세션 종료입니다. 이어 갈 일을 버리고 닫습니다.
     func closeLogin() {
         (loginRequest, queuedRequest, continuation) = (nil, nil, nil)
+    }
+
+    /// 가입 동의를 거절했습니다. 다른 계정으로 로그인할 수 있게 로그인 화면은 두고 이어 갈 일만 버립니다.
+    func discardContinuation() {
+        loginRequest?.onSignedIn = {}
     }
 
     /// 로그인과 동의를 마쳤습니다. 이어 갈 일은 덮개가 다 내려간 뒤 실행합니다. 내려가는 중에 시트를 띄우면 뜨지 않습니다.

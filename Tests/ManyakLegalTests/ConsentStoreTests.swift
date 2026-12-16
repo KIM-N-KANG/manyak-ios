@@ -202,12 +202,16 @@ struct ConsentStoreTests {
     @Test("가입 대기의 로그아웃은 가입을 취소하고 세션을 끝내지 않는다")
     func signupSignOutCancels() async {
         let store = await signupStore()
+        let declines = Counter()
+        let collecting = Task { for await _ in store.effects() { declines.increment() } }
+        defer { collecting.cancel() }
 
         store.send(.signOut)
 
         #expect(await waitUntil { !store.state.isSheetPresented })
         #expect(signups.cancelCount == 1)
         #expect(signOuts.value == 0)
+        #expect(await waitUntil { declines.value == 1 })
     }
 
     @Test("저장 세션의 확인 실패는 시트 없이 시작 화면에 재시도만 두고 재시도가 다시 확인한다")

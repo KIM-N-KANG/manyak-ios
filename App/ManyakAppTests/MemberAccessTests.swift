@@ -119,6 +119,21 @@ struct MemberAccessTests {
         #expect(runs == 0)
     }
 
+    @Test("가입 동의를 거절하면 로그인 화면은 그대로 두고 이어 갈 일만 버린다")
+    func declinedSignupDiscardsContinuation() {
+        var runs = 0
+        openLogin { runs += 1 }
+        let request = access.loginRequest?.id
+        access.discardContinuation()
+        #expect(request != nil && access.loginRequest?.id == request)
+
+        becomeMember()
+        access.finishLogin()
+        access.loginDismissed()
+        #expect(runs == 0)
+        #expect(access.isMemberSettled)
+    }
+
     @Test("로그인 화면을 닫는 사이 세션이 끝나면 이어 갈 일을 실행하지 않는다")
     func sessionEndDiscardsContinuation() {
         var runs = 0
