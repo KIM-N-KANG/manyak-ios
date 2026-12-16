@@ -78,66 +78,8 @@ public enum StoryDetailEffect: Equatable, Sendable {
     case openPersonaCreate
     case personaLimitReached
     case chatStartFailed
-}
-
-public enum StoryDetailLoadError: Equatable, Sendable {
-    /// 없거나 읽을 수 없는 스토리입니다. 다시 시도를 두지 않습니다.
-    case notFound
-    case general
-}
-
-public struct StoryDetailState: Equatable, Sendable {
-    public internal(set) var detail: StoryDetail?
-    var loadError: StoryDetailLoadError?
-    var isLoading = false
-    var selectedStartSettingId: String?
-    /// 열린 이미지 뷰어의 주소입니다. 저장소와 라우트에 넣지 않아 프로세스가 끝나면 다시 열리지 않습니다.
-    var imageViewerURL: URL?
-    var isTogglingLike = false
-    var isDeleteConfirmPresented = false
-    var isDeleting = false
-    public internal(set) var report = StoryReportState()
-    /// 내 페르소나(응답 순서)입니다. 받지 못했으면 비어 있고 기본 주인공만 고를 수 있습니다.
-    var personas: [Persona] = []
-    /// 직접 고른 주인공입니다. `nil`은 기본 주인공입니다.
-    var pickedPersonaId: String?
-    /// 이 상세에서 만든 새 페르소나입니다. 돌아오면 미리 고릅니다.
-    var createdPersonaId: String?
-    var isStartSheetPresented = false
-    var expandedSheetRow: StoryStartSheetRow?
-    /// 채팅 생성 중입니다. 성공하면 채팅방에서 돌아올 때 풉니다.
-    var isStartingChat = false
-
-    /// 고른 주인공입니다. 목록에 없으면(지운 페르소나) 기본 주인공입니다.
-    var selectedPersona: Persona? {
-        let id = createdPersonaId ?? pickedPersonaId
-        return personas.first { $0.id == id }
-    }
-
-    /// 내가 만든 스토리에는 좋아요를 두지 않습니다. 소유는 서버의 `isOwner`로만 정합니다.
-    var canLike: Bool {
-        detail.map { !$0.isOwner } ?? false
-    }
-
-    var selectedStartSetting: StoryDetail.StartSetting? {
-        detail?.startSettings.first { $0.id == selectedStartSettingId }
-    }
-
-    var content: StoryDetailContent {
-        if detail != nil { return .detail }
-        switch loadError {
-        case .notFound: return .notFound
-        case .general: return .failed
-        case nil: return .loading
-        }
-    }
-}
-
-enum StoryDetailContent: Equatable {
-    case loading
-    case notFound
-    case failed
-    case detail
+    /// 게스트입니다. 앱이 로그인 화면을 띄웁니다. 시작 시트를 열려던 것이면 로그인 뒤 이어 열고, 나머지는 다시 하지 않습니다.
+    case loginRequired(opensStartSheet: Bool)
 }
 
 /// 스토리 상세의 Store입니다. 상세, 고른 시작 상황과 이미지 뷰어 주소를 메모리에 둡니다.
@@ -154,6 +96,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         case personas
         case refreshPersonas
         case startChat
+        case login
     }
 
     /// 좋아요 응답 뒤 다시 누르기를 막는 시간입니다.
@@ -168,10 +111,12 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
     private let chats: any ChatStarter
     private let analytics: any AnalyticsTracking
     private let clock: any AppClock
+    private let isMember: @MainActor () -> Bool
     private var hasAppeared = false
     /// 시트에서 페르소나 생성으로 떠났습니다. 다음에 보일 때 시트를 한 번 다시 엽니다.
     private var reopensSheetOnReturn = false
 
+    /// - Parameter isMember: 지금 회원인지입니다. 상세를 보는 동안 로그인할 수 있어 쓸 때마다 묻습니다.
     public convenience init(
         storyId: String,
         details: any StoryDetailSource,
@@ -181,7 +126,8 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         personas: any PersonaAccess,
         chats: any ChatStarter,
         analytics: any AnalyticsTracking,
-        clock: any AppClock
+        clock: any AppClock,
+        isMember: @escaping @MainActor () -> Bool
     ) {
         self.init(
             storyId: storyId,
@@ -192,7 +138,8 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
             personas: personas,
             chats: chats,
             analytics: analytics,
-            clock: clock
+            clock: clock,
+            isMember: isMember
         )
     }
 
@@ -205,7 +152,8 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         personas: any PersonaAccess,
         chats: any ChatStarter,
         analytics: any AnalyticsTracking,
-        clock: any AppClock
+        clock: any AppClock,
+        isMember: @escaping @MainActor () -> Bool
     ) {
         self.storyId = storyId
         self.details = details
@@ -216,6 +164,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         self.chats = chats
         self.analytics = analytics
         self.clock = clock
+        self.isMember = isMember
         super.init(initialState: StoryDetailState())
     }
 
@@ -248,6 +197,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
                 hasAppeared = true
                 analytics.track(.storyDetailViewed(storyId: storyId))
                 observePersonas()
+                observeLogin()
             }
             returned()
             // 좋아요 요청 중의 복귀는 낙관 반영을 덮지 않도록 다시 읽지 않습니다.
@@ -296,6 +246,11 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
             reopensSheetOnReturn = false
             dispatch(.startSheetChanged(true))
         }
+        refreshPersonas()
+    }
+
+    private func refreshPersonas() {
+        guard isMember() else { return }
         let personas = personas
         // 실패는 알리지 않습니다. 못 받으면 기본 주인공으로 시작할 수 있습니다.
         launch(Work.refreshPersonas) { _ throws(CancellationError) in
@@ -317,11 +272,35 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         }
     }
 
+    /// 게스트로 연 상세에서 회원이 되는 순간을 한 번 기다립니다. 로그인 화면은 위에 덮였다 걷혀 `appeared`가 다시 오지 않습니다.
+    private func observeLogin() {
+        let isMember = isMember
+        guard !isMember() else { return }
+        let memberships = Observations { isMember() }
+        launch(Work.login) { [weak self] _ throws(CancellationError) in
+            for await isMember in memberships where isMember {
+                await self?.becameMember()
+                return
+            }
+        }
+    }
+
+    /// 좋아요, 소유와 엔딩 이력은 회원마다 다르므로 다시 읽습니다.
+    private func becameMember() async {
+        refreshPersonas()
+        await awaitDispatchedEvents()
+        load(showsProgress: state.detail == nil)
+    }
+
     private func handleChatStart(_ intent: StoryDetailIntent) async {
         await awaitDispatchedEvents()
         switch intent {
         case .openStartSheet:
             guard state.detail != nil, !state.isStartingChat else { return }
+            guard isMember() else {
+                emit(.loginRequired(opensStartSheet: true))
+                return
+            }
             dispatch(.sheetRowToggled(nil))
             dispatch(.startSheetChanged(true))
         case .closeStartSheet:
@@ -388,6 +367,10 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         guard !isRunning(Work.like) else { return }
         await awaitDispatchedEvents()
         guard state.canLike, let detail = state.detail else { return }
+        guard isMember() else {
+            emit(.loginRequired(opensStartSheet: false))
+            return
+        }
         let previous = (isLiked: detail.isLiked, likeCount: detail.likeCount)
         let next = (isLiked: !detail.isLiked, likeCount: max(0, detail.likeCount + (detail.isLiked ? -1 : 1)))
         // 진행 중인 다시 읽기가 응답 전 값으로 낙관 반영을 덮지 않게 멈춥니다.
@@ -430,6 +413,10 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
             emit(.openEdit(storyId: storyId))
         case .report:
             guard !detail.isOwner else { return }
+            guard isMember() else {
+                emit(.loginRequired(opensStartSheet: false))
+                return
+            }
             report.handle(.open(storyId: detail.id), state: state.report, store: self) { .report($0) }
         case .delete:
             guard detail.isOwner else { return }
@@ -487,65 +474,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         case .imageViewerChanged(let url):
             state.imageViewerURL = url
         default:
-            state = reduceActions(state, event)
-        }
-        return state
-    }
-
-    private nonisolated static func reduceActions(
-        _ state: StoryDetailState,
-        _ event: StoryDetailEvent
-    ) -> StoryDetailState {
-        var state = state
-        switch event {
-        case .likeChanged(let like, let isRequesting):
-            state.detail = state.detail?.withLike(isLiked: like.isLiked, likeCount: like.likeCount)
-            state.isTogglingLike = isRequesting
-        case .likeRequestChanged(let isRequesting):
-            state.isTogglingLike = isRequesting
-        case .deleteConfirmChanged(let isPresented):
-            state.isDeleteConfirmPresented = isPresented
-        case .deletingChanged(let isDeleting):
-            state.isDeleting = isDeleting
-        case .deleteFailed:
-            state.isDeleteConfirmPresented = false
-            state.isDeleting = false
-        case .dismissedForExternalEntry:
-            state.isStartSheetPresented = false
-            state.expandedSheetRow = nil
-            state.isStartingChat = false
-            state.imageViewerURL = nil
-            // 보낸 삭제는 끝까지 기다립니다. 확인만 띄운 상태면 닫습니다.
-            if !state.isDeleting { state.isDeleteConfirmPresented = false }
-        case .report(let event):
-            state.report = state.report.reduced(event)
-        default:
-            state = reduceChatStart(state, event)
-        }
-        return state
-    }
-
-    private nonisolated static func reduceChatStart(
-        _ state: StoryDetailState,
-        _ event: StoryDetailEvent
-    ) -> StoryDetailState {
-        var state = state
-        switch event {
-        case .personasChanged(let list, let createdId):
-            state.personas = list
-            state.createdPersonaId = createdId
-        case .personaPicked(let id):
-            state.pickedPersonaId = id
-            state.createdPersonaId = nil
-        case .startSheetChanged(let isPresented):
-            state.isStartSheetPresented = isPresented
-            if !isPresented { state.expandedSheetRow = nil }
-        case .sheetRowToggled(let row):
-            state.expandedSheetRow = row
-        case .startingChatChanged(let isStarting):
-            state.isStartingChat = isStarting
-        default:
-            break
+            state = state.reducedActions(event)
         }
         return state
     }

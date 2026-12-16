@@ -137,6 +137,17 @@ final class FakePersonas: PersonaAccess {
     }
 }
 
+/// 화면을 보는 동안 바뀌는 회원 여부입니다.
+@MainActor
+@Observable
+final class MemberFlag {
+    var isMember: Bool
+
+    init(isMember: Bool) {
+        self.isMember = isMember
+    }
+}
+
 /// 채팅 시작 대역입니다. 받은 인자를 남기고 결과는 `calls.resolve(_:)`로 줍니다.
 final class FakeChats: ChatStarter {
     struct Request: Equatable {
