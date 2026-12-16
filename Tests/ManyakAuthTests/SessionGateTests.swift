@@ -39,6 +39,34 @@ struct SessionGateTests {
         #expect(await states.next() == .guest(notice: .accountSuspended))
     }
 
+    @Test("본 안내를 지우면 안내 없는 게스트를 한 번만 공개하고 세대는 그대로다")
+    func acknowledgesNotice() async throws {
+        let gate = SessionGate(clock: ManualClock())
+        await gate.reopen(notice: .reauthenticationRequired)
+        var states = await gate.states().makeAsyncIterator()
+        let work = try #require(await gate.begin())
+
+        await gate.acknowledgeNotice()
+        await gate.acknowledgeNotice()
+        _ = await gate.commitIsolated(work) { gate in gate.publish(.member) }
+
+        #expect(await states.next() == .guest(notice: .reauthenticationRequired))
+        #expect(await states.next() == .guest(notice: nil))
+        #expect(await states.next() == .member)
+    }
+
+    @Test("게스트가 아니면 안내를 지워도 상태를 바꾸지 않는다")
+    func acknowledgesOnlyGuest() async throws {
+        let gate = SessionGate(clock: ManualClock())
+        await gate.acknowledgeNotice()
+        #expect(await gate.state == .pending)
+
+        let work = try #require(await gate.begin())
+        _ = await gate.commitIsolated(work) { gate in gate.publish(.member) }
+        await gate.acknowledgeNotice()
+        #expect(await gate.state == .member)
+    }
+
     @Test("장벽을 닫으면 등록된 작업을 취소하고 끝나기를 기다린다")
     func cancelsRegisteredWork() async throws {
         let clock = ManualClock()

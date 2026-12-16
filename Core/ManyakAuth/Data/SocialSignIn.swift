@@ -174,7 +174,7 @@ private struct SocialServer: Sendable {
                 decoding: IssuedTokens.self
             )
         } catch {
-            // 장벽이 닫혔습니다. 정리가 끝난 로그인 화면에 쓸 수 없는 대기가 남지 않게 지웁니다.
+            // 장벽이 닫혔습니다. 정리가 끝난 뒤 쓸 수 없는 대기가 남지 않게 지웁니다.
             pending.clear(ifCode: code)
             return .failure(.unauthorized)
         }
@@ -182,7 +182,7 @@ private struct SocialServer: Sendable {
         case .success(let issued):
             let result = await adopt(issued, appleUserID: appleUserID, for: work)
             // 서버가 코드를 소비했으므로 저장에 실패했어도 같은 코드로 다시 보낼 수 없습니다.
-            // 회원을 공개한 뒤에 지워야 루트가 대기 해제를 가입 취소로 보고 로그인 화면을 먼저 열지 않습니다.
+            // 회원을 공개한 뒤에 지워야 루트가 대기 해제를 가입 취소로 보지 않습니다.
             pending.clear(ifCode: code)
             return result.map { _ in () }
         case .failure(let error):

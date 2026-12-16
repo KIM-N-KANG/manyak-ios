@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// 저장된 토큰을 읽은 결과입니다. 손상을 없음으로 뭉개면 이전 회원 데이터를 정리하지 않고 로그인 화면을 엽니다.
+/// 저장된 토큰을 읽은 결과입니다. 손상을 없음으로 뭉개면 이전 회원 데이터를 정리하지 않고 게스트로 시작합니다.
 enum TokenReadResult: Sendable, Equatable {
     case absent
     case available(StoredTokens)

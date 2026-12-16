@@ -23,7 +23,7 @@ extension DeviceIdStore: DeviceIdReplacing {}
 public actor SessionTerminationCoordinator {
     /// 종료 한 번의 내용입니다. 정리가 실패하면 재시도 화면이 같은 내용으로 다시 시작합니다.
     private struct Termination: Sendable {
-        /// 정리가 끝난 로그인 화면의 안내입니다. 재개한 정리는 안내하지 않습니다.
+        /// 정리가 끝난 뒤 로그인 화면에 보일 안내입니다. 재개한 정리는 안내하지 않습니다.
         var notice: SessionEndNotice?
         /// 재설치 판정에서 시작했습니다. 저널을 남긴 뒤 설치 표시를 기록합니다.
         var recordsInstallation = false
@@ -146,7 +146,7 @@ public actor SessionTerminationCoordinator {
         switch await readStoredTokens() {
         case .absent:
             // 기기 백업에서 복원한 기기에는 토큰 없이 이전 회원 suite가 따라옵니다.
-            // 지우지 못해도 토큰이 없는 한 다음 시작이 같은 정리를 다시 하므로 로그인 화면을 막지 않습니다.
+            // 지우지 못해도 토큰이 없는 한 다음 시작이 같은 정리를 다시 하므로 게스트의 시작을 막지 않습니다.
             _ = await suites.memberCleanup.clearUserData()
             await gate.publish(.guest(notice: nil))
         case .available:
@@ -187,7 +187,7 @@ public actor SessionTerminationCoordinator {
 
     // MARK: 종료
 
-    /// 회원의 로그아웃입니다. 정리가 끝나면 안내 없이 로그인 화면이 열립니다. 이미 정리 중이면 그 정리를 기다립니다.
+    /// 회원의 로그아웃입니다. 정리가 끝나면 안내 없이 게스트가 됩니다. 이미 정리 중이면 그 정리를 기다립니다.
     /// 정리를 시작하기 전에 `prepareUserSignOut`을 부릅니다.
     public func signOut() async {
         if running == nil {
