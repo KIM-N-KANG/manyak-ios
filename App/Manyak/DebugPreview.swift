@@ -11,7 +11,6 @@
     import ManyakMy
     import ManyakNotice
     import ManyakNotification
-    import ManyakOnboarding
     import ManyakReport
     import ManyakStory
     import ManyakStudio
@@ -323,49 +322,8 @@
         }
     }
 
-    /// 온보딩을 서버 없이 띄웁니다. 오리지널 스토리 다섯 편을 돌려 보고 채팅 시작은 끝나지 않습니다.
-    private struct OnboardingPreview: View {
-        var body: some View {
-            NavigationStack {
-                StoryOnboardingScreen(
-                    store: StoryOnboardingStore(
-                        stories: PreviewOriginals(),
-                        chats: PreviewChats(),
-                        analytics: PreviewAnalytics(),
-                        clock: SystemClock()
-                    ),
-                    onOpenStory: { _ in },
-                    onChatStarted: { _, _ in },
-                    onCreate: {}
-                )
-            }
-        }
-
-        private struct PreviewOriginals: PopularOriginalStories {
-            func popularOriginals() async throws(CancellationError) -> DomainResult<[StorySummary]> {
-                try await debugPreviewLoadDelay()
-                return .success(PreviewStories.items(prefix: "onboarding", count: 5))
-            }
-        }
-
-        private struct PreviewChats: ChatStarter {
-            func startChat(
-                storyId: String,
-                startSettingId: String?,
-                personaId: String?
-            ) async throws(CancellationError) -> DomainResult<String> {
-                do {
-                    try await Task.sleep(for: .seconds(86_400))
-                } catch {
-                    throw CancellationError()
-                }
-                return .failure(.network)
-            }
-        }
-    }
-
     /// 홈과 온보딩 확인 화면이 함께 쓰는 dev 공개 표지의 스토리입니다.
-    private enum PreviewStories {
+    enum PreviewStories {
         private static let covers = [
             "cca6358a-0ef3-4709-88d1-100b9faeeca8_6af3bd83",
             "4c6243da-ddca-418a-8fbb-b62b175175c7_19cb9321",
@@ -392,7 +350,7 @@
         }
     }
 
-    private struct PreviewAnalytics: AnalyticsTracking {
+    struct PreviewAnalytics: AnalyticsTracking {
         func track(_ event: AnalyticsEvent) {}
     }
 

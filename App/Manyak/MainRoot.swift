@@ -88,7 +88,8 @@ private struct StoryOnboardingRoot: View {
                 stories: services.storyLists,
                 chats: ChatStartAPI(client: services.authorizedClient, listChanges: services.chatListChanges),
                 analytics: services.analytics,
-                clock: services.clock
+                clock: services.clock,
+                isMember: { services.access.isMember }
             )
         )
     }
@@ -111,7 +112,9 @@ private struct StoryOnboardingRoot: View {
                 store: store,
                 onOpenStory: { navigator.push(.storyDetail(storyId: $0)) },
                 onChatStarted: { onComplete(.chat(storyId: $0, chatId: $1, fromDetail: false)) },
-                onCreate: { onComplete(.create) }
+                onCreate: { onComplete(.create) },
+                onOpenHome: onComplete,
+                onLoginRequired: { services.access.requestLogin(then: $0) }
             )
             .navigationDestination(for: Route.self) { route in
                 RouteScreen(
