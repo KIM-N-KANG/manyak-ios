@@ -6,15 +6,22 @@ import Testing
 @testable import ManyakOnboarding
 
 @MainActor
-@Suite("가입 온보딩 Store")
+@Suite("온보딩 Store")
 struct StoryOnboardingStoreTests {
     private let stories = FakePopularOriginals()
     private let chats = FakeChats()
     private let analytics = AnalyticsLog()
     private let clock = ManualClock()
+    private let member = MemberFlag()
 
     private func makeStore() -> (StoryOnboardingStore, CollectedEffects<StoryOnboardingEffect>) {
-        let store = StoryOnboardingStore(stories: stories, chats: chats, analytics: analytics, clock: clock)
+        let store = StoryOnboardingStore(
+            stories: stories,
+            chats: chats,
+            analytics: analytics,
+            clock: clock,
+            isMember: { [member] in member.isMember }
+        )
         return (store, CollectedEffects(store.effects()))
     }
 
@@ -164,5 +171,45 @@ struct StoryOnboardingStoreTests {
             ]
         )
         #expect(StoryOnboardingCompletion.create.analyticsEvent.properties == ["action": .string("create")])
+        #expect(StoryOnboardingCompletion.browse.analyticsEvent.properties == ["action": .string("browse")])
+    }
+
+    @Test("게스트가 채팅을 시작하면 로그인을 요청하고, 로그인 뒤 고른 스토리로 만들며 누르기는 한 번만 센다")
+    func guestStartsChatAfterLogin() async {
+        member.isMember = false
+        let (store, effects) = await loadedStore()
+        store.send(.select(index: 1))
+        store.send(.startChat)
+        #expect(await waitUntil { effects.received == [.loginRequired(.startChat)] })
+        #expect(chats.requests.isEmpty)
+        #expect(!store.state.isStartingChat)
+
+        member.isMember = true
+        store.send(.signedIn(.startChat))
+        #expect(await waitUntil { chats.calls.waitingCount == 1 && store.state.isStartingChat })
+        #expect(chats.requests.map(\.storyId) == ["s1"])
+        #expect(analytics.names.count(where: { $0 == "client_storyOnboarding_chatStartButton_clicked" }) == 1)
+
+        chats.calls.resolve(.failure(.network))
+        #expect(await waitUntil { effects.received.last == .chatStartFailed && !store.state.isStartingChat })
+        #expect(store.state.selectedStory?.story.id == "s1")
+        // 이미 회원이라 다시 누르면 로그인 없이 바로 만듭니다.
+        store.send(.startChat)
+        #expect(await waitUntil { chats.calls.waitingCount == 1 })
+    }
+
+    @Test("게스트의 직접 만들기는 로그인 뒤에 이어 가고 둘러보기는 로그인 없이 홈으로 간다")
+    func guestActions() async {
+        member.isMember = false
+        let (store, effects) = await loadedStore()
+        store.send(.create)
+        #expect(await waitUntil { effects.received == [.loginRequired(.create)] })
+        store.send(.browse)
+        #expect(await waitUntil { effects.received.last == .openHome })
+
+        member.isMember = true
+        store.send(.signedIn(.create))
+        #expect(await waitUntil { effects.received.last == .openCreate })
+        #expect(analytics.names.count(where: { $0 == "client_storyOnboarding_createButton_clicked" }) == 1)
     }
 }

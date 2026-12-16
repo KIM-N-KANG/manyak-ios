@@ -250,6 +250,8 @@ public struct ManyakInsetButton: View {
 public struct ManyakTextButton: View {
     public enum Tone: Sendable {
         case subtle
+        /// 주 동작 바로 아래에 두는 보조 길처럼 가장 약하게 보여야 하는 버튼입니다.
+        case subtlest
         case brand
         case neutral
     }
@@ -287,6 +289,7 @@ public struct ManyakTextButton: View {
         guard isEnabled else { return theme.colors.textDisabled }
         return switch tone {
         case .subtle: theme.colors.textSubtle
+        case .subtlest: theme.colors.textSubtlest
         case .brand: theme.colors.textBrand
         case .neutral: theme.colors.text
         }

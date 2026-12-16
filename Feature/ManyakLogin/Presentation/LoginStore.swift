@@ -35,15 +35,20 @@ public struct LoginState: Equatable, Sendable {
         if case .guest(let notice) = session { notice } else { nil }
     }
 
-    /// 진행 표시를 둘 버튼입니다. 회원이 공개된 뒤에도 서버 동의 확인이 끝나 루트가 바뀔 때까지 유지합니다.
+    /// 진행 표시를 둘 버튼입니다. 회원이 공개된 뒤에도 서버 동의 확인이 끝나 덮개가 닫힐 때까지 유지합니다.
     var progressProvider: AuthProvider? {
         isSigningIn || session == .member ? provider : nil
     }
 
-    /// 제공자 버튼을 함께 잠급니다. 로그인 화면 상태가 아니면 새 로그인을 받지 않습니다.
+    /// 제공자 버튼을 함께 잠급니다. 게스트가 아니면 새 로그인을 받지 않습니다.
     var areProvidersLocked: Bool {
         guard case .guest = session else { return true }
         return isSigningIn
+    }
+
+    /// 닫기를 잠급니다. 로그인 도중에 닫으면 둘러보던 화면에서 뒤늦게 회원이 되거나 동의 시트가 올라옵니다.
+    var isCloseLocked: Bool {
+        isSigningIn || session == .member
     }
 }
 

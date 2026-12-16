@@ -2,9 +2,9 @@ import ManyakCommon
 import ManyakDesignSystem
 import SwiftUI
 
-/// 가입 온보딩 화면입니다. 헤더와 탭 바 없이 오리지널 스토리를 돌려보며 하나를 골라 채팅을 시작하거나 직접 만듭니다.
+/// 온보딩 화면입니다. 탭 바 없이 오리지널 스토리를 돌려보며 하나를 골라 채팅을 시작하거나 직접 만듭니다.
 ///
-/// 뒤로 조작과 건너뛰기가 없습니다. 상세는 앱이 온보딩 스택에 쌓고 채팅 생성과 직접 만들기는 앱이 온보딩을 마칩니다.
+/// 로그인하지 않아도 보고 둘러보기로 건너뜁니다. 상세는 앱이 온보딩 스택에 쌓고 그 밖의 버튼은 앱이 온보딩을 마칩니다.
 public struct StoryOnboardingScreen: View {
     @Environment(\.manyakTheme) private var theme
     @Environment(\.manyakToast) private var toast
@@ -17,17 +17,24 @@ public struct StoryOnboardingScreen: View {
     private let onOpenStory: (String) -> Void
     private let onChatStarted: (_ storyId: String, _ chatId: String) -> Void
     private let onCreate: () -> Void
+    private let onBrowse: () -> Void
+    private let onLoginRequired: (_ onSignedIn: @escaping @MainActor () -> Void) -> Void
 
+    /// - Parameter onLoginRequired: 로그인 화면을 띄웁니다. 로그인과 동의를 마쳤을 때만 받은 일을 실행합니다.
     public init(
         store: StoryOnboardingStore,
         onOpenStory: @escaping (String) -> Void,
         onChatStarted: @escaping (_ storyId: String, _ chatId: String) -> Void,
-        onCreate: @escaping () -> Void
+        onCreate: @escaping () -> Void,
+        onBrowse: @escaping () -> Void,
+        onLoginRequired: @escaping (_ onSignedIn: @escaping @MainActor () -> Void) -> Void
     ) {
         _store = State(wrappedValue: store)
         self.onOpenStory = onOpenStory
         self.onChatStarted = onChatStarted
         self.onCreate = onCreate
+        self.onBrowse = onBrowse
+        self.onLoginRequired = onLoginRequired
     }
 
     public var body: some View {
@@ -57,7 +64,8 @@ public struct StoryOnboardingScreen: View {
         .onGeometryChange(for: CGSize.self, of: \.size) { new in
             size = CGSize(width: new.width.isFinite ? new.width : 0, height: new.height.isFinite ? new.height : 0)
         }
-        .toolbar(.hidden, for: .navigationBar)
+        // 막대에 둘 것이 없어 자리를 비우지 않고 카드에 돌려줍니다.
+        .toolbarVisibility(.hidden, for: .navigationBar)
         .onAppear { store.send(.appeared) }
         .task {
             for await effect in store.effects() {
@@ -65,6 +73,8 @@ public struct StoryOnboardingScreen: View {
                 case .openStory(let storyId): onOpenStory(storyId)
                 case .chatStarted(let storyId, let chatId): onChatStarted(storyId, chatId)
                 case .openCreate: onCreate()
+                case .openHome: onBrowse()
+                case .loginRequired(let action): onLoginRequired { store.send(.signedIn(action)) }
                 case .chatStartFailed: toast?.show(StoryOnboardingText.startChatFailed, length: .short)
                 }
             }
@@ -81,17 +91,22 @@ public struct StoryOnboardingScreen: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: carouselHeight)
                 .frame(maxHeight: carouselHeight == nil ? .infinity : nil)
+            footer(state)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { footerHeight = $0 }
+        }
+    }
+
+    private func footer(_ state: StoryOnboardingState) -> some View {
+        VStack(spacing: theme.spacing.inline) {
             ManyakButton(StoryOnboardingText.startChat, isInProgress: state.isStartingChat, fillsWidth: true) {
                 store.send(.startChat)
             }
             .disabled(state.selectedStory == nil)
-            // 다른 화면의 하단 고정 버튼과 같은 유리 버튼입니다.
-            .manyakGlassButtons()
-            .padding(.horizontal, theme.spacing.gutter)
-            .padding(.top, theme.spacing.compact)
-            .padding(.bottom, theme.spacing.gutter)
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { footerHeight = $0 }
+            ManyakTextButton(StoryOnboardingText.browse, tone: .subtlest) { store.send(.browse) }
+                .disabled(state.isStartingChat)
         }
+        .padding(.horizontal, theme.spacing.gutter)
+        .padding(.top, theme.spacing.compact)
     }
 
     private var header: some View {
@@ -113,7 +128,7 @@ public struct StoryOnboardingScreen: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, theme.spacing.gutter)
-        .padding(.top, theme.spacing.block)
+        .padding(.top, theme.spacing.section)
     }
 
     private func carouselArea(_ state: StoryOnboardingState) -> some View {

@@ -3,6 +3,7 @@ import ManyakDesignSystem
 import SwiftUI
 
 /// 마이 맨 위의 프로필 행입니다. 행 전체가 프로필 수정으로 가는 버튼이고 안쪽 연동 버튼은 자기 동작을 합니다.
+/// 게스트에게는 같은 자리에 게스트 표시와 로그인 버튼을 둡니다.
 ///
 /// 아바타 왼쪽은 아래 묶음 상자의 왼쪽 끝과 맞춰 좌우 여백을 두지 않고 위아래만 8pt 여백을 둡니다. 행 전체가
 /// 눌림 영역입니다. SwiftUI는 버튼 안의 버튼을 따로 받지 못하므로 같은 배치를 두 번 그립니다. 아래 층은 행 전체
@@ -11,12 +12,15 @@ struct MyProfileHeader: View {
     @Environment(\.manyakTheme) private var theme
 
     let model: MyProfileHeaderModel
+    let onLogin: () -> Void
     let onEdit: () -> Void
     let onRetry: () -> Void
     let onLink: (AuthProvider) -> Void
 
     var body: some View {
         switch model {
+        case .guest:
+            MyProfileHeaderGuest(onLogin: onLogin)
         case .loaded(let profile):
             ZStack(alignment: .topLeading) {
                 Button(action: onEdit) {
@@ -79,6 +83,46 @@ extension View {
             self
         } else {
             hidden()
+        }
+    }
+}
+
+/// 로그인하지 않았습니다. 회원의 프로필 행과 같은 자리에 심벌을 넣은 빈 원과 "게스트"를 두고 오른쪽에 로그인 버튼을 둡니다.
+/// 큰 글자로 한 줄에 들어가지 않으면 버튼을 아래 줄로 내려 폭을 채웁니다.
+private struct MyProfileHeaderGuest: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let onLogin: () -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: theme.spacing.gutter) {
+                identity
+                Spacer(minLength: 0)
+                ManyakButton(MyText.login, controlSize: .regular, action: onLogin)
+            }
+            VStack(alignment: .leading, spacing: theme.spacing.component) {
+                identity
+                ManyakButton(MyText.login, fillsWidth: true, controlSize: .regular, action: onLogin)
+            }
+        }
+        .padding(.vertical, theme.spacing.compact)
+    }
+
+    private var identity: some View {
+        HStack(spacing: theme.spacing.gutter) {
+            MyProfileAvatar(profile: nil)
+                .overlay {
+                    Image(ManyakIcon.manyakSymbol)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: theme.sizes.placeholderSymbol, height: theme.sizes.placeholderSymbol)
+                        .foregroundStyle(theme.colors.textDisabled)
+                        .accessibilityHidden(true)
+                }
+            Text(MyText.guest)
+                .manyakTextStyle(theme.typography.titleMediumStrong)
+                .foregroundStyle(theme.colors.text)
         }
     }
 }

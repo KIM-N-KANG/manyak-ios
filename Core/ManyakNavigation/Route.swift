@@ -55,6 +55,22 @@ public enum Route: Hashable, Sendable {
     case legal(LegalDocument)
 }
 
+extension Route {
+    /// 회원만 여는 화면인지입니다. 게스트가 열려 하면 앱 타깃의 라우터가 화면 대신 로그인 화면을 엽니다.
+    ///
+    /// 새 목적지를 더할 때 빠뜨리지 않도록 `default`를 두지 않습니다.
+    public var requiresMember: Bool {
+        switch self {
+        case .storyDetail, .storySearch, .noticeList, .noticeDetail, .legal, .feedback, .openSourceLicenses:
+            false
+        case .storyEdit, .createMethod, .createKeyword, .createStoryline, .createAdditionalInfo, .generalCreate,
+            .generalResubmission, .chatRoom, .creditCharge, .profileEdit, .personaList, .personaCreate, .personaEdit,
+            .invite, .withdrawal, .notificationInbox, .notificationSettings:
+            true
+        }
+    }
+}
+
 /// 이프 충전 화면을 처음 열 때 고를 탭입니다. 이후 탭 선택은 화면 상태입니다.
 public enum CreditChargeTab: Hashable, Sendable {
     case purchase

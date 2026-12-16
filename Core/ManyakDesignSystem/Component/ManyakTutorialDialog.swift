@@ -19,21 +19,34 @@ extension View {
     ///
     /// 딤은 탭 바와 내비게이션 바까지 덮고 누르기를 받아 뒤 화면을 막습니다. 바깥을 눌러도 닫히지 않고 버튼으로만 닫힙니다.
     /// VoiceOver 닫기 동작은 보조 버튼이 있으면 보조 버튼, 없으면 주 버튼과 같습니다.
+    ///
+    /// - Parameter isExpected: 곧 열 대화창이 있습니다. 이때부터 다 내려갈 때까지 셸의 안내를 미뤄 둘이 겹쳐 사라지지 않게 합니다.
     public func manyakTutorialDialog(
         _ content: ManyakTutorialDialogContent?,
+        isExpected: Bool,
         onPrimary: @escaping () -> Void,
         onSecondary: @escaping () -> Void
     ) -> some View {
-        modifier(TutorialDialogPresenter(content: content, onPrimary: onPrimary, onSecondary: onSecondary))
+        modifier(
+            TutorialDialogPresenter(
+                content: content,
+                isExpected: isExpected,
+                onPrimary: onPrimary,
+                onSecondary: onSecondary
+            )
+        )
     }
 }
 
 private struct TutorialDialogPresenter: ViewModifier {
     let content: ManyakTutorialDialogContent?
+    let isExpected: Bool
     let onPrimary: () -> Void
     let onSecondary: () -> Void
 
     @State private var isPresented = false
+    /// 덮개가 화면에 있습니다. 다 내려간 뒤 거짓이 됩니다.
+    @State private var isOnScreen = false
 
     func body(content view: Content) -> some View {
         view
@@ -43,14 +56,20 @@ private struct TutorialDialogPresenter: ViewModifier {
                 transaction.disablesAnimations = true
                 withTransaction(transaction) { isPresented = isOpen }
             }
-            .fullScreenCover(isPresented: Binding(get: { isPresented }, set: { _ in })) {
-                Group {
-                    if let content {
-                        ManyakTutorialDialog(content: content, onPrimary: onPrimary, onSecondary: onSecondary)
+            .fullScreenCover(
+                isPresented: Binding(get: { isPresented }, set: { _ in }),
+                onDismiss: { isOnScreen = false },
+                content: {
+                    Group {
+                        if let content {
+                            ManyakTutorialDialog(content: content, onPrimary: onPrimary, onSecondary: onSecondary)
+                        }
                     }
+                    .presentationBackground(.clear)
+                    .onAppear { isOnScreen = true }
                 }
-                .presentationBackground(.clear)
-            }
+            )
+            .manyakHoldsShellNotices(isExpected || content != nil || isOnScreen)
     }
 }
 

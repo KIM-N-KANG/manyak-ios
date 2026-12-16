@@ -11,6 +11,8 @@ public enum StoryOnboardingCompletion: Equatable, Sendable {
     /// 채팅 생성에 성공했습니다. 온보딩 위 상세에서 시작했으면 `fromDetail`입니다.
     case chat(storyId: String, chatId: String, fromDetail: Bool)
     case create
+    /// 둘러보기입니다. 로그인한 뒤 채팅 생성이 실패한 회원도 누를 수 있어 게스트 수로 세지 않습니다.
+    case browse
 
     public var analyticsEvent: AnalyticsEvent {
         switch self {
@@ -26,6 +28,8 @@ public enum StoryOnboardingCompletion: Equatable, Sendable {
             )
         case .create:
             AnalyticsEvent("client_storyOnboarding_completed", ["action": .string("create")])
+        case .browse:
+            AnalyticsEvent("client_storyOnboarding_completed", ["action": .string("browse")])
         }
     }
 }

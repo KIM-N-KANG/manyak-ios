@@ -153,12 +153,14 @@ import SwiftUI
                     personas: PreviewPersonas(),
                     chats: PreviewActions(),
                     analytics: PreviewAnalytics(),
-                    clock: SystemClock()
+                    clock: SystemClock(),
+                    isMember: { true }
                 ),
                 onEdit: { _ in },
                 onDeleted: {},
                 onOpenChat: { path.append(Self.chatPrefix + $0) },
-                onCreatePersona: {}
+                onCreatePersona: {},
+                onLoginRequired: { $0() }
             )
             .toolbarRole(.editor)
         }
@@ -187,12 +189,14 @@ import SwiftUI
                     personas: PreviewPersonas(),
                     chats: PreviewActions(),
                     analytics: PreviewAnalytics(),
-                    clock: SystemClock()
+                    clock: SystemClock(),
+                    isMember: { true }
                 ),
                 onEdit: { _ in },
                 onDeleted: {},
                 onOpenChat: { _ in },
-                onCreatePersona: {}
+                onCreatePersona: {},
+                onLoginRequired: { $0() }
             )
         }
         .manyakTheme()

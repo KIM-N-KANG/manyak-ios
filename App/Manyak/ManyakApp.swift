@@ -44,17 +44,8 @@ struct ManyakApp: App {
         #if DEBUG
             if let preview = DebugPreview.launched {
                 preview.screen
-            } else if UserDefaults.standard.bool(forKey: "debugStoryOnboarding") {
-                // 기기의 가입 온보딩 표시를 건드리지 않고 온보딩을 그립니다. 마치면 완료 계기의 탭과 스택으로 셸을 그립니다.
-                MemberRoot(
-                    services: services,
-                    initialTab: .home,
-                    lastSelectedTab: .constant(nil),
-                    onShellAppear: {},
-                    forcesOnboarding: true
-                )
             } else if UserDefaults.standard.bool(forKey: "debugShell") {
-                // 세션과 동의 상태로 루트를 고르지 않고 메인 셸만 그립니다. 기기에 남은 로그인 상태를 지키며 셸을 확인할 때 씁니다.
+                // 세션과 동의 상태로 루트를 고르지 않고 회원의 메인 셸만 그립니다. 기기에 남은 로그인 상태를 지키며 셸을 확인할 때 씁니다.
                 // 세션 판정과 토큰 재발급은 평소처럼 돌고, 마이의 로그아웃은 실제 세션을 지우지만 화면은 셸에 남습니다.
                 // `-debugShellTab explore`처럼 처음 고를 탭을, `-debugShellRoute storySearch`, `notificationSettings`나
                 // `-debugShellRoute storyDetail:<스토리 ID>`, `chatRoom:<채팅 ID>`처럼 그 탭에 쌓을 화면을 정할 수 있습니다.

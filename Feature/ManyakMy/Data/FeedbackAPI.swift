@@ -1,13 +1,13 @@
 import ManyakCommon
 import ManyakNetwork
 
-/// 피드백 제출 요청입니다. 플랫폼 `IOS`와 마케팅 버전을 함께 보냅니다.
+/// 피드백 제출 요청입니다. 플랫폼 `IOS`와 마케팅 버전을 함께 보냅니다. 게스트도 보낼 수 있습니다.
 public struct FeedbackAPI: FeedbackSending {
-    private let client: AuthorizedHTTPClient
+    private let client: OptionalAuthHTTPClient
     private let appVersion: String?
 
     /// - Parameter appVersion: `CFBundleShortVersionString`입니다.
-    public init(client: AuthorizedHTTPClient, appVersion: String?) {
+    public init(client: OptionalAuthHTTPClient, appVersion: String?) {
         self.client = client
         self.appVersion = appVersion
     }

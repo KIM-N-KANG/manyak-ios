@@ -30,18 +30,27 @@ struct FakeAccessTokens: AccessTokenProvider {
     }
 }
 
-func makeAuthorizedClient(_ stub: HTTPStub) -> AuthorizedHTTPClient {
-    AuthorizedHTTPClient(
-        client: HTTPClient(
-            configuration: HTTPConfiguration(
-                baseURL: URL(string: "https://dev-api.manyak.app/api/v1/") ?? URL(filePath: "/"),
-                appVersion: "1.0.0"
-            ),
-            session: stub.session,
-            deviceIds: FakeDeviceIds(),
-            sessionIds: FakeSessionIds()
+func makeClient(_ stub: HTTPStub) -> HTTPClient {
+    HTTPClient(
+        configuration: HTTPConfiguration(
+            baseURL: URL(string: "https://dev-api.manyak.app/api/v1/") ?? URL(filePath: "/"),
+            appVersion: "1.0.0"
         ),
-        tokens: FakeAccessTokens()
+        session: stub.session,
+        deviceIds: FakeDeviceIds(),
+        sessionIds: FakeSessionIds()
+    )
+}
+
+func makeAuthorizedClient(_ stub: HTTPStub) -> AuthorizedHTTPClient {
+    AuthorizedHTTPClient(client: makeClient(stub), tokens: FakeAccessTokens())
+}
+
+func makeOptionalAuthClient(_ stub: HTTPStub, isGuest: Bool) -> OptionalAuthHTTPClient {
+    OptionalAuthHTTPClient(
+        client: makeClient(stub),
+        authorized: makeAuthorizedClient(stub),
+        isGuest: { isGuest }
     )
 }
 
@@ -122,4 +131,11 @@ final class AnalyticsLog: AnalyticsTracking {
     func track(_ event: AnalyticsEvent) {
         tracked.withLock { $0.append(event) }
     }
+}
+
+/// 화면을 보는 동안 바뀌는 회원 여부입니다.
+@MainActor
+@Observable
+final class MemberFlag {
+    var isMember = false
 }

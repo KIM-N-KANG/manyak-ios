@@ -58,6 +58,8 @@ public struct StudioScreen: View {
             .task(id: store.state.tutorialScreen) { await store.tutorial.drive(screen: store.state.tutorialScreen) }
             .manyakTutorialDialog(
                 store.tutorial.stage == .completing ? tutorialContent : nil,
+                // 완성 중인 카드가 있을 때만 여는 단계라, 카드 없이 탭에 머무는 동안에는 셸의 안내를 막지 않습니다.
+                isExpected: store.state.tutorialScreen != nil && store.tutorial.expectsDialog(at: .completing),
                 onPrimary: {
                     store.tutorial.primary()
                     onOpenHome()

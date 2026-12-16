@@ -202,12 +202,16 @@ struct ConsentStoreTests {
     @Test("가입 대기의 로그아웃은 가입을 취소하고 세션을 끝내지 않는다")
     func signupSignOutCancels() async {
         let store = await signupStore()
+        let declines = Counter()
+        let collecting = Task { for await _ in store.effects() { declines.increment() } }
+        defer { collecting.cancel() }
 
         store.send(.signOut)
 
         #expect(await waitUntil { !store.state.isSheetPresented })
         #expect(signups.cancelCount == 1)
         #expect(signOuts.value == 0)
+        #expect(await waitUntil { declines.value == 1 })
     }
 
     @Test("저장 세션의 확인 실패는 시트 없이 시작 화면에 재시도만 두고 재시도가 다시 확인한다")
@@ -474,6 +478,26 @@ extension ConsentStoreTests {
         #expect(await waitUntil { !store.state.isSheetPresented })
         #expect(!store.state.isSignOutConfirmationPresented)
         #expect(signups.cancelCount == 1)
+    }
+
+    @Test("신규 가입의 X는 가입을 그만둘지 묻고 기존 회원의 X는 로그아웃할지 묻는다")
+    func closeTexts() async {
+        let store = await signupStore()
+        #expect(store.state.closeAccessibilityName == "가입 그만두기")
+        #expect(store.state.closeConfirmTitle == "가입을 그만둘까요?")
+        #expect(store.state.closeConfirmLabel == "그만두기")
+
+        signups.publish(PendingSignup(required: Self.required, isExistingMember: true))
+        #expect(await waitUntil { store.state.isReconsent })
+        #expect(store.state.closeAccessibilityName == "로그아웃")
+        #expect(store.state.closeConfirmTitle == "로그아웃할까요?")
+        #expect(store.state.closeConfirmLabel == "로그아웃")
+
+        session.send(.member)
+        #expect(await waitUntil { records.fetches.waitingCount == 1 })
+        records.fetches.finish(.success(ConsentStatus(required: Self.required)))
+        #expect(await waitUntil { store.state.isSheetPresented })
+        #expect(store.state.closeConfirmTitle == "로그아웃할까요?")
     }
 
     @Test("제출 중에는 X가 로그아웃 확인을 띄우지 않는다")

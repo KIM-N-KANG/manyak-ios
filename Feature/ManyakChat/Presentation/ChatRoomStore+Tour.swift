@@ -46,6 +46,8 @@ public enum ChatTourIntent: Sendable {
 }
 
 public enum ChatTourEvent: Sendable {
+    /// 이 방에서는 투어를 열지 않습니다.
+    case passed
     case opened([ChatTourStep])
     case stepShown(Int)
     case closed
@@ -64,7 +66,10 @@ extension ChatRoomStore {
     /// 방을 연 뒤의 처음 사용 안내입니다. 턴이 없는 방에서 추천 안내를 보인 순간 기록하고 투어를 판정합니다.
     func prepareFirstChatGuides() async {
         await awaitDispatchedEvents()
-        guard state.detail?.turns.isEmpty == true else { return }
+        guard state.detail?.turns.isEmpty == true else {
+            passTour()
+            return
+        }
         // 이어받는 동안은 추천 자리에 진행 표시가 있어 안내가 보이지 않습니다.
         let showsSuggestions = state.detail?.generatingTurn == nil && !state.isGenerating
         if showsSuggestions, state.suggestions.showsHint, state.suggestions.hasCandidate,
@@ -88,11 +93,18 @@ extension ChatRoomStore {
         guard !Task.isCancelled, tourUnseen, state.tour == nil, state.content == .room,
             state.detail?.turns.isEmpty == true,
             !state.isGenerating, !isRunning(Work.generation), state.settings.sheet == nil, !state.hasOtherPresentation
-        else { return }
+        else {
+            passTour()
+            return
+        }
         tourUnseen = false
         analytics.track(.chatTourShown(chatId: chatId))
         dispatch(.tour(.opened(ChatTourStep.steps(for: state.composer.mode))))
         preferences.markTourSeen()
+    }
+
+    private func passTour() {
+        if state.isTourUndecided { dispatch(.tour(.passed)) }
     }
 
     func handleTour(_ intent: ChatTourIntent) async {
@@ -116,13 +128,19 @@ extension ChatRoomStore {
 
     /// 외부 진입이 방 위를 걷습니다. 사용자가 고른 종료가 아니라 분석을 보내지 않고, 열기 전이면 이번 방에서는 열지 않습니다.
     func dismissTourForExternalEntry() {
-        cancel(Work.tour)
+        if isRunning(Work.tour) {
+            cancel(Work.tour)
+            passTour()
+        }
         if state.tour != nil { dispatch(.tour(.closed)) }
     }
 
     nonisolated static func reduceTour(_ state: inout ChatRoomState, _ event: ChatTourEvent) {
         switch event {
-        case .opened(let steps): state.tour = ChatTourState(steps: steps)
+        case .passed: state.isTourUndecided = false
+        case .opened(let steps):
+            state.tour = ChatTourState(steps: steps)
+            state.isTourUndecided = false
         case .stepShown(let step): state.tour?.current = step
         case .closed: state.tour = nil
         }

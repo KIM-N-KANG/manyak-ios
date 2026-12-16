@@ -13,6 +13,8 @@
             case signup
             /// 가입 동의 시트의 가입 완료가 일시 실패합니다.
             case signupError
+            /// 가입은 되지만 새 채팅 만들기가 실패합니다.
+            case chatError
             /// 이미 가입한 회원입니다.
             case member
             /// 회원에게 처리방침 재동의가 필요합니다.
@@ -38,6 +40,15 @@
         static func install(_ scenario: Scenario, in configuration: URLSessionConfiguration) {
             self.scenario.withLock { $0 = scenario }
             configuration.protocolClasses = [DebugServer.self]
+        }
+
+        /// 실행 중에 답을 바꿉니다. 돌려주는 값은 바꾸기 전의 시나리오입니다.
+        @discardableResult
+        static func replaceScenario(with scenario: Scenario) -> Scenario {
+            self.scenario.withLock { current in
+                defer { current = scenario }
+                return current
+            }
         }
 
         /// 처음 세 번의 정리를 실패시켜 정리 실패 화면을 띄웁니다. 재시도는 성공합니다.
@@ -103,7 +114,7 @@
             loading.withLock { $0?.cancel() }
         }
 
-        private struct Reply {
+        struct Reply {
             var status = 200
             var body = ""
             var delay: Duration = .zero
@@ -112,13 +123,22 @@
         private static func reply(to request: URLRequest, in scenario: Scenario) -> Reply {
             let path = request.url?.path() ?? ""
             let isPost = request.httpMethod == "POST"
+            let components = components(of: request)
+            if request.value(forHTTPHeaderField: "Authorization") == nil,
+                !answersWithoutToken(request, components: components)
+            {
+                return Reply(status: 401, body: #"{"code":"UNAUTHORIZED"}"#)
+            }
+            if let reply = storyReply(to: request, components: components, in: scenario) { return reply }
             switch path {
             case let path where path.hasSuffix("/auth/social/complete"):
                 return scenario == .signupError
                     ? Reply(status: 503, body: #"{"code":"SERVICE_UNAVAILABLE"}"#)
                     : Reply(body: tokens(isNewUser: true))
             case let path where path.contains("/auth/social/"):
-                return Reply(body: scenario == .signup || scenario == .signupError ? consentRequired : completed)
+                return Reply(
+                    body: [.signup, .signupError, .chatError].contains(scenario) ? consentRequired : completed
+                )
             case let path where path.hasSuffix("/auth/token/refresh"):
                 return scenario == .expired
                     ? Reply(status: 401, body: #"{"code":"UNAUTHORIZED"}"#) : Reply(body: tokens(isNewUser: false))
@@ -146,7 +166,7 @@
         }
 
         /// 회원 화면이 읽는 조회의 고정 응답입니다. 탭과 하위 화면을 실제 서버 없이 그려 보는 데만 씁니다.
-        private static let memberData: [String: String] = [
+        static let memberData: [String: String] = [
             "/auth/me": #"{"id":"debug-member","nickname":"디버그","profileImageUrl":null,"#
                 + #""profileThumbnailBase64":null,"linkedProviders":["KAKAO"],"creditBalance":120,"attendedToday":false}"#,
             "/notices": #"{"items":[{"noticeId":"n1","title":"서비스 점검 안내","tag":"MAINTENANCE","#
@@ -186,7 +206,7 @@
                 + #""featuredGenres":[{"id":1,"name":"로맨스"},{"id":2,"name":"판타지"},{"id":3,"name":"미스터리"},"#
                 + #"{"id":4,"name":"괴담"}]}"#,
             // 홈 탭 섹션입니다. 막대 아래로 스크롤되는 모양을 캡처하는 데만 씁니다. dev 공개 응답의 오리지널 스토리를 줄였고
-            // 표지 주소는 응답 그대로라 dev와 운영 CDN이 섞여 있습니다. 카드의 상세 응답은 없어 누르면 불러오기 실패가 됩니다.
+            // 표지 주소는 응답 그대로라 dev와 운영 CDN이 섞여 있습니다. 카드를 누르면 모두 `debug-cover`의 상세가 나옵니다.
             "/stories/home": #"{"sections":[{"id":"f938c025-8adf-4d8d-b66f-c3fe815495fe","n"#
                 + #"ame":"처음이라면, 이 스토리부터","items":[{"id":"cca6358a-0ef3-4709-88d1-100b9faeeca8","isOriginal":true,""#
                 + #"thumbnailUrlSm":"https://dev-cdn.manyak.app/thumbnails/originals/cca6358a-0ef3-4709-88d1-100b9f"#

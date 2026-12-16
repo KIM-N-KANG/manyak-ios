@@ -61,11 +61,13 @@ struct ChatTourStoreTests {
         let store = await opened(preferences: preferences)
         #expect(await waitUntil { clock.pendingSleepCount == 1 })
         #expect(store.state.tour == nil)
+        #expect(store.state.isTourUndecided)
         clock.advance(by: .milliseconds(199))
         await store.awaitDispatchedEvents()
         #expect(store.state.tour == nil)
         clock.advance(by: .milliseconds(1))
         #expect(await waitUntil { store.state.tour != nil })
+        #expect(!store.state.isTourUndecided)
         #expect(store.state.tour == ChatTourState(steps: [.addBlocks, .settings, .randomSend], current: nil))
         #expect(preferences.tourMarks == 1)
         #expect(tourEvents == [.chatTourShown(chatId: "chat-1")])
@@ -88,6 +90,8 @@ struct ChatTourStoreTests {
         await withTurns.awaitDispatchedEvents()
         #expect(clock.pendingSleepCount == 0)
         #expect(seenStore.state.tour == nil && withTurns.state.tour == nil)
+        #expect(!seenStore.state.isTourUndecided)
+        #expect(await waitUntil { !withTurns.state.isTourUndecided })
         #expect(fresh.tourMarks == 0)
         #expect(tourEvents.isEmpty)
     }
@@ -104,7 +108,7 @@ struct ChatTourStoreTests {
         #expect(await waitUntil { streams.calls.waitingCount == 1 && store.state.isGenerating })
         clock.advance(by: ChatRoomStore.tourOpenDelay)
         _ = await waitUntil { clock.pendingSleepCount == 0 }
-        await store.awaitDispatchedEvents()
+        #expect(await waitUntil { !store.state.isTourUndecided })
         #expect(store.state.tour == nil)
         #expect(preferences.tourMarks == 0)
         #expect(!preferences.tourSeen)
@@ -177,8 +181,7 @@ struct ChatTourStoreTests {
         let waiting = await opened(preferences: preferences)
         _ = await waitUntil { clock.pendingSleepCount == 1 }
         waiting.send(.dismissForExternalEntry)
-        #expect(await waitUntil { clock.pendingSleepCount == 0 })
-        await waiting.awaitDispatchedEvents()
+        #expect(await waitUntil { clock.pendingSleepCount == 0 && !waiting.state.isTourUndecided })
         #expect(waiting.state.tour == nil)
         #expect(preferences.tourMarks == 0)
     }

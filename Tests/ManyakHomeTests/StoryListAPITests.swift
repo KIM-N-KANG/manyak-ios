@@ -21,23 +21,41 @@ struct StoryListAPITests {
             #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
             return .json(#"{"items":[{"id":"s1","title":"제목"}],"nextCursor":"next"}"#)
         }
-        let client = HTTPClient(
-            configuration: HTTPConfiguration(
-                baseURL: URL(string: "https://dev-api.manyak.app/api/v1/") ?? URL(filePath: "/"),
-                appVersion: "1.0.0"
-            ),
-            session: stub.session,
-            deviceIds: StubDeviceIds(),
-            sessionIds: StubSessionIds()
-        )
-        let api = StoryListAPI(
-            client: client,
-            authorizedClient: AuthorizedHTTPClient(client: client, tokens: NoTokens())
-        )
+        let api = makeAPI(stub, isGuest: false)
         let result = try await api.popularOriginals()
         #expect(try result.get().map(\.id) == ["s1"])
         #expect(stub.requests.count == 1)
     }
+
+    @Test("탐색은 게스트면 토큰 없이 보내고 회원이면 토큰을 얻어야만 보낸다")
+    func exploreForGuestAndMember() async throws {
+        let stub = HTTPStub { _ in .json(#"{"items":[{"id":"s1","title":"제목"}],"nextCursor":null}"#) }
+
+        #expect(try await makeAPI(stub, isGuest: true).explorePage(after: nil).get().items.map(\.id) == ["s1"])
+        #expect(stub.requests.map { $0.value(forHTTPHeaderField: "Authorization") } == [nil])
+
+        let member = try await makeAPI(stub, isGuest: false).explorePage(after: nil)
+        #expect(throws: DomainError.unauthorized) { try member.get() }
+        #expect(stub.requests.count == 1)
+    }
+}
+
+/// 회원의 토큰은 얻지 못하는 상태로 둡니다.
+private func makeAPI(_ stub: HTTPStub, isGuest: Bool) -> StoryListAPI {
+    let client = HTTPClient(
+        configuration: HTTPConfiguration(
+            baseURL: URL(string: "https://dev-api.manyak.app/api/v1/") ?? URL(filePath: "/"),
+            appVersion: "1.0.0"
+        ),
+        session: stub.session,
+        deviceIds: StubDeviceIds(),
+        sessionIds: StubSessionIds()
+    )
+    let authorized = AuthorizedHTTPClient(client: client, tokens: NoTokens())
+    return StoryListAPI(
+        client: client,
+        optionalAuthClient: OptionalAuthHTTPClient(client: client, authorized: authorized, isGuest: { isGuest })
+    )
 }
 
 private struct StubDeviceIds: DeviceIdAccess {

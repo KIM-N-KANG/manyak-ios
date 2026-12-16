@@ -19,7 +19,7 @@ public final class CreateTutorialController {
     @ObservationIgnored private let report: (CreateTutorialReport) -> Void
     /// 다음에 받을 단계입니다. 화면 조건을 처음 받을 때 한 번 읽고 마칠 때마다 메모리에서 바로 바꿉니다.
     /// 제작 탭 Store는 앱이 켜져 있는 동안 살아 있으므로, 조건이 없는 동안 읽으면 그 뒤 간편 제작에서 마친 단계를 놓칩니다.
-    @ObservationIgnored private var next: CreateTutorialStage?
+    private var next: CreateTutorialStage?
     @ObservationIgnored private var hasLoaded = false
 
     /// - Parameter progress: 없으면 안내를 열지 않습니다. 안내를 다루지 않는 테스트와 미리보기가 넘기지 않습니다.
@@ -31,6 +31,13 @@ public final class CreateTutorialController {
         self.progress = progress
         self.clock = clock
         self.report = report
+    }
+
+    /// `screen` 화면에서 열 단계가 남았거나 열려 있습니다. 화면이 준비되기 전에도 참이라, 대화창과 겹칠 안내를 미리 미룰 수 있습니다.
+    public func expectsDialog(at screen: CreateTutorialStage) -> Bool {
+        if stage != nil { return true }
+        let upcoming = hasLoaded ? next : progress.flatMap { CreateTutorialStage.next(after: $0.finished) }
+        return upcoming?.openable(at: screen) != nil
     }
 
     /// 화면 조건이 이 단계를 받을 수 있으면 잠시 기다린 뒤 엽니다. 부른 작업이 취소되면(화면 조건이 바뀌었거나 화면이

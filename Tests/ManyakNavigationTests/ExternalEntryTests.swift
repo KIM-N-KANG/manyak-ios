@@ -216,6 +216,45 @@ struct ExternalEntryTests {
 
         #expect(entry.destination(currentMemberId: "member-1") == .home)
     }
+
+    @Test("게스트에게 푸시는 수신자가 있든 없든 홈이고 앱 열기 링크는 그 목적지다", arguments: ["member-1", nil] as [String?])
+    func guestEntries(recipientId: String?) throws {
+        let push = ExternalEntry(pushDeepLink: "https://manyak.app/stories/story-1", recipientId: recipientId)
+        #expect(push.destination(currentMemberId: nil) == .home)
+
+        let url = try #require(URL(string: "manyak://manyak.app/stories/story-1"))
+        let link = try #require(ExternalEntry(appLink: url))
+        #expect(link.destination(currentMemberId: nil) == .stack([.storyDetail(storyId: "story-1")]))
+    }
+}
+
+@Suite("회원만 여는 화면")
+struct MemberRouteTests {
+    @Test(
+        "게스트는 스토리, 공지, 문서와 피드백만 연다",
+        arguments: [
+            .storyDetail(storyId: "s"), .storySearch, .noticeList, .noticeDetail(noticeId: "n"), .legal(.terms),
+            .legal(.privacy), .feedback, .openSourceLicenses,
+        ] as [Route]
+    )
+    func openToGuests(route: Route) {
+        #expect(!route.requiresMember)
+    }
+
+    @Test(
+        "제작, 채팅방, 계정과 알림 화면은 회원만 연다",
+        arguments: [
+            .storyEdit(storyId: "s"), .createMethod, .createKeyword(draftId: "d", resume: nil),
+            .createStoryline(draftId: "d", resume: nil), .createAdditionalInfo(draftId: "d", storylineIndex: 0),
+            .generalCreate(draftId: "d", resume: false), .generalResubmission(submissionId: "g"),
+            .chatRoom(chatId: "c"), .creditCharge(initialTab: .purchase), .profileEdit, .personaList,
+            .personaCreate(originStoryId: "s"), .personaEdit(personaId: "p"), .invite, .withdrawal,
+            .notificationInbox, .notificationSettings,
+        ] as [Route]
+    )
+    func membersOnly(route: Route) {
+        #expect(route.requiresMember)
+    }
 }
 
 @Suite("하단 탭 표시")

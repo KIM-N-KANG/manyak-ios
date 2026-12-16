@@ -11,6 +11,15 @@ public enum StoryOnboardingIntent: Sendable {
     case openStory(index: Int, source: StoryOnboardingDetailSource)
     case startChat
     case create
+    case browse
+    /// 로그인과 동의를 마쳤습니다. 로그인 전에 누른 일을 이어 갑니다.
+    case signedIn(StoryOnboardingMemberAction)
+}
+
+/// 온보딩에서 로그인이 필요한 일입니다.
+public enum StoryOnboardingMemberAction: Equatable, Sendable {
+    case startChat
+    case create
 }
 
 public enum StoryOnboardingEvent: Sendable {
@@ -27,6 +36,10 @@ public enum StoryOnboardingEffect: Equatable, Sendable {
     case chatStarted(storyId: String, chatId: String)
     case openCreate
     case chatStartFailed
+    /// 게스트입니다. 앱이 로그인 화면을 띄우고 마치면 같은 값으로 `signedIn`을 보냅니다.
+    case loginRequired(StoryOnboardingMemberAction)
+    /// 스토리를 고르지 않고 홈으로 갑니다.
+    case openHome
 }
 
 public struct StoryOnboardingState: Equatable, Sendable {
@@ -61,7 +74,7 @@ enum StoryOnboardingPhase: Equatable {
     case ready
 }
 
-/// 가입 온보딩의 Store입니다. 인기 오리지널 첫 페이지와 가운데 카드, 채팅 생성 잠금을 둡니다.
+/// 온보딩의 Store입니다. 인기 오리지널 첫 페이지와 가운데 카드, 채팅 생성 잠금을 둡니다.
 ///
 /// 이번 진입에서 가운데에 1초 넘게 둔 스토리를 모아 노출과 `browsed_count`로 씁니다.
 @MainActor
@@ -82,19 +95,23 @@ public final class StoryOnboardingStore: MviStore<
     private let chats: any ChatStarter
     private let analytics: any AnalyticsTracking
     private let clock: any AppClock
+    private let isMember: @MainActor () -> Bool
     private var hasAppeared = false
     private var browsed: Set<String> = []
 
+    /// - Parameter isMember: 지금 회원인지입니다. 온보딩을 보는 동안 로그인할 수 있어 쓸 때마다 묻습니다.
     public init(
         stories: any PopularOriginalStories,
         chats: any ChatStarter,
         analytics: any AnalyticsTracking,
-        clock: any AppClock
+        clock: any AppClock,
+        isMember: @escaping @MainActor () -> Bool
     ) {
         self.stories = stories
         self.chats = chats
         self.analytics = analytics
         self.clock = clock
+        self.isMember = isMember
         super.init(initialState: StoryOnboardingState())
     }
 
@@ -122,14 +139,42 @@ public final class StoryOnboardingStore: MviStore<
             let story = state.stories[index]
             analytics.track(.storyOnboardingDetailClicked(storyId: story.id, position: index, source: source))
             emit(.openStory(storyId: story.id))
-        case .startChat:
-            await awaitDispatchedEvents()
-            startChat()
-        case .create:
+        case .startChat, .create, .browse, .signedIn:
             await awaitDispatchedEvents()
             guard !isStartingChat else { return }
+            handleLeaving(intent)
+        }
+    }
+
+    /// 온보딩을 떠나는 버튼과 로그인 뒤 이어 가기입니다.
+    private func handleLeaving(_ intent: StoryOnboardingIntent) {
+        switch intent {
+        case .startChat:
+            startChat()
+        case .create:
             analytics.track(.storyOnboardingCreateClicked(browsedCount: browsed.count))
-            emit(.openCreate)
+            continueAsMember(.create)
+        case .browse:
+            emit(.openHome)
+        case .signedIn(let action) where isMember():
+            perform(action)
+        default:
+            break
+        }
+    }
+
+    private func continueAsMember(_ action: StoryOnboardingMemberAction) {
+        if isMember() {
+            perform(action)
+        } else {
+            emit(.loginRequired(action))
+        }
+    }
+
+    private func perform(_ action: StoryOnboardingMemberAction) {
+        switch action {
+        case .startChat: createChat()
+        case .create: emit(.openCreate)
         }
     }
 
@@ -192,13 +237,22 @@ public final class StoryOnboardingStore: MviStore<
         analytics.track(.storyOnboardingCardImpressed(storyId: storyId, position: index))
     }
 
-    /// 시작 상황과 페르소나 없이 만들어 서버의 기본값을 씁니다. 실패하면 토스트와 함께 온보딩에 남습니다.
+    /// 누르기는 여기서 한 번만 셉니다. 로그인 뒤에 이어 가는 생성은 같은 누르기입니다.
     private func startChat() {
-        guard !isStartingChat, let selection = state.selectedStory else { return }
-        let storyId = selection.story.id
+        guard let selection = state.selectedStory else { return }
         analytics.track(
-            .storyOnboardingChatStartClicked(storyId: storyId, position: selection.index, browsedCount: browsed.count)
+            .storyOnboardingChatStartClicked(
+                storyId: selection.story.id,
+                position: selection.index,
+                browsedCount: browsed.count
+            )
         )
+        continueAsMember(.startChat)
+    }
+
+    /// 시작 상황과 페르소나 없이 만들어 서버의 기본값을 씁니다. 실패하면 토스트와 함께 온보딩에 남습니다.
+    private func createChat() {
+        guard let storyId = state.selectedStory?.story.id else { return }
         let chats = chats
         let analytics = analytics
         let started = launch(Work.startChat) { output throws(CancellationError) in

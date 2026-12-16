@@ -188,6 +188,39 @@
         }
       }
     },
+    "consent_signup_abandon": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가입 그만두기"
+          }
+        }
+      }
+    },
+    "consent_signup_abandon_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그만두기"
+          }
+        }
+      }
+    },
+    "consent_signup_abandon_confirm_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가입을 그만둘까요?"
+          }
+        }
+      }
+    },
     "consent_submit": {
       "extractionState": "manual",
       "localizations": {

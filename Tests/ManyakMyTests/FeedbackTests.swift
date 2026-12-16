@@ -94,15 +94,16 @@ struct FeedbackStoreTests {
 
 @Suite("피드백 요청")
 struct FeedbackAPITests {
-    @Test("본문, 플랫폼 IOS와 마케팅 버전을 보내고 이메일이 없으면 키를 뺀다")
-    func sendsPlatformAndVersion() async throws {
+    @Test("게스트와 회원 모두 본문, 플랫폼 IOS와 마케팅 버전을 보내고 이메일이 없으면 키를 뺀다", arguments: [true, false])
+    func sendsPlatformAndVersion(isGuest: Bool) async throws {
         let stub = HTTPStub { _ in HTTPStub.Response(status: 201) }
-        let api = FeedbackAPI(client: makeAuthorizedClient(stub), appVersion: "1.0.0")
+        let api = FeedbackAPI(client: makeOptionalAuthClient(stub, isGuest: isGuest), appVersion: "1.0.0")
 
         try await api.send(body: "내용", email: nil).get()
 
         let request = try #require(stub.requests.first)
         #expect(request.url?.path() == "/api/v1/feedbacks")
+        #expect((request.value(forHTTPHeaderField: "Authorization") == nil) == isGuest)
         let body = try #require(request.httpBody)
         let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: String])
         #expect(json == ["body": "내용", "platform": "IOS", "appVersion": "1.0.0"])

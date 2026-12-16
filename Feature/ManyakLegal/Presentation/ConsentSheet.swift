@@ -5,20 +5,32 @@ import ManyakNavigation
 import SwiftUI
 
 extension View {
-    /// 필수 동의 시트를 붙입니다. 루트가 로그인 화면과 시작 화면에 붙이고 시트를 열고 닫는 판정은 `store`가 합니다.
+    /// 필수 동의 시트를 붙입니다. 로그인 화면과 시작 화면에 붙이고 시트를 열고 닫는 판정은 `store`가 합니다.
     ///
-    /// 끌어내리기와 바깥 탭으로 닫히지 않고 시트의 로그아웃만 동의하지 않은 것으로 봅니다.
+    /// 끌어내리기와 바깥 탭으로 닫히지 않고 시트 위 X의 로그아웃이나 가입 그만두기만 동의하지 않은 것으로 봅니다.
     /// 전문은 시트 위 전체 화면 덮개로 열고 닫으면 체크가 그대로인 시트로 돌아옵니다.
     ///
     /// `isOnScreen`은 시트 내용이 나타날 때 켜지고 내려가는 전환이 끝난 뒤 꺼집니다. 반투명한 시트 뒤로 비칠 아래 화면을
     /// 가리는 동안입니다. 닫기를 시작할 때 끄면 내려가는 시트 뒤로 아래 화면이 먼저 나타나 비칩니다.
+    ///
+    /// `isHosting`은 이 화면이 지금 시트를 띄울 곳인지입니다. 여러 화면에 붙여도 한 번에 하나만 켭니다. 전체 화면 덮개 아래의
+    /// 화면은 시트를 띄울 수 없고, 둘이 같은 상태를 보고 함께 띄우려 하면 어느 쪽도 뜨지 않을 수 있습니다.
     public func consentSheet(
         _ store: ConsentStore,
         links: LegalDocumentLinks,
         analytics: any AnalyticsTracking,
+        isHosting: Bool = true,
         isOnScreen: Binding<Bool>
     ) -> some View {
-        modifier(ConsentSheetPresenter(store: store, links: links, analytics: analytics, isOnScreen: isOnScreen))
+        modifier(
+            ConsentSheetPresenter(
+                store: store,
+                links: links,
+                analytics: analytics,
+                isHosting: isHosting,
+                isOnScreen: isOnScreen
+            )
+        )
     }
 }
 
@@ -26,16 +38,21 @@ private struct ConsentSheetPresenter: ViewModifier {
     let store: ConsentStore
     let links: LegalDocumentLinks
     let analytics: any AnalyticsTracking
+    let isHosting: Bool
     @Binding var isOnScreen: Bool
+
+    private var isPresented: Bool {
+        isHosting && store.state.isSheetPresented
+    }
 
     func body(content: Content) -> some View {
         content
             .task { store.send(.started) }
             .sheet(
-                isPresented: .constant(store.state.isSheetPresented),
+                isPresented: .constant(isPresented),
                 onDismiss: {
                     // 내려가는 동안 다시 띄우라는 상태가 오면 다음 시트를 위해 가림을 유지합니다.
-                    isOnScreen = store.state.isSheetPresented
+                    isOnScreen = isPresented
                 },
                 content: sheet
             )
@@ -74,7 +91,7 @@ private struct ConsentSheetPresenter: ViewModifier {
 
 /// 상태만으로 그리는 동의 시트입니다. 버튼은 시트 아래에 고정해 큰 글자에서 본문이 넘쳐도 누를 수 있습니다.
 ///
-/// 시트를 닫는 길은 로그아웃뿐이라 위 왼쪽 X는 로그아웃 확인을 띄우고 VoiceOver도 로그아웃으로 읽습니다.
+/// 시트를 닫는 길은 로그아웃이나 가입 그만두기뿐이라 위 왼쪽 X는 그 확인을 띄우고 VoiceOver도 같은 이름으로 읽습니다.
 /// 이용 제한 안내는 아래 버튼이 로그아웃이라 X를 두지 않습니다.
 struct ConsentSheetContent: View {
     @Environment(\.manyakTheme) private var theme
@@ -94,7 +111,7 @@ struct ConsentSheetContent: View {
             isLocked: state.isLocked,
             isDismissible: false,
             onClose: state.phase == .forbidden ? nil : { onIntent(.requestSignOut) },
-            closeAccessibilityName: String(localized: "consent_logout", bundle: .module),
+            closeAccessibilityName: state.closeAccessibilityName,
             actionsSpacing: theme.spacing.block
         ) {
             switch state.phase {
@@ -117,7 +134,7 @@ struct ConsentSheetContent: View {
             }
         }
         .manyakConfirmationAlert(
-            String(localized: "consent_logout_confirm_title", bundle: .module),
+            state.closeConfirmTitle,
             isPresented: Binding(
                 get: { state.isSignOutConfirmationPresented },
                 set: { isPresented in
@@ -126,7 +143,7 @@ struct ConsentSheetContent: View {
                     }
                 }
             ),
-            confirmLabel: String(localized: "consent_logout", bundle: .module),
+            confirmLabel: state.closeConfirmLabel,
             onConfirm: { onIntent(.signOut) }
         )
     }
@@ -382,6 +399,31 @@ public struct ConsentStartFailureView: View {
                 onPrimary: { store.send(.retry) }
             )
         }
+    }
+}
+
+/// 시트 위 X와 그 확인의 문구입니다. 신규 가입은 아직 계정이 없으므로 로그아웃할지 묻지 않습니다.
+extension ConsentState {
+    private var abandonsNewSignup: Bool {
+        target == .signup(isExistingMember: false)
+    }
+
+    var closeAccessibilityName: String {
+        abandonsNewSignup
+            ? String(localized: "consent_signup_abandon", bundle: .module)
+            : String(localized: "consent_logout", bundle: .module)
+    }
+
+    var closeConfirmTitle: String {
+        abandonsNewSignup
+            ? String(localized: "consent_signup_abandon_confirm_title", bundle: .module)
+            : String(localized: "consent_logout_confirm_title", bundle: .module)
+    }
+
+    var closeConfirmLabel: String {
+        abandonsNewSignup
+            ? String(localized: "consent_signup_abandon_confirm", bundle: .module)
+            : String(localized: "consent_logout", bundle: .module)
     }
 }
 
