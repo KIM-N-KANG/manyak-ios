@@ -132,3 +132,10 @@ final class AnalyticsLog: AnalyticsTracking {
         tracked.withLock { $0.append(event) }
     }
 }
+
+/// 화면을 보는 동안 바뀌는 회원 여부입니다.
+@MainActor
+@Observable
+final class MemberFlag {
+    var isMember = false
+}

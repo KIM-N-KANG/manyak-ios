@@ -4,6 +4,7 @@ import ManyakNavigation
 import SwiftUI
 
 /// 마이 탭 루트입니다. 프로필, 이프, 페르소나, 이벤트, 알림, 기타, 계정 순서이고 맨 아래에 사업자 정보를 둡니다.
+/// 게스트에게는 프로필 자리에 로그인 버튼을, 이프 자리에 충전 행을 두고 계정 묶음을 숨깁니다.
 ///
 /// 하위 화면은 `onNavigate`로 경로만 넘기고 앱 타깃 라우터가 마이 탭 스택에 쌓습니다. 머리글은 셸이 그립니다.
 public struct MyScreen: View {
@@ -13,15 +14,24 @@ public struct MyScreen: View {
     /// 확인창이 닫히는 동안 대상이 비어도 제목과 내용을 유지하려고 마지막 대상을 둡니다.
     @State private var shownLinkTarget: AuthProvider?
     private let hasNewNotice: Bool
+    private let onLogin: () -> Void
     private let onNavigate: (Route) -> Void
 
     /// 화면 값이 다시 만들어질 때마다 Store도 새로 만들어지지만 SwiftUI는 처음 것만 씁니다.
     /// 그래서 Store는 생성자에서 부수효과를 내지 않고 화면이 보일 때 조회를 시작합니다.
     ///
-    /// - Parameter hasNewNotice: 공지사항 메뉴의 "새 공지" 배지입니다. 공지 읽음 상태를 가진 앱 타깃이 내립니다.
-    public init(store: MyStore, hasNewNotice: Bool, onNavigate: @escaping (Route) -> Void) {
+    /// - Parameters:
+    ///   - hasNewNotice: 공지사항 메뉴의 "새 공지" 배지입니다. 공지 읽음 상태를 가진 앱 타깃이 내립니다.
+    ///   - onLogin: 로그인 화면을 띄웁니다. 게스트가 회원 메뉴를 눌러 `onNavigate`로 온 경로는 라우터가 판정합니다.
+    public init(
+        store: MyStore,
+        hasNewNotice: Bool,
+        onLogin: @escaping () -> Void,
+        onNavigate: @escaping (Route) -> Void
+    ) {
         _store = State(wrappedValue: store)
         self.hasNewNotice = hasNewNotice
+        self.onLogin = onLogin
         self.onNavigate = onNavigate
     }
 
@@ -30,6 +40,10 @@ public struct MyScreen: View {
             state: store.state,
             hasNewNotice: hasNewNotice,
             onNavigate: onNavigate,
+            onLogin: {
+                store.send(.loginTapped)
+                onLogin()
+            },
             onRetryProfile: { store.send(.retryProfile) },
             onCharge: {
                 store.send(.chargeTapped)
@@ -101,6 +115,7 @@ struct MyContent: View {
     let state: MyState
     let hasNewNotice: Bool
     let onNavigate: (Route) -> Void
+    let onLogin: () -> Void
     let onRetryProfile: () -> Void
     let onCharge: () -> Void
     let onLogout: () -> Void
@@ -121,6 +136,7 @@ struct MyContent: View {
                 Section {
                     MyProfileHeader(
                         model: state.header,
+                        onLogin: onLogin,
                         onEdit: { onNavigate(.profileEdit) },
                         onRetry: onRetryProfile,
                         onLink: onLink
@@ -131,8 +147,12 @@ struct MyContent: View {
                 .listSectionSpacing(.compact)
                 // 옵션 시트의 잔액 상자와 같은 제목 없는 묶음입니다. 안쪽 여백은 잔액 상자가 둡니다.
                 ManyakGroupedSection(nil) {
-                    MyCreditCard(balance: state.profile?.creditBalance, onCharge: onCharge)
-                        .listRowInsets(EdgeInsets())
+                    if state.isMember {
+                        MyCreditCard(balance: state.profile?.creditBalance, onCharge: onCharge)
+                            .listRowInsets(EdgeInsets())
+                    } else {
+                        MyMenuRow(MyText.creditChargeMenu, icon: .ifCreditMark, action: onCharge)
+                    }
                 }
                 ManyakGroupedSection(MyText.sectionPersona) {
                     MyMenuRow(MyText.personaManage, icon: .personalCard) { onNavigate(.personaList) }
@@ -160,15 +180,17 @@ struct MyContent: View {
                         trailingText: state.appVersion ?? MyText.appVersionUnknown
                     )
                 }
-                ManyakGroupedSection(MyText.sectionAccount) {
-                    MyMenuRow(
-                        MyText.logout,
-                        icon: .logout,
-                        trailing: .none,
-                        isInProgress: state.isLoggingOut,
-                        action: onLogout
-                    )
-                    MyMenuRow(MyText.withdrawal, icon: .userX, tone: .danger) { onNavigate(.withdrawal) }
+                if state.isMember {
+                    ManyakGroupedSection(MyText.sectionAccount) {
+                        MyMenuRow(
+                            MyText.logout,
+                            icon: .logout,
+                            trailing: .none,
+                            isInProgress: state.isLoggingOut,
+                            action: onLogout
+                        )
+                        MyMenuRow(MyText.withdrawal, icon: .userX, tone: .danger) { onNavigate(.withdrawal) }
+                    }
                 }
                 Section {
                     ManyakBusinessInfoFooter(

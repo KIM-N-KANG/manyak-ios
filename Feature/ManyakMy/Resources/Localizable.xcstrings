@@ -551,6 +551,17 @@
         }
       }
     },
+    "my_credit_charge_menu": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이프 충전"
+          }
+        }
+      }
+    },
     "my_feedback": {
       "extractionState": "manual",
       "localizations": {
@@ -712,6 +723,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 계정을 연동했어요"
+          }
+        }
+      }
+    },
+    "my_login": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인"
           }
         }
       }
