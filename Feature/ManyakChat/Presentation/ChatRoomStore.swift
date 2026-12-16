@@ -171,6 +171,8 @@ public struct ChatRoomState: Equatable, Sendable {
     public internal(set) var report = StoryReportState()
     /// 열린 첫 채팅 투어입니다.
     public internal(set) var tour: ChatTourState?
+    /// 이 방에서 투어를 열지 아직 정하지 않았습니다. 투어를 본 기기는 처음부터 거짓입니다.
+    var isTourUndecided = false
     /// 턴이 없는 방의 처음 추천 위에 사용 안내를 보입니다. 진입 때 기기 기록으로 정하고 이 방에서는 바꾸지 않습니다.
     var showsChoicesHint = false
 
@@ -178,12 +180,14 @@ public struct ChatRoomState: Equatable, Sendable {
         inputMode: ChatInputMode = .block,
         choicesEnabled: Bool = true,
         realtimeImageEnabled: Bool = false,
-        showsChoicesHint: Bool = false
+        showsChoicesHint: Bool = false,
+        isTourUndecided: Bool = false
     ) {
         composer = ChatComposerDraft(mode: inputMode)
         self.choicesEnabled = choicesEnabled
         self.realtimeImageEnabled = realtimeImageEnabled
         self.showsChoicesHint = showsChoicesHint
+        self.isTourUndecided = isTourUndecided
     }
 
     /// 생성과 이어받기 중입니다. 입력, 전송과 턴 조작을 잠그고 설정은 그대로 둡니다.
@@ -310,7 +314,8 @@ public final class ChatRoomStore: MviStore<ChatRoomIntent, ChatRoomEvent, ChatRo
                 inputMode: preferences.inputMode,
                 choicesEnabled: preferences.choicesEnabled,
                 realtimeImageEnabled: preferences.realtimeImageEnabled,
-                showsChoicesHint: !preferences.choicesHintSeen
+                showsChoicesHint: !preferences.choicesHintSeen,
+                isTourUndecided: !preferences.tourSeen
             )
         )
     }

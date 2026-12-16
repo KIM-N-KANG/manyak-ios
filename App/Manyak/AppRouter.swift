@@ -26,6 +26,14 @@ final class AppRouter {
     /// 탭마다 한 번 만들어 둡니다. 본문을 다시 그릴 때마다 새 값을 환경에 넣어 하위 화면을 무효화하지 않게 합니다.
     @ObservationIgnored private var navigators: [MainTab: TabNavigator] = [:]
     @ObservationIgnored private var reporters: [MainTab: ManyakExitBlockReporter] = [:]
+    /// 자기 시트나 덮개를 쓰는 화면들입니다. 하나라도 있으면 셸이 안내를 띄우지 않습니다.
+    private var noticeHolds: Set<UUID> = []
+    /// 화면이 시트나 덮개를 쓰는지 셸에 알리는 통로입니다. 본문을 다시 그려도 같은 값을 내리도록 한 번만 만듭니다.
+    @ObservationIgnored private(set) lazy var noticeHoldReporter = ManyakShellNoticeHoldReporter {
+        [weak self] id, isHeld in
+        guard let self, noticeHolds.contains(id) != isHeld else { return }
+        if isHeld { noticeHolds.insert(id) } else { noticeHolds.remove(id) }
+    }
     /// 화면을 쌓아도 되는지 묻는 곳입니다. 게스트가 회원 화면을 열려 하면 로그인 화면을 띄우고 거절합니다.
     @ObservationIgnored private let allows: @MainActor ([Route]) -> Bool
 
@@ -36,6 +44,11 @@ final class AppRouter {
 
     var selectedTab: MainTab {
         navigation.selectedTab
+    }
+
+    /// 셸이 안내를 띄워도 되는지입니다.
+    var allowsNotices: Bool {
+        noticeHolds.isEmpty
     }
 
     var showsTabBar: Bool {

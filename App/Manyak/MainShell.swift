@@ -42,7 +42,8 @@ struct MainShell: View {
         let presentsInviteOnboarding = presentsInviteOnboarding
         let access = services.access
         let consent = services.marketingConsent
-        let asksMarketingConsent = access.isMemberSettled && consent.reask == .asking
+        let presentsNotices = access.isMemberSettled && router.allowsNotices
+        let asksMarketingConsent = presentsNotices && consent.reask == .asking
         TabView(selection: router.selection) {
             ForEach(MainTab.allCases, id: \.self) { tab in
                 Tab(value: tab) {
@@ -56,6 +57,7 @@ struct MainShell: View {
             }
         }
         .environment(\.manyakExternalEntryArrivals, entryArrivals)
+        .environment(\.manyakShellNoticeHoldReporter, router.noticeHoldReporter)
         .background {
             // 처리 결과 알림창과 다른 뷰에 붙여 두 알림창 수정자가 서로 막지 않게 합니다. 둘은 동시에 뜨지 않습니다.
             Color.clear
@@ -66,7 +68,7 @@ struct MainShell: View {
                     onDecline: { consent.decline() }
                 )
         }
-        .consentNoticeAlert(access.isMemberSettled ? consent.notice : nil) {
+        .consentNoticeAlert(presentsNotices ? consent.notice : nil) {
             Task {
                 if await consent.dismissNotice() {
                     toast?.show(MarketingConsentFlow.deviceOffHint, length: .long)
