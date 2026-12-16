@@ -79,6 +79,24 @@ struct StoryDetailGuestTests {
         #expect(details.calls.callCount == 2)
     }
 
+    @Test("회원이 되어 다시 읽는 중에 좋아요를 누르면 좋아요가 끝난 뒤 다시 읽는다")
+    func likeDuringMemberReloadReloadsAgain() async {
+        let (store, _) = await loaded()
+        member.isMember = true
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+
+        store.send(.toggleLike)
+        #expect(await waitUntil { likes.calls.waitingCount == 1 && details.calls.waitingCount == 0 })
+        #expect(store.state.detail?.likeCount == detail().likeCount + 1)
+        likes.calls.resolve(.success(()))
+        #expect(await waitUntil { details.calls.callCount == 3 && details.calls.waitingCount == 1 })
+
+        // 이미 좋아요한 자기 스토리였습니다. 게스트로 받은 값에 더한 개수를 서버 값으로 바로잡습니다.
+        details.calls.resolve(.success(detail(isOwner: true, isLiked: true)))
+        #expect(await waitUntil { store.state.detail?.isOwner == true })
+        #expect(store.state.detail?.likeCount == detail().likeCount)
+    }
+
     @Test("상세를 받지 못한 게스트가 회원이 되면 골격과 함께 다시 읽는다")
     func reloadsFailedDetailAfterLogin() async {
         let store = makeStore()

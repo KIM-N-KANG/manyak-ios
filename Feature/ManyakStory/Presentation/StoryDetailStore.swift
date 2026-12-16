@@ -373,17 +373,20 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         }
         let previous = (isLiked: detail.isLiked, likeCount: detail.likeCount)
         let next = (isLiked: !detail.isLiked, likeCount: max(0, detail.likeCount + (detail.isLiked ? -1 : 1)))
-        // 진행 중인 다시 읽기가 응답 전 값으로 낙관 반영을 덮지 않게 멈춥니다.
+        // 진행 중인 다시 읽기가 응답 전 값으로 낙관 반영을 덮지 않게 멈추고 좋아요가 끝난 뒤 다시 읽습니다. 로그인 직후라면
+        // 게스트로 받은 좋아요와 소유 여부가 그대로 남습니다.
+        let interruptsLoad = isRunning(Work.load)
         cancel(Work.load)
         let likes = likes
         let clock = clock
         let storyId = storyId
-        let started = launch(Work.like) { output throws(CancellationError) in
+        let started = launch(Work.like) { [weak self] output throws(CancellationError) in
             if case .failure = try await likes.setLiked(next.isLiked, storyId: storyId) {
                 await output.send(.likeChanged(previous, isRequesting: false))
                 await output.emit(.likeFailed)
             }
             await output.send(.likeRequestChanged(false))
+            if interruptsLoad { await self?.load(showsProgress: false) }
             // 응답 뒤에도 잠깐 작업을 남겨 그동안 온 누르기를 버립니다.
             try await clock.sleep(for: Self.likeCooldown)
         }
