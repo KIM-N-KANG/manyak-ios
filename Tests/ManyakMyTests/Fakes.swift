@@ -30,18 +30,27 @@ struct FakeAccessTokens: AccessTokenProvider {
     }
 }
 
-func makeAuthorizedClient(_ stub: HTTPStub) -> AuthorizedHTTPClient {
-    AuthorizedHTTPClient(
-        client: HTTPClient(
-            configuration: HTTPConfiguration(
-                baseURL: URL(string: "https://dev-api.manyak.app/api/v1/") ?? URL(filePath: "/"),
-                appVersion: "1.0.0"
-            ),
-            session: stub.session,
-            deviceIds: FakeDeviceIds(),
-            sessionIds: FakeSessionIds()
+func makeClient(_ stub: HTTPStub) -> HTTPClient {
+    HTTPClient(
+        configuration: HTTPConfiguration(
+            baseURL: URL(string: "https://dev-api.manyak.app/api/v1/") ?? URL(filePath: "/"),
+            appVersion: "1.0.0"
         ),
-        tokens: FakeAccessTokens()
+        session: stub.session,
+        deviceIds: FakeDeviceIds(),
+        sessionIds: FakeSessionIds()
+    )
+}
+
+func makeAuthorizedClient(_ stub: HTTPStub) -> AuthorizedHTTPClient {
+    AuthorizedHTTPClient(client: makeClient(stub), tokens: FakeAccessTokens())
+}
+
+func makeOptionalAuthClient(_ stub: HTTPStub, isGuest: Bool) -> OptionalAuthHTTPClient {
+    OptionalAuthHTTPClient(
+        client: makeClient(stub),
+        authorized: makeAuthorizedClient(stub),
+        isGuest: { isGuest }
     )
 }
 

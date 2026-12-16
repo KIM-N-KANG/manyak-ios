@@ -4,16 +4,16 @@ import ManyakNetwork
 
 /// 홈 탭 묶음의 공개 스토리 목록 요청입니다.
 ///
-/// 탐색은 회원 본인 스토리를 서버가 빼도록 토큰을 싣습니다. 검색과 장르는 본인 스토리도 결과에 넣으므로 토큰 없이 보냅니다.
+/// 탐색은 회원이면 본인 스토리를 서버가 빼도록 토큰을 싣습니다. 검색과 장르는 본인 스토리도 결과에 넣으므로 토큰 없이 보냅니다.
 public struct StoryListAPI: ExploreStoryPages, StorySearchPages, FeaturedGenreList, HomeSectionsSource,
     PopularOriginalStories
 {
     private let client: HTTPClient
-    private let authorizedClient: AuthorizedHTTPClient
+    private let optionalAuthClient: OptionalAuthHTTPClient
 
-    public init(client: HTTPClient, authorizedClient: AuthorizedHTTPClient) {
+    public init(client: HTTPClient, optionalAuthClient: OptionalAuthHTTPClient) {
         self.client = client
-        self.authorizedClient = authorizedClient
+        self.optionalAuthClient = optionalAuthClient
     }
 
     /// 홈은 토큰을 싣지 않습니다.
@@ -30,7 +30,7 @@ public struct StoryListAPI: ExploreStoryPages, StorySearchPages, FeaturedGenreLi
 
     public func explorePage(after cursor: String?) async throws(CancellationError) -> DomainResult<StoryPage> {
         let query = cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? []
-        return try await authorizedClient.send(
+        return try await optionalAuthClient.send(
             HTTPRequest(.get, "stories/explore", query: query),
             decoding: StoryPageDTO.self
         )

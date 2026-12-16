@@ -130,7 +130,7 @@ struct RouteScreen: View {
         case .feedback:
             FeedbackScreen(
                 store: FeedbackStore(
-                    api: FeedbackAPI(client: services.authorizedClient, appVersion: services.appVersion),
+                    api: FeedbackAPI(client: services.optionalAuthClient, appVersion: services.appVersion),
                     analytics: services.analytics
                 )
             )
@@ -138,7 +138,7 @@ struct RouteScreen: View {
             StoryDetailScreen(
                 store: StoryDetailStore(
                     storyId: storyId,
-                    details: StoryDetailAPI(client: services.authorizedClient),
+                    details: StoryDetailAPI(client: services.optionalAuthClient),
                     likes: StoryLikeAPI(client: services.authorizedClient),
                     deletion: StoryDeletionAPI(client: services.authorizedClient),
                     reports: services.reportSubmitter,
