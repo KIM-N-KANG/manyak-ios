@@ -203,7 +203,7 @@ struct MyContent: View {
                 .listSectionSpacing(0)
                 .listSectionMargins(.horizontal, 0)
             }
-            // 로그아웃은 되돌리지 않으므로 정리가 끝나 루트가 바뀔 때까지 다른 이동도 받지 않습니다. 스크롤은 둡니다.
+            // 로그아웃은 되돌리지 않으므로 정리가 끝나 메인 화면이 새로 만들어질 때까지 다른 이동도 받지 않습니다. 스크롤은 둡니다.
             .disabled(state.isLoggingOut)
         }
         .manyakGroupedList()

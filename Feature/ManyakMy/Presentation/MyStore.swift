@@ -125,7 +125,7 @@ public final class MyStore: MviStore<MyIntent, MyEvent, MyState, MyEffect> {
 
     /// - Parameters:
     ///   - isMember: 지금 회원인지입니다. 화면을 보는 동안 로그인할 수 있어 관찰합니다.
-    ///   - signOut: 세션 종료 조정자의 사용자 로그아웃입니다. 정리가 끝나 루트가 바뀔 때까지 돌아오지 않습니다.
+    ///   - signOut: 세션 종료 조정자의 사용자 로그아웃입니다. 정리가 끝나 메인 화면이 새로 만들어질 때까지 돌아오지 않습니다.
     public convenience init(
         profiles: MemberProfileRepository,
         linker: AccountLinker,

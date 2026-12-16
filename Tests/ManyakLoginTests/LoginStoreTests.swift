@@ -75,7 +75,7 @@ struct LoginStoreTests {
         #expect(analytics.events.filter { $0.name == "client_login_oauthError_shown" }.count == 1)
     }
 
-    @Test("회원이 공개되면 동의 확인이 끝나 루트가 바뀔 때까지 누른 버튼의 진행 표시와 잠금을 유지한다")
+    @Test("회원이 공개되면 동의 확인이 끝나 로그인 화면이 닫힐 때까지 누른 버튼의 진행 표시와 잠금을 유지한다")
     func memberKeepsProgress() async throws {
         let store = await appearedStore()
         store.send(.signIn(.kakao))
