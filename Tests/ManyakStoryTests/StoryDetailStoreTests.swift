@@ -24,6 +24,7 @@ struct StoryDetailStoreTests {
             details: details,
             likes: likes,
             deletion: deletion,
+            authorBlocks: FakeAuthorBlocks(),
             reports: StoryReportSubmitter(
                 reports: FakeReports(),
                 analytics: analytics,
@@ -250,10 +251,10 @@ struct StoryDetailStoreTests {
 
     @Test("메뉴 항목은 바로 동작하고 소유자는 신고를, 소유자가 아니면 수정과 삭제를 하지 않는다")
     func optionsForOwnerOnly() async {
-        #expect(StoryDetailOptions.options(isOwner: true).map(\.id) == [.edit, .delete])
-        #expect(StoryDetailOptions.options(isOwner: false).map(\.id) == [.report])
+        #expect(StoryDetailOptions.options(for: detail(isOwner: true)).map(\.id) == [.edit, .delete])
+        #expect(StoryDetailOptions.options(for: detail()).map(\.id) == [.report, .blockAuthor])
         // 수정하기와 삭제하기는 한 묶음입니다.
-        #expect(StoryDetailOptions.options(isOwner: true).map(\.group.title) == ["관리", "관리"])
+        #expect(StoryDetailOptions.options(for: detail(isOwner: true)).map(\.group.title) == ["관리", "관리"])
 
         let (store, effects) = await loaded(detail(isOwner: true))
         store.send(.chooseOption(.report))

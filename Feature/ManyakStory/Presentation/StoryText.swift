@@ -37,6 +37,26 @@ enum StoryDetailText {
     static var deleting: String { String(localized: "delete_in_progress", bundle: .module) }
     static var deleteFailed: String { String(localized: "studio_story_delete_failed", bundle: .module) }
 
+    static var blockAuthor: String { String(localized: "story_detail_block_author", bundle: .module) }
+    static var blockAuthorConfirm: String { String(localized: "story_detail_block_author_confirm", bundle: .module) }
+    static var blockAuthorDescription: String {
+        String(localized: "story_detail_block_author_description", bundle: .module)
+    }
+    static var blockAuthorFailed: String { String(localized: "story_detail_block_author_failed", bundle: .module) }
+    static var blockingAuthor: String { String(localized: "story_detail_block_author_in_progress", bundle: .module) }
+    static var blockAuthorTitle: String { String(localized: "story_detail_block_author_title", bundle: .module) }
+    static var authorNotBlockable: String {
+        String(localized: "story_detail_block_author_unavailable", bundle: .module)
+    }
+    static var authorBlocked: String { String(localized: "story_detail_author_blocked", bundle: .module) }
+    static var blockedAuthorTitle: String { String(localized: "story_detail_blocked_author_title", bundle: .module) }
+    static var blockedAuthorDescription: String {
+        String(localized: "story_detail_blocked_author_description", bundle: .module)
+    }
+    static var unblockAuthor: String { String(localized: "story_detail_unblock_author", bundle: .module) }
+    static var unblockAuthorFailed: String { String(localized: "story_detail_unblock_author_failed", bundle: .module) }
+    static var authorUnblocked: String { String(localized: "story_detail_author_unblocked", bundle: .module) }
+
     static var persona: String { String(localized: "story_detail_persona", bundle: .module) }
     static var personaCreate: String { String(localized: "story_detail_persona_create", bundle: .module) }
     static var personaDefault: String { String(localized: "story_detail_persona_default", bundle: .module) }

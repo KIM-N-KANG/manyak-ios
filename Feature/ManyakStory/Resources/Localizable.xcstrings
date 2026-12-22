@@ -34,6 +34,127 @@
         }
       }
     },
+    "story_detail_author_blocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작성자를 차단했어요"
+          }
+        }
+      }
+    },
+    "story_detail_author_unblocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단을 해제했어요"
+          }
+        }
+      }
+    },
+    "story_detail_block_author": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작성자 차단하기"
+          }
+        }
+      }
+    },
+    "story_detail_block_author_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단하기"
+          }
+        }
+      }
+    },
+    "story_detail_block_author_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 작성자의 스토리가 홈, 탐색, 검색에 더 이상 보이지 않아요. 진행 중인 채팅은 그대로 이어갈 수 있고, 차단은 마이의 차단 목록에서 해제할 수 있어요"
+          }
+        }
+      }
+    },
+    "story_detail_block_author_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작성자를 차단하지 못했어요"
+          }
+        }
+      }
+    },
+    "story_detail_block_author_in_progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단 중"
+          }
+        }
+      }
+    },
+    "story_detail_block_author_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 작성자를 차단할까요?"
+          }
+        }
+      }
+    },
+    "story_detail_block_author_unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단할 수 없는 작성자예요"
+          }
+        }
+      }
+    },
+    "story_detail_blocked_author_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단을 해제하면 스토리를 다시 볼 수 있어요"
+          }
+        }
+      }
+    },
+    "story_detail_blocked_author_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단한 작성자의 스토리예요"
+          }
+        }
+      }
+    },
     "story_detail_character_image_missing": {
       "extractionState": "manual",
       "localizations": {
@@ -382,6 +503,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "썸네일 크게 보기"
+          }
+        }
+      }
+    },
+    "story_detail_unblock_author": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단 해제하기"
+          }
+        }
+      }
+    },
+    "story_detail_unblock_author_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단을 해제하지 못했어요"
           }
         }
       }

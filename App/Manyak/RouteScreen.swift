@@ -9,6 +9,7 @@ import ManyakMy
 import ManyakNavigation
 import ManyakNotice
 import ManyakNotification
+import ManyakReport
 import ManyakStory
 import ManyakStudio
 import SwiftUI
@@ -141,6 +142,10 @@ struct RouteScreen: View {
                     details: StoryDetailAPI(client: services.optionalAuthClient),
                     likes: StoryLikeAPI(client: services.authorizedClient),
                     deletion: StoryDeletionAPI(client: services.authorizedClient),
+                    authorBlocks: AuthorBlockAPI(
+                        client: services.authorizedClient,
+                        changes: services.authorBlockChanges
+                    ),
                     reports: services.reportSubmitter,
                     personas: services.personas,
                     chats: ChatStartAPI(client: services.authorizedClient, listChanges: services.chatListChanges),
@@ -151,6 +156,7 @@ struct RouteScreen: View {
                 onEdit: { navigator.push(.storyEdit(storyId: $0)) },
                 // 지운 상세와 그 위 화면을 걷고 제작 탭 루트에서 목록을 봅니다.
                 onDeleted: { navigator.returnToRoot(.studio, .storyDetail(storyId: storyId)) },
+                onAuthorBlocked: navigator.pop,
                 onOpenChat: { chatId in
                     if let onStoryChatStarted {
                         onStoryChatStarted(storyId, chatId)

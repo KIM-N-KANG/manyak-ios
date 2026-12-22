@@ -95,6 +95,12 @@ public struct StoryDetail: Equatable, Sendable {
         self.visibility = visibility
     }
 
+    /// 작성자를 차단할 수 있어 보이는지입니다. 게스트가 만든 스토리는 작성자가 없습니다.
+    /// 공식 계정은 응답으로 구분할 수 없어 참이고, 서버가 차단을 거절하면 그때 알립니다.
+    public var canBlockAuthor: Bool {
+        !isOwner && authorNickname != nil
+    }
+
     /// 표지 주소입니다. URL로 읽을 수 없으면 표지 없음입니다.
     public var coverURL: URL? {
         thumbnailURL.flatMap(URL.init(string:))

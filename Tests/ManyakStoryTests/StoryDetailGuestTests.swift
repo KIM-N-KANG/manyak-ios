@@ -11,6 +11,7 @@ import Testing
 struct StoryDetailGuestTests {
     private let details = FakeStoryDetails()
     private let likes = FakeLikes()
+    private let blocks = FakeAuthorBlocks()
     private let personas = FakePersonas(personas: [persona(1), persona(2)])
     private let member = MemberFlag(isMember: false)
 
@@ -21,6 +22,7 @@ struct StoryDetailGuestTests {
             details: details,
             likes: likes,
             deletion: FakeDeletion(),
+            authorBlocks: blocks,
             reports: StoryReportSubmitter(
                 reports: FakeReports(),
                 analytics: analytics,
@@ -45,20 +47,23 @@ struct StoryDetailGuestTests {
         return (store, effects)
     }
 
-    @Test("게스트의 채팅 시작, 좋아요, 신고는 로그인을 요청하고 상태와 서버를 건드리지 않는다")
+    @Test("게스트의 채팅 시작, 좋아요, 신고와 작성자 차단은 로그인을 요청하고 상태와 서버를 건드리지 않는다")
     func guestActionsRequireLogin() async {
         let (store, effects) = await loaded()
         store.send(.openStartSheet)
         #expect(await waitUntil { effects.received == [.loginRequired(opensStartSheet: true)] })
         store.send(.toggleLike)
         store.send(.chooseOption(.report))
-        #expect(await waitUntil { effects.received.count == 3 })
-        #expect(effects.received.suffix(2) == Array(repeating: .loginRequired(opensStartSheet: false), count: 2))
+        store.send(.chooseOption(.blockAuthor))
+        #expect(await waitUntil { effects.received.count == 4 })
+        #expect(effects.received.suffix(3) == Array(repeating: .loginRequired(opensStartSheet: false), count: 3))
 
         #expect(!store.state.isStartSheetPresented)
         #expect(store.state.report == StoryReportState())
         #expect(store.state.detail?.isLiked == false)
+        #expect(!store.state.isBlockAuthorConfirmPresented)
         #expect(likes.requests.isEmpty)
+        #expect(blocks.requests.isEmpty)
         #expect(personas.refreshCount == 0)
     }
 
