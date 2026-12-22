@@ -40,7 +40,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "작성자를 차단했어요"
+            "value": "제작자를 차단했어요"
           }
         }
       }
@@ -62,7 +62,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "작성자 차단하기"
+            "value": "제작자 차단하기"
           }
         }
       }
@@ -84,7 +84,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 작성자의 스토리가 홈, 탐색, 검색에 더 이상 보이지 않아요. 진행 중인 채팅은 그대로 이어갈 수 있고, 차단은 마이의 차단 목록에서 해제할 수 있어요"
+            "value": "이 제작자의 스토리가 홈, 탐색, 검색에 더 이상 보이지 않아요. 진행 중인 채팅은 그대로 이어갈 수 있고, 차단은 마이의 차단 목록에서 해제할 수 있어요"
           }
         }
       }
@@ -95,7 +95,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "작성자를 차단하지 못했어요"
+            "value": "제작자를 차단하지 못했어요"
           }
         }
       }
@@ -117,7 +117,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 작성자를 차단할까요?"
+            "value": "이 제작자를 차단할까요?"
           }
         }
       }
@@ -128,7 +128,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "차단할 수 없는 작성자예요"
+            "value": "차단할 수 없는 제작자예요"
           }
         }
       }
@@ -150,7 +150,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "차단한 작성자의 스토리예요"
+            "value": "차단한 제작자의 스토리예요"
           }
         }
       }

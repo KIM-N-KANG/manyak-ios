@@ -30,7 +30,7 @@ struct StoryLikeButton: View {
     }
 }
 
-/// 상세 더보기 옵션입니다. 소유자에게는 수정하기와 삭제하기를, 아니면 신고하기와 작성자 차단하기를 "관리" 묶음에 둡니다.
+/// 상세 더보기 옵션입니다. 소유자에게는 수정하기와 삭제하기를, 아니면 신고하기와 제작자 차단하기를 "관리" 묶음에 둡니다.
 /// 삭제는 맨 아래이고, 작성자가 없는 스토리에는 차단을 두지 않습니다.
 enum StoryDetailOptions {
     static func options(for detail: StoryDetail?) -> [ManyakOption<StoryDetailOption>] {
