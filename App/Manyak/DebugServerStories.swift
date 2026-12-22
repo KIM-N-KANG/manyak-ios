@@ -1,5 +1,6 @@
 #if DEBUG
     import Foundation
+    import Synchronization
 
     /// 게스트 둘러보기와 로그인 계기(좋아요, 새 채팅)를 확인하는 응답입니다.
     extension DebugServer {
@@ -23,10 +24,11 @@
 
         /// 온보딩 목록, 임의 스토리의 상세, 좋아요와 채팅입니다. 여기서 답하지 않는 경로는 `nil`입니다.
         static func storyReply(to request: URLRequest, components: [String], in scenario: Scenario) -> Reply? {
+            if let reply = authorBlockReply(to: request, components: components) { return reply }
             switch (request.httpMethod ?? "GET", components.count, components.first) {
             case ("GET", 1, "stories"),
                 ("GET", 2, "stories") where components.last == "search":
-                return memberData["/stories/explore"].map { Reply(body: $0) }
+                return memberData["/stories/explore"].map { Reply(body: withoutBlockedStories($0)) }
             case ("GET", 2, "stories") where memberData["/stories/\(components[1])"] == nil:
                 return memberData["/stories/debug-cover"].map {
                     Reply(body: $0.replacing("debug-cover", with: components[1]))
@@ -47,6 +49,62 @@
             default:
                 return nil
             }
+        }
+
+        /// 차단한 스토리입니다. 고정 응답에는 작성자 식별자가 없어 스토리마다 작성자가 다른 것으로 봅니다.
+        /// `-debugAuthorBlocked <스토리 ID>`로 처음부터 차단한 스토리 하나를 둡니다.
+        private static let blockedStoryIds = Mutex<Set<String>>(
+            Set([UserDefaults.standard.string(forKey: "debugAuthorBlocked")].compactMap(\.self))
+        )
+
+        /// 작성자 차단과 해제, 차단한 스토리의 상세, 목록과 채팅 시작입니다.
+        /// `-debugAuthorNotBlockable YES`면 공식 계정처럼 차단을 거절합니다.
+        private static func authorBlockReply(to request: URLRequest, components: [String]) -> Reply? {
+            let blocked = Reply(status: 404, body: #"{"code":"AUTHOR_BLOCKED"}"#)
+            switch (request.httpMethod ?? "GET", components.count, components.first) {
+            case ("POST", 3, "stories") where components.last == "author-block":
+                if UserDefaults.standard.bool(forKey: "debugAuthorNotBlockable") {
+                    return Reply(status: 400, body: #"{"code":"AUTHOR_NOT_BLOCKABLE"}"#, delay: .milliseconds(600))
+                }
+                _ = blockedStoryIds.withLock { $0.insert(components[1]) }
+                return Reply(
+                    body:
+                        #"{"blockId":"b1","nickname":"마냑","profileImageUrl":null,"blockedAt":"2026-12-22T00:00:00Z"}"#,
+                    delay: .milliseconds(600)
+                )
+            case ("DELETE", 3, "stories") where components.last == "author-block":
+                _ = blockedStoryIds.withLock { $0.remove(components[1]) }
+                return Reply(status: 204, delay: .milliseconds(600))
+            case ("GET", 2, "stories") where components[1] == "home" || components[1] == "explore":
+                return memberData["/stories/\(components[1])"].map { Reply(body: withoutBlockedStories($0)) }
+            case ("GET", 2, "stories"):
+                let isBlocked = blockedStoryIds.withLock { $0.contains(components[1]) }
+                return isBlocked ? blocked : nil
+            case ("POST", 1, "chats"):
+                return blockedStoryIds.withLock { $0.isEmpty } ? nil : blocked
+            default:
+                return nil
+            }
+        }
+
+        /// 목록과 홈 섹션의 `items`에서 차단한 스토리를 뺍니다.
+        private static func withoutBlockedStories(_ body: String) -> String {
+            let ids = blockedStoryIds.withLock { $0 }
+            guard !ids.isEmpty, let json = try? JSONSerialization.jsonObject(with: Data(body.utf8)),
+                let data = try? JSONSerialization.data(withJSONObject: filtered(json, excluding: ids))
+            else { return body }
+            return String(bytes: data, encoding: .utf8) ?? body
+        }
+
+        private static func filtered(_ json: Any, excluding ids: Set<String>) -> Any {
+            guard var object = json as? [String: Any] else { return json }
+            if let items = object["items"] as? [[String: Any]] {
+                object["items"] = items.filter { !ids.contains($0["id"] as? String ?? "") }
+            }
+            if let sections = object["sections"] as? [Any] {
+                object["sections"] = sections.map { filtered($0, excluding: ids) }
+            }
+            return object
         }
     }
 #endif
