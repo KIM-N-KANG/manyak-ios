@@ -32,6 +32,10 @@ struct FakeAccessTokens: AccessTokenProvider {
 }
 
 func makeReportAPI(_ stub: HTTPStub) -> StoryReportAPI {
+    StoryReportAPI(client: makeAuthorizedClient(stub))
+}
+
+func makeAuthorizedClient(_ stub: HTTPStub) -> AuthorizedHTTPClient {
     let configuration = HTTPConfiguration(
         baseURL: URL(string: "https://dev-api.manyak.app/api/v1/") ?? URL(filePath: "/"),
         appVersion: "1.0.0"
@@ -42,7 +46,7 @@ func makeReportAPI(_ stub: HTTPStub) -> StoryReportAPI {
         deviceIds: FakeDeviceIds(),
         sessionIds: FakeSessionIds()
     )
-    return StoryReportAPI(client: AuthorizedHTTPClient(client: client, tokens: FakeAccessTokens()))
+    return AuthorizedHTTPClient(client: client, tokens: FakeAccessTokens())
 }
 
 final class AnalyticsLog: AnalyticsTracking, CrashReporting {

@@ -309,6 +309,17 @@
         }
       }
     },
+    "story_chat_start_author_blocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단한 작성자의 스토리로는 새 채팅을 시작할 수 없어요"
+          }
+        }
+      }
+    },
     "story_load_failed": {
       "extractionState": "manual",
       "localizations": {

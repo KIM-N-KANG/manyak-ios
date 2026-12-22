@@ -9,4 +9,9 @@ public enum StoryText {
     public static var refreshFailed: String {
         String(localized: "story_refresh_failed", bundle: .module)
     }
+
+    /// 차단한 작성자의 스토리로 새 채팅을 시작하지 못했을 때의 토스트입니다. 상세와 채팅방이 함께 씁니다.
+    public static var chatStartAuthorBlocked: String {
+        String(localized: "story_chat_start_author_blocked", bundle: .module)
+    }
 }

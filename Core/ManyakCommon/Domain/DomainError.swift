@@ -20,6 +20,12 @@ public enum DomainError: Error, Equatable, Sendable {
         if case .server(_, "CONTENT_REJECTED", _) = self { return true }
         return false
     }
+
+    /// 요청한 회원이 차단한 작성자의 스토리입니다. 없는 스토리와 달리 차단을 해제하면 다시 열 수 있습니다.
+    public var isAuthorBlocked: Bool {
+        if case .server(404, "AUTHOR_BLOCKED", _) = self { return true }
+        return false
+    }
 }
 
 /// 요청 함수는 취소만 `CancellationError`로 던지고 나머지 실패는 이 결과의 실패로 돌려줍니다.
