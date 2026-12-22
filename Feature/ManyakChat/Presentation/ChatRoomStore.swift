@@ -105,6 +105,8 @@ public enum ChatRoomEffect: Equatable, Sendable {
     /// 새 채팅이나 포크로 만든 방으로 지금 방을 바꿉니다.
     case openChat(chatId: String)
     case newChatFailed
+    /// 차단한 작성자의 스토리라 서버가 새 채팅을 거절했습니다. 이 방은 그대로 이어 갈 수 있습니다.
+    case newChatAuthorBlocked
     case forkFailed
     /// 시스템 공유 시트를 엽니다.
     case share(ChatShareMessage)
