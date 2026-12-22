@@ -7,12 +7,15 @@ public enum HomeIntent: Sendable {
     case appeared
     case retry
     case pullToRefresh
+    /// 작성자를 차단하거나 해제했습니다. 보던 섹션을 비우고 다시 읽습니다.
+    case authorBlocksChanged
     case storyTapped(storyId: String, position: Int)
     /// 같은 스토리가 여러 섹션에 있으면 노출은 섹션마다 셉니다.
     case storyImpressed(sectionId: String, storyId: String, position: Int)
 }
 
 public enum HomeEvent: Sendable {
+    /// 보던 섹션을 비우고 골격부터 다시 보입니다.
     case loadStarted
     case loaded([HomeSection])
     /// 당겨서 새로고침으로 받은 섹션입니다. 받은 섹션은 첫 조회와 같게 두고 가로 줄은 첫 카드로 되돌립니다.
@@ -57,15 +60,23 @@ enum HomeContent: Equatable {
 public final class HomeStore: MviStore<HomeIntent, HomeEvent, HomeState, HomeEffect> {
     private enum Work: Hashable {
         case load
+        case authorBlocks
     }
 
     private let sections: any HomeSectionsSource
+    private let authorBlocks: AuthorBlockChanges
     private let analytics: any AnalyticsTracking
     private var impressions: AnalyticsImpressions
     private var hasAppeared = false
 
-    public init(sections: any HomeSectionsSource, analytics: any AnalyticsTracking, clock: any AppClock) {
+    public init(
+        sections: any HomeSectionsSource,
+        authorBlocks: AuthorBlockChanges,
+        analytics: any AnalyticsTracking,
+        clock: any AppClock
+    ) {
         self.sections = sections
+        self.authorBlocks = authorBlocks
         self.analytics = analytics
         impressions = AnalyticsImpressions(clock: clock)
         super.init(initialState: HomeState())
@@ -77,6 +88,9 @@ public final class HomeStore: MviStore<HomeIntent, HomeEvent, HomeState, HomeEff
             guard !hasAppeared else { return }
             hasAppeared = true
             analytics.track(.storyListViewed)
+            observeAuthorBlocks()
+            load(isRefresh: false)
+        case .authorBlocksChanged:
             load(isRefresh: false)
         case .retry:
             await awaitDispatchedEvents()
@@ -98,6 +112,8 @@ public final class HomeStore: MviStore<HomeIntent, HomeEvent, HomeState, HomeEff
         var state = state
         switch event {
         case .loadStarted:
+            state.sections = []
+            state.hasLoaded = false
             state.isLoading = true
             state.loadFailed = false
         case .loaded(let sections), .refreshed(let sections):
@@ -117,6 +133,14 @@ public final class HomeStore: MviStore<HomeIntent, HomeEvent, HomeState, HomeEff
             state.loadCompletions += 1
         }
         return state
+    }
+
+    /// 스토리 상세가 덮은 동안에도 받아 돌아왔을 때 차단한 작성자의 카드가 남지 않게 합니다.
+    private func observeAuthorBlocks() {
+        let changes = authorBlocks.changes()
+        launch(Work.authorBlocks) { [weak self] _ throws(CancellationError) in
+            for await _ in changes { await self?.send(.authorBlocksChanged) }
+        }
     }
 
     /// 새로고침은 진행 중인 조회를 새로 시작합니다. 새로고침 실패는 보던 섹션과 가로 줄 위치를 두고 토스트로만 알립니다.

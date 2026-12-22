@@ -11,6 +11,7 @@ struct StorySearchStoreTests {
     private let analytics = AnalyticsLog()
     private let pages = FakeSearchPages()
     private let recents = RecentStorySearches(defaults: makeDefaults())
+    private let authorBlocks = AuthorBlockChanges()
 
     private func makeStore(
         genres: DomainResult<[String]> = .success(["판타지", "로맨스"])
@@ -19,6 +20,7 @@ struct StorySearchStoreTests {
             pages: pages,
             genres: FakeGenres(result: genres),
             recents: recents,
+            authorBlocks: authorBlocks,
             analytics: analytics,
             clock: ManualClock()
         )
@@ -40,6 +42,7 @@ struct StorySearchStoreTests {
             pages: pages,
             genres: genres,
             recents: recents,
+            authorBlocks: authorBlocks,
             analytics: analytics,
             clock: ManualClock()
         )
@@ -187,6 +190,29 @@ struct StorySearchStoreTests {
         #expect(await waitUntil { effects.received == [.openStory(storyId: "s3")] })
         let clicked = try #require(analytics.events.last)
         #expect(clicked.properties["section"] == .string("search"))
+    }
+
+    @Test("작성자 차단이 바뀌면 같은 검색어로 다시 찾고 검색 전이면 요청하지 않는다")
+    func searchesAgainWhenAuthorBlocksChange() async {
+        let (store, _) = makeStore()
+        #expect(await waitUntil { store.state.featuredGenres.count == 2 })
+        // 검색 전에 처리한 변경은 요청을 만들지 않습니다. 신호 대신 Intent로 보내 첫 검색보다 먼저 처리되게 합니다.
+        store.send(.authorBlocksChanged)
+        store.send(.submit("시계공"))
+        #expect(await waitUntil { pages.calls.waitingCount == 1 })
+        pages.calls.resolve(.success(page(1...2, next: "c1")))
+        #expect(await waitUntil { store.state.content == .grid })
+        #expect(pages.requests.count == 1)
+        recents.clear()
+
+        authorBlocks.notify()
+        #expect(await waitUntil { store.state.content == .loading && store.state.items.isEmpty })
+        #expect(await waitUntil { pages.calls.waitingCount == 1 })
+        #expect(pages.requests.count == 2)
+        #expect(pages.requests.last == .init(query: "시계공", cursor: nil))
+        #expect(recents.terms.isEmpty)
+        pages.calls.resolve(.success(page(3...3, next: nil)))
+        #expect(await waitUntil { store.state.items.map(\.id) == ["s3"] })
     }
 }
 

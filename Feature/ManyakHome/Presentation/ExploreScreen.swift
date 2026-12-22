@@ -124,7 +124,12 @@ private func pullToRefresh(_ store: ExploreStore) async {
 
     #Preview {
         ExploreScreen(
-            store: ExploreStore(pages: PreviewExplorePages(), analytics: PreviewAnalytics(), clock: SystemClock()),
+            store: ExploreStore(
+                pages: PreviewExplorePages(),
+                authorBlocks: AuthorBlockChanges(),
+                analytics: PreviewAnalytics(),
+                clock: SystemClock()
+            ),
             entry: 0,
             onOpenStory: { _ in }
         )

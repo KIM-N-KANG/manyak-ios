@@ -11,9 +11,10 @@ struct HomeStoreTests {
     private let analytics = AnalyticsLog()
     private let sections = FakeHomeSections()
     private let clock = ManualClock()
+    private let authorBlocks = AuthorBlockChanges()
 
     private func makeStore() -> (HomeStore, CollectedEffects<HomeEffect>) {
-        let store = HomeStore(sections: sections, analytics: analytics, clock: clock)
+        let store = HomeStore(sections: sections, authorBlocks: authorBlocks, analytics: analytics, clock: clock)
         return (store, CollectedEffects(store.effects()))
     }
 
@@ -32,7 +33,7 @@ struct HomeStoreTests {
         // 같은 스토리가 여러 섹션에 있으면 섹션마다 둡니다.
         #expect(store.state.sections.last?.stories.map(\.id) == ["s2", "s1"])
         store.send(.appeared)
-        #expect(await waitUntil { !store.hasRunningTasks })
+        #expect(await waitUntil { store.runningTaskCount == 1 })
         #expect(sections.calls.callCount == 1)
         #expect(analytics.names == ["client_storyList_viewed"])
     }
@@ -161,5 +162,37 @@ struct HomeStoreTests {
         let json = #"{"sections":[{"id":null,"name":"인기 스토리","items":[]},{"id":"abc","name":"신작","items":[]}]}"#
         let decoded = try JSONDecoder().decode(StoryHomeDTO.self, from: Data(json.utf8)).entity
         #expect(decoded.map(\.id) == ["default/0/인기 스토리", "abc"])
+    }
+
+    @Test("작성자 차단이 바뀌면 보던 섹션을 비우고 다시 읽으며 받던 조회의 늦은 응답은 버린다")
+    func reloadsWhenAuthorBlocksChange() async {
+        let (store, _) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { sections.calls.waitingCount == 1 })
+        sections.calls.resolve(.success([section(0, stories: [story(1)])]))
+        #expect(await waitUntil { store.state.content == .sections })
+        store.send(.pullToRefresh)
+        #expect(await waitUntil { sections.calls.callCount == 2 && sections.calls.waitingCount == 1 })
+
+        authorBlocks.notify()
+        #expect(await waitUntil { store.state.content == .loading && store.state.sections.isEmpty })
+        #expect(await waitUntil { sections.calls.callCount == 3 && sections.calls.waitingCount == 1 })
+        sections.calls.resolve(.success([section(0, stories: [story(2)])]))
+        #expect(await waitUntil { store.state.sections.first?.stories.map(\.id) == ["s2"] })
+    }
+
+    @Test("작성자 차단 뒤 다시 읽지 못하면 비우기 전 섹션으로 되돌리지 않고 실패 화면을 보인다")
+    func failedReloadAfterAuthorBlock() async {
+        let (store, _) = makeStore()
+        store.send(.appeared)
+        #expect(await waitUntil { sections.calls.waitingCount == 1 })
+        sections.calls.resolve(.success([section(0, stories: [story(1)])]))
+        #expect(await waitUntil { store.state.content == .sections })
+
+        authorBlocks.notify()
+        #expect(await waitUntil { sections.calls.callCount == 2 && sections.calls.waitingCount == 1 })
+        sections.calls.resolve(.failure(.network))
+        #expect(await waitUntil { store.state.content == .failed })
+        #expect(store.state.sections.isEmpty)
     }
 }

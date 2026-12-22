@@ -31,7 +31,12 @@ struct TabRootScreen: View {
         switch tab {
         case .home:
             HomeScreen(
-                store: HomeStore(sections: services.storyLists, analytics: services.analytics, clock: services.clock),
+                store: HomeStore(
+                    sections: services.storyLists,
+                    authorBlocks: services.authorBlockChanges,
+                    analytics: services.analytics,
+                    clock: services.clock
+                ),
                 onOpenStory: { navigator.push(.storyDetail(storyId: $0)) },
                 footer: {
                     ManyakBusinessInfoFooter(
@@ -63,7 +68,12 @@ struct TabRootScreen: View {
             }
         case .explore:
             ExploreScreen(
-                store: ExploreStore(pages: services.storyLists, analytics: services.analytics, clock: services.clock),
+                store: ExploreStore(
+                    pages: services.storyLists,
+                    authorBlocks: services.authorBlockChanges,
+                    analytics: services.analytics,
+                    clock: services.clock
+                ),
                 entry: rootEntry,
                 onOpenStory: { navigator.push(.storyDetail(storyId: $0)) }
             )

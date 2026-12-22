@@ -167,6 +167,7 @@ struct RouteScreen: View {
                     pages: services.storyLists,
                     genres: services.storyLists,
                     recents: services.recentStorySearches,
+                    authorBlocks: services.authorBlockChanges,
                     analytics: services.analytics,
                     clock: services.clock
                 ),
