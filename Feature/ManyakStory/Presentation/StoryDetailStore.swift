@@ -322,7 +322,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         await awaitDispatchedEvents()
         switch intent {
         case .openStartSheet:
-            guard state.detail != nil, !state.isStartingChat else { return }
+            guard state.detail != nil, !state.isStartingChat, !state.isLeaving else { return }
             guard isMember() else {
                 emit(.loginRequired(opensStartSheet: true))
                 return
@@ -392,7 +392,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
     private func toggleLike() async {
         guard !isRunning(Work.like) else { return }
         await awaitDispatchedEvents()
-        guard state.canLike, let detail = state.detail else { return }
+        guard state.canLike, !state.isLeaving, let detail = state.detail else { return }
         guard isMember() else {
             emit(.loginRequired(opensStartSheet: false))
             return

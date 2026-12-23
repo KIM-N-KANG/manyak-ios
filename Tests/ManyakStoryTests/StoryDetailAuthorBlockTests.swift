@@ -102,6 +102,30 @@ struct StoryDetailAuthorBlockTests {
         #expect(store.state.content == .detail)
     }
 
+    @Test("차단이 진행 중이던 다시 읽기를 멈췄으면 차단하지 못한 뒤 다시 읽고, 요청 중에는 시작 시트와 좋아요를 받지 않는다")
+    func blockFailureResumesReload() async {
+        let (store, effects) = await opened(.success(detail()))
+        #expect(await waitUntil { store.runningTaskCount == 1 })
+        store.send(.appeared)
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        store.send(.chooseOption(.blockAuthor))
+        store.send(.confirmBlockAuthor)
+        #expect(await waitUntil { store.state.isLeaving && blocks.calls.waitingCount == 1 })
+        #expect(await waitUntil { details.calls.waitingCount == 0 })
+        store.send(.openStartSheet)
+        store.send(.toggleLike)
+        store.send(.toggleSheetRow(.persona))
+        #expect(await waitUntil { store.state.expandedSheetRow == .persona })
+        #expect(!store.state.isStartSheetPresented)
+        #expect(!store.state.isTogglingLike)
+
+        blocks.calls.resolve(.failure(.network))
+        #expect(await waitUntil { details.calls.waitingCount == 1 })
+        details.calls.resolve(.success(detail(turnCount: 9)))
+        #expect(await waitUntil { store.state.detail?.turnCount == 9 })
+        #expect(effects.received == [.blockAuthorFailed])
+    }
+
     @Test("차단한 작성자의 스토리는 없는 스토리와 구분하고 해제하면 같은 상세를 다시 읽는다")
     func unblocks() async {
         let (store, effects) = await opened(.failure(Self.authorBlocked))

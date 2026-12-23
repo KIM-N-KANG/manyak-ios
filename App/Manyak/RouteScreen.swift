@@ -144,7 +144,7 @@ struct RouteScreen: View {
                     deletion: StoryDeletionAPI(client: services.authorizedClient),
                     authorBlocks: AuthorBlockAPI(
                         client: services.authorizedClient,
-                        changes: services.authorBlockChanges
+                        requests: services.authorBlockRequests
                     ),
                     reports: services.reportSubmitter,
                     personas: services.personas,
@@ -156,7 +156,8 @@ struct RouteScreen: View {
                 onEdit: { navigator.push(.storyEdit(storyId: $0)) },
                 // 지운 상세와 그 위 화면을 걷고 제작 탭 루트에서 목록을 봅니다.
                 onDeleted: { navigator.returnToRoot(.studio, .storyDetail(storyId: storyId)) },
-                onAuthorBlocked: navigator.pop,
+                // 요청하는 동안 외부 진입이 다른 화면을 쌓았을 수 있어 맨 위가 아니라 이 상세를 뺍니다.
+                onAuthorBlocked: { navigator.remove(.storyDetail(storyId: storyId)) },
                 onOpenChat: { chatId in
                     if let onStoryChatStarted {
                         onStoryChatStarted(storyId, chatId)
@@ -173,7 +174,7 @@ struct RouteScreen: View {
                     pages: services.storyLists,
                     genres: services.storyLists,
                     recents: services.recentStorySearches,
-                    authorBlocks: services.authorBlockChanges,
+                    authorBlocks: services.authorBlockRequests.changes,
                     analytics: services.analytics,
                     clock: services.clock
                 ),

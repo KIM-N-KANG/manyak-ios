@@ -5,6 +5,7 @@ import Testing
 
 @testable import ManyakReport
 
+@MainActor
 @Suite("작성자 차단 요청")
 struct AuthorBlockAPITests {
     private let changes = AuthorBlockChanges()
@@ -30,8 +31,11 @@ struct AuthorBlockAPITests {
         }
         let signals = changes.changes()
 
-        let result = try await AuthorBlockAPI(client: makeAuthorizedClient(stub), changes: changes)
-            .blockAuthor(ofStory: "story-1")
+        let result = try await AuthorBlockAPI(
+            client: makeAuthorizedClient(stub),
+            requests: AuthorBlockRequests(changes: changes)
+        )
+        .blockAuthor(ofStory: "story-1")
 
         #expect(throws: Never.self) { try result.get() }
         let request = try #require(stub.requests.first)
@@ -46,8 +50,11 @@ struct AuthorBlockAPITests {
         let stub = HTTPStub { _ in .init(status: 204) }
         let signals = changes.changes()
 
-        let result = try await AuthorBlockAPI(client: makeAuthorizedClient(stub), changes: changes)
-            .unblockAuthor(ofStory: "story-1")
+        let result = try await AuthorBlockAPI(
+            client: makeAuthorizedClient(stub),
+            requests: AuthorBlockRequests(changes: changes)
+        )
+        .unblockAuthor(ofStory: "story-1")
 
         #expect(throws: Never.self) { try result.get() }
         #expect(stub.requests.first?.httpMethod == "DELETE")
@@ -59,8 +66,11 @@ struct AuthorBlockAPITests {
         let stub = HTTPStub { _ in .json(#"{"status":400,"code":"AUTHOR_NOT_BLOCKABLE"}"#, status: 400) }
         let signals = changes.changes()
 
-        let result = try await AuthorBlockAPI(client: makeAuthorizedClient(stub), changes: changes)
-            .blockAuthor(ofStory: "story-1")
+        let result = try await AuthorBlockAPI(
+            client: makeAuthorizedClient(stub),
+            requests: AuthorBlockRequests(changes: changes)
+        )
+        .blockAuthor(ofStory: "story-1")
 
         #expect(throws: DomainError.server(status: 400, code: "AUTHOR_NOT_BLOCKABLE", requestId: nil)) {
             try result.get()

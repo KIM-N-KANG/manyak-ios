@@ -33,7 +33,7 @@ struct TabRootScreen: View {
             HomeScreen(
                 store: HomeStore(
                     sections: services.storyLists,
-                    authorBlocks: services.authorBlockChanges,
+                    authorBlocks: services.authorBlockRequests.changes,
                     analytics: services.analytics,
                     clock: services.clock
                 ),
@@ -70,7 +70,7 @@ struct TabRootScreen: View {
             ExploreScreen(
                 store: ExploreStore(
                     pages: services.storyLists,
-                    authorBlocks: services.authorBlockChanges,
+                    authorBlocks: services.authorBlockRequests.changes,
                     analytics: services.analytics,
                     clock: services.clock
                 ),

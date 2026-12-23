@@ -137,6 +137,11 @@ final class AppRouter {
         navigation.pop(in: tab)
     }
 
+    /// `tab`에 쌓인 화면 하나를 뺍니다. 그 화면이 스택에 없으면 바꾸지 않습니다.
+    func remove(_ route: Route, in tab: MainTab) {
+        navigation.remove(route, in: tab)
+    }
+
     /// 삭제나 제작 종료처럼 흐름을 마치고 목적 탭의 루트로 갑니다. 흐름이 놓인 탭에서 `flowStart`부터 위만 걷어냅니다.
     func returnToRoot(of tab: MainTab, removingFrom flowStart: Route, in flowTab: MainTab) {
         navigation.returnToRoot(of: tab, removingFrom: flowStart, in: flowTab)
@@ -151,6 +156,7 @@ final class AppRouter {
             replaceTop: { [weak self] in self?.replaceTop(with: $0, in: tab) },
             replace: { [weak self] in self?.replace($0, with: $1, in: tab) },
             pop: { [weak self] in self?.pop(in: tab) },
+            remove: { [weak self] in self?.remove($0, in: tab) },
             switchTab: { [weak self] in self?.switchTab(to: $0) },
             returnToRoot: { [weak self] in self?.returnToRoot(of: $0, removingFrom: $1, in: tab) }
         )
@@ -194,6 +200,8 @@ struct TabNavigator {
     /// 쌓인 화면 하나를 같은 자리에서 바꿉니다. 응답을 기다린 뒤 바꾸는 채팅방 교체에 씁니다.
     let replace: (_ route: Route, _ newRoute: Route) -> Void
     let pop: () -> Void
+    /// 쌓인 화면 하나를 뺍니다. 응답을 기다린 뒤 그 화면을 닫는 작성자 차단에 씁니다.
+    let remove: (Route) -> Void
     let switchTab: (MainTab) -> Void
     let returnToRoot: (_ tab: MainTab, _ flowStart: Route) -> Void
 }

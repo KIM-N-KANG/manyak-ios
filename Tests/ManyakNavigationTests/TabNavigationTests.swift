@@ -91,6 +91,16 @@ struct TabNavigationTests {
         #expect(navigation.stack(for: .home).isEmpty)
     }
 
+    @Test("화면을 지정해 빼면 위에 쌓인 화면은 남고 이미 떠났으면 변화가 없다")
+    func removesOneScreen() {
+        var navigation = TabNavigation()
+        navigation.push([.storyDetail(storyId: "s"), .noticeList], in: .home)
+        navigation.remove(.storyDetail(storyId: "s"), in: .home)
+        #expect(navigation.stack(for: .home) == [.noticeList])
+        navigation.remove(.storyDetail(storyId: "s"), in: .home)
+        #expect(navigation.stack(for: .home) == [.noticeList])
+    }
+
     @Test("선택한 탭을 다시 누르면 그 탭 스택을 루트로 되돌리고 루트에서는 변화가 없다")
     func reselectPopsToRoot() {
         var navigation = TabNavigation()

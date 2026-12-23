@@ -70,8 +70,8 @@ final class AppServices {
     private(set) lazy var createTutorial = CreateTutorialStore(defaults: deviceDefaults)
     /// 채팅 요청이 성공하면 목록에 알리는 통로입니다. 요청 계층과 목록 Store가 이 인스턴스를 함께 받습니다.
     let chatListChanges = ChatListChanges()
-    /// 작성자 차단이 바뀌면 홈, 탐색과 검색에 알리는 통로입니다. 요청 계층과 목록 Store가 이 인스턴스를 함께 받습니다.
-    let authorBlockChanges = AuthorBlockChanges()
+    /// 작성자 차단과 해제를 화면이 사라져도 끝까지 보내고 `changes`로 홈, 탐색과 검색에 알립니다. 모두 이 인스턴스를 받습니다.
+    let authorBlockRequests = AuthorBlockRequests()
     /// 마이와 스토리 상세가 같은 목록과 생성 항목을 보도록 앱에 하나만 둡니다.
     let personas: PersonaRepository
     /// 가입한 인증 작업이 대기를 기록하고 셸이 홈에서 안내 시트를 띄웁니다.
@@ -419,6 +419,7 @@ final class AppServices {
             switch state {
             case .pending:
                 reportSubmitter.cancelAll()
+                authorBlockRequests.cancelAll()
                 notificationUnread.reset()
                 marketingConsent.reset()
                 pushRegistrar.close()
