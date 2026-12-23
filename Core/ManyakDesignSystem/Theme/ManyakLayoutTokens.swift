@@ -186,6 +186,8 @@ public struct ManyakSizes: Sendable {
     public let headlineShadowRadius: CGFloat
     /// 56pt. 마이 프로필 머리글의 원형 이미지
     public let profileAvatar: CGFloat
+    /// 44pt. 차단 목록 행의 원형 이미지
+    public let listAvatar: CGFloat
     /// 24pt. 마이의 연동 계정 칩과 연동 버튼 높이
     public let accountChip: CGFloat
     /// 3pt. 미연동 버튼 점선의 대시와 간격
@@ -279,6 +281,7 @@ public struct ManyakSizes: Sendable {
         floatingBadgeLift: 3,
         headlineShadowRadius: 6,
         profileAvatar: 56,
+        listAvatar: 44,
         accountChip: 24,
         accountChipDash: 3,
         businessInfoFooterTopGap: 48,

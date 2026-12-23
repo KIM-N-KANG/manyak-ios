@@ -33,6 +33,7 @@
             if value == "storySearch" { return .storySearch }
             if value == "notificationInbox" { return .notificationInbox }
             if value == "notificationSettings" { return .notificationSettings }
+            if value == "blockedAuthors" { return .blockedAuthors }
             if value.hasPrefix("storyDetail:") { return .storyDetail(storyId: String(value.dropFirst(12))) }
             if value.hasPrefix("chatRoom:") { return .chatRoom(chatId: String(value.dropFirst(9))) }
             return nil

@@ -25,6 +25,7 @@
         /// 온보딩 목록, 임의 스토리의 상세, 좋아요와 채팅입니다. 여기서 답하지 않는 경로는 `nil`입니다.
         static func storyReply(to request: URLRequest, components: [String], in scenario: Scenario) -> Reply? {
             if let reply = authorBlockReply(to: request, components: components) { return reply }
+            if let reply = blockListReply(to: request, components: components) { return reply }
             switch (request.httpMethod ?? "GET", components.count, components.first) {
             case ("GET", 1, "stories"),
                 ("GET", 2, "stories") where components.last == "search":
@@ -85,6 +86,38 @@
             default:
                 return nil
             }
+        }
+
+        /// 차단 목록과 해제입니다. `-debugBlockCount <수>`로 처음 항목 수를 정하며, 스토리 기준 차단과는 이어지지 않습니다.
+        /// `-debugBlockFailure list|more|unblock`이면 첫 조회, 다음 페이지나 해제가 실패합니다.
+        private static let blockIds = Mutex<[Int]>(
+            Array(0..<(UserDefaults.standard.string(forKey: "debugBlockCount").flatMap { Int($0) } ?? 3))
+        )
+
+        private static func blockListReply(to request: URLRequest, components: [String]) -> Reply? {
+            guard components.starts(with: ["users", "me", "blocks"]) else { return nil }
+            let failure = UserDefaults.standard.string(forKey: "debugBlockFailure")
+            let failed = Reply(status: 500, body: #"{"code":"INTERNAL_SERVER_ERROR"}"#, delay: .milliseconds(600))
+            if request.httpMethod == "DELETE" {
+                if failure == "unblock" { return failed }
+                blockIds.withLock { ids in ids.removeAll { "b\($0)" == components.last } }
+                return Reply(status: 204, delay: .milliseconds(600))
+            }
+            let cursor = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
+                .queryItems?.first { $0.name == "cursor" }?.value.flatMap(Int.init)
+            if failure == (cursor == nil ? "list" : "more") { return failed }
+            let rest = blockIds.withLock { $0.filter { $0 > cursor ?? -1 } }
+            let page = rest.prefix(20)
+            let names = ["밤의이야기꾼", "별", "열두글자까지되는긴닉네임"]
+            let items = page.map { id in
+                #"{"blockId":"b\#(id)","nickname":"\#(names[id % names.count])","profileImageUrl":null,"#
+                    + #""blockedAt":"2026-12-22T16:00:00Z"}"#
+            }
+            let next = rest.count > page.count ? page.last.map { "\"\($0)\"" } ?? "null" : "null"
+            return Reply(
+                body: "{\"items\":[\(items.joined(separator: ","))],\"nextCursor\":\(next)}",
+                delay: .milliseconds(600)
+            )
         }
 
         /// 목록과 홈 섹션의 `items`에서 차단한 스토리를 뺍니다.

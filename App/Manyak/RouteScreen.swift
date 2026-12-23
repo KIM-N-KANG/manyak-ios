@@ -120,6 +120,12 @@ struct RouteScreen: View {
                     shareURL: services.webURL
                 )
             )
+        case .blockedAuthors:
+            BlockedAuthorListScreen(
+                store: BlockedAuthorListStore(
+                    api: BlockedAuthorAPI(client: services.authorizedClient, requests: services.authorBlockRequests)
+                )
+            )
         case .withdrawal:
             WithdrawalScreen(
                 store: WithdrawalStore(

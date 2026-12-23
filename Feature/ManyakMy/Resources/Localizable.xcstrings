@@ -1,6 +1,94 @@
 {
   "sourceLanguage": "ko",
   "strings": {
+    "blocked_authors_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단한 제작자가 없어요"
+          }
+        }
+      }
+    },
+    "blocked_authors_load_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단 목록을 불러오지 못했어요"
+          }
+        }
+      }
+    },
+    "blocked_authors_loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단 목록을 불러오는 중"
+          }
+        }
+      }
+    },
+    "blocked_authors_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단 목록"
+          }
+        }
+      }
+    },
+    "blocked_authors_unblock": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단 해제"
+          }
+        }
+      }
+    },
+    "blocked_authors_unblock_accessibility": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 차단 해제"
+          }
+        }
+      }
+    },
+    "blocked_authors_unblock_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단을 해제하지 못했어요"
+          }
+        }
+      }
+    },
+    "blocked_authors_unblocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단을 해제했어요"
+          }
+        }
+      }
+    },
     "common_confirm": {
       "extractionState": "manual",
       "localizations": {

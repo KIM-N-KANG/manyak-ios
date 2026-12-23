@@ -41,6 +41,7 @@ public enum Route: Hashable, Sendable {
     case personaCreate(originStoryId: String?)
     case personaEdit(personaId: String)
     case invite
+    case blockedAuthors
     case withdrawal
     case feedback
     case openSourceLicenses
@@ -65,7 +66,7 @@ extension Route {
             false
         case .storyEdit, .createMethod, .createKeyword, .createStoryline, .createAdditionalInfo, .generalCreate,
             .generalResubmission, .chatRoom, .creditCharge, .profileEdit, .personaList, .personaCreate, .personaEdit,
-            .invite, .withdrawal, .notificationInbox, .notificationSettings:
+            .invite, .blockedAuthors, .withdrawal, .notificationInbox, .notificationSettings:
             true
         }
     }

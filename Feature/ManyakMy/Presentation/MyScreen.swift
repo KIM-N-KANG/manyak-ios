@@ -184,6 +184,7 @@ struct MyContent: View {
                 }
                 if state.isMember {
                     ManyakGroupedSection(MyText.sectionAccount) {
+                        MyMenuRow(MyText.blockedAuthors, icon: .lockOutline) { onNavigate(.blockedAuthors) }
                         MyMenuRow(
                             MyText.logout,
                             icon: .logout,
