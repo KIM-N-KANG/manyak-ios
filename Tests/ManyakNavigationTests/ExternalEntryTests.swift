@@ -248,7 +248,7 @@ struct MemberRouteTests {
             .createStoryline(draftId: "d", resume: nil), .createAdditionalInfo(draftId: "d", storylineIndex: 0),
             .generalCreate(draftId: "d", resume: false), .generalResubmission(submissionId: "g"),
             .chatRoom(chatId: "c"), .creditCharge(initialTab: .purchase), .profileEdit, .personaList,
-            .personaCreate(originStoryId: "s"), .personaEdit(personaId: "p"), .invite, .withdrawal,
+            .personaCreate(originStoryId: "s"), .personaEdit(personaId: "p"), .invite, .blockedAuthors, .withdrawal,
             .notificationInbox, .notificationSettings,
         ] as [Route]
     )

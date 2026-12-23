@@ -82,6 +82,7 @@
                 "openPersonaList": .personaList,
                 "openPersonaCreate": .personaCreate(originStoryId: nil),
                 "openInvite": .invite,
+                "openBlockedAuthors": .blockedAuthors,
                 "openWithdrawal": .withdrawal,
                 "openFeedback": .feedback,
                 "openLicenses": .openSourceLicenses,

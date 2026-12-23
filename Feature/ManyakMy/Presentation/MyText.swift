@@ -281,4 +281,16 @@ enum MyText {
     static var openSourceDescription: String { String(localized: "open_source_description", bundle: .module) }
     static var openSourceExpand: String { String(localized: "open_source_license_expand", bundle: .module) }
     static var openSourceOtherLicense: String { String(localized: "open_source_other_license", bundle: .module) }
+
+    static var blockedAuthors: String { String(localized: "blocked_authors_title", bundle: .module) }
+    static var blockedAuthorsEmpty: String { String(localized: "blocked_authors_empty", bundle: .module) }
+    static var blockedAuthorsLoading: String { String(localized: "blocked_authors_loading", bundle: .module) }
+    static var blockedAuthorsLoadFailed: String { String(localized: "blocked_authors_load_failed", bundle: .module) }
+    static var unblock: String { String(localized: "blocked_authors_unblock", bundle: .module) }
+    static var unblocked: String { String(localized: "blocked_authors_unblocked", bundle: .module) }
+    static var unblockFailed: String { String(localized: "blocked_authors_unblock_failed", bundle: .module) }
+
+    static func unblockAccessibility(_ nickname: String) -> String {
+        String(format: String(localized: "blocked_authors_unblock_accessibility", bundle: .module), nickname)
+    }
 }

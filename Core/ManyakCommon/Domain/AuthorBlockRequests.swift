@@ -32,6 +32,13 @@ public final class AuthorBlockRequests {
         return result
     }
 
+    /// 진행 중인 요청이 모두 끝날 때까지 기다립니다. 차단 목록이 해제가 반영되기 전의 응답을 받지 않게 조회 전에 부릅니다.
+    public func waitForRunning() async {
+        for task in running.values {
+            _ = await task.value
+        }
+    }
+
     /// 세션 종료에서 부릅니다.
     public func cancelAll() {
         for task in running.values {
