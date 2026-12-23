@@ -112,6 +112,7 @@ public struct ChatRoomScreen: View {
                     case .openCreditCharge: onNavigate(.creditCharge)
                     case .openChat(let chatId): onNavigate(.replaceChat(chatId: chatId))
                     case .newChatFailed: toast?.show(ChatText.newChatFailed, length: .short)
+                    case .newChatAuthorBlocked: toast?.show(StoryText.chatStartAuthorBlocked, length: .short)
                     case .forkFailed: toast?.show(ChatText.forkFailed, length: .short)
                     case .share(let message): shareMessage = message
                     case .shareFailed: toast?.show(ChatText.shareFailed, length: .short)

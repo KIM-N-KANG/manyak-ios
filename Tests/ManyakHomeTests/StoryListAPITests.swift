@@ -27,6 +27,24 @@ struct StoryListAPITests {
         #expect(stub.requests.count == 1)
     }
 
+    @Test("홈과 검색은 게스트면 토큰 없이 보내고 회원이면 토큰을 얻어야만 보낸다")
+    func homeAndSearchForGuestAndMember() async throws {
+        let stub = HTTPStub { _ in .json(#"{"sections":[],"items":[],"nextCursor":null}"#) }
+
+        let guest = makeAPI(stub, isGuest: true)
+        _ = try await guest.homeSections().get()
+        _ = try await guest.searchPage(query: "시계공", after: nil).get()
+        #expect(stub.requests.map { $0.value(forHTTPHeaderField: "Authorization") } == [nil, nil])
+
+        // 회원의 요청이 토큰 없이 나가면 차단한 작성자의 스토리가 섞여 옵니다.
+        let member = makeAPI(stub, isGuest: false)
+        let home = try await member.homeSections()
+        let search = try await member.searchPage(query: "시계공", after: nil)
+        #expect(throws: DomainError.unauthorized) { try home.get() }
+        #expect(throws: DomainError.unauthorized) { try search.get() }
+        #expect(stub.requests.count == 2)
+    }
+
     @Test("탐색은 게스트면 토큰 없이 보내고 회원이면 토큰을 얻어야만 보낸다")
     func exploreForGuestAndMember() async throws {
         let stub = HTTPStub { _ in .json(#"{"items":[{"id":"s1","title":"제목"}],"nextCursor":null}"#) }

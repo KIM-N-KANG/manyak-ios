@@ -6,6 +6,8 @@ public enum ExploreIntent: Sendable {
     /// 앱이 정한 탐색 진입 번호입니다. 처음 보이거나 번호가 바뀌면 새로 섞은 첫 페이지를 받습니다.
     case entered(Int)
     case pullToRefresh
+    /// 작성자를 차단하거나 해제했습니다. 보던 목록을 비우고 새 순서를 받습니다.
+    case authorBlocksChanged
     /// 칸 하나가 보였습니다. 끝 두 줄 앞이면 다음 페이지를 받습니다.
     case itemAppeared(index: Int)
     /// 첫 페이지 실패 화면의 다시 시도입니다.
@@ -88,15 +90,23 @@ enum ExploreContent: Equatable {
 public final class ExploreStore: MviStore<ExploreIntent, ExploreEvent, ExploreState, ExploreEffect> {
     private enum Work: Hashable {
         case page
+        case authorBlocks
     }
 
     private let pages: any ExploreStoryPages
+    private let authorBlocks: AuthorBlockChanges
     private let analytics: any AnalyticsTracking
     private var handledEntry: Int?
     private var impressions: AnalyticsImpressions
 
-    public init(pages: any ExploreStoryPages, analytics: any AnalyticsTracking, clock: any AppClock) {
+    public init(
+        pages: any ExploreStoryPages,
+        authorBlocks: AuthorBlockChanges,
+        analytics: any AnalyticsTracking,
+        clock: any AppClock
+    ) {
         self.pages = pages
+        self.authorBlocks = authorBlocks
         self.analytics = analytics
         impressions = AnalyticsImpressions(clock: clock)
         super.init(initialState: ExploreState())
@@ -106,13 +116,14 @@ public final class ExploreStore: MviStore<ExploreIntent, ExploreEvent, ExploreSt
         switch intent {
         case .entered(let entry):
             guard handledEntry != entry else { return }
+            if handledEntry == nil { observeAuthorBlocks() }
             handledEntry = entry
             // 받아 둔 목록이 있으면 새 순서가 올 때까지 그대로 보입니다. 골격으로 바꾸면 탭에 들어올 때마다 화면이 깜빡입니다.
             // 사용자가 새로고침을 한 것이 아니므로 새 순서를 받지 못해도 알리지 않고 보던 목록을 둡니다.
             loadFirstPage(keepsList: state.hasLoaded, reportsFailure: false)
         case .pullToRefresh:
             loadFirstPage(keepsList: true, reportsFailure: true)
-        case .retry:
+        case .retry, .authorBlocksChanged:
             loadFirstPage(keepsList: false, reportsFailure: false)
         case .itemAppeared(let index):
             await awaitDispatchedEvents()
@@ -164,6 +175,14 @@ public final class ExploreStore: MviStore<ExploreIntent, ExploreEvent, ExploreSt
             state.more = .failed
         }
         return state
+    }
+
+    /// 스토리 상세가 덮은 동안에도 받아 돌아왔을 때 차단한 작성자의 카드가 남지 않게 합니다.
+    private func observeAuthorBlocks() {
+        let changes = authorBlocks.changes()
+        launch(Work.authorBlocks) { [weak self] _ throws(CancellationError) in
+            for await _ in changes { await self?.send(.authorBlocksChanged) }
+        }
     }
 
     /// - Parameters:

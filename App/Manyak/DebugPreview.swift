@@ -228,6 +228,7 @@
                 ExploreScreen(
                     store: ExploreStore(
                         pages: PreviewExplorePages(),
+                        authorBlocks: AuthorBlockChanges(),
                         analytics: PreviewAnalytics(),
                         clock: SystemClock()
                     ),
@@ -284,7 +285,12 @@
         var body: some View {
             NavigationStack {
                 HomeScreen(
-                    store: HomeStore(sections: PreviewSections(), analytics: PreviewAnalytics(), clock: SystemClock()),
+                    store: HomeStore(
+                        sections: PreviewSections(),
+                        authorBlocks: AuthorBlockChanges(),
+                        analytics: PreviewAnalytics(),
+                        clock: SystemClock()
+                    ),
                     onOpenStory: { _ in },
                     footer: { ManyakBusinessInfoFooter(onOpenTerms: {}, onOpenPrivacy: {}) }
                 )

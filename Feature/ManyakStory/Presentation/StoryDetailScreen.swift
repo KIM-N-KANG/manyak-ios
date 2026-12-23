@@ -29,6 +29,7 @@ public struct StoryDetailScreen: View {
     @State private var pendingChatId: String?
     private let onEdit: (String) -> Void
     private let onDeleted: () -> Void
+    private let onAuthorBlocked: () -> Void
     private let onOpenChat: (String) -> Void
     private let onCreatePersona: () -> Void
     private let onLoginRequired: (_ onSignedIn: @escaping @MainActor () -> Void) -> Void
@@ -36,6 +37,7 @@ public struct StoryDetailScreen: View {
     /// - Parameters:
     ///   - onEdit: 소유자의 수정하기입니다. 스토리 ID를 받습니다.
     ///   - onDeleted: 삭제 뒤 이 상세와 위 화면을 걷고 제작 탭 루트로 갑니다.
+    ///   - onAuthorBlocked: 작성자를 차단한 뒤 앞 화면으로 돌아갑니다.
     ///   - onOpenChat: 만든 채팅의 ID를 받아 같은 스택에 채팅방을 쌓습니다.
     ///   - onCreatePersona: 같은 스택에 이 스토리에서 여는 페르소나 생성을 쌓습니다.
     ///   - onLoginRequired: 로그인 화면을 띄웁니다. 로그인과 동의를 마쳤을 때만 받은 일을 실행합니다.
@@ -43,6 +45,7 @@ public struct StoryDetailScreen: View {
         store: StoryDetailStore,
         onEdit: @escaping (String) -> Void,
         onDeleted: @escaping () -> Void,
+        onAuthorBlocked: @escaping () -> Void,
         onOpenChat: @escaping (String) -> Void,
         onCreatePersona: @escaping () -> Void,
         onLoginRequired: @escaping (_ onSignedIn: @escaping @MainActor () -> Void) -> Void
@@ -50,6 +53,7 @@ public struct StoryDetailScreen: View {
         _store = State(wrappedValue: store)
         self.onEdit = onEdit
         self.onDeleted = onDeleted
+        self.onAuthorBlocked = onAuthorBlocked
         self.onOpenChat = onOpenChat
         self.onCreatePersona = onCreatePersona
         self.onLoginRequired = onLoginRequired
@@ -65,12 +69,15 @@ public struct StoryDetailScreen: View {
             .navigationTitle(showsBarTitle(state) ? state.detail?.title ?? "" : "")
             .navigationBarTitleDisplayMode(.inline)
             // 더보기는 상세를 읽기 전에도 두어 화면이 쌓일 때 막대가 뒤로 버튼과 함께 변형하며 들입니다. 상세가 오면 켭니다.
+            // 차단한 작성자의 스토리에는 할 수 있는 관리 동작이 없어 두지 않습니다.
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    ManyakToolbarButton(.moreHorizontal, accessibilityName: StoryDetailText.options) {
-                        isOptionsPresented = true
+                if state.content != .authorBlocked {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        ManyakToolbarButton(.moreHorizontal, accessibilityName: StoryDetailText.options) {
+                            isOptionsPresented = true
+                        }
+                        .disabled(state.detail == nil || state.isLeaving)
                     }
-                    .disabled(state.detail == nil || state.isDeleting)
                 }
             }
             // 고른 항목은 시트가 다 닫힌 뒤 처리하므로 신고 시트나 삭제 확인과 겹치지 않습니다.
@@ -78,7 +85,7 @@ public struct StoryDetailScreen: View {
                 isPresented: $isOptionsPresented,
                 kind: state.detail?.isOwner == true ? StoryDetailText.kindMine : StoryDetailText.kindStory,
                 title: state.detail?.title ?? "",
-                options: StoryDetailOptions.options(isOwner: state.detail?.isOwner == true),
+                options: StoryDetailOptions.options(for: state.detail),
                 onChoose: { store.send(.chooseOption($0)) }
             )
             // 좋아요와 시작 버튼은 막대 바탕 없이 본문 위에 뜬 유리 버튼입니다.
@@ -101,6 +108,8 @@ public struct StoryDetailScreen: View {
             }
             .onAppear { store.send(.appeared) }
             .onChange(of: state.detail != nil) { _, hasDetail in
+                // 다시 읽다가 차단된 스토리로 바뀌면 고를 수 있는 항목이 없으므로 열린 옵션 시트도 닫습니다.
+                if !hasDetail { isOptionsPresented = false }
                 #if DEBUG
                     // 화면 누르기 도구 없이 시작 시트를 확인하도록 `-storyDetailOpenStartSheet <persona|startSetting|closed>`로 엽니다.
                     // `-storyDetailOpenOptions YES`는 더보기 옵션 시트를 엽니다. 시트는 하나만 뜨므로 옵션 시트가 먼저입니다.
@@ -149,6 +158,17 @@ public struct StoryDetailScreen: View {
                 isDestructive: true,
                 onConfirm: { store.send(.confirmDelete) }
             )
+            .manyakConfirmationAlert(
+                StoryDetailText.blockAuthorTitle,
+                isPresented: Binding(
+                    get: { store.state.isBlockAuthorConfirmPresented && !store.state.isBlockingAuthor },
+                    set: { if !$0 { store.send(.cancelBlockAuthor) } }
+                ),
+                message: StoryDetailText.blockAuthorDescription,
+                confirmLabel: StoryDetailText.blockAuthorConfirm,
+                isDestructive: true,
+                onConfirm: { store.send(.confirmBlockAuthor) }
+            )
             // 로그인을 마치고 돌아와 시트를 여는 때가 셸이 가입 결과를 알리는 때와 겹칩니다. 채팅을 만들었으면 채팅방이 다
             // 올라와 자기 안내를 미룰 때까지 놓지 않습니다.
             .manyakHoldsShellNotices(state.isStartSheetPresented || isStartSheetOnScreen || state.isStartingChat)
@@ -158,15 +178,17 @@ public struct StoryDetailScreen: View {
                 pendingChatId = nil
                 store.send(.dismissForExternalEntry)
             }
-            // 삭제 요청 중에 떠나면 성공해도 제작 탭으로 가지 못하므로 뒤로 조작을 막고 진행을 보입니다.
-            .navigationBarBackButtonHidden(state.isDeleting)
-            .manyakBlocksInteractivePop(state.isDeleting)
+            // 삭제나 차단 요청 중에 떠나면 성공해도 알리고 이동하지 못하므로 뒤로 조작을 막고 진행을 보입니다.
+            .navigationBarBackButtonHidden(state.isLeaving)
+            .manyakBlocksInteractivePop(state.isLeaving)
             .overlay {
-                if state.isDeleting {
+                if state.isLeaving {
                     ManyakProgressView()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(theme.colors.surface.opacity(0.6))
-                        .accessibilityLabel(StoryDetailText.deleting)
+                        .accessibilityLabel(
+                            state.isDeleting ? StoryDetailText.deleting : StoryDetailText.blockingAuthor
+                        )
                 }
             }
             .task {
@@ -178,6 +200,13 @@ public struct StoryDetailScreen: View {
                         toast?.show(StoryDetailText.deleted, length: .short)
                         onDeleted()
                     case .deleteFailed: toast?.show(StoryDetailText.deleteFailed, length: .short)
+                    case .authorBlocked:
+                        toast?.show(StoryDetailText.authorBlocked, length: .short)
+                        onAuthorBlocked()
+                    case .authorNotBlockable: toast?.show(StoryDetailText.authorNotBlockable, length: .short)
+                    case .blockAuthorFailed: toast?.show(StoryDetailText.blockAuthorFailed, length: .short)
+                    case .authorUnblocked: toast?.show(StoryDetailText.authorUnblocked, length: .short)
+                    case .unblockAuthorFailed: toast?.show(StoryDetailText.unblockAuthorFailed, length: .short)
                     case .openChat(let chatId):
                         if isStartSheetOnScreen {
                             pendingChatId = chatId
@@ -187,6 +216,7 @@ public struct StoryDetailScreen: View {
                     case .openPersonaCreate: onCreatePersona()
                     case .personaLimitReached: toast?.show(StoryDetailText.personaLimitReached, length: .short)
                     case .chatStartFailed: toast?.show(StoryDetailText.startChatFailed, length: .short)
+                    case .chatStartAuthorBlocked: toast?.show(StoryText.chatStartAuthorBlocked, length: .short)
                     case .loginRequired(let opensStartSheet):
                         onLoginRequired { if opensStartSheet { store.send(.openStartSheet) } }
                     }
@@ -201,6 +231,19 @@ public struct StoryDetailScreen: View {
             if state.isLoading { StoryDetailSkeleton() }
         case .notFound:
             ManyakContentUnavailableView(StoryDetailText.notFound)
+        case .authorBlocked:
+            ManyakContentUnavailableView(
+                StoryDetailText.blockedAuthorTitle,
+                description: StoryDetailText.blockedAuthorDescription
+            ) {
+                ManyakButton(
+                    StoryDetailText.unblockAuthor,
+                    role: .neutral,
+                    isInProgress: state.isUnblockingAuthor
+                ) {
+                    store.send(.unblockAuthor)
+                }
+            }
         case .failed:
             ManyakLoadFailedView(message: StoryText.loadFailed) { store.send(.retry) }
         case .detail:
@@ -307,8 +350,9 @@ private struct StoryDetailBody: View {
                 .padding(.top, theme.spacing.block)
             }
             if StoryDetailMeta.hasRows(detail) {
-                StoryDetailMeta(detail: detail)
-                    .padding(.top, theme.spacing.gutter)
+                section(StoryDetailText.info) {
+                    StoryDetailMeta(detail: detail)
+                }
             }
         }
         .padding(.bottom, theme.spacing.screenBottom)

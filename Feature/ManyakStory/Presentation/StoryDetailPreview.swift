@@ -79,7 +79,15 @@ import SwiftUI
         }
     }
 
-    private struct PreviewActions: StoryLiking, StoryDeletion, StoryReporting, ChatStarter {
+    private struct PreviewActions: StoryLiking, StoryDeletion, StoryReporting, ChatStarter, AuthorBlocking {
+        func blockAuthor(ofStory storyId: String) async throws(CancellationError) -> DomainResult<Void> {
+            .success(())
+        }
+
+        func unblockAuthor(ofStory storyId: String) async throws(CancellationError) -> DomainResult<Void> {
+            .success(())
+        }
+
         func startChat(
             storyId: String,
             startSettingId: String?,
@@ -144,6 +152,7 @@ import SwiftUI
                     ),
                     likes: PreviewActions(),
                     deletion: PreviewActions(),
+                    authorBlocks: PreviewActions(),
                     reports: StoryReportSubmitter(
                         reports: PreviewActions(),
                         analytics: PreviewAnalytics(),
@@ -158,6 +167,7 @@ import SwiftUI
                 ),
                 onEdit: { _ in },
                 onDeleted: {},
+                onAuthorBlocked: {},
                 onOpenChat: { path.append(Self.chatPrefix + $0) },
                 onCreatePersona: {},
                 onLoginRequired: { $0() }
@@ -180,6 +190,7 @@ import SwiftUI
                     details: PreviewStoryDetails(),
                     likes: PreviewActions(),
                     deletion: PreviewActions(),
+                    authorBlocks: PreviewActions(),
                     reports: StoryReportSubmitter(
                         reports: PreviewActions(),
                         analytics: PreviewAnalytics(),
@@ -194,6 +205,7 @@ import SwiftUI
                 ),
                 onEdit: { _ in },
                 onDeleted: {},
+                onAuthorBlocked: {},
                 onOpenChat: { _ in },
                 onCreatePersona: {},
                 onLoginRequired: { $0() }

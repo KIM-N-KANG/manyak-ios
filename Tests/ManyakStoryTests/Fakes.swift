@@ -50,6 +50,31 @@ final class FakeDeletion: StoryDeletion {
     }
 }
 
+/// 작성자 차단 대역입니다. 보낸 요청을 남기고 결과는 `calls.resolve(_:)`로 줍니다.
+final class FakeAuthorBlocks: AuthorBlocking {
+    enum Request: Equatable {
+        case block(String)
+        case unblock(String)
+    }
+
+    let calls = PendingCalls<Void>()
+    private let sent = Mutex<[Request]>([])
+
+    var requests: [Request] {
+        sent.withLock { $0 }
+    }
+
+    func blockAuthor(ofStory storyId: String) async throws(CancellationError) -> DomainResult<Void> {
+        sent.withLock { $0.append(.block(storyId)) }
+        return try await calls.call()
+    }
+
+    func unblockAuthor(ofStory storyId: String) async throws(CancellationError) -> DomainResult<Void> {
+        sent.withLock { $0.append(.unblock(storyId)) }
+        return try await calls.call()
+    }
+}
+
 struct FakeReports: StoryReporting {
     func report(_ submission: StoryReportSubmission) async throws(CancellationError) -> DomainResult<Void> {
         .success(())
@@ -78,13 +103,14 @@ func detail(
     turnCount: Int = 3,
     isOwner: Bool = false,
     isLiked: Bool = false,
-    likeCount: Int = 2
+    likeCount: Int = 2,
+    authorNickname: String? = "작가"
 ) -> StoryDetail {
     StoryDetail(
         id: id,
         title: "제목",
         oneLineIntro: "소개",
-        authorNickname: "작가",
+        authorNickname: authorNickname,
         description: "주요 내용",
         genres: ["판타지"],
         thumbnailURL: "https://cdn.example.com/cover.webp",

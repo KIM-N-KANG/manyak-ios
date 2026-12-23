@@ -20,6 +20,10 @@ public enum StoryDetailIntent: Sendable {
     case chooseOption(StoryDetailOption)
     case cancelDelete
     case confirmDelete
+    case cancelBlockAuthor
+    case confirmBlockAuthor
+    /// 차단한 작성자의 스토리 안내에 있는 차단 해제하기입니다. 확인 없이 해제하고 같은 상세를 다시 읽습니다.
+    case unblockAuthor
     case report(StoryReportIntent)
     /// 하단의 새 채팅 시작하기입니다. 바로 만들지 않고 시작 시트를 엽니다.
     case openStartSheet
@@ -43,6 +47,7 @@ public enum StoryStartSheetRow: Equatable, Sendable {
 public enum StoryDetailOption: Equatable, Sendable {
     case edit
     case report
+    case blockAuthor
     case delete
 }
 
@@ -54,6 +59,11 @@ public enum StoryDetailEvent: Sendable {
     case deletingChanged(Bool)
     /// 삭제가 실패했습니다. 확인창과 삭제 중 상태를 한 번에 닫아 그 사이에 확인창이 다시 뜨지 않게 합니다.
     case deleteFailed
+    case blockAuthorConfirmChanged(Bool)
+    case blockingAuthorChanged(Bool)
+    /// 차단이 실패했습니다. 확인창과 차단 중 상태를 한 번에 닫아 그 사이에 확인창이 다시 뜨지 않게 합니다.
+    case blockAuthorFailed
+    case unblockingAuthorChanged(Bool)
     case dismissedForExternalEntry
     case personasChanged([Persona], createdPersonaId: String?)
     case personaPicked(String?)
@@ -74,10 +84,19 @@ public enum StoryDetailEffect: Equatable, Sendable {
     /// 삭제했습니다. 화면은 알리고 제작 탭 루트로 갑니다.
     case deleted
     case deleteFailed
+    /// 작성자를 차단했습니다. 화면은 알리고 앞 화면으로 돌아갑니다.
+    case authorBlocked
+    /// 공식 계정처럼 서버가 차단을 받지 않는 작성자입니다. 상세 응답으로는 미리 구분할 수 없습니다.
+    case authorNotBlockable
+    case blockAuthorFailed
+    case authorUnblocked
+    case unblockAuthorFailed
     case openChat(chatId: String)
     case openPersonaCreate
     case personaLimitReached
     case chatStartFailed
+    /// 다른 기기 등에서 차단한 작성자의 스토리라 서버가 새 채팅을 거절했습니다.
+    case chatStartAuthorBlocked
     /// 게스트입니다. 앱이 로그인 화면을 띄웁니다. 시작 시트를 열려던 것이면 로그인 뒤 이어 열고, 나머지는 다시 하지 않습니다.
     case loginRequired(opensStartSheet: Bool)
 }
@@ -93,6 +112,8 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         case load
         case like
         case delete
+        case blockAuthor
+        case unblockAuthor
         case personas
         case refreshPersonas
         case startChat
@@ -106,6 +127,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
     private let details: any StoryDetailSource
     private let likes: any StoryLiking
     private let deletion: any StoryDeletion
+    private let authorBlocks: any AuthorBlocking
     private let report: StoryReportController
     private let personas: any PersonaAccess
     private let chats: any ChatStarter
@@ -122,6 +144,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         details: any StoryDetailSource,
         likes: any StoryLiking,
         deletion: any StoryDeletion,
+        authorBlocks: any AuthorBlocking,
         reports: StoryReportSubmitter,
         personas: any PersonaAccess,
         chats: any ChatStarter,
@@ -134,6 +157,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
             details: details,
             likes: likes,
             deletion: deletion,
+            authorBlocks: authorBlocks,
             report: StoryReportController(source: .storyDetail, submitter: reports, analytics: analytics),
             personas: personas,
             chats: chats,
@@ -148,6 +172,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         details: any StoryDetailSource,
         likes: any StoryLiking,
         deletion: any StoryDeletion,
+        authorBlocks: any AuthorBlocking,
         report: StoryReportController,
         personas: any PersonaAccess,
         chats: any ChatStarter,
@@ -159,6 +184,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         self.details = details
         self.likes = likes
         self.deletion = deletion
+        self.authorBlocks = authorBlocks
         self.report = report
         self.personas = personas
         self.chats = chats
@@ -172,7 +198,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         switch intent {
         case .toggleLike:
             await toggleLike()
-        case .chooseOption, .cancelDelete, .confirmDelete:
+        case .chooseOption, .cancelDelete, .confirmDelete, .cancelBlockAuthor, .confirmBlockAuthor, .unblockAuthor:
             await handleOptions(intent)
         case .openStartSheet, .closeStartSheet, .toggleSheetRow, .selectPersona, .createPersona, .startChat:
             await handleChatStart(intent)
@@ -200,8 +226,8 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
                 observeLogin()
             }
             returned()
-            // 좋아요 요청 중의 복귀는 낙관 반영을 덮지 않도록 다시 읽지 않습니다.
-            guard !isRunning(Work.like) else { return }
+            // 좋아요 요청 중의 복귀는 낙관 반영을 덮지 않도록, 차단과 해제 중의 복귀는 그 결과가 화면을 정하도록 다시 읽지 않습니다.
+            guard !isRunning(Work.like), !isRunning(Work.blockAuthor), !isRunning(Work.unblockAuthor) else { return }
             await awaitDispatchedEvents()
             load(showsProgress: state.detail == nil)
         case .retry:
@@ -296,7 +322,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         await awaitDispatchedEvents()
         switch intent {
         case .openStartSheet:
-            guard state.detail != nil, !state.isStartingChat else { return }
+            guard state.detail != nil, !state.isStartingChat, !state.isLeaving else { return }
             guard isMember() else {
                 emit(.loginRequired(opensStartSheet: true))
                 return
@@ -355,9 +381,9 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
                 // 채팅방이 올라오는 동안 시트가 그 위에 남지 않게 먼저 걷습니다. 잠금은 돌아올 때 풉니다.
                 await output.send(.startSheetChanged(false))
                 await output.emit(.openChat(chatId: chatId))
-            case .failure:
+            case .failure(let error):
                 await output.send(.startingChatChanged(false))
-                await output.emit(.chatStartFailed)
+                await output.emit(error.isAuthorBlocked ? .chatStartAuthorBlocked : .chatStartFailed)
             }
         }
         if started { dispatch(.startingChatChanged(true)) }
@@ -366,7 +392,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
     private func toggleLike() async {
         guard !isRunning(Work.like) else { return }
         await awaitDispatchedEvents()
-        guard state.canLike, let detail = state.detail else { return }
+        guard state.canLike, !state.isLeaving, let detail = state.detail else { return }
         guard isMember() else {
             emit(.loginRequired(opensStartSheet: false))
             return
@@ -397,12 +423,18 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         await awaitDispatchedEvents()
         switch intent {
         case .chooseOption(let option):
-            guard !state.isDeleting else { return }
+            guard !state.isLeaving else { return }
             perform(option)
         case .cancelDelete:
             if !state.isDeleting { dispatch(.deleteConfirmChanged(false)) }
         case .confirmDelete:
             delete()
+        case .cancelBlockAuthor:
+            if !state.isBlockingAuthor { dispatch(.blockAuthorConfirmChanged(false)) }
+        case .confirmBlockAuthor:
+            blockAuthor()
+        case .unblockAuthor:
+            unblockAuthor()
         default:
             break
         }
@@ -421,6 +453,13 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
                 return
             }
             report.handle(.open(storyId: detail.id), state: state.report, store: self) { .report($0) }
+        case .blockAuthor:
+            guard detail.canBlockAuthor else { return }
+            guard isMember() else {
+                emit(.loginRequired(opensStartSheet: false))
+                return
+            }
+            dispatch(.blockAuthorConfirmChanged(true))
         case .delete:
             guard detail.isOwner else { return }
             dispatch(.deleteConfirmChanged(true))
@@ -455,6 +494,7 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
         case .loadStarted:
             state.isLoading = true
             state.loadError = nil
+            state.isUnblockingAuthor = false
         case .loaded(let detail):
             state.isLoading = false
             state.loadError = nil
@@ -472,6 +512,10 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
             state.detail = nil
             state.loadError = error
             state.imageViewerURL = nil
+            // 보던 상세가 차단 안내로 바뀌면 그 위의 시트와 확인창도 걷습니다.
+            state.isStartSheetPresented = false
+            state.expandedSheetRow = nil
+            state.isBlockAuthorConfirmPresented = false
         case .startSettingSelected(let id):
             state.selectedStartSettingId = id
         case .imageViewerChanged(let url):
@@ -492,15 +536,64 @@ public final class StoryDetailStore: MviStore<StoryDetailIntent, StoryDetailEven
             case .success(let detail):
                 await output.send(.loaded(detail))
             case .failure(let error):
-                // 본문이 있는 갱신의 실패는 알리지 않습니다.
-                guard showsProgress else { return }
+                // 본문이 있는 갱신의 실패는 알리지 않습니다. 그사이 작성자를 차단했으면 본문을 둘 수 없습니다.
+                guard showsProgress || error.isAuthorBlocked else { return }
                 await output.send(.loadFailed(Self.loadError(error)))
             }
         }
     }
 
     private nonisolated static func loadError(_ error: DomainError) -> StoryDetailLoadError {
+        if error.isAuthorBlocked { return .authorBlocked }
         if case .server(404, _, _) = error { return .notFound }
         return .general
+    }
+}
+
+// MARK: 작성자 차단
+
+extension StoryDetailStore {
+    fileprivate func blockAuthor() {
+        guard state.detail?.canBlockAuthor == true else { return }
+        guard !isRunning(Work.blockAuthor) else { return }
+        // 이미 차단된 뒤의 응답으로 차단 안내가 비치지 않게 진행 중인 다시 읽기를 멈추고, 차단하지 못하면 다시 읽습니다.
+        let interruptsLoad = isRunning(Work.load)
+        cancel(Work.load)
+        let authorBlocks = authorBlocks
+        let storyId = storyId
+        let started = launch(Work.blockAuthor) { [weak self] output throws(CancellationError) in
+            switch try await authorBlocks.blockAuthor(ofStory: storyId) {
+            case .success:
+                // 화면이 곧 사라지므로 차단 중 상태를 풀지 않아 본문이 잠깐 되살아나지 않게 합니다.
+                await output.emit(.authorBlocked)
+            case .failure(let error):
+                await output.send(.blockAuthorFailed)
+                if case .server(_, "AUTHOR_NOT_BLOCKABLE", _) = error {
+                    await output.emit(.authorNotBlockable)
+                } else {
+                    await output.emit(.blockAuthorFailed)
+                }
+                if interruptsLoad { await self?.load(showsProgress: false) }
+            }
+        }
+        if started { dispatch(.blockingAuthorChanged(true)) }
+    }
+
+    fileprivate func unblockAuthor() {
+        guard state.content == .authorBlocked else { return }
+        let authorBlocks = authorBlocks
+        let storyId = storyId
+        let started = launch(Work.unblockAuthor) { [weak self] output throws(CancellationError) in
+            switch try await authorBlocks.unblockAuthor(ofStory: storyId) {
+            case .success:
+                await output.emit(.authorUnblocked)
+                // 버튼 잠금은 골격이 뜨면서 함께 풉니다.
+                await self?.load(showsProgress: true)
+            case .failure:
+                await output.send(.unblockingAuthorChanged(false))
+                await output.emit(.unblockAuthorFailed)
+            }
+        }
+        if started { dispatch(.unblockingAuthorChanged(true)) }
     }
 }

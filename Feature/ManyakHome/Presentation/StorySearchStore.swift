@@ -9,6 +9,8 @@ public enum StorySearchIntent: Sendable {
     case submit(String)
     /// 입력의 지우기입니다. 검색 전 화면으로 돌아갑니다.
     case clear
+    /// 작성자를 차단하거나 해제했습니다. 보던 결과가 있으면 비우고 같은 검색어로 다시 찾습니다.
+    case authorBlocksChanged
     case retry
     case retryMore
     case itemAppeared(index: Int)
@@ -46,7 +48,7 @@ public struct StorySearchState: Equatable, Sendable {
     var nextCursor: String?
     var firstPage = StoryListLoad.idle
     var more = StoryListLoad.idle
-    /// 새 검색어를 제출할 때마다 오릅니다. 화면은 이 값이 바뀌면 결과를 맨 위부터 보입니다.
+    /// 새 검색어를 제출하거나 차단이 바뀌어 다시 찾을 때마다 오릅니다. 화면은 이 값이 바뀌면 결과를 맨 위부터 보입니다.
     var searchNumber = 0
 
     var content: StorySearchContent {
@@ -82,11 +84,13 @@ public final class StorySearchStore: MviStore<StorySearchIntent, StorySearchEven
         case recents
         case genres
         case page
+        case authorBlocks
     }
 
     private let pages: any StorySearchPages
     private let genres: any FeaturedGenreList
     private let recents: any RecentStorySearchAccess
+    private let authorBlocks: AuthorBlockChanges
     private let analytics: any AnalyticsTracking
     private var impressions: AnalyticsImpressions
     private var hasAppeared = false
@@ -103,12 +107,14 @@ public final class StorySearchStore: MviStore<StorySearchIntent, StorySearchEven
         pages: any StorySearchPages,
         genres: any FeaturedGenreList,
         recents: any RecentStorySearchAccess,
+        authorBlocks: AuthorBlockChanges,
         analytics: any AnalyticsTracking,
         clock: any AppClock
     ) {
         self.pages = pages
         self.genres = genres
         self.recents = recents
+        self.authorBlocks = authorBlocks
         self.analytics = analytics
         impressions = AnalyticsImpressions(clock: clock)
         var initial = StorySearchState()
@@ -122,13 +128,14 @@ public final class StorySearchStore: MviStore<StorySearchIntent, StorySearchEven
             guard !hasAppeared else { return }
             hasAppeared = true
             observeRecents()
+            observeAuthorBlocks()
             loadGenres()
         case .submit(let term):
             submit(term)
         case .clear:
             cancel(Work.page)
             dispatch(.cleared)
-        case .retry, .itemAppeared, .retryMore:
+        case .authorBlocksChanged, .retry, .itemAppeared, .retryMore:
             await handlePaging(intent)
         case .removeRecent(let term):
             recents.remove(term)
@@ -160,6 +167,11 @@ public final class StorySearchStore: MviStore<StorySearchIntent, StorySearchEven
     private func handlePaging(_ intent: StorySearchIntent) async {
         await awaitDispatchedEvents()
         switch intent {
+        case .authorBlocksChanged:
+            // 사용자가 새로 찾은 것이 아니므로 최근 검색어에는 남기지 않습니다.
+            guard let query = state.query else { return }
+            dispatch(.searchStarted(query))
+            loadFirstPage(query)
         case .retry:
             guard let query = state.query, state.firstPage == .failed else { return }
             dispatch(.retryStarted)
@@ -227,6 +239,14 @@ public final class StorySearchStore: MviStore<StorySearchIntent, StorySearchEven
             for await value in terms {
                 await output.send(.recentChanged(value))
             }
+        }
+    }
+
+    /// 스토리 상세가 덮은 동안에도 받아 돌아왔을 때 차단한 작성자의 카드가 남지 않게 합니다.
+    private func observeAuthorBlocks() {
+        let changes = authorBlocks.changes()
+        launch(Work.authorBlocks) { [weak self] _ throws(CancellationError) in
+            for await _ in changes { await self?.send(.authorBlocksChanged) }
         }
     }
 

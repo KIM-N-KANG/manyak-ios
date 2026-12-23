@@ -211,9 +211,9 @@ extension ChatRoomStore {
             switch try await starter.startChat(storyId: storyId, startSettingId: nil, personaId: nil) {
             case .success(let chatId):
                 await output.emit(.openChat(chatId: chatId))
-            case .failure:
+            case .failure(let error):
                 await output.send(.menu(.newChatChanged(inProgress: false)))
-                await output.emit(.newChatFailed)
+                await output.emit(error.isAuthorBlocked ? .newChatAuthorBlocked : .newChatFailed)
             }
         }
         if started { dispatch(.menu(.newChatChanged(inProgress: true))) }

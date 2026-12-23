@@ -4,10 +4,13 @@ import Foundation
 enum StoryDetailText {
     static var author: String { String(localized: "story_detail_author", bundle: .module) }
     static var characters: String { String(localized: "story_detail_characters", bundle: .module) }
+    static var characterNext: String { String(localized: "story_detail_character_next", bundle: .module) }
+    static var characterPrevious: String { String(localized: "story_detail_character_previous", bundle: .module) }
     static var createdAt: String { String(localized: "story_detail_created_at", bundle: .module) }
     static var description: String { String(localized: "story_detail_description", bundle: .module) }
     static var endingsInfo: String { String(localized: "story_detail_endings_info", bundle: .module) }
     static var endingsInfoTooltip: String { String(localized: "story_detail_endings_info_tooltip", bundle: .module) }
+    static var info: String { String(localized: "story_detail_info", bundle: .module) }
     static var notFound: String { String(localized: "story_detail_not_found", bundle: .module) }
     static var endings: String { String(localized: "story_detail_start_setting_endings", bundle: .module) }
     static var settingName: String { String(localized: "story_detail_start_setting_name", bundle: .module) }
@@ -36,6 +39,26 @@ enum StoryDetailText {
     static var deleted: String { String(localized: "studio_story_deleted", bundle: .module) }
     static var deleting: String { String(localized: "delete_in_progress", bundle: .module) }
     static var deleteFailed: String { String(localized: "studio_story_delete_failed", bundle: .module) }
+
+    static var blockAuthor: String { String(localized: "story_detail_block_author", bundle: .module) }
+    static var blockAuthorConfirm: String { String(localized: "story_detail_block_author_confirm", bundle: .module) }
+    static var blockAuthorDescription: String {
+        String(localized: "story_detail_block_author_description", bundle: .module)
+    }
+    static var blockAuthorFailed: String { String(localized: "story_detail_block_author_failed", bundle: .module) }
+    static var blockingAuthor: String { String(localized: "story_detail_block_author_in_progress", bundle: .module) }
+    static var blockAuthorTitle: String { String(localized: "story_detail_block_author_title", bundle: .module) }
+    static var authorNotBlockable: String {
+        String(localized: "story_detail_block_author_unavailable", bundle: .module)
+    }
+    static var authorBlocked: String { String(localized: "story_detail_author_blocked", bundle: .module) }
+    static var blockedAuthorTitle: String { String(localized: "story_detail_blocked_author_title", bundle: .module) }
+    static var blockedAuthorDescription: String {
+        String(localized: "story_detail_blocked_author_description", bundle: .module)
+    }
+    static var unblockAuthor: String { String(localized: "story_detail_unblock_author", bundle: .module) }
+    static var unblockAuthorFailed: String { String(localized: "story_detail_unblock_author_failed", bundle: .module) }
+    static var authorUnblocked: String { String(localized: "story_detail_author_unblocked", bundle: .module) }
 
     static var persona: String { String(localized: "story_detail_persona", bundle: .module) }
     static var personaCreate: String { String(localized: "story_detail_persona_create", bundle: .module) }

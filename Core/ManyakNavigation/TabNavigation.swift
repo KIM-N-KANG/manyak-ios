@@ -87,6 +87,17 @@ public struct TabNavigation: Equatable, Sendable {
         setStack(stack, for: tab)
     }
 
+    /// `tab`에 쌓인 `route` 하나를 뺍니다. 그 위에 쌓인 화면은 그대로 둡니다.
+    ///
+    /// 서버 응답을 기다린 뒤 닫을 때 씁니다. 그 사이 외부 진입이 위에 화면을 쌓았거나 `route`를 떠났어도 보고 있는
+    /// 다른 화면이 대신 닫히지 않습니다.
+    public mutating func remove(_ route: Route, in tab: MainTab) {
+        var stack = stack(for: tab)
+        guard let index = stack.lastIndex(of: route) else { return }
+        stack.remove(at: index)
+        setStack(stack, for: tab)
+    }
+
     /// 탭 바에서 탭을 고릅니다. 이미 선택한 탭을 다시 누르면 그 탭 스택을 루트로 되돌립니다.
     ///
     /// 하위 화면에서는 탭 바가 보이지 않아 다시 누르기는 보통 탭 루트에서만 일어나고 변화가 없습니다.

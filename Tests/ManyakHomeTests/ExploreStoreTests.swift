@@ -10,9 +10,10 @@ import Testing
 struct ExploreStoreTests {
     private let analytics = AnalyticsLog()
     private let clock = ManualClock()
+    private let authorBlocks = AuthorBlockChanges()
 
     private func makeStore(_ pages: FakeExplorePages) -> (ExploreStore, CollectedEffects<ExploreEffect>) {
-        let store = ExploreStore(pages: pages, analytics: analytics, clock: clock)
+        let store = ExploreStore(pages: pages, authorBlocks: authorBlocks, analytics: analytics, clock: clock)
         return (store, CollectedEffects(store.effects()))
     }
 
@@ -29,7 +30,7 @@ struct ExploreStoreTests {
         #expect(store.state.order == 1)
 
         store.send(.entered(0))
-        #expect(await waitUntil { !store.hasRunningTasks })
+        #expect(await waitUntil { store.runningTaskCount == 1 })
         #expect(pages.cursors == [nil])
     }
 
@@ -81,7 +82,7 @@ struct ExploreStoreTests {
         #expect(await waitUntil { store.state.items.count == 6 })
 
         store.send(.itemAppeared(index: 1))
-        #expect(await waitUntil { !store.hasRunningTasks })
+        #expect(await waitUntil { store.runningTaskCount == 1 })
         #expect(pages.calls.callCount == 1)
 
         store.send(.itemAppeared(index: 2))
@@ -93,7 +94,7 @@ struct ExploreStoreTests {
         #expect(store.state.trailingSkeletonCount == 0)
 
         store.send(.itemAppeared(index: 6))
-        #expect(await waitUntil { !store.hasRunningTasks })
+        #expect(await waitUntil { store.runningTaskCount == 1 })
         #expect(pages.calls.callCount == 2)
     }
 
@@ -124,7 +125,7 @@ struct ExploreStoreTests {
         #expect(await waitUntil { store.state.more == .failed })
 
         store.send(.itemAppeared(index: 3))
-        #expect(await waitUntil { !store.hasRunningTasks })
+        #expect(await waitUntil { store.runningTaskCount == 1 })
         #expect(pages.calls.callCount == 2)
         #expect(store.state.items.count == 4)
 
@@ -213,6 +214,30 @@ struct ExploreStoreTests {
         store.send(.storyImpressed(storyId: "s1", position: 0))
         #expect(await waitUntil { analytics.names.count == 3 })
         #expect(analytics.names.suffix(2) == Array(repeating: "client_storyList_storyCard_impressed", count: 2))
+    }
+
+    @Test("작성자 차단이 바뀌면 받던 다음 페이지를 버리고 목록을 비운 뒤 새 순서를 받는다")
+    func reloadsWhenAuthorBlocksChange() async {
+        let pages = FakeExplorePages()
+        let (store, effects) = makeStore(pages)
+        store.send(.entered(0))
+        #expect(await waitUntil { pages.calls.waitingCount == 1 })
+        pages.calls.resolve(.success(page(1...4, next: "c1")))
+        #expect(await waitUntil { store.state.order == 1 })
+        store.send(.itemAppeared(index: 3))
+        #expect(await waitUntil { pages.cursors == [nil, "c1"] && pages.calls.waitingCount == 1 })
+
+        authorBlocks.notify()
+        #expect(await waitUntil { store.state.content == .loading && store.state.items.isEmpty })
+        #expect(await waitUntil { pages.cursors == [nil, "c1", nil] && pages.calls.waitingCount == 1 })
+        pages.calls.resolve(.success(page(5...6, next: nil)))
+        #expect(await waitUntil { store.state.items.map(\.id) == ["s5", "s6"] })
+
+        authorBlocks.notify()
+        #expect(await waitUntil { pages.calls.callCount == 4 && pages.calls.waitingCount == 1 })
+        pages.calls.resolve(.failure(.network))
+        #expect(await waitUntil { store.state.content == .failed })
+        #expect(effects.received.isEmpty)
     }
 }
 

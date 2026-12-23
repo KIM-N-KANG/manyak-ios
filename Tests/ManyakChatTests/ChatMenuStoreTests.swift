@@ -239,6 +239,17 @@ struct ChatMenuStoreTests {
         #expect(await waitUntil { effects.received.last == .openChat(chatId: "chat-2") })
     }
 
+    @Test("차단한 작성자의 스토리라 새 채팅을 거절하면 이 방에 남기고 이유를 알린다")
+    func newChatAuthorBlocked() async {
+        let menu = ChatMenuFakes()
+        let (store, effects) = await opened(menu: menu)
+        store.send(.menu(.newChat))
+        #expect(await waitUntil { menu.actions.starts.waitingCount == 1 })
+        menu.actions.starts.resolve(.failure(.server(status: 404, code: "AUTHOR_BLOCKED", requestId: nil)))
+        #expect(await waitUntil { effects.received == [.newChatAuthorBlocked] && !store.state.menu.isStartingNewChat })
+        #expect(store.state.content == .room)
+    }
+
     @Test("참조 스토리가 없으면 새 채팅과 신고를 보내지 않는다")
     func noStory() async {
         let menu = ChatMenuFakes()
