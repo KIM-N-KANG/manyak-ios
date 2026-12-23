@@ -138,6 +138,41 @@ struct BlockedAuthorListStoreTests {
         #expect(store.state.load == .loaded)
         #expect(ids(store) == ["a"])
     }
+
+    @Test("빈 목록을 다시 읽다 실패하면 빈 목록이 아니라 실패를 보인다")
+    func reloadFailureOnEmptyList() async {
+        let store = await loadedStore([])
+        store.send(.appeared)
+        #expect(await waitUntil { api.pages.resolve(.failure(.network)) })
+        #expect(await waitUntil { store.state.load == .failed })
+        #expect(!store.state.isEmpty)
+    }
+
+    @Test("다음 페이지를 읽는 중에 다시 들어오면 그 조회를 취소하고 첫 페이지로 바꾼다")
+    func reappearDuringLoadMore() async {
+        let store = await loadedStore(["a"], next: "c1")
+        store.send(.reachEnd)
+        #expect(await waitUntil { store.state.isLoadingMore && api.pages.waitingCount == 1 })
+        store.send(.appeared)
+        #expect(await waitUntil { api.cursors == [nil, "c1", nil] && api.pages.waitingCount == 1 })
+        #expect(!store.state.isLoadingMore)
+
+        api.pages.resolve(.success(page(["b"], next: "c2")))
+        #expect(await waitUntil { ids(store) == ["b"] })
+        #expect(store.state.canLoadMore)
+    }
+
+    @Test("다음 페이지를 읽는 중에 해제한 항목은 늦은 응답에 있어도 붙이지 않는다")
+    func unblockDuringLoadMore() async {
+        let store = await loadedStore(["a", "b"], next: "c1")
+        store.send(.reachEnd)
+        #expect(await waitUntil { api.pages.waitingCount == 1 })
+        store.send(.unblock(id: "a"))
+        #expect(await waitUntil { api.unblocks.resolve(.success(())) })
+        #expect(await waitUntil { ids(store) == ["b"] })
+        api.pages.resolve(.success(page(["a", "c"])))
+        #expect(await waitUntil { ids(store) == ["b", "c"] })
+    }
 }
 
 @MainActor
@@ -169,6 +204,27 @@ struct BlockedAuthorAPITests {
                 "https://dev-api.manyak.app/api/v1/users/me/blocks?cursor=n2",
             ]
         )
+    }
+
+    @Test("첫 페이지는 진행 중인 해제가 끝난 뒤에 조회한다")
+    func firstPageWaitsForUnblock() async throws {
+        let stub = HTTPStub { _ in .json(#"{"items":[],"nextCursor":null}"#) }
+        let requests = AuthorBlockRequests()
+        let running = PendingCalls<Void>()
+        let api = BlockedAuthorAPI(client: makeAuthorizedClient(stub), requests: requests)
+        let unblock = Task {
+            _ = try? await requests.run { () async throws(CancellationError) in try await running.call() }
+        }
+        #expect(await waitUntil { running.waitingCount == 1 })
+
+        let page = Task { try await api.page(after: nil).get() }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(stub.requests.isEmpty)
+
+        running.resolve(.success(()))
+        #expect(try await page.value.items.isEmpty)
+        #expect(stub.requests.count == 1)
+        await unblock.value
     }
 
     @Test("DELETE로 해제하고 204를 성공으로 받아 목록에 알린다")

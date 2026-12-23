@@ -123,8 +123,8 @@ public final class BlockedAuthorListStore: MviStore<
             state.authors = state.merging(page.items, into: [])
             state.nextCursor = page.nextCursor
         case .firstPageFailed:
-            // 다시 들어와 읽다 실패하면 보던 목록을 둡니다.
-            if state.load == .loading { state.load = .failed }
+            // 다시 들어와 읽다 실패하면 보던 항목을 둡니다. 보던 항목이 없으면 빈 목록으로 오해하지 않게 실패로 바꿉니다.
+            if state.authors.isEmpty { state.load = .failed }
             state.isLoadingFirst = false
             state.finishedLoads += 1
         case .morePageStarted:
@@ -176,8 +176,7 @@ public final class BlockedAuthorListStore: MviStore<
     private func unblock(_ id: String) {
         guard state.authors.contains(where: { $0.id == id }), !state.unblocking.contains(id) else { return }
         let api = api
-        dispatch(.unblockStarted(id: id))
-        launch(Work.unblock(id: id), policy: .singleFlight) { output throws(CancellationError) in
+        let started = launch(Work.unblock(id: id), policy: .singleFlight) { output throws(CancellationError) in
             switch try await api.unblock(id: id) {
             case .success:
                 await output.send(.unblocked(id: id))
@@ -187,5 +186,6 @@ public final class BlockedAuthorListStore: MviStore<
                 await output.emit(.unblockFailed)
             }
         }
+        if started { dispatch(.unblockStarted(id: id)) }
     }
 }

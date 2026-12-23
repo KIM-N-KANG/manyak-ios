@@ -15,6 +15,8 @@ public struct BlockedAuthorAPI: BlockedAuthorAccess {
     }
 
     func page(after cursor: String?) async throws(CancellationError) -> DomainResult<BlockedAuthorPage> {
+        // 해제를 누르고 나갔다가 바로 돌아와도 해제 중이던 항목이 목록에 다시 나오지 않게 합니다.
+        if cursor == nil { await requests.waitForRunning() }
         let query = cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? []
         return try await client.send(
             HTTPRequest(.get, "users/me/blocks", query: query),

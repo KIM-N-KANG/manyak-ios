@@ -154,6 +154,8 @@ private struct BlockedAuthorAvatar: View {
     @Environment(\.manyakTheme) private var theme
 
     let url: URL?
+    /// 배경이 투명한 이미지 뒤로 심벌이 비치지 않게 이미지를 받으면 심벌을 뺍니다.
+    @State private var isLoaded = false
 
     var body: some View {
         ZStack {
@@ -163,8 +165,9 @@ private struct BlockedAuthorAvatar: View {
                 .scaledToFit()
                 .frame(width: theme.sizes.logo, height: theme.sizes.logo)
                 .foregroundStyle(theme.colors.textDisabled)
+                .opacity(isLoaded ? 0 : 1)
             if let url {
-                ManyakRemoteImage(url: url)
+                ManyakRemoteImage(url: url, onLoad: { _ in isLoaded = true })
             }
         }
         .frame(width: theme.sizes.listAvatar, height: theme.sizes.listAvatar)
