@@ -3,7 +3,8 @@ import SwiftUI
 
 /// 주변 인물 구획입니다. 한 번에 한 인물을 카드로 크게 보이고, 인물이 둘 이상이면 위 썸네일 줄에서 고릅니다.
 ///
-/// 카드 줄은 가로로 밀면 손가락을 따라오고 손을 떼면 카드 하나에 맞춰 멈춥니다. 고른 인물은 화면 상태입니다.
+/// 카드를 밀거나 이미지 좌우의 버튼을 눌러도 옆 인물로 넘어갑니다. 멈춰 있을 때는 옆 카드가 보이지 않습니다.
+/// 고른 인물은 화면 상태입니다.
 struct StoryCharacterSection: View {
     @Environment(\.manyakTheme) private var theme
     @State private var selected = 0
@@ -17,26 +18,27 @@ struct StoryCharacterSection: View {
         let index = min(selected, characters.count - 1)
         VStack(spacing: theme.spacing.dense) {
             if characters.count > 1 {
-                StoryCharacterPicker(characters: characters, selected: index) { next in
-                    withAnimation(.easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000)) {
-                        position = next
-                        selected = next
-                    }
-                }
+                StoryCharacterPicker(characters: characters, selected: index, onSelect: select)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 // 카드 높이를 가장 긴 카드에 맞춰 넘길 때 줄 높이가 튀지 않게 합니다.
-                HStack(alignment: .top, spacing: theme.spacing.compact) {
+                HStack(alignment: .top, spacing: 0) {
                     ForEach(Array(characters.enumerated()), id: \.offset) { offset, character in
-                        StoryCharacterCard(character: character, onOpenImage: onOpenImage)
-                            .containerRelativeFrame(.horizontal)
-                            .id(offset)
+                        StoryCharacterCard(
+                            character: character,
+                            onOpenImage: onOpenImage,
+                            onPrevious: offset > 0 ? { select(offset - 1) } : nil,
+                            onNext: offset < characters.count - 1 ? { select(offset + 1) } : nil
+                        )
+                        // 좌우 여백을 칸 안에 두어 칸이 화면 폭을 채우게 합니다. 줄에 두면 옆 카드 끝이 여백에 보입니다.
+                        .padding(.horizontal, theme.spacing.gutter)
+                        .containerRelativeFrame(.horizontal)
+                        .id(offset)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .scrollTargetLayout()
             }
-            .contentMargins(.horizontal, theme.spacing.gutter, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
             .scrollPosition(id: $position)
             .onChange(of: position) { _, value in
@@ -45,6 +47,13 @@ struct StoryCharacterSection: View {
             .scrollDisabled(characters.count < 2)
         }
         .onChange(of: characters.count) { _, count in selected = min(selected, max(0, count - 1)) }
+    }
+
+    private func select(_ index: Int) {
+        withAnimation(.easeInOut(duration: Double(theme.motion.elementEnterMillis) / 1000)) {
+            position = index
+            selected = index
+        }
     }
 }
 
@@ -131,6 +140,10 @@ private struct StoryCharacterCard: View {
 
     let character: StoryDetail.Character
     let onOpenImage: (URL) -> Void
+    /// 첫 인물이면 nil이고 버튼을 두지 않습니다.
+    let onPrevious: (() -> Void)?
+    /// 마지막 인물이면 nil이고 버튼을 두지 않습니다.
+    let onNext: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -179,5 +192,48 @@ private struct StoryCharacterCard: View {
                 }
             }
             .background(theme.colors.backgroundNeutral)
+            .overlay(alignment: .leading) {
+                if let onPrevious {
+                    StoryCharacterStepButton(
+                        name: StoryDetailText.characterPrevious,
+                        isBackward: true,
+                        action: onPrevious
+                    )
+                }
+            }
+            .overlay(alignment: .trailing) {
+                if let onNext {
+                    StoryCharacterStepButton(name: StoryDetailText.characterNext, isBackward: false, action: onNext)
+                }
+            }
+    }
+}
+
+/// 인물 이미지 위 좌우의 이전, 다음 버튼입니다.
+///
+/// 보이는 원보다 넓게 이미지 끝의 세로 띠 전체를 누르는 자리로 씁니다. 원을 조금 빗나가 눌러도 이미지 뷰어가 열리지 않습니다.
+private struct StoryCharacterStepButton: View {
+    @Environment(\.manyakTheme) private var theme
+
+    let name: String
+    let isBackward: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(ManyakIcon.chevronRight)
+                .resizable()
+                .renderingMode(.template)
+                .frame(width: theme.sizes.icon, height: theme.sizes.icon)
+                .rotationEffect(.degrees(isBackward ? 180 : 0))
+                .foregroundStyle(theme.colors.textOnImage)
+                .frame(width: theme.sizes.controlSmall, height: theme.sizes.controlSmall)
+                .manyakCoverBadgeBackground(in: theme.shapes.pill)
+                .padding(.horizontal, theme.spacing.compact)
+                .frame(maxHeight: .infinity)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
     }
 }
