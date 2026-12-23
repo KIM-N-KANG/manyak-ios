@@ -47,8 +47,16 @@ struct StartSettingSection: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, theme.spacing.controlHorizontal)
                                 .padding(.vertical, theme.spacing.controlVertical)
-                                // 한 줄이면 위 고르기 칸과 같은 캡슐로 보이고, 긴 이름이 줄을 바꿔도 모서리가 글자를 파고들지 않습니다.
-                                .manyakInputSurface(theme.shapes.textArea)
+                                .frame(minHeight: theme.sizes.input)
+                                // 높이와 테두리는 위 고르기 칸과 같고, 누를 수 없는 칸이라 바탕만 회색입니다.
+                                // 한 줄이면 캡슐로 보이고, 긴 이름이 줄을 바꿔도 모서리가 글자를 파고들지 않습니다.
+                                .background(theme.colors.backgroundNeutral, in: theme.shapes.textArea)
+                                .overlay {
+                                    theme.shapes.textArea.strokeBorder(
+                                        theme.colors.border,
+                                        lineWidth: theme.sizes.inputBorderWidth
+                                    )
+                                }
                         }
                     }
                 }
