@@ -221,6 +221,17 @@
         }
       }
     },
+    "story_detail_info": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리 정보"
+          }
+        }
+      }
+    },
     "story_detail_kind_mine": {
       "extractionState": "manual",
       "localizations": {

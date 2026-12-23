@@ -348,8 +348,9 @@ private struct StoryDetailBody: View {
                 .padding(.top, theme.spacing.block)
             }
             if StoryDetailMeta.hasRows(detail) {
-                StoryDetailMeta(detail: detail)
-                    .padding(.top, theme.spacing.gutter)
+                section(StoryDetailText.info) {
+                    StoryDetailMeta(detail: detail)
+                }
             }
         }
         .padding(.bottom, theme.spacing.screenBottom)

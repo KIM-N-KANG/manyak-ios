@@ -8,6 +8,7 @@ enum StoryDetailText {
     static var description: String { String(localized: "story_detail_description", bundle: .module) }
     static var endingsInfo: String { String(localized: "story_detail_endings_info", bundle: .module) }
     static var endingsInfoTooltip: String { String(localized: "story_detail_endings_info_tooltip", bundle: .module) }
+    static var info: String { String(localized: "story_detail_info", bundle: .module) }
     static var notFound: String { String(localized: "story_detail_not_found", bundle: .module) }
     static var endings: String { String(localized: "story_detail_start_setting_endings", bundle: .module) }
     static var settingName: String { String(localized: "story_detail_start_setting_name", bundle: .module) }

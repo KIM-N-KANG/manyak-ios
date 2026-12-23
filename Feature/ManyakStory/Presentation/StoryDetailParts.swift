@@ -44,31 +44,34 @@ struct StoryDetailHero: View {
 }
 
 /// 제작자, 생성일과 소유자에게만 보이는 공개 범위입니다. 하나도 없으면 그리지 않습니다.
+/// 구획 제목과 좌우 여백은 화면이 둡니다. 하단 버튼이 바탕 없이 본문 위에 뜨므로 띠 바탕을 깔지 않습니다.
 struct StoryDetailMeta: View {
     @Environment(\.manyakTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let detail: StoryDetail
 
     var body: some View {
-        let rows = self.rows
-        if !rows.isEmpty {
-            VStack(spacing: theme.spacing.gutter) {
-                ForEach(rows, id: \.label) { row in
-                    HStack(alignment: .firstTextBaseline, spacing: theme.spacing.gutter) {
-                        Text(row.label)
-                            .manyakTextStyle(theme.typography.labelLarge)
-                        Spacer(minLength: 0)
-                        Text(row.value)
-                            .manyakTextStyle(theme.typography.bodyMedium)
-                            .multilineTextAlignment(.trailing)
-                    }
-                    .foregroundStyle(theme.colors.textSubtle)
-                    .accessibilityElement(children: .combine)
+        // 접근성 글자 크기에서는 이름과 값이 한 줄에 들지 않아 위아래로 둡니다.
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let rowLayout =
+            isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.inline))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: theme.spacing.gutter))
+        VStack(alignment: .leading, spacing: theme.spacing.component) {
+            ForEach(rows, id: \.label) { row in
+                rowLayout {
+                    Text(row.label)
+                        .foregroundStyle(theme.colors.textSubtle)
+                        .layoutPriority(1)
+                    Text(row.value)
+                        .foregroundStyle(theme.colors.text)
+                        .multilineTextAlignment(isStacked ? .leading : .trailing)
+                        .frame(maxWidth: .infinity, alignment: isStacked ? .leading : .trailing)
                 }
+                .manyakTextStyle(theme.typography.bodyLarge)
+                .accessibilityElement(children: .combine)
             }
-            .padding(theme.spacing.gutter)
-            .frame(maxWidth: .infinity)
-            .background(theme.colors.backgroundNeutral)
         }
     }
 
